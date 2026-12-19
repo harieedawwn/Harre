@@ -26,6 +26,9 @@ Classroom web app (Vietnam, Vietnamese UI). Two halves: in-lesson class tools (h
 - Run dev servers in the background; kill any command running over 3 minutes.
 - No emoji in UI, no neon-purple + glass cards, no bells/folk drums/ASMR sounds (see DESIGN.md bans).
 
+## Screen split (do not "fix" this)
+- The question, its text, images and formulas live ONLY on the projector/TV (/host). Phones show letter pads (A B C D), counter, seconds, own result. Phones never load the media pack and show no prompt or choice text. Text/multi types still need an input / confirm button on the phone.
+
 ## Phases
 docs/phases/Pxx-*.md, one per phase (Status/Needs/Touches/Model). Bugs and wishes: docs/INBOX.md.
 

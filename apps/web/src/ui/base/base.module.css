@@ -67,3 +67,6 @@
 :global(:root[data-motion=low]) .tile::after{transform:none;transition:opacity .18s linear}
 :global(:root[data-motion=low]) .tag{transform:none;transition:opacity .18s linear}
 :global(:root[data-motion=low]) .tx{transition:none}
+
+/* dark theme: white on green is 2.93:1, so green tiles take the dark amber-tile ink (tokens.css is locked) */
+:global(:root[data-theme=dark]) .tile[data-lit][data-i="3"] .tx,:global(:root[data-theme=dark]) .tile[data-i="3"] .lt{color:var(--on3)}

@@ -8,7 +8,8 @@ await p.setContent(`<style>${css}</style><body></body>`);
 const pairs = [
   ["ink on bg", "var(--ink)", "var(--bg)"], ["ink-2 (header) on bg", "var(--ink-2)", "var(--bg)"], ["muted on bg", "var(--muted)", "var(--bg)"], ["ink on surf", "var(--ink)", "var(--surf)"], ["muted on surf", "var(--muted)", "var(--surf)"],
   ["red timer on bg", "var(--c1)", "var(--bg)", 3],
-  ...[1, 2, 4].map((i) => [`white on c${i} (lit tile 32px/600 = large)`, "#fff", `var(--c${i})`, 3]),
+  ...[1, 2].map((i) => [`white on c${i} (lit tile 32px/600 = large)`, "#fff", `var(--c${i})`, 3]),
+  ["on3 on c4 (green tile, dark theme)", "var(--on3)", "var(--c4)", 3],
   ["on3 on c3 (amber tile)", "var(--on3)", "var(--c3)"],
   ...[1, 2, 3, 4].map((i) => [`ink on idle tile c${i}`, "var(--ink)", `color-mix(in oklch,var(--c${i}) 16%,var(--bg))`]),
   ["white on tag bg (win darkened 30%)", "#fff", "color-mix(in oklch,var(--win) 70%,black)"],

@@ -7,7 +7,7 @@ User writes bugs and wishes here. Executors fix small items first (when no other
 - P03: all `editor.*` keys added in P03 (editor.title … editor.mediaRequests) and `quizErr.*` (one per issue code, placeholder = the code); docs/spec/ai-guide.md prompt text needs a review pass
 
 ## From P04
-- tokens.css: dark theme white text on --c4 (green) is 2.93:1 (needs 3 for large text). Decide a fix.
+- tokens.css: dark theme white text on --c4 was 2.93:1; fixed locally in ui/base (dark ink on green in dark theme). Manager may fold it into tokens.
 
 ## Later (manager notes)
 - Free-tier ceiling is DO rows written (~1k per game → ~100 games/day). Fine for M1. If usage grows: persist answers in batches per question close, keep only a compact in-progress row.

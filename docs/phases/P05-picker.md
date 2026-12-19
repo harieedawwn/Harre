@@ -18,5 +18,5 @@ Read: docs/spec/product.md#Milestone 1 (item 2), docs/DESIGN.md (the scene follo
 - Secrecy: a `hide` sends only to that phone + host (no broadcast; host gets counts). Host view has no spots until `caught`, and then only the caught players'. Tested in core + over real sockets.
 - History: host localStorage `harre.picker.hist` (last 6 rounds, by name, one device = one class), sent with `seek`.
 - Host scene: placeholder SVG set pieces (12 shapes, 4 answer colours, numbered), seeker = ink blob with eyes beside the piece, torch = dim layer with a soft hole moved by transform only; low/off motion hops without travel. GSAP lazy, host only; phone has no animation libs (phone js 75.0/90 KB).
+- Dark theme: white on green (spot 4, 8, 12 badges, phone selected green) uses --on3, matching the upstream tile fix.
 - Gotcha: the first full e2e run after a cold `wrangler dev` timed out game.spec once (150 s); it passed alone (26 s) and in the next full run (4/4, 50 s). Not a code change.
-- INBOX: dark --c4 contrast fixed (L .66 → .63, 3.29:1).

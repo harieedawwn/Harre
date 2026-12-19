@@ -10,3 +10,4 @@
 .out:active{transform:scale(.97)}
 .out[data-me]{background:var(--ink);color:var(--bg)}
 .caught{border-radius:var(--r-tile);background:var(--c1);color:#fff}
+:global(:root[data-theme=dark]) .spot:nth-child(4n+4)[data-me]{color:var(--on3)}

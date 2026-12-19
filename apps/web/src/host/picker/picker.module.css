@@ -32,3 +32,5 @@
 
 .opt{display:flex;align-items:center;gap:6px;font-size:15px;background:var(--surf);padding:4px 8px;border-radius:var(--r-ctl);box-shadow:0 2px 10px oklch(0 0 0 / .18)}
 .opt select{border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:2px 4px}
+/* dark theme: white on green is 2.93:1, same fix as the answer tiles */
+:global(:root[data-theme=dark]) .spot:nth-child(4n+4) .num{color:var(--on3)}

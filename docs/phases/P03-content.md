@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-19T18:47:07Z
 Needs: P02
 Touches: apps/web/src/editor/**, apps/web/src/import/**, worker/src/quiz/**, packages/core/src/quiz/**, docs/spec/ai-guide.md
 Model: Sonnet 5.5 · medium — CRUD + parsing against a precise format spec; tests check it

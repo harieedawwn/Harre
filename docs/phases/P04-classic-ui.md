@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 19:00Z 2026-12-19
 Needs: P00, P02
 Touches: apps/web/src/host/**, apps/web/src/play/**, apps/web/src/ui/**, apps/web/package.json, .claude/skills/gsap-*/**, .claude/skills/emil-*/**
 Model: Sonnet 5.5 · medium — the look is locked and a working reference implementation exists (prototype HTML); this is porting + fixing against it, checked with contact sheets

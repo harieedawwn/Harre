@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { HostView } from "@harre/core";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import type { AnyHostView, HostView } from "@harre/core";
 import { Conn } from "../net/socket";
 import { t } from "../text/t";
 import { loadGsap } from "./motion";
@@ -9,11 +9,12 @@ import { usePrefs, type HostPrefs } from "./settings";
 import s from "./host.module.css";
 
 const KEY = "harre.host.room";
+const PickerHost = lazy(() => import("./picker/Picker"));
 type Msg = Record<string, unknown> & { t: string };
 
 export function App() {
   const [prefs, setPrefs] = usePrefs();
-  const [view, setView] = useState<HostView | null>(null);
+  const [view, setView] = useState<AnyHostView | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [down, setDown] = useState(false);
@@ -33,7 +34,7 @@ export function App() {
       onOpen: () => {},
       onMsg: (m: Msg) => {
         if (m.t === "host") {
-          setView(m.view as HostView);
+          setView(m.view as AnyHostView);
           setProg(null);
         } else if (m.t === "progress") setProg({ answered: m.answered as number, connected: m.connected as number });
       },
@@ -50,11 +51,11 @@ export function App() {
     return () => conn.current?.close();
   }, [connect]);
 
-  const create = async () => {
+  const create = async (mode: "classic" | "picker" = "classic") => {
     setBusy(true);
     setErr(null);
     try {
-      const res = await fetch("/api/rooms", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+      const res = await fetch("/api/rooms", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(mode === "picker" ? { mode } : {}) });
       if (res.status === 503) throw new Error("net.overloaded");
       if (!res.ok) throw new Error("host.errCreate");
       const r = (await res.json()) as { code: string; hostKey: string };
@@ -83,9 +84,12 @@ export function App() {
           <h1 className={s.h1}>{t("app.name")}</h1>
           <p className={s.sub}>{t("host.sampleNote")}</p>
           {err && <p role="alert" className={s.err}>{err.includes(".") ? t(err as "net.overloaded") : err}</p>}
-          <button className={s.btn} onClick={create} disabled={busy}>{busy ? t("host.creating") : t("host.create")}</button>
+          <button className={s.btn} onClick={() => create()} disabled={busy}>{busy ? t("host.creating") : t("host.create")}</button>
+          <button className={s.btn2} onClick={() => create("picker")} disabled={busy}>{t("picker.hostCreate")}</button>
           <p className={s.sub}><a href="/host?edit">{t("editor.newQuiz")}</a></p>
         </main>
+      ) : "mode" in view ? (
+        <Suspense fallback={null}><PickerHost v={view} cmd={cmd} now={() => conn.current?.now() ?? Date.now()} onNew={newGame} /></Suspense>
       ) : (
         <Game view={view} prog={prog} cmd={cmd} now={() => conn.current?.now() ?? Date.now()} onNew={newGame} scale={prefs.textScale} />
       )}

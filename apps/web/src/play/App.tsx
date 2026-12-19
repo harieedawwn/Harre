@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { PlayerView, You } from "@harre/core";
+import type { AnyPlayerView, PlayerView, You } from "@harre/core";
 import { Conn } from "../net/socket";
 import { loadSaved, parseHash, save } from "../net/token";
 import { t, type TextKey } from "../text/t";
 import { Pad } from "../ui/base";
+import { PickerPlay } from "./picker/Picker";
 import s from "./play.module.css";
 
 type Stage = "code" | "connecting" | "name" | "game" | "error";
@@ -16,7 +17,7 @@ export function App() {
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [err, setErr] = useState<TextKey | null>(null);
-  const [view, setView] = useState<PlayerView | null>(null);
+  const [view, setView] = useState<AnyPlayerView | null>(null);
   const [you, setYou] = useState<You | null>(null);
   const [down, setDown] = useState(false);
   const [rej, setRej] = useState<{ qid: string; reason: string } | null>(null);
@@ -52,14 +53,14 @@ export function App() {
         onMsg: (m: Msg) => {
           if (m.t === "welcome") {
             ident.current.token = m.token as string;
-            ident.current.name = (m.view as PlayerView).me.name;
+            ident.current.name = (m.view as AnyPlayerView).me.name;
             save(c, { token: ident.current.token, name: ident.current.name });
             joined.current = true;
-            setView(m.view as PlayerView);
+            setView(m.view as AnyPlayerView);
             setStage("game");
           } else if (m.t === "view") {
-            setView(m.view as PlayerView);
-            if ((m.view as PlayerView).phase === "open") conn.current?.sync();
+            setView(m.view as AnyPlayerView);
+            if ((m.view as AnyPlayerView).phase === "open") conn.current?.sync();
           } else if (m.t === "rejected") {
             setRej({ qid: String(m.qid), reason: String(m.reason) });
           } else if (m.t === "you") {
@@ -138,7 +139,7 @@ export function App() {
   if (!view) return null;
   return (
     <Shell banner={down ? t("net.reconnecting") : null} me={view.me.name}>
-      <Game view={view} you={you} conn={conn} rej={rej} />
+      {"mode" in view ? <PickerPlay view={view} send={(m) => conn.current?.send(m)} /> : <Game view={view} you={you} conn={conn} rej={rej} />}
     </Shell>
   );
 }

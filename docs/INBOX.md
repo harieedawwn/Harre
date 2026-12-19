@@ -4,6 +4,7 @@ User writes bugs and wishes here. Executors fix small items first (when no other
 ## Strings waiting for final wording (Gemini acc 1)
 (keys added with English placeholders; manager sends them to acc 1 in batches)
 - P02: host.create, host.creating, host.errCreate, host.sampleNote, host.kick, host.unlock, host.newGame, join.errKicked, join.errEnded, join.errStarted, join.errName, join.errGeneric, podium.phoneEnded
+- P05: picker.hostCreate, picker.hidden, picker.hostSeek, picker.hostAgain, picker.noneHidden, picker.found, picker.pace, picker.paceFast, picker.paceCinematic, picker.catches, picker.spots, picker.spotsAuto, picker.spotLabel, picker.phoneHiddenAt, picker.phoneOut, picker.phoneCaught, picker.phoneSafe, picker.phoneNextRound, picker.phoneLookUp (spot props are placeholder shapes, numbered only)
 - P03: all `editor.*` keys added in P03 (editor.title … editor.mediaRequests) and `quizErr.*` (one per issue code, placeholder = the code); docs/spec/ai-guide.md prompt text needs a review pass
 
 ## From P04

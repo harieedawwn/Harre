@@ -3,3 +3,6 @@ User writes bugs and wishes here. Executors fix small items first (when no other
 
 ## Strings waiting for final wording (Gemini acc 1)
 (keys added with English placeholders; manager sends them to acc 1 in batches)
+
+## Later (manager notes)
+- Free-tier ceiling is DO rows written (~1k per game → ~100 games/day). Fine for M1. If usage grows: persist answers in batches per question close, keep only a compact in-progress row.

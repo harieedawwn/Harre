@@ -1,0 +1,17 @@
+{
+  "name": "harre",
+  "private": true,
+  "type": "module",
+  "workspaces": ["packages/*", "worker"],
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "npm run build -w @harre/core && npm run typecheck -w @harre/worker",
+    "test": "npm test -w @harre/core && npm test -w @harre/worker",
+    "dev": "npx wrangler dev",
+    "deploy:dry": "npx wrangler deploy --dry-run --outdir /tmp/harre-dry"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3",
+    "wrangler": "4.176.0"
+  }
+}

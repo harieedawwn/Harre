@@ -1,0 +1,18 @@
+{
+  "name": "@harre/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --reporter=dot"
+  },
+  "dependencies": {
+    "@harre/core": "*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261217.1",
+    "vitest": "4.1.12",
+    "@cloudflare/vitest-plugin": "1.13.0"
+  }
+}

@@ -7,7 +7,8 @@ Verified 2026-12-19 on developers.cloudflare.com/durable-objects/platform/pricin
 - DO: 100,000 requests/day, 13,000 GB-s duration/day, SQLite 5M rows read/day, 100k rows written/day, 5 GB stored. Only SQLite-backed DOs. Limits reset 00:00 UTC (= 07:00 Vietnam). Over limit → errors.
 - WebSocket: connect = 1 request; incoming messages billed 20:1; outgoing messages and protocol pings free. Idle hibernatable object is not billed for duration; pending I/O (timers, fetches) keeps it billed. 128 MB per object for billing.
 - Workers Free: 100,000 requests/day, 10 ms CPU per invocation. Static asset requests are free and don't count when the Worker isn't invoked.
-- To verify in P01/P03 and record here: D1 not used; DO SQLite max value/row size (assume 2 MB; keep images ≤ 1 MB).
+- Verified 2026-12-19 (P01) on developers.cloudflare.com/durable-objects/platform/limits: SQLite-backed DO key+value combined ≤ 8 MB; SQL string/BLOB/row ≤ 8 MB; 100 columns/table; SQL statement ≤ 100 KB; 1 GB storage per object on Free (10 GB Paid). D1 not used. Keep images ≤ 1 MB (one per row) anyway: smaller rows = cheaper reads and fast media packs.
+- Storage writes: a room persists its state on every answer (1 row written each) → ~1,000 rows written per 42-player, 20-question game → ~100 games/day on the 100k rows/day Free limit. This, not requests, is the first ceiling; batch answers if it bites.
 
 ## Request budget per game (42 phones, 20 questions)
 Worker: ~3 per phone (ws upgrade, media pack, join) + host ≈ 130. DO: 42 connects + ~1,100 incoming msgs/20 ≈ 100. → several hundred games/day fit. The real risks are chatty clients and image requests, so:

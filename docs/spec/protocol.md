@@ -41,3 +41,15 @@ Host commands: `start`, `next`, `endQuestion`, `skip`, `lockRoom{on}`, `kick{pla
 
 ## Other modes
 Each mode = `core/modes/<id>/` with its own phases and messages, sharing join/identity/clock. Planned: `picker` (hide-and-seek, P05), `team` (team scoring incl. one phone per team), `poll`, `wall`, `tug`, `tournament`. Specs are written into the mode's phase file when it is planned.
+
+## As built in P01 (packages/core/src/protocol.ts is the source of truth; deviations from the text above, with reasons)
+- Views instead of per-phase messages: every phase change sends the host `{t:"host", view: HostView}` and each player `{t:"view", view: PlayerView}` (full snapshot, role-specific). `welcome` carries the same PlayerView. Reason: one shape for live updates and reconnects; no client-side state machine to drift. `reveal` data lives in `HostView.reveal` (`correct` choice ids, `accept` list, `distribution`, `correctCount`), present only in phases reveal/explain. PlayerView never contains correctness; personal results only via `you` (and `PlayerView.you` from board on).
+- Host auth: `GET /ws/<code>?role=host&key=<hostKey>` (checked before the upgrade, SHA-256 compare). Room creation: `POST /api/rooms {quizId? | quiz?, settings?}` → `{code, hostKey, warn}`; no quiz = built-in sample.
+- Client `sync` may carry `rtt` (the phone's best measured rtt): the server cannot measure rtt itself from a single sync, and needs it for the elapsed clamp and late grace. Default 200 ms until reported; not persisted on its own (kept in memory, saved with the next transition).
+- Phase timing: `intro → open` is automatic after `settings.introMs` (default 3000, 0 = host only); `open` sets `openAt = now + 400 ms` so slow phones get the message before pads enable; `closed → reveal` is automatic after `settings.closedMs` (default 1500). The question really closes at `closesAt + min(1500, 500 + maxRtt/2)` of connected players so in-grace answers still count; info questions have no open phase (`next` goes to the next question).
+- Late joiners get `PlayerView.eligible = false` until the next question; their answers are rejected with `lateJoin`. Answer rejections: `{t:"rejected", qid, reason: closed|stale|late|dup|invalid|lateJoin}` (phone reverts its optimistic lock).
+- Errors: `{t:"error", code: locked|full|kicked|ended|started|name|…}`; all but `name` close the socket. Kicked sockets get `{t:"kicked"}` then close.
+- Storage: room state is one JSON value (`state`) holding only the current question's answers plus per-player aggregates (score, streak, best streak, correct, answered, fastest sum, worst rank). No `answers` table: awards need only aggregates, and one value keeps each transition to a single row write.
+- Ended rooms still accept sockets (players see the final result) until 2 h after last activity; then the alarm deletes all storage.
+- Host messages are rate-limited at 40/s (phones 10/s).
+- Settings (all optional in `settings{}`): phoneResult, hideBoardBeforeFinal, partial, ignoreDiacritics, lateJoin, introMs, closedMs.

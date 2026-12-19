@@ -1,0 +1,75 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import sample from "./samples/sample-vi.json" with { type: "json" };
+import { parseQuiz } from "./schema.js";
+
+const md = readFileSync(new URL("../../../../docs/spec/quiz-format.md", import.meta.url), "utf8");
+const examples = [...md.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => m[1]!);
+
+describe("quiz schema", () => {
+  it("parses every JSON example in quiz-format.md", () => {
+    expect(examples.length).toBeGreaterThan(0);
+    for (const ex of examples) {
+      const r = parseQuiz(JSON.parse(ex));
+      expect(r.ok ? [] : r.issues).toEqual([]);
+    }
+  });
+
+  it("parses the built-in sample (8 questions, ids, shorthand)", () => {
+    const r = parseQuiz(sample);
+    if (!r.ok) throw new Error(JSON.stringify(r.issues));
+    expect(r.quiz.questions).toHaveLength(8);
+    const last = r.quiz.questions[7]!;
+    expect(last.type === "choice" && last.choices.map((c) => c.correct)).toEqual([false, true, false, false]);
+    expect(r.quiz.questions.map((q) => q.qid)[0]).toBe("q1");
+    expect(r.quiz.questions[0]!.points).toBe("none");
+  });
+
+  it("accepts shorthand: answers alias, answer index list, timeSec digits, trimming", () => {
+    const r = parseQuiz({
+      harre: 1,
+      title: "  Đề  thử ",
+      questions: [{ type: "multi", prompt: " Câu 1 ", answers: ["A", "B", "C"], answer: [0, 2], timeSec: "30" }],
+    });
+    if (!r.ok) throw new Error(JSON.stringify(r.issues));
+    expect(r.quiz.title).toBe("Đề thử");
+    const q = r.quiz.questions[0]!;
+    expect(q.timeMs).toBe(30000);
+    expect(q.type === "multi" && q.choices.map((c) => c.correct)).toEqual([true, false, true]);
+  });
+
+  it("reports precise paths and codes", () => {
+    const r = parseQuiz({
+      harre: 1,
+      title: "x",
+      questions: [
+        { type: "choice", prompt: "ok", choices: [{ text: "a", correct: true }, { text: "b" }] },
+        { type: "choice", prompt: "p", choices: [{ text: "only", correct: true }] },
+        { type: "choice", prompt: "p", choices: ["a", "b"] },
+        { type: "pinpoint", prompt: "p", image: "x.png", regions: [] },
+        { type: "choice", prompt: "p", choices: ["a", "b"], answer: "E" },
+      ],
+    });
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    const got = r.issues.map((i) => `${i.path}:${i.code}`);
+    expect(got).toContain("questions[1].choices:choices_count");
+    expect(got).toContain("questions[2].choices:choice_one_correct");
+    expect(got).toContain("questions[3].type:unsupported_type");
+    expect(got).toContain("questions[4].answer:answer_invalid");
+    expect(got.filter((g) => g.startsWith("questions[3]"))).toHaveLength(1);
+  });
+
+  it("checks image references against uploaded files", () => {
+    const quiz = { harre: 1, title: "t", questions: [{ type: "info", prompt: "p", image: "images/a.webp" }] };
+    expect(parseQuiz(quiz, { files: new Set(["images/a.webp"]) }).ok).toBe(true);
+    const r = parseQuiz(quiz, { files: new Set() });
+    expect(!r.ok && r.issues[0]).toMatchObject({ path: "questions[0].image", code: "image_missing" });
+  });
+
+  it("rejects long prompt and bad time", () => {
+    const r = parseQuiz({ harre: 1, title: "t", questions: [{ type: "info", prompt: "ả".repeat(301), timeSec: 2 }] });
+    const got = r.ok ? [] : r.issues.map((i) => `${i.path}:${i.code}`);
+    expect(got).toEqual(expect.arrayContaining(["questions[0].prompt:prompt_long", "questions[0].timeSec:time_range"]));
+  });
+});

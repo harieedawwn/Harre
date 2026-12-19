@@ -1,0 +1,73 @@
+{
+  "harre": 1,
+  "title": "Ôn tập tổng hợp: Lịch sử, Địa lí, Hoá học và Toán — bộ câu hỏi mẫu có công thức",
+  "lang": "vi",
+  "defaults": { "timeSec": 20, "points": "standard" },
+  "questions": [
+    {
+      "type": "info",
+      "prompt": "Phần 1: Lịch sử và Địa lí",
+      "body": "Mỗi câu có 20 giây.\nTrả lời càng nhanh càng được nhiều điểm."
+    },
+    {
+      "type": "choice",
+      "prompt": "Trần Quốc Toản gắn liền với câu chuyện nào?",
+      "choices": [
+        { "text": "Bóp nát quả cam", "correct": true },
+        { "text": "Dời đô ra Thăng Long" },
+        { "text": "Cắm cọc trên sông Bạch Đằng" },
+        { "text": "Trả gươm cho rùa vàng" }
+      ],
+      "explain": { "text": "Năm 1282, vì còn nhỏ tuổi không được dự bàn việc nước ở Bình Thanh, Trần Quốc Toản uất ức bóp nát quả cam vua ban." }
+    },
+    {
+      "type": "text",
+      "prompt": "Thủ đô của Việt Nam là thành phố nào?",
+      "accept": ["Hà Nội", "Thành phố Hà Nội"],
+      "ignoreDiacritics": true
+    },
+    {
+      "type": "multi",
+      "prompt": "Chọn các chất là axit:",
+      "choices": [
+        { "text": "$\\ce{HCl}$", "correct": true },
+        { "text": "$\\ce{NaOH}$" },
+        { "text": "$\\ce{H2SO4}$", "correct": true },
+        { "text": "$\\ce{KOH}$" }
+      ],
+      "timeSec": 30
+    },
+    {
+      "type": "choice",
+      "prompt": "Sản phẩm của phản ứng $\\ce{Fe + 2HCl -> ?}$ là gì?",
+      "choices": [
+        { "text": "$\\ce{FeCl2 + H2}$", "correct": true },
+        { "text": "$\\ce{FeCl3 + H2}$" },
+        { "text": "$\\ce{FeCl2 + H2O}$" }
+      ],
+      "points": "double"
+    },
+    {
+      "type": "choice",
+      "prompt": "Giá trị của tích phân sau bằng bao nhiêu?\n$$\\int_0^1 2x\\,dx$$",
+      "choices": [
+        { "text": "$0$" },
+        { "text": "$1$", "correct": true },
+        { "text": "$2$" },
+        { "text": "$\\frac{1}{2}$" }
+      ],
+      "explain": { "text": "Nguyên hàm của $2x$ là $x^2$, nên $$\\int_0^1 2x\\,dx = 1^2 - 0^2 = 1.$$" }
+    },
+    {
+      "type": "text",
+      "prompt": "Nghiệm lớn nhất của $x^2 - 5x + 6 = 0$ là?",
+      "accept": ["3", "x = 3", "x=3"]
+    },
+    {
+      "type": "choice",
+      "prompt": "Sông nào dài nhất chảy qua lãnh thổ Việt Nam?",
+      "choices": ["Sông Hồng", "Sông Mê Kông", "Sông Đà", "Sông Đồng Nai"],
+      "answer": "B"
+    }
+  ]
+}

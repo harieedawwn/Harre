@@ -1,0 +1,520 @@
+{
+  "meta": {
+    "version": 1,
+    "interview_rounds": 13
+  },
+  "context_of_use": {
+    "controller_role": "Linh hoạt cả 2: một số lớp do giáo viên điều khiển máy chiếu, còn ở lớp của người dùng thì người dùng trực tiếp điều khiển.",
+    "class_size": 42,
+    "phones": "Linh hoạt tùy lớp/tiết: cần có cài đặt trận đấu (match settings) cho cả trường hợp cả lớp mỗi người 1 điện thoại lẫn ít điện thoại (ví dụ 1 điện thoại/tổ).",
+    "network": "Lẫn lộn cả Wi-Fi và 4G/5G; cần hoạt động linh hoạt, chịu mạng yếu/rớt mạng tốt.",
+    "projector": "Cần có cài đặt chỉnh cỡ chữ trên màn hình chiếu: lớp có người nhìn không rõ có thể phóng chữ to tối đa mà vẫn giữ thẩm mỹ, lớp nhìn rõ thì để chữ nhỏ gọn cho đẹp.",
+    "host_device": "Laptop/máy tính Windows cấu hình văn phòng ổn định (ít khi macOS), chạy Chrome, Cốc Cốc hoặc Zen Browser (Firefox).",
+    "frequency": "Tùy tiết, không cố định (khoảng 1–2 lần/tuần hoặc tùy dịp).",
+    "subjects": [
+      "Mọi môn học (Toán, Lý, Hóa, Sinh, xã hội…)",
+      "Bắt buộc hiển thị đúng công thức Toán/Lý/Hóa/Sinh, phương trình/CTHH, sơ đồ toán học và hỗ trợ chèn ảnh"
+    ],
+    "approval_needed": "Chỉ cần giáo viên đồng ý cho dùng trong tiết là dùng bình thường, không cần quy trình duyệt phức tạp.",
+    "link_sharing": "Hỗ trợ cả 3 cách: link rút gọn, mã QR to trên màn chiếu, và mã phòng kiểu Kahoot. Bắt buộc chạy mượt, nhẹ, không văng/lỗi khi mở trực tiếp trong trình duyệt tích hợp (WebView/WKWebView) của Zalo (lưu ý: Zalo không khóa xoay màn hình dọc, iOS không bật được toàn màn hình, không có Service Worker trên iOS WKWebView, giới hạn RAM chặt dễ tự reload/trắng màn hình)."
+  },
+  "class_tools": [
+    {
+      "id": "hide_and_seek_picker",
+      "name_vi": "Trốn tìm gọi tên ngẫu nhiên",
+      "priority": "must",
+      "what_it_does": "Công cụ gọi tên ngẫu nhiên theo phong cách trốn tìm (lấy cảm hứng từ video YouTube 'chọn chỗ bạn muốn núp') để gọi người trả bài hoặc lên chơi một cách vui nhộn, công bằng.",
+      "mechanics": "Chủ yếu 1 vòng duy nhất. Có 2 chế độ tốc độ: Nhanh (mặc định, gọn lẹ để gọi người ngay) và Hồi hộp/Điện ảnh (chậm nhẹ hơn một chút cho kịch tính, không chậm quá gây chán). Mặc định là Bot tự đi kiểm tra các chỗ trốn một cách tự nhiên, thể hiện sự ngẫu nhiên thật chứ không đi thẳng tới chỗ người bị chọn. Có setting chuyển sang 1 người đi tìm: toàn bộ lớp biến thành các 'cái bóng' ẩn danh, có khoảng cách/hitbox tách nhau ra để không dính chùm, người đi tìm cầm đạo cụ (bao/vật phẩm) đi tới và chọn cụ thể từng cái bóng muốn bắt. Cơ chế công bằng dạng 'fake random' mềm để tránh gọi trùng một người liên tục nhưng không cực đoan quá mức.",
+      "projector_shows": "Toàn bộ bản đồ, các chỗ trốn/cái bóng và diễn biến kẻ đi tìm đi lục rồi lộ mặt người bị bắt.",
+      "phone_shows": "Chỉ hiện chỗ trốn để người chơi bấm chọn (hoặc nút đứng ngoài nếu opt-out). Chốt xong không chiếu diễn biến trên điện thoại để cả lớp ngẩng lên nhìn màn chiếu.",
+      "duration_s": 12,
+      "edge_cases": [
+        "Cho phép chỉnh số giây dễ dàng trong cài đặt (mặc định khoảng 10–15 giây cho chế độ nhanh).",
+        "Cho phép opt-out (người đã trả bài hoặc nghỉ có thể đứng ngoài).",
+        "Cần tách hitbox giữa các cái bóng khi ở chế độ người đi tìm để tránh dính chùm.",
+        "Chưa chốt cơ chế dùng danh sách lớp cố định vs chỉ dùng danh sách người đã vào phòng (xem open_questions)."
+      ],
+      "user_quotes": [
+        "Kiểu mấy cái video trên YouTube mà kiểu hãy chọn con số mà bạn muốn núp.",
+        "Tất cả trong lớp sẽ biến thành một cái bóng... phải cho một cái hit box gì đó để mà những người đó tách ra cho đủ và có thể chọn cụ thể từng người.",
+        "Fake cái random sao cho nó random nhưng mà nó không random hoàn toàn được.",
+        "Mặc định sẽ là chế độ nhanh... rồi có chế độ hồi hộp chậm nhẹ hơn một xíu thôi, đừng có chậm quá nó chán."
+      ]
+    },
+    {
+      "id": "live_poll",
+      "name_vi": "Bình chọn nhanh (Live poll)",
+      "priority": "must",
+      "what_it_does": "Tạo bình chọn nhanh trong giờ học/hoạt động để lấy ý kiến cả lớp trực tiếp lên màn chiếu.",
+      "mechanics": "Host tạo lựa chọn, cả lớp bấm chọn trên điện thoại, kết quả tổng hợp lên màn chiếu.",
+      "projector_shows": "Câu hỏi bình chọn và biểu đồ kết quả trực quan.",
+      "phone_shows": "Các phương án bình chọn để bấm.",
+      "duration_s": null,
+      "edge_cases": [],
+      "user_quotes": []
+    },
+    {
+      "id": "anonymous_wall_wordcloud",
+      "name_vi": "Tường ẩn danh đa năng & Đám mây từ khóa",
+      "priority": "must",
+      "what_it_does": "Kết hợp tường ẩn danh và đám mây từ khóa (Word cloud): không chỉ để đặt câu hỏi ẩn danh mà cho người chơi gửi bất cứ nội dung gì tùy bối cảnh (gom ý tưởng, thảo luận, cảm nghĩ…), có thể tùy chỉnh cách hiển thị ngay trong cài đặt phiên.",
+      "mechanics": "Host mở phiên và chọn kiểu hoạt động/hiển thị (tường thẻ ẩn danh hoặc đám mây từ khóa); người chơi nhập nội dung ẩn danh từ điện thoại.",
+      "projector_shows": "Các ý kiến/câu hỏi ẩn danh hoặc đám mây từ khóa cập nhật trực tiếp.",
+      "phone_shows": "Ô nhập văn bản gửi ẩn danh.",
+      "duration_s": null,
+      "edge_cases": [
+        "Cài đặt chế độ ẩn danh nằm trong cài đặt của phiên công cụ đó (không lẫn vào cài đặt chung của web)."
+      ],
+      "user_quotes": [
+        "Nên cho làm gì khác ẩn danh chứ k chỉ có hỏi trong phần cài đặt kia (chứ k phải cài đặt web).",
+        "Gom ý tưởng như là cái đám mây gì đó. Nói chung là ưa viết gì viết, hoạt động như một bản kết hợp giữa cái đó với đám mây từ khóa."
+      ]
+    },
+    {
+      "id": "group_splitter",
+      "name_vi": "Chia nhóm tùy chỉnh mạnh",
+      "priority": "could",
+      "what_it_does": "Chia ngẫu nhiên một nhóm người được chọn thành các đội có kích thước cụ thể (ví dụ trong lớp 42 người chọn 12 người rồi chia ngẫu nhiên thành 2 đội × 6 người) để tránh mọi người tự bắt cặp.",
+      "mechanics": "Lấy từ danh sách người đang tham gia phòng, cho phép tùy chỉnh mạnh số lượng người tham gia, số đội và số người mỗi đội rồi chia ngẫu nhiên.",
+      "projector_shows": "Danh sách các đội sau khi chia rõ ràng.",
+      "phone_shows": "Báo người chơi thuộc đội nào.",
+      "duration_s": null,
+      "edge_cases": [
+        "Ưu tiên lấy từ danh sách người đang vào phòng bằng tên thật để tránh rắc rối khi có bạn nghỉ học hoặc quên điện thoại."
+      ],
+      "user_quotes": [
+        "Ví dụ tôi làm một trò chơi cần 12 người, 2 đội mỗi đội 6 người... không muốn cho mọi người tự bắt cặp thì dùng cái đó để chia ngẫu nhiên."
+      ]
+    },
+    {
+      "id": "mini_break_games",
+      "name_vi": "Mini game giải lao nhanh",
+      "priority": "could",
+      "what_it_does": "Các trò chơi giải lao ngắn trong lớp (để suy nghĩ sau).",
+      "mechanics": null,
+      "projector_shows": null,
+      "phone_shows": null,
+      "duration_s": null,
+      "edge_cases": [],
+      "user_quotes": [
+        "Sẽ nghĩ sau."
+      ]
+    },
+    {
+      "id": "timer",
+      "name_vi": "Đồng hồ đếm ngược / bấm giờ",
+      "priority": "no",
+      "what_it_does": "Bấm giờ độc lập.",
+      "mechanics": null,
+      "projector_shows": null,
+      "phone_shows": null,
+      "duration_s": null,
+      "edge_cases": [],
+      "user_quotes": []
+    },
+    {
+      "id": "class_points_board",
+      "name_vi": "Bảng điểm thi đua qua nhiều tuần",
+      "priority": "no",
+      "what_it_does": "Theo dõi điểm thi đua dài hạn của lớp.",
+      "mechanics": null,
+      "projector_shows": null,
+      "phone_shows": null,
+      "duration_s": null,
+      "edge_cases": [],
+      "user_quotes": [
+        "k, get that shit out",
+        "Nó không phải là một cái phần mềm gì chính thức cho việc giáo dục hay bảng điểm, thi đua... Nó dành cho mục đích giải trí trong việc học thôi."
+      ]
+    },
+    {
+      "id": "seat_map",
+      "name_vi": "Sơ đồ chỗ ngồi",
+      "priority": "no",
+      "what_it_does": "Quản lý sơ đồ chỗ ngồi lớp.",
+      "mechanics": null,
+      "projector_shows": null,
+      "phone_shows": null,
+      "duration_s": null,
+      "edge_cases": [],
+      "user_quotes": []
+    },
+    {
+      "id": "attendance",
+      "name_vi": "Điểm danh",
+      "priority": "no",
+      "what_it_does": "Điểm danh học sinh.",
+      "mechanics": null,
+      "projector_shows": null,
+      "phone_shows": null,
+      "duration_s": null,
+      "edge_cases": [],
+      "user_quotes": []
+    },
+    {
+      "id": "noise_meter",
+      "name_vi": "Đo độ ồn trong lớp",
+      "priority": "no",
+      "what_it_does": "Đo tiếng ồn lớp học.",
+      "mechanics": null,
+      "projector_shows": null,
+      "phone_shows": null,
+      "duration_s": null,
+      "edge_cases": [],
+      "user_quotes": []
+    },
+    {
+      "id": "raise_hand_queue",
+      "name_vi": "Hàng chờ giơ tay phát biểu",
+      "priority": "no",
+      "what_it_does": "Xếp hàng giơ tay phát biểu.",
+      "mechanics": null,
+      "projector_shows": null,
+      "phone_shows": null,
+      "duration_s": null,
+      "edge_cases": [],
+      "user_quotes": []
+    }
+  ],
+  "games": [
+    {
+      "id": "classic_sync_quiz",
+      "name_vi": "Đấu trắc nghiệm cùng nhịp (Classic)",
+      "priority": "must",
+      "rhythm": "sync",
+      "mechanics": "Một bộ câu hỏi có thể đem chơi ở nhiều chế độ khác nhau (giống Kahoot). Cả lớp cùng làm 1 câu hỏi theo nhịp điều khiển của host. Áp dụng nguyên tắc 'Cúi xuống chốt — ngẩng lên hóng'. Sau câu hỏi có thể lật trang (như lật page) để hiện nội dung giải thích hoặc fun fact dài do người tạo đề tự gắn cho từng câu. Cuối trận hiện bục vinh danh Top 3 kiểu Kahoot; sau khi showcase xong, host có nút bật/tắt (toggle) để mở phần danh hiệu/thành tích vui của mọi người.",
+      "question_types": [
+        "Buttons (trắc nghiệm 1 đáp án đúng)",
+        "Checkboxes (chọn nhiều đáp án đúng)",
+        "Type answer (gõ đáp án ngắn)",
+        "Pinpoint (chọn vị trí đúng trong vùng host vẽ sẵn trên ảnh)",
+        "Info slide / Lật trang giải thích hoặc fun fact dài gắn theo câu hỏi",
+        "Hỗ trợ hình ảnh và công thức Toán/Lý/Hóa/Sinh trong câu hỏi",
+        "Cân nhắc thêm (Could): Reorder (sắp xếp thứ tự), Location (ghim vị trí trên bản đồ — cân nhắc kỹ vì khó thao tác trên điện thoại)",
+        "Bỏ (No): Range (kéo thanh số)"
+      ],
+      "time_per_question_s": 20,
+      "scoring": "Hoạt động giống Kahoot (điểm tốc độ + chuỗi đúng streak từ 3 câu trở lên được cộng thêm/buff). Mọi thông số đều tùy chỉnh được trong cài đặt trận, nhưng giá trị mặc định phải đủ tốt và hợp lý ngay từ đầu.",
+      "twists": [],
+      "projector_shows": "Câu hỏi, đồng hồ đếm ngược, toàn bộ pha công bố đáp án đúng, biểu đồ trả lời, thay đổi thứ hạng, trang lật giải thích/fun fact, và bục vinh danh Top 3 + màn hình thành tích mở rộng.",
+      "phone_shows": "Câu hỏi và các lựa chọn để đọc và bấm (hỗ trợ bạn ngồi bàn cuối); sau khi bấm chốt thì khóa màn hình và KHÔNG báo đúng/sai để mọi người ngẩng lên xem màn chiếu.",
+      "game_length_min": null,
+      "late_join_and_disconnect": "Giống Kahoot: mặc định cho phép vào giữa trận bình thường; host có nút Khóa phòng (Lock room) khi không muốn thêm người vào. Người bị rớt mạng/tải lại trang có thể nối lại giữ nguyên tên và điểm.",
+      "user_quotes": [
+        "Một cái đề có thể chơi nhiều chế độ khác nhau như là classic, rồi các chế độ như là tournament.",
+        "Nó đang chiếu câu hỏi đúng không? Cái nó lật như là một cái page lại á, cái nó sẽ hiện nội dung giải thích hay fun fact.",
+        "Cái gì mà tùy chỉnh được á thì bản chất nó cái mặc định nó phải đủ tốt.",
+        "Ban đầu nó sẽ là bục vinh danh 3 người mặc định. Rồi sau đó host đợi showcase hết rồi mới bấm xem những người có thành tích."
+      ]
+    },
+    {
+      "id": "team_battle",
+      "name_vi": "Đấu đội / Đấu tổ (Team battle)",
+      "priority": "must",
+      "rhythm": "sync",
+      "mechanics": "Chia lớp thành các đội hoặc các tổ đấu với nhau trên cùng bộ câu hỏi; hỗ trợ cả kiểu mỗi người 1 máy lẫn 1 máy đại diện 1 tổ.",
+      "question_types": [
+        "Dùng chung toàn bộ dạng câu hỏi của hệ thống đề Harre"
+      ],
+      "time_per_question_s": 20,
+      "scoring": "Tính điểm theo đội/tổ, mặc định hợp lý kiểu Kahoot và có tùy chỉnh.",
+      "twists": [],
+      "projector_shows": "Câu hỏi, tiến độ và bảng xếp hạng các đội/tổ.",
+      "phone_shows": "Câu hỏi và nút trả lời theo đội/tổ; chốt xong khóa màn hình.",
+      "game_length_min": null,
+      "late_join_and_disconnect": "Giống chế độ Classic (cho vào giữa trận trừ khi host khóa phòng; tự nối lại khi rớt mạng).",
+      "user_quotes": [
+        "Đội thì có thể là cho đội hoặc là cho tổ nha. Đội với tổ đấu với nhau."
+      ]
+    },
+    {
+      "id": "tug_of_war",
+      "name_vi": "Kéo co (Tug-of-war)",
+      "priority": "should",
+      "rhythm": "sync",
+      "mechanics": "Các đội thi nhau trả lời câu hỏi thật nhanh và chính xác; đội nào trả lời đúng nhiều và nhanh hơn thì lực kéo mạnh hơn để kéo thắng về phía mình.",
+      "question_types": [
+        "Dùng chung bộ câu hỏi Harre (ưu tiên dạng trả lời nhanh)"
+      ],
+      "time_per_question_s": 20,
+      "scoring": "Tốc độ và số câu trả lời đúng của đội quy đổi trực tiếp thành lực kéo.",
+      "twists": [],
+      "projector_shows": "Hình ảnh sợi dây kéo co và trạng thái giằng co giữa hai bên theo thời gian thực.",
+      "phone_shows": "Câu hỏi và đáp án để bấm thật nhanh.",
+      "game_length_min": null,
+      "late_join_and_disconnect": "Giống chế độ Classic.",
+      "user_quotes": [
+        "Ê cái chỗ kéo co hơi bị ok luôn á. Trả lời với tốc độ siêu nhanh, đội nào trả lời đúng nhiều câu hơn thì sẽ kéo mạnh hơn."
+      ]
+    },
+    {
+      "id": "tournament",
+      "name_vi": "Đấu nhánh (Tournament)",
+      "priority": "should",
+      "rhythm": "sync",
+      "mechanics": "Đấu loại theo nhánh (ưu tiên gọi tên nhóm chế độ là Tournament thay vì Bracket). Có setting cho phép chọn giữa 2 kiểu: người thua vẫn có vai trò tham gia hoặc thua là bị loại (out) luôn, không ép cứng một kiểu.",
+      "question_types": [
+        "Dùng chung bộ câu hỏi Harre"
+      ],
+      "time_per_question_s": 20,
+      "scoring": "Theo nhánh thắng/thua dựa trên kết quả trả lời.",
+      "twists": [],
+      "projector_shows": "Sơ đồ nhánh đấu Tournament, cặp đấu và kết quả từng vòng.",
+      "phone_shows": "Giao diện trả lời cho người đang đấu (và vai trò phụ nếu bật tùy chọn cho người bị loại).",
+      "game_length_min": null,
+      "late_join_and_disconnect": "Giống chế độ Classic.",
+      "user_quotes": [
+        "Tôi thích gọi là tournament hơn á.",
+        "Nên có setting cho phần đấu nhánh, kiểu ai thua vẫn có vai trò hoặc là kiểu thua thì out luôn nhưng không quá cực đoan."
+      ]
+    },
+    {
+      "id": "boss_fight",
+      "name_vi": "Đánh Boss chung cả lớp",
+      "priority": "no",
+      "rhythm": "sync",
+      "mechanics": null,
+      "question_types": [],
+      "time_per_question_s": null,
+      "scoring": null,
+      "twists": [],
+      "projector_shows": null,
+      "phone_shows": null,
+      "game_length_min": null,
+      "late_join_and_disconnect": null,
+      "user_quotes": []
+    },
+    {
+      "id": "self_paced_quiz",
+      "name_vi": "Tự làm theo tốc độ riêng (Self-paced)",
+      "priority": "no",
+      "rhythm": "self_paced",
+      "mechanics": null,
+      "question_types": [],
+      "time_per_question_s": null,
+      "scoring": null,
+      "twists": [],
+      "projector_shows": null,
+      "phone_shows": null,
+      "game_length_min": null,
+      "late_join_and_disconnect": null,
+      "user_quotes": []
+    }
+  ],
+  "earlier_ideas": [
+    {
+      "idea": "Pha bốc thẻ lật kèo kiểu Blooket (nhân đôi điểm, khiên, kéo tụt hạng người khác sau mỗi 3 câu)",
+      "decision": "drop",
+      "notes": "Không hợp không khí lớp; tấn công hay kéo người khác xuống dễ gây toxic. Lớp ưu tiên thắng bằng năng lực thực sự."
+    },
+    {
+      "idea": "Cúi xuống chốt — ngẩng lên hóng (đọc/bấm trên điện thoại, khóa không báo đúng sai, chỉ mở kết quả trên màn chiếu)",
+      "decision": "keep",
+      "notes": "Người dùng rất đồng tình, áp dụng cho cả Trò chơi lẫn Trốn tìm."
+    },
+    {
+      "idea": "Nút thả reaction bay lên màn chiếu trong lúc chờ",
+      "decision": "change",
+      "notes": "Không cần thiết nếu chỉ là bấm thả icon cơ bản nhạt nhẽo; chỉ nên làm nếu có tương tác gì đó thật sự thú vị hơn cho mọi người bấm lúc chờ."
+    },
+    {
+      "idea": "Chế độ đấu nhánh (Tournament / Bracket) mà người bị loại vẫn có vai trò",
+      "decision": "change",
+      "notes": "Ưu tiên gọi là Tournament (liên hệ acc 1 khi đặt tên chính thức); cho setting chọn giữa 'thua vẫn có vai trò' hoặc 'thua out luôn'."
+    }
+  ],
+  "dislikes_in_existing_apps": [
+    {
+      "app": "Chung (các web/app lớp học hiện có)",
+      "what": "Âm thanh chuông, trống dân gian; âm thanh kiểu ASMR; giao diện rẻ tiền hoặc mang cảm giác AI làm công nghiệp.",
+      "why": "Gây khó chịu, thiếu thẩm mỹ, phèn."
+    }
+  ],
+  "content": {
+    "author": "Bất kỳ người dùng nào có truy cập web đều có thể tạo bộ câu hỏi.",
+    "import_formats": [
+      "Upload file JSON (được tạo từ các AI ngoài theo chuẩn định dạng Harre)",
+      "Upload file ZIP (chứa file JSON + các file ảnh đặt tên khớp sẵn do AI ngoài đóng gói)",
+      "Trình chỉnh sửa trực tiếp trên web: UI đơn giản, basic, dễ dùng để xem lại và sửa nhanh sau khi upload hoặc soạn tay (không cần đầu tư thẩm mỹ cầu kỳ ở trang soạn đề)"
+    ],
+    "ai_generation": "Không cần nhúng API AI tốn phí trong web. Mấu chốt là web cung cấp sẵn 1 file Hướng dẫn / Prompt chuẩn (AI Guide) có nút sao chép, viết đúng chuẩn cho các AI nổi tiếng (Claude, Gemini, ChatGPT…) để người dùng gửi kèm tài liệu, nhờ AI chuyển sang file JSON hoặc ZIP định dạng Harre rồi upload lên web.",
+    "images": "Hỗ trợ đầy đủ ảnh trong câu hỏi (bao gồm upload qua file ZIP kèm JSON và dùng cho dạng câu hỏi Pinpoint vẽ vùng chọn trên ảnh).",
+    "formulas": "Bắt buộc hiển thị chính xác công thức Toán, Lý, Hóa, Sinh, CTHH và sơ đồ toán học.",
+    "library_storage": "Mong muốn lưu kho bộ đề gắn với tài khoản Google nếu làm được hoàn toàn miễn phí và ổn định; chia sẻ bộ đề bằng link rút gọn (tuyệt đối không mã hóa toàn bộ câu hỏi thành URL siêu dài)."
+  },
+  "identity": {
+    "teacher_account": "Mong muốn có đăng nhập tài khoản Google cho người tạo đề/host để sao lưu kho đề — nhưng chỉ triển khai nếu hoàn toàn miễn phí, ổn định, không lỗi; để Claude cân nhắc kỹ phương án tối ưu.",
+    "student_identity": "Không cần tài khoản; mỗi lần vào phòng chỉ cần nhập tên thật (hoặc nickname).",
+    "roster": null,
+    "history_across_weeks": "Không làm bảng điểm thi đua nhiều tuần. Lịch sử kết quả các trận đã chơi có thể lưu ngắn hạn vài ngày rồi tự dọn nếu cần tối ưu dung lượng."
+  },
+  "taste": {
+    "liked_refs": [
+      {
+        "name": "Kahoot",
+        "what": "Giao diện và animation đẹp nhất trong các web cùng loại; cách 1 bộ đề chơi được nhiều chế độ, nhạc nền sôi động, cơ chế khóa phòng và podium."
+      },
+      {
+        "name": "Quiz.com",
+        "what": "Đa dạng dạng câu hỏi hay: Checkboxes, Pinpoint (chọn vùng trên ảnh), Info slide / lật trang giải thích."
+      }
+    ],
+    "disliked_refs": [
+      {
+        "name": "Giao diện AI công nghiệp (AI slop)",
+        "what": "Tím neon, thẻ kính (glassmorphism) sáo rỗng, dùng emoji làm icon UI."
+      },
+      {
+        "name": "Phần mềm quản lý lớp học truyền thống",
+        "what": "Khô khan, điểm danh, thi đua cứng nhắc."
+      }
+    ],
+    "ab_answers": [
+      {
+        "pair": "Kahoot vs Jackbox Party Pack (không khí chung)",
+        "choice": "Pha giữa cả hai (thích không khí vui nhộn kiểu Jackbox nhưng vẫn giữ trò chơi phù hợp lớp học như Kahoot)",
+        "why": "Chưa dùng Jackbox bao giờ nhưng thích tinh thần không khí sôi nổi; không lấy các trò chơi thuần tiệc nhóm bạn của Jackbox."
+      },
+      {
+        "pair": "Duolingo vs Apple vs Nintendo (phong cách UI)",
+        "choice": "Không chọn cái nào — muốn độc lạ kiểu Kahoot",
+        "why": "Muốn phối nhiều màu thông minh (không đơn sắc), mọi tương tác bấm đều có animation mượt và transition sáng tạo."
+      },
+      {
+        "pair": "Màn hình Sáng (Light) vs Tối (Dark)",
+        "choice": "Cả hai (thuần Sáng và Tối)",
+        "why": "Linh hoạt theo điều kiện phòng/máy chiếu, đảm bảo cả hai giao diện đều chỉn chu không lỗi."
+      },
+      {
+        "pair": "2D phẳng vs 3D nhẹ vs 3D đậm",
+        "choice": "Giao diện 2D hiện đại (background kiểu Kahoot ghép sau); 3D chỉ dành cho avatar nhân vật ở giai đoạn sau",
+        "why": "Ưu tiên build web chạy ngon trước; avatar 3D cute mỗi người một style/outfit tính sau vì AI làm 3D ổn hơn 2D."
+      },
+      {
+        "pair": "Font bo tròn vs hiện đại vs bold display",
+        "choice": "Font đẹp, dễ nhìn, có cá tính — tránh font quá mặc định như Be Vietnam Pro",
+        "why": "Be Vietnam Pro không tệ nhưng muốn tìm font tiếng Việt khác đẹp và ấn tượng hơn."
+      },
+      {
+        "pair": "Chuyển động Bouncy (nảy vui mắt) vs Snappy (trượt nhanh)",
+        "choice": "Kết hợp tinh tế: Bouncy có chọn lọc (không spam) + Easing mượt, thẩm mỹ, sáng tạo",
+        "why": "Bouncy chỉ hay khi dùng ít ở điểm nhấn thật sự đã mắt; ghét trượt cứng như robot, muốn easing thật xịn."
+      },
+      {
+        "pair": "Bố cục gọn gàng nhiều khoảng thở vs Gameshow TV rực rỡ",
+        "choice": "Gọn gàng, nhiều khoảng thở nhưng pha một chút chất gameshow",
+        "why": "Quan trọng là bố cục phải đẹp, sáng tạo, độc lạ và xịn."
+      },
+      {
+        "pair": "Hoạt hình/anime vs Đồ họa hiện đại",
+        "choice": "Đồ họa hiện đại cho UI (hình dáng/kích thước độc lạ, viền đậm nhẹ tạo điểm nhấn); 3D cute cho avatar (giai đoạn sau)",
+        "why": "Hình ảnh phải chất lượng, UI có cá tính riêng và mọi thành phần đều có chuyển động."
+      }
+    ],
+    "theme": "Hỗ trợ cả giao diện thuần Sáng (Light) lẫn Tối (Dark), không lỗi màu/tương phản.",
+    "dimension": "UI 2D hiện đại (ảnh nền kiểu Kahoot sẽ tự tạo bằng AI và gửi ghép sau); Avatar nhân vật 3D cute làm ở giai đoạn sau.",
+    "motion_projector_1to5": 4,
+    "motion_phone_1to5": 2,
+    "mascot_role": "Chỉ xuất hiện chọn lọc ở một số vị trí cho đẹp (không lặp dày đặc khắp nơi vì là ảnh AI dễ lộ chi tiết sai).",
+    "keep_mascot_colors": false,
+    "type_feel": "Đẹp, dễ nhìn, có cá tính, tránh các font quá mặc định kiểu Be Vietnam Pro; có cài đặt phóng cỡ chữ lớn tối đa vẫn giữ thẩm mỹ.",
+    "feel_words": [
+      "Sáng tạo",
+      "Sạch sẽ (clean)",
+      "Đắt đỏ / xịn",
+      "Mượt mà",
+      "Chill chill & độc lạ"
+    ],
+    "never_look_like": [
+      "Dùng emoji làm icon/UI",
+      "Tím neon + thẻ kính sáo rỗng kiểu AI công nghiệp",
+      "Phần mềm quản lý trường học khô khan",
+      "Web nhồi quảng cáo rối mắt",
+      "Rẻ tiền / phèn"
+    ]
+  },
+  "sound": {
+    "liked_refs": [
+      "Nhạc nền kiểu Kahoot (sẽ tự làm sau bằng prompt riêng)"
+    ],
+    "avoid": [
+      "Tiếng chuông",
+      "Trống dân gian",
+      "Âm thanh kiểu ASMR"
+    ],
+    "phone_sound": "Phát trên cả máy tính/màn chiếu lẫn điện thoại; riêng trên điện thoại mặc định lần đầu vào là TẮT (muted), có nút âm lượng để người chơi tự bật và tự nhớ trạng thái bật cho các lần sau."
+  },
+  "constraints": {
+    "budget": "0đ hoàn toàn",
+    "paid_plan_ok": "Không, ở gói miễn phí hoàn toàn (không gắn thẻ trả phí; mai mốt tính sau).",
+    "existing_accounts": [
+      "GitHub (repo harieedawwn/Harre)",
+      "Cloudflare",
+      "Vercel",
+      "Firebase"
+    ],
+    "test_devices": [
+      "Điện thoại Android",
+      "Laptop Windows"
+    ],
+    "first_class_date": null,
+    "mvp": null
+  },
+  "scale": {
+    "audience": "Ưu tiên phục vụ tốt lớp của người dùng (~42 người); có thể mở cho lớp khác hoặc ai muốn dùng chung nếu gói miễn phí chịu tải nổi. Nếu chạm giới hạn cần có cảnh báo rõ và phương án giới hạn/dự phòng.",
+    "languages": [
+      "Tiếng Việt"
+    ],
+    "money": "Chưa đụng tới một chút nào ở giai đoạn này, để sau."
+  },
+  "assumptions": [
+    {
+      "item": "class_tools[hide_and_seek_picker].duration_s",
+      "default_used": "12 giây (giữa khoảng 10–15 giây người dùng chọn cho chế độ nhanh, có thanh chỉnh dễ)."
+    },
+    {
+      "item": "taste.motion_projector_1to5 và motion_phone_1to5",
+      "default_used": "Màn chiếu 4/5 (xịn nhưng không overcook), điện thoại 2/5 (nhẹ mượt cho Zalo), kèm 4 mức cài đặt chuyển động: Cao / Trung bình / Thấp / Tắt."
+    },
+    {
+      "item": "context_of_use.frequency",
+      "default_used": "Khoảng 1–2 lần/tuần tùy tiết."
+    },
+    {
+      "item": "constraints.existing_accounts",
+      "default_used": "Chưa có tài khoản Supabase và chưa có tên miền riêng."
+    }
+  ],
+  "open_questions": [
+    "Danh sách lớp (roster) cho Trốn tìm & Chia nhóm: người dùng muốn ưu tiên lấy tên thật từ những người đã vào phòng để tránh phiền xóa tên người nghỉ/quên máy, nhưng chưa chốt có cần tùy chọn nạp danh sách lớp dự phòng khi lớp ít điện thoại hay không — Claude cần đề xuất UX gọn nhất.",
+    "Đăng nhập tài khoản Google cho người tạo đề & lưu kho đề: Claude đánh giá xem có thể làm hoàn toàn miễn phí, ổn định 100% không (kèm phương án lưu lịch sử trận ngắn hạn vài ngày nếu cần tối ưu dung lượng).",
+    "Lộ trình chia phase & phạm vi MVP: người dùng giao Claude tự đề xuất các phase hợp lý để test thực tế và sửa dần.",
+    "Khả năng chịu tải gói miễn phí: sau khi chốt kiến trúc, Claude cần thông báo rõ sức chịu tải tối đa (bao nhiêu lớp/người dùng đồng thời) và cơ chế cảnh báo/giới hạn nếu người dùng chia sẻ rộng.",
+    "Kiểm thử iOS & Zalo WKWebView: người dùng không có máy iOS để test thật, nên Claude cần chủ động kiểm soát kỹ giới hạn bộ nhớ, không khóa xoay, không fullscreen, không Service Worker trên Zalo iOS.",
+    "Đặt tên (tính năng, chế độ, nhãn UI tiếng Việt): mọi việc liên quan tới đặt tên, Claude PHẢI liên hệ/nhờ acc 1 xử lý chứ không tự đặt.",
+    "Easing & animation sáng tạo: nếu Claude chưa chắc bí quyết làm easing/transition mượt và xịn (không trượt cứng kiểu robot), cần tự nghiên cứu thêm kỹ thuật phù hợp trước khi code.",
+    "Tương tác lúc chờ (thay cho nút thả reaction cơ bản): cân nhắc có ý tưởng tương tác nào thú vị hơn cho điện thoại trong lúc chờ màn chiếu không.",
+    "Hai dạng câu hỏi cân nhắc (Could): Reorder (sắp xếp thứ tự) và Location (ghim bản đồ đơn giản trên điện thoại) — Claude đánh giá độ khả thi và trải nghiệm trên điện thoại trước khi quyết định thêm.",
+    "Ngày chạy thử đầu tiên trên lớp (first_class_date): chưa có mốc cố định."
+  ],
+  "verbatim_quotes": [
+    "max out độ bự của chữ mà giữ thẫm mỹ",
+    "phải đảm bảo linh hoạt và thích ứng siêu thông minh",
+    "btw phải đảm bảo cho nó hoạt động trên zalo, ko bị lỗi khi dùng zalo okay?",
+    "k, get that shit out",
+    "Nó dành cho mục đích học nhưng mà kiểu giải trí trong việc học thôi.",
+    "Kiểu mấy cái video trên YouTube mà kiểu hãy chọn con số mà bạn muốn núp.",
+    "Fake cái random sao cho nó random nhưng mà nó không random hoàn toàn được.",
+    "Lớp tôi kiểu thắng là do cái có cái não thông minh, kiểu do thắng là do một người thực sự là leo lên chứ không phải là một người đẩy người khác xuống.",
+    "Cái gì mà tùy chỉnh được á thì bản chất nó cái mặc định nó phải đủ tốt.",
+    "Mấu chốt ở đây đó chính là tạo bằng AI... có thể up lên với hai dạng là JSON hoặc là file ZIP... có một cái file guide cho AI.",
+    "Phần chỉnh sửa thì làm UI đơn giản basic thôi, không cần thẩm mỹ ở phần đó lắm.",
+    "Giao diện là không có một màu một mà phải là các màu thông minh. UI thì bấm cái nào đều phải có animation chuyển động mượt, chuyển động sáng tạo, có transition sáng tạo.",
+    "Bouncy thì dùng ít thôi... Còn trượt nhanh thì tôi không muốn trượt kiểu như robot, muốn làm theo kiểu easing đẹp, easing phải thẩm mỹ, easing phải kiểu xịn.",
+    "Đừng có làm overcook. Có các mức là cao, trung bình, thấp và tắt.",
+    "Clean nhưng mà khi tương tác hay bấm gì đó thì có hiệu ứng màu cho nó đẹp, cho nó kiểu nó đắt đỏ, xịn.",
+    "Nếu có làm gì liên quan tới đặt tên hay là đặt gì á thì phải đảm bảo nó phải liên hệ với acc một chứ nó không được tự làm nha.",
+    "Cấm sử dụng emoji nè, cấm làm tím neon thẻ kính sáo rỗng... Có thể cho cái viền nó đậm một xíu để tạo điểm nhấn.",
+    "Bảo với AI là làm âm thanh không có bị ASMR. Nó sẽ tự hiểu."
+  ]
+}

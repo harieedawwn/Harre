@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-19T17:29:11Z
 Needs: P01
 Touches: apps/web/** (except src/text/vi.json values), wrangler.jsonc (assets), package.json, .github/**
 Model: Sonnet 5.5 · medium — clear spec, checkable by e2e; deliberately plain UI (real design comes in P04)

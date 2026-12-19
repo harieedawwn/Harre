@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-19 17:13 UTC
 Needs: -
 Touches: package.json, packages/core/**, worker/**, wrangler.jsonc, tsconfig*.json, vitest*.ts
 Model: Opus 5.5 · medium — foundation + realtime/netcode edge cases (hibernation, reconnect, timing fairness); a wrong base costs every later phase

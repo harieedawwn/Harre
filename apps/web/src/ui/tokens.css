@@ -1,0 +1,30 @@
+/* Harre design tokens (locked at P00, 2026-12-20). Theme via [data-theme] on :root; default follows the system. */
+:root{color-scheme:light dark;
+ --page:light-dark(oklch(.975 .008 85),oklch(.17 .035 275));
+ --bg:light-dark(oklch(.985 .007 85),oklch(.2 .045 275));
+ --light:light-dark(oklch(.94 .03 85 / .6),oklch(.32 .06 280 / .55));
+ --surf:light-dark(oklch(1 0 0),oklch(.26 .05 275));
+ --ink:light-dark(oklch(.22 .03 275),oklch(.97 .01 275));
+ --ink-2:color-mix(in oklch,var(--ink) 82%,transparent);
+ --muted:light-dark(oklch(.45 .03 275),oklch(.78 .03 275));
+ --line:light-dark(oklch(.22 .03 275 / .12),oklch(1 0 0 / .12));
+ --c1:light-dark(oklch(.6 .21 25),oklch(.64 .19 25));
+ --c2:light-dark(oklch(.52 .19 258),oklch(.6 .16 258));
+ --c3:light-dark(oklch(.8 .16 78),oklch(.8 .14 78));
+ --c4:light-dark(oklch(.6 .16 152),oklch(.66 .14 152));
+ --on3:oklch(.25 .05 70);
+ --win:oklch(.62 .17 150);
+ --font-display:Unbounded,system-ui,sans-serif;
+ --font-body:Lexend,system-ui,sans-serif;
+ --r-tile:22px;--r-badge:16px;--r-ctl:12px;
+ --shade:inset 0 -8px 0 oklch(0 0 0 / .2);
+ --ease-out:cubic-bezier(.23,1,.32,1);
+ --ease-move:cubic-bezier(.77,0,.175,1);
+ --ease-spread:cubic-bezier(.87,0,.13,1); /* ≈ expo.inOut, for CSS-only fills */
+ --ease-spring:cubic-bezier(.34,1.56,.64,1);
+ --k:1}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-motion=medium]{--k:.85}
+.stage-bg{background:radial-gradient(60% 45% at 50% -8% in oklch,var(--light),transparent 75%),var(--bg)}
+.katex{font:inherit;letter-spacing:0;white-space:nowrap}
+.katex .mathrm,.katex .textrm{font-family:inherit;font-weight:inherit}

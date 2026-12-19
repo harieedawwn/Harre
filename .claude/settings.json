@@ -2,7 +2,6 @@
   "outputStyle": "Concise",
   "permissions": {
     "deny": [
-      "Read(/assets/brand/source/**)",
       "Read(/docs/spec/raw/**)",
       "Read(/docs/phases/archive/**)",
       "Read(/**/dist/**)",

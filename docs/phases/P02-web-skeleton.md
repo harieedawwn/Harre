@@ -1,4 +1,4 @@
-Status: PARTIAL
+Status: DONE
 Needs: P01
 Touches: apps/web/** (except src/text/vi.json values), wrangler.jsonc (assets), package.json, .github/**
 Model: Sonnet 5.5 · medium — clear spec, checkable by e2e; deliberately plain UI (real design comes in P04)
@@ -22,3 +22,4 @@ Read: docs/spec/architecture.md#Frontend, docs/spec/protocol.md
 - 2026-12-19 P02 PARTIAL. Done: Vite 2 entries, socket client, player + host classic flow, KaTeX lazy, settings stub, size script, e2e, wrangler assets (build `npm ci && npm run build`, deploy `npx wrangler deploy`).
 - Remaining: (a) step 5 icons: assets/brand/source/** is read-denied for this session, so icon.svg is a placeholder and favicon.ico / apple-touch-icon 180 / maskable 512 PNG are missing; (b) WebKit iPhone emulation not installed (only Chromium in /opt/pw-browsers); (c) Cloudflare connect + live URL (user step).
 - Gotchas: `import { X } from "@harre/core"` in web pulls zod (+25 KB gz): use `import type` only. wrangler dev serves apps/web/dist, so rebuild before `npm run e2e`. One phone per browser context (token is per-room in localStorage).
+- 2026-12-20 manager: closed as DONE. Icons moved to INBOX (rabbit icon comes later by design decision; the read-deny on assets/brand/source was the manager's mistake). WebKit emulation moved to P06. Cloudflare connect = user step.

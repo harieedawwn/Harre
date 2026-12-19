@@ -7,3 +7,5 @@ User writes bugs and wishes here. Executors fix small items first (when no other
 
 ## Later (manager notes)
 - Free-tier ceiling is DO rows written (~1k per game → ~100 games/day). Fine for M1. If usage grows: persist answers in batches per question close, keep only a compact in-progress row.
+- App icon from the rabbit (assets/brand/source/face-front.png → SVG + favicon/apple/maskable). Later, its own small phase; mascot does not appear on screens for now.
+- WebKit/iPhone emulation for e2e: try in P06 (`npx playwright install webkit`); if the VM can't download it, note it.

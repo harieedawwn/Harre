@@ -84,5 +84,18 @@
   "editor.share": "Sao chép liên kết",
   "editor.duplicate": "Tạo bản sao để sửa",
   "editor.myQuizzes": "Bộ câu hỏi của tôi",
-  "editor.addQuestion": "Thêm câu hỏi"
+  "editor.addQuestion": "Thêm câu hỏi",
+  "host.create": "[Create room]",
+  "host.creating": "[Creating room...]",
+  "host.errCreate": "[Could not create the room]",
+  "host.sampleNote": "[Plays the built-in sample quiz]",
+  "host.kick": "[Remove]",
+  "host.unlock": "[Unlock room]",
+  "host.newGame": "[New game]",
+  "join.errKicked": "[You were removed from the room]",
+  "join.errEnded": "[This game has ended]",
+  "join.errStarted": "[This game already started]",
+  "join.errName": "[This name cannot be used]",
+  "join.errGeneric": "[Could not connect]",
+  "podium.phoneEnded": "[The game has ended]"
 }

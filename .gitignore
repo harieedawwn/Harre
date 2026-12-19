@@ -1,8 +1,10 @@
-node_modules/
-dist/
-.wrangler/
-qa/
-test-results/
-playwright-report/
 *.log
 .dev.vars
+.wrangler/
+apps/web/dist
+apps/web/test-results
+dist/
+node_modules/
+playwright-report/
+qa/
+test-results/

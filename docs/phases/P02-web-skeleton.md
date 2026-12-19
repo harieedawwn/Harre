@@ -1,4 +1,4 @@
-Status: CLAIMED 2026-12-19T17:29:11Z
+Status: PARTIAL
 Needs: P01
 Touches: apps/web/** (except src/text/vi.json values), wrangler.jsonc (assets), package.json, .github/**
 Model: Sonnet 5.5 · medium — clear spec, checkable by e2e; deliberately plain UI (real design comes in P04)
@@ -15,7 +15,10 @@ Read: docs/spec/architecture.md#Frontend, docs/spec/protocol.md
 7. Playwright e2e (`apps/web/e2e`, use tools/qa-fixture.ts; Chromium from `$CHROME_PATH`, plus WebKit iPhone emulation if installable): host + 3 phones (one 360×640 with 4× CPU throttle, one WebKit) play the sample to the podium; one phone reloads mid-game and resumes. No console errors.
 8. Deploy: build output wired for Cloudflare Workers Builds (build `npm ci && npm run build`, deploy `npx wrangler deploy`). In the report, give the user the exact dashboard steps to connect the repo (they have a Cloudflare account) and set the worker name `harre`.
 ## Done when
-- [ ] e2e green; size budgets pass
-- [ ] contact sheet: host lobby, host question, phone pads, phone locked (one sheet)
+- [x] e2e green (Chromium: host + 3 phones, 360px phone at 4x CPU throttle, reload-resume, no console errors); size ok (phone JS 72.8/90 KB, host 80.3/250)
+- [x] contact sheet checked (lobby, host question, phone pads; locked shot caught the look-up screen)
 - [ ] report contains the Cloudflare connect steps and, once the user connects, the live URL
 ## Log
+- 2026-12-19 P02 PARTIAL. Done: Vite 2 entries, socket client, player + host classic flow, KaTeX lazy, settings stub, size script, e2e, wrangler assets (build `npm ci && npm run build`, deploy `npx wrangler deploy`).
+- Remaining: (a) step 5 icons: assets/brand/source/** is read-denied for this session, so icon.svg is a placeholder and favicon.ico / apple-touch-icon 180 / maskable 512 PNG are missing; (b) WebKit iPhone emulation not installed (only Chromium in /opt/pw-browsers); (c) Cloudflare connect + live URL (user step).
+- Gotchas: `import { X } from "@harre/core"` in web pulls zod (+25 KB gz): use `import type` only. wrangler dev serves apps/web/dist, so rebuild before `npm run e2e`. One phone per browser context (token is per-room in localStorage).

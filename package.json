@@ -2,12 +2,14 @@
   "name": "harre",
   "private": true,
   "type": "module",
-  "workspaces": ["packages/*", "worker"],
+  "workspaces": ["packages/*", "worker", "apps/web"],
   "engines": { "node": ">=22" },
   "scripts": {
-    "build": "npm run build -w @harre/core && npm run typecheck -w @harre/worker",
+    "build": "npm run build -w @harre/core && npm run typecheck -w @harre/worker && npm run build -w @harre/web",
     "test": "npm test -w @harre/core && npm test -w @harre/worker",
     "dev": "npx wrangler dev",
+    "size": "npm run size -w @harre/web",
+    "e2e": "npm run e2e -w @harre/web",
     "deploy:dry": "npx wrangler deploy --dry-run --outdir /tmp/harre-dry"
   },
   "devDependencies": {

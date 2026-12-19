@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-19T23:21Z
 Needs: P04
 Touches: packages/core/src/modes/picker/**, apps/web/src/host/picker/**, apps/web/src/play/picker/**
 Model: Opus 5.5 · medium — signature interaction; the seeker's search must feel natural and funny, not scripted

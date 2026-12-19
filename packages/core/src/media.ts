@@ -69,7 +69,7 @@ export function openPack(buf: Uint8Array): Pack {
 /** Hex SHA-256 (WebCrypto: browser and workers). */
 export async function sha256Hex(bytes: Uint8Array | string): Promise<string> {
   const data = typeof bytes === "string" ? enc.encode(bytes) : bytes;
-  const d = await crypto.subtle.digest("SHA-256", data as BufferSource);
+  const d = await crypto.subtle.digest("SHA-256", data as unknown as Uint8Array<ArrayBuffer>);
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 

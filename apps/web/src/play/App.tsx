@@ -3,6 +3,7 @@ import type { PlayerView, You } from "@harre/core";
 import { Conn } from "../net/socket";
 import { loadSaved, parseHash, save } from "../net/token";
 import { t, type TextKey } from "../text/t";
+import { QImage } from "../ui/QImage";
 import { Rich } from "../ui/Rich";
 import s from "./play.module.css";
 
@@ -205,6 +206,7 @@ function Game({ view, you, conn, rej }: { view: PlayerView; you: You | null; con
           {bar}
           <Center>
             <h1 className={s.prompt}><Rich text={q.prompt} /></h1>
+            <QImage pack={view.pack} path={q.media} />
             {q.body && <p className={s.body}><Rich text={q.body} /></p>}
           </Center>
         </>
@@ -215,6 +217,7 @@ function Game({ view, you, conn, rej }: { view: PlayerView; you: You | null; con
       <>
         {bar}
         <h1 className={s.prompt}><Rich text={q.prompt} /></h1>
+        <QImage pack={view.pack} path={q.media} />
         {rejected && <p className={s.err}>{t(rejected as TextKey)}</p>}
         {q.type === "text" ? (
           <form className={s.form} onSubmit={(e) => { e.preventDefault(); if (text.trim()) submit(text); }}>

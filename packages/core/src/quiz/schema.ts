@@ -131,6 +131,8 @@ export interface Quiz {
   title: string;
   lang: "vi";
   questions: Question[];
+  /** Set by the Worker when a room is created from a saved quiz with images: "/m/<id>/<hash>". Never part of the file format. */
+  pack?: string | null;
 }
 
 export interface QuizIssue {

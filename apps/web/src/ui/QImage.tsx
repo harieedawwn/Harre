@@ -1,0 +1,30 @@
+import { useEffect, useState } from "react";
+import { MediaPack } from "../net/media";
+
+const packs = new Map<string, MediaPack>();
+/** One MediaPack per pack URL per page: every image of a game comes from a single request. */
+export function packFor(url: string | null): MediaPack | null {
+  if (!url) return null;
+  let p = packs.get(url);
+  if (!p) packs.set(url, (p = new MediaPack(url)));
+  return p;
+}
+
+/** Image of the current question; the object URL is revoked when it goes away. */
+export function QImage({ pack, path, className }: { pack: string | null; path: string | null; className?: string }) {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    const p = packFor(pack);
+    if (!p || !path) return setSrc(null);
+    let live = true;
+    void p.load().then(() => {
+      if (live) setSrc(p.url_(path));
+    });
+    return () => {
+      live = false;
+      p.release();
+    };
+  }, [pack, path]);
+  if (!src) return null;
+  return <img className={className} src={src} alt="" decoding="async" style={{ maxWidth: "100%", maxHeight: "40vh", objectFit: "contain", display: "block", margin: "8px auto" }} />;
+}

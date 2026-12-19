@@ -61,7 +61,8 @@ async function createRoom(req: Request, env: Env): Promise<Response> {
     if (!QUIZ_ID.test(body.quizId)) throw new HttpError(400, "bad_id");
     const q = await quizStub(env, body.quizId).read();
     if (!q) throw new HttpError(404, "no_quiz");
-    quiz = q;
+    const hash = await quizStub(env, body.quizId).mediaHash();
+    quiz = hash ? { ...q, pack: `/m/${body.quizId}/${hash}` } : q;
   } else if (body.quiz !== undefined) {
     const r = parseQuiz(body.quiz);
     if (!r.ok) throw new HttpError(400, "invalid_quiz", { issues: r.issues });

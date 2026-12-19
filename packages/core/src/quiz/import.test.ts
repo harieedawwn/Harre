@@ -89,3 +89,28 @@ describe("image sizing", () => {
     expect(nextAttempt(big, 0.5, 0.3)).toBeNull();
   });
 });
+
+describe("export", () => {
+  it("quizToInput re-imports to the same quiz", async () => {
+    const { quizToInput } = await import("./export.js");
+    const { parseQuiz } = await import("./schema.js");
+    for (const ex of examples) {
+      const r = parseQuiz(JSON.parse(ex));
+      if (!r.ok) continue;
+      const back = parseQuiz(quizToInput(r.quiz));
+      expect(back).toEqual(r);
+    }
+  });
+});
+
+describe("ai-guide.md", () => {
+  it("its example imports cleanly as json and inside a zip", () => {
+    const guide = readFileSync(new URL("../../../../docs/spec/ai-guide.md", import.meta.url), "utf8");
+    const ex = [...guide.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => m[1]!);
+    expect(ex.length).toBeGreaterThan(0);
+    for (const e of ex) {
+      expect(importJsonText(e)).toMatchObject({ ok: true });
+      expect(importZip(zipSync({ "quiz.json": strToU8(e) }))).toMatchObject({ ok: true });
+    }
+  });
+});

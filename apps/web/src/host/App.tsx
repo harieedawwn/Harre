@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { HostView } from "@harre/core";
 import { Conn } from "../net/socket";
 import { t } from "../text/t";
+import { QImage } from "../ui/QImage";
 import { Rich } from "../ui/Rich";
 import { Qr } from "./Qr";
 import { usePrefs, type HostPrefs } from "./settings";
@@ -83,6 +84,7 @@ export function App() {
           <p className={s.sub}>{t("host.sampleNote")}</p>
           {err && <p role="alert" className={s.err}>{err.includes(".") ? t(err as "net.overloaded") : err}</p>}
           <button className={s.btn} onClick={create} disabled={busy}>{busy ? t("host.creating") : t("host.create")}</button>
+          <p><a href="/host?edit">{t("editor.newQuiz")}</a></p>
         </main>
       ) : (
         <Stage view={view} prog={prog} cmd={cmd} now={() => conn.current?.now() ?? Date.now()} onNew={newGame} />
@@ -176,6 +178,7 @@ function Stage({ view: v, prog, cmd, now, onNew }: StageProps) {
       <main className={s.stage}>
         {top}
         <h1 className={s.prompt}><Rich text={q.prompt} /></h1>
+        <QImage pack={v.pack} path={q.media} />
         {q.type === "info" && q.body && <p className={s.body}><Rich text={q.body} /></p>}
         {q.choices.length > 0 && (
           <div className={s.choices}>
@@ -185,6 +188,7 @@ function Stage({ view: v, prog, cmd, now, onNew }: StageProps) {
                 <div key={c.id} className={`${s.choice} ${s[`c${i % 4}`]}`} data-dim={rev && !ok} data-correct={ok || undefined}>
                   <b>{"ABCDEF"[i]}</b>
                   <Rich text={c.text} />
+                  <QImage pack={v.pack} path={c.image} />
                   {rev && <span className={s.count}>{rev.distribution[c.id] ?? 0}</span>}
                 </div>
               );

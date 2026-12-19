@@ -1,0 +1,69 @@
+/* Base components of the locked design (P00 prototype, "Sân khấu"). All sizes are in 1600x900 stage px. */
+.frame{position:fixed;inset:0;overflow:hidden;background:var(--page)}
+.stage{position:absolute;left:0;top:0;width:1600px;height:900px;transform-origin:0 0;overflow:hidden;color:var(--ink);font-family:var(--font-body)}
+.shake{position:absolute;inset:0}
+
+/* header counter */
+.hd{position:absolute;left:64px;right:64px;top:40px;display:flex;align-items:center;gap:24px;font-size:26px}
+.cnt{display:flex;align-items:baseline;gap:12px}
+.cw{font:600 30px/1 var(--font-body);color:var(--ink-2)}
+.cn{font:800 44px/1 var(--font-display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.cof{font:600 32px/1 var(--font-display);color:var(--ink-2);letter-spacing:-.02em}
+.ans{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--muted)}
+.ans b{color:var(--ink);font-weight:600}
+.tm{font:800 56px/1 var(--font-display);font-variant-numeric:tabular-nums;min-width:2.2ch;text-align:center;display:inline-block}
+.tm[data-low]{color:var(--c1)}
+
+/* timer track: scaleX only; frozen (no transition) outside the open phase, so hitstop never moves it */
+.track{position:absolute;left:64px;right:64px;top:112px;height:8px;border-radius:8px;background:var(--line);overflow:hidden}
+.track i{position:absolute;inset:0;background:var(--ink);transform-origin:0 50%;transform:scaleX(var(--t,1));transition:transform .25s linear}
+.track[data-low] i{background:var(--c1)}
+.track[data-paused] i{transition:none}
+
+/* answer tile: idle = tint + inset outline; the fill spreads in from the inner edge */
+.tile{position:relative;z-index:0;display:flex;align-items:center;gap:24px;padding:22px 28px 36px;border-radius:var(--r-tile);color:var(--ink);font:600 32px/1.28 var(--font-body);
+ background:color-mix(in oklch,var(--cc) 16%,var(--bg));box-shadow:inset 0 0 0 3px var(--cc);
+ transition:transform calc(.55s*var(--k)) var(--ease-spring),opacity calc(.5s*var(--k)) var(--ease-out),filter calc(.5s*var(--k)) var(--ease-out)}
+.tile[data-i="0"]{--cc:var(--c1);--o:100% 50%}.tile[data-i="1"]{--cc:var(--c2);--o:0% 50%}.tile[data-i="2"]{--cc:var(--c3);--o:100% 50%;--tc:var(--on3)}.tile[data-i="3"]{--cc:var(--c4);--o:0% 50%}
+.tile[data-i="4"]{--cc:var(--c1);--o:100% 50%}.tile[data-i="5"]{--cc:var(--c2);--o:0% 50%}
+.fill{position:absolute;inset:0;border-radius:inherit;background:var(--cc);box-shadow:var(--shade);clip-path:circle(0% at var(--o));pointer-events:none}
+.tile[data-lit] .fill{clip-path:circle(160% at var(--o))}
+.tile>*:not(.fill){position:relative}
+.lt{flex:none;display:grid;place-items:center;width:68px;height:68px;border-radius:var(--r-badge);background:var(--cc);color:#fff;font:800 34px/1 var(--font-display)}
+.tile[data-i="2"] .lt{color:var(--on3)}
+.tx{flex:1;min-width:0;text-wrap:pretty;overflow-wrap:anywhere;transition:color .3s ease;max-height:100%}
+.tile[data-lit] .tx{color:#fff}.tile[data-lit][data-i="2"] .tx{color:var(--on3)}
+.tile[data-lit] .lt{background:oklch(1 0 0 / .22)}.tile[data-lit][data-i="2"] .lt{background:oklch(1 0 0 / .4)}
+.tile[data-out]{opacity:.7;filter:saturate(.6)}
+/* correct: above its neighbours; ring is a box-shadow on a pseudo element (never clipped, never under a neighbour) */
+.tile[data-win]{z-index:3;transform:scale(1.045)}
+.tile::after{content:"";position:absolute;inset:-8px;border-radius:calc(var(--r-tile) + 8px);box-shadow:0 0 0 5px var(--cc);opacity:0;transform:scale(1.04);pointer-events:none;transition:opacity calc(.5s*var(--k)) var(--ease-out),transform calc(.5s*var(--k)) var(--ease-out)}
+.tile[data-win]::after{opacity:1;transform:none}
+.tag{position:absolute !important;left:24px;top:-22px;font:600 20px/1.3 var(--font-body);padding:7px 16px;border-radius:12px;background:color-mix(in oklch,var(--win) 70%,black);color:#fff;z-index:4;opacity:0;transform:translateY(12px) scale(.9);transition:opacity .3s ease calc(.55s*var(--k)),transform calc(.45s*var(--k)) var(--ease-spring) calc(.55s*var(--k))}
+.tile[data-win] .tag{opacity:1;transform:none}
+.bar{position:absolute !important;left:28px;right:92px;bottom:20px;height:10px;border-radius:6px;background:oklch(0 0 0 / .18);opacity:0}
+.bar i{position:absolute;inset:0;border-radius:6px;background:currentColor;transform-origin:0 50%;transform:scaleX(var(--p,0))}
+.n{position:absolute !important;right:28px;bottom:10px;font:800 30px/1 var(--font-display);font-variant-numeric:tabular-nums;opacity:0}
+.tile[data-rv] .bar,.tile[data-rv] .n{opacity:1}
+.tile[data-rv] .bar{color:var(--ink)}
+.tile[data-lit] .bar{color:#fff}
+
+/* phone-side pad (letters only) */
+.pad{position:relative;overflow:hidden;border:0;border-radius:var(--r-tile);background:var(--cc);color:#fff;display:grid;place-items:center;font:800 64px/1 var(--font-display);box-shadow:var(--shade);touch-action:manipulation;
+ transition:transform 120ms ease,opacity 200ms ease,filter 200ms ease}
+.pad[data-i="0"]{--cc:var(--c1)}.pad[data-i="1"]{--cc:var(--c2)}.pad[data-i="2"]{--cc:var(--c3);color:var(--on3)}.pad[data-i="3"]{--cc:var(--c4)}.pad[data-i="4"]{--cc:var(--c1)}.pad[data-i="5"]{--cc:var(--c2)}
+.pad:active:not(:disabled){transform:scale(.96)}
+.pad:disabled{opacity:1}
+.pad[data-off]{opacity:.55}
+.pad[data-dim]{opacity:.35;filter:saturate(.5)}
+.pad[data-me]{opacity:1;filter:none;transform:scale(1.02);box-shadow:var(--shade),0 0 0 4px var(--bg),0 0 0 8px var(--cc)}
+.pad[aria-pressed="true"]{box-shadow:var(--shade),0 0 0 4px var(--bg),0 0 0 8px var(--cc);transform:scale(1.02)}
+.rp{position:absolute;width:400px;height:400px;margin:-200px 0 0 -200px;border-radius:50%;background:oklch(1 0 0 / .28);transform:scale(.05);opacity:1;transition:transform .45s var(--ease-out),opacity .45s ease .1s;pointer-events:none}
+.rp[data-go]{transform:scale(1);opacity:0}
+
+/* motion "Ít": fades only; states change instantly */
+:global(:root[data-motion=low]) .tile{transition:opacity .18s linear,filter .18s linear}
+:global(:root[data-motion=low]) .tile[data-win]{transform:none}
+:global(:root[data-motion=low]) .tile::after{transform:none;transition:opacity .18s linear}
+:global(:root[data-motion=low]) .tag{transform:none;transition:opacity .18s linear}
+:global(:root[data-motion=low]) .tx{transition:none}

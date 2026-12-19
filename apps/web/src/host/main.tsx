@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import "../ui/plain.css";
+import "../ui/fonts-host";
 import { App } from "./App";
 
 const Editor = lazy(() => import("../editor/Editor").then((m) => ({ default: m.Editor })));

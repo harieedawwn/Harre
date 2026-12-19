@@ -11,7 +11,7 @@ export function packFor(url: string | null): MediaPack | null {
 }
 
 /** Image of the current question; the object URL is revoked when it goes away. */
-export function QImage({ pack, path, className }: { pack: string | null; path: string | null; className?: string }) {
+export function QImage({ pack, path, className, max = "40vh" }: { pack: string | null; path: string | null; className?: string; max?: string }) {
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => {
     const p = packFor(pack);
@@ -26,5 +26,5 @@ export function QImage({ pack, path, className }: { pack: string | null; path: s
     };
   }, [pack, path]);
   if (!src) return null;
-  return <img className={className} src={src} alt="" decoding="async" style={{ maxWidth: "100%", maxHeight: "40vh", objectFit: "contain", display: "block", margin: "8px auto" }} />;
+  return <img className={className} src={src} alt="" decoding="async" style={{ maxWidth: "100%", maxHeight: max, objectFit: "contain", display: "block", margin: "8px auto" }} />;
 }

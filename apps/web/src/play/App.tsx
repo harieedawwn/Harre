@@ -3,8 +3,7 @@ import type { PlayerView, You } from "@harre/core";
 import { Conn } from "../net/socket";
 import { loadSaved, parseHash, save } from "../net/token";
 import { t, type TextKey } from "../text/t";
-import { QImage } from "../ui/QImage";
-import { Rich } from "../ui/Rich";
+import { Pad } from "../ui/base";
 import s from "./play.module.css";
 
 type Stage = "code" | "connecting" | "name" | "game" | "error";
@@ -138,21 +137,27 @@ export function App() {
     );
   if (!view) return null;
   return (
-    <Shell banner={down ? t("net.reconnecting") : null}>
+    <Shell banner={down ? t("net.reconnecting") : null} me={view.me.name}>
       <Game view={view} you={you} conn={conn} rej={rej} />
     </Shell>
   );
 }
 
-function Shell({ children, banner, inApp: showHint }: { children: React.ReactNode; banner?: string | null; inApp?: boolean }) {
+function Shell({ children, banner, me, inApp: showHint }: { children: React.ReactNode; banner?: string | null; me?: string; inApp?: boolean }) {
   return (
     <main className={s.shell}>
       {banner && <div className={s.banner} role="status">{banner}</div>}
-      {children}
+      <div className={s.screen}>{children}</div>
+      {me && <p className={s.me}>{me}</p>}
       {showHint && inApp && <p className={s.hint}>{t("join.inAppHint")}</p>}
     </main>
   );
 }
+
+const [cw = "", cof = ""] = t("q.counter", { i: "\u0000", n: "\u0001" }).split("\u0000");
+const Count = ({ i, n }: { i: number; n: number }) => (
+  <span className={s.cnt}>{cw.trim()} <b>{i}</b><span>{cof.replace("\u0001", String(n))}</span></span>
+);
 
 function Game({ view, you, conn, rej }: { view: PlayerView; you: You | null; conn: React.RefObject<Conn | null>; rej: { qid: string; reason: string } | null }) {
   const q = view.question;
@@ -160,7 +165,9 @@ function Game({ view, you, conn, rej }: { view: PlayerView; you: You | null; con
   const [rejected, setRejected] = useState<string | null>(null);
   const [enabled, setEnabled] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
+  const [mine, setMine] = useState<{ qid: string; ids: string[] } | null>(null);
   const [text, setText] = useState("");
+  const [, setTick] = useState(0);
   const t0 = useRef(0);
 
   // enable pads at openAt on the corrected clock; reset per question
@@ -178,10 +185,18 @@ function Game({ view, you, conn, rej }: { view: PlayerView; you: You | null; con
     return () => clearTimeout(id);
   }, [q?.qid, view.phase, view.openAt, view.eligible, view.answered, conn]);
 
+  // seconds counter while the question is open
+  useEffect(() => {
+    if (view.phase !== "open") return;
+    const id = setInterval(() => setTick((x) => x + 1), 500);
+    return () => clearInterval(id);
+  }, [view.phase]);
+
   // revert the optimistic lock if the server rejects the answer
   useEffect(() => {
     if (!rej || rej.qid !== q?.qid || rej.reason === "dup") return;
     setLockedQid(null);
+    setMine(null);
     setRejected("q.phoneTooLate");
   }, [rej, q?.qid]);
 
@@ -189,82 +204,72 @@ function Game({ view, you, conn, rej }: { view: PlayerView; you: You | null; con
   const submit = (value: string | string[]) => {
     if (!q || locked || !enabled) return;
     setLockedQid(q.qid); // optimistic, before the server ack
+    setMine({ qid: q.qid, ids: Array.isArray(value) ? value : [value] });
     conn.current?.send({ t: "answer", qid: q.qid, value, elapsed: Math.max(0, Math.round(performance.now() - t0.current)) });
   };
+  const secs = Math.max(0, Math.ceil((view.closesAt - (conn.current?.now() ?? Date.now())) / 1000));
   const bar = (
     <header className={s.top}>
-      <span>{view.me.name}</span>
-      {q && view.total > 0 && <span>{t("q.counter", { i: view.qi + 1, n: view.total })}</span>}
+      {q && view.total > 0 && view.phase !== "lobby" ? <Count i={view.qi + 1} n={view.total} /> : <span />}
+      {view.phase === "open" && q?.type !== "info" && <b className={s.sec} data-low={secs <= 5 || undefined}>{secs}</b>}
     </header>
   );
+  const ids = mine?.qid === q?.qid ? mine?.ids ?? [] : [];
 
   if (view.phase === "lobby") return <>{bar}<Center>{t("lobby.phoneWaiting")}</Center></>;
-  if (q && (view.phase === "intro" || view.phase === "open")) {
-    if (q.type === "info")
-      return (
-        <>
-          {bar}
-          <Center>
-            <h1 className={s.prompt}><Rich text={q.prompt} /></h1>
-            <QImage pack={view.pack} path={q.media} />
-            {q.body && <p className={s.body}><Rich text={q.body} /></p>}
-          </Center>
-        </>
-      );
-    if (locked) return <>{bar}<Center>{t("q.phoneLocked")}</Center></>;
-    const off = !enabled || !view.eligible;
+  if (q && q.type !== "info" && (view.phase === "intro" || view.phase === "open" || ((view.phase === "closed" || view.phase === "reveal" || view.phase === "explain") && view.answered))) {
+    const off = !enabled || !view.eligible || view.phase !== "open";
+    const done = locked || view.phase !== "open";
     return (
       <>
         {bar}
-        <h1 className={s.prompt}><Rich text={q.prompt} /></h1>
-        <QImage pack={view.pack} path={q.media} />
         {rejected && <p className={s.err}>{t(rejected as TextKey)}</p>}
         {q.type === "text" ? (
           <form className={s.form} onSubmit={(e) => { e.preventDefault(); if (text.trim()) submit(text); }}>
-            <input className={s.input} autoComplete="off" maxLength={80} placeholder={t("q.typePlaceholder")} value={text} onChange={(e) => setText(e.target.value)} disabled={off} />
-            <button className={s.btn} type="submit" disabled={off || !text.trim()}>{t("q.typeSubmit")}</button>
+            <input className={s.input} autoComplete="off" maxLength={80} placeholder={t("q.typePlaceholder")} value={text} onChange={(e) => setText(e.target.value)} disabled={off || locked} />
+            <button className={s.btn} type="submit" disabled={off || locked || !text.trim()}>{t("q.typeSubmit")}</button>
           </form>
         ) : (
           <>
-            {q.type === "multi" && <p className={s.note}>{t("q.multiHint")}</p>}
+            {q.type === "multi" && !locked && <p className={s.note}>{t("q.multiHint")}</p>}
             <div className={s.pads}>
               {q.choices.map((c, i) => (
-                <button
+                <Pad
                   key={c.id}
-                  data-pad className={`${s.pad} ${s[`c${i % 4}`]}`}
-                  aria-pressed={q.type === "multi" ? picked.includes(c.id) : undefined}
-                  disabled={off}
-                  onClick={() => (q.type === "multi" ? setPicked((p) => (p.includes(c.id) ? p.filter((x) => x !== c.id) : [...p, c.id])) : submit(c.id))}
-                >
-                  <b>{"ABCDEF"[i]}</b>
-                  <Rich text={c.text} />
-                </button>
+                  i={i}
+                  label={`${"ABCDEF"[i]}`}
+                  disabled={off || locked}
+                  off={off && !done}
+                  me={done && ids.includes(c.id)}
+                  dim={done && !ids.includes(c.id)}
+                  pressed={q.type === "multi" && !locked ? picked.includes(c.id) : undefined}
+                  onPick={() => (q.type === "multi" ? setPicked((p) => (p.includes(c.id) ? p.filter((x) => x !== c.id) : [...p, c.id])) : submit(c.id))}
+                />
               ))}
             </div>
-            {q.type === "multi" && <button className={s.btn} disabled={off || !picked.length} onClick={() => submit(picked)}>{t("q.multiSubmit")}</button>}
+            {q.type === "multi" && !locked && <button className={s.btn} disabled={off || !picked.length} onClick={() => submit(picked)}>{t("q.multiSubmit")}</button>}
           </>
         )}
       </>
     );
   }
+  if (q && q.type === "info" && (view.phase === "intro" || view.phase === "open")) return <>{bar}<Center><span className={s.waitn}>{view.qi + 1}</span></Center></>;
   if (view.phase === "closed" || view.phase === "reveal" || view.phase === "explain")
-    return <>{bar}<Center>{view.answered ? t("q.phoneLookUp") : t("q.phoneTooLate")}</Center></>;
+    return <>{bar}<Center>{t("q.phoneTooLate")}</Center></>;
   if (view.phase === "board") {
     const y = you ?? view.you;
     return (
       <>
         {bar}
-        <Center>
+        <div className={`${s.mid} ${s.res}`} data-miss={!(y && y.points > 0) || undefined}>
           {y ? (
             <>
-              <p className={s.big}>{y.points > 0 ? t("you.points", { points: y.points }) : t("you.missed")}</p>
-              {y.rank != null && <p>{t("you.rank", { rank: y.rank })}</p>}
-              {y.streak >= 2 && <p>{t("you.streak", { n: y.streak })}</p>}
+              {y.points > 0 ? <p className={s.pts}>{t("you.points", { points: y.points })}</p> : <p className={s.big}>{t("you.missed")}</p>}
+              {y.rank != null && <p className={s.sub}>{t("you.rank", { rank: y.rank })}</p>}
+              {y.streak >= 2 && <p className={s.sub}>{t("you.streak", { n: y.streak })}</p>}
             </>
-          ) : (
-            t("q.phoneLookUp")
-          )}
-        </Center>
+          ) : null}
+        </div>
       </>
     );
   }
@@ -274,12 +279,12 @@ function Game({ view, you, conn, rej }: { view: PlayerView; you: You | null; con
       {bar}
       <Center>
         {y?.rank != null && <p className={s.big}>{t("you.rank", { rank: y.rank })}</p>}
-        <p>{view.phase === "ended" ? t("podium.phoneEnded") : t("q.phoneLookUp")}</p>
+        {view.phase === "ended" && <p className={s.sub}>{t("podium.phoneEnded")}</p>}
       </Center>
     </>
   );
 }
 
 function Center({ children }: { children: React.ReactNode }) {
-  return <div className={s.center}>{typeof children === "string" ? <p>{children}</p> : children}</div>;
+  return <div className={s.mid}>{typeof children === "string" ? <p className={s.big}>{children}</p> : children}</div>;
 }

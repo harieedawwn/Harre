@@ -22,7 +22,7 @@ async function phone(page: Page, code: string, name: string) {
   await expect(page.getByText(vi["lobby.phoneWaiting"])).toBeVisible();
 }
 
-test("zip with images imports, saves, plays; each phone makes exactly 1 media request", async ({ browser }) => {
+test("zip with images imports, saves, plays; phones make no media request, host at most 1", async ({ browser }) => {
   const errors: string[] = [];
   const host = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
   host.on("pageerror", (e) => errors.push(e.message));
@@ -56,7 +56,7 @@ test("zip with images imports, saves, plays; each phone makes exactly 1 media re
     await host.waitForTimeout(150);
   }
   await expect(host.locator("img")).toHaveCount(0); // object URLs released after leaving the question
-  for (const list of media) expect(list).toHaveLength(1);
+  for (const list of media) expect(list).toHaveLength(0); // P04: phones show letter pads only, so they never load the media pack
   expect(hostMedia.length).toBeLessThanOrEqual(1);
   expect(errors).toEqual([]);
 });

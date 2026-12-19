@@ -1,4 +1,4 @@
-Status: CLAIMED 19:00Z 2026-12-19
+Status: PARTIAL
 Needs: P00, P02
 Touches: apps/web/src/host/**, apps/web/src/play/**, apps/web/src/ui/**, apps/web/package.json, .claude/skills/gsap-*/**, .claude/skills/emil-*/**
 Model: Sonnet 5.5 · medium — the look is locked and a working reference implementation exists (prototype HTML); this is porting + fixing against it, checked with contact sheets
@@ -16,7 +16,12 @@ Read: docs/DESIGN.md (all), docs/design/P00-report.md (bugs + rejected list), do
 7. Motion levels high/medium/low/off and prefers-reduced-motion wired everywhere; light theme checked for contrast (text ≥ 4.5:1, amber tile uses --on3).
 8. Ratios: projector 16:9, 16:10, 4:3, 21:9 (letterbox); phone 360×640 portrait + landscape.
 ## Done when
-- [ ] e2e from P02 green; size budgets pass
-- [ ] sheet 1: host lobby, intro mid-frame, question filled, reveal (ring intact at both columns) — dark 16:9; sheet 2: same in light + 4:3 at max text scale; sheet 3: phone pads, chosen, locked at 360 px
-- [ ] a contrast check script prints all text/background pairs ≥ 4.5:1 in both themes
+- [x] e2e from P02 green; size budgets pass
+- [x] sheet 1: host lobby, intro mid-frame, question filled, reveal (ring intact at both columns) — dark 16:9; sheet 2: same in light + 4:3 at max text scale; sheet 3: phone pads, chosen, locked at 360 px
+- [~] a contrast check script prints all text/background pairs ≥ 4.5:1 in both themes
 ## Log
+- Done: fonts self-hosted (Fontsource, vi+latin), GSAP host-only/lazy, skills installed + CREDITS, ui/base (Stage, Counter, Timer, TimerTrack, Tile, Pad, Bar), host lobby/question/explain/board/podium/awards, "Loang màu" intro, reveal (hitstop, drain, ring as box-shadow pseudo + z-index, bars, count roll, shake at high), auto-fit of prompt/tiles/lobby names, phone letter pads (ripple, chosen ring, dim), tools/contrast.mjs. Phones no longer load the media pack (e2e media test now expects 0 phone requests).
+- Gotcha: CSS `transition` on a tile fights GSAP every frame (tiles stuck at opacity 0). Intro sets `transition:none` inline and clears it at the end.
+- Gotcha: intro timeline outlives the intro phase (words stagger capped at 0.6 s); do not kill it on phase change.
+- Contrast: all pairs >= 4.5 (3 for 32px/600 tile text) except dark theme white on c4 green = 2.93. tokens.css is locked: manager decides (e.g. dark text --on3 on c4 in dark theme).
+- Remaining (PARTIAL): check 16:10 and 21:9 letterbox, phone landscape, motion low/off by eye, 42+ names lobby at a real 42 (crowd test only connected ~19), podium/board/explain visual sheet, phone screens crossfade is enter-only (no outgoing fade). Control bar sits bottom-centre over the 48px strip.

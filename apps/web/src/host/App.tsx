@@ -2,9 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { HostView } from "@harre/core";
 import { Conn } from "../net/socket";
 import { t } from "../text/t";
-import { QImage } from "../ui/QImage";
-import { Rich } from "../ui/Rich";
-import { Qr } from "./Qr";
+import { loadGsap } from "./motion";
+import { Question } from "./Question";
+import { Board, Explain, Lobby, Podium } from "./Screens";
 import { usePrefs, type HostPrefs } from "./settings";
 import s from "./host.module.css";
 
@@ -75,19 +75,19 @@ export function App() {
 
   return (
     <div className={s.root}>
-      <button className={s.gear} onClick={() => setShowSettings((v) => !v)} aria-expanded={showSettings}>{t("settings.title")}</button>
+      <div className={s.chrome}><button className={s.gear} onClick={() => setShowSettings((v) => !v)} aria-expanded={showSettings}>{t("settings.title")}</button></div>
       {showSettings && <Settings prefs={prefs} set={setPrefs} />}
       {down && view && <div className={s.banner} role="status">{t("net.reconnecting")}</div>}
       {!view ? (
-        <main className={s.stage}>
+        <main className={s.home}>
           <h1 className={s.h1}>{t("app.name")}</h1>
           <p className={s.sub}>{t("host.sampleNote")}</p>
           {err && <p role="alert" className={s.err}>{err.includes(".") ? t(err as "net.overloaded") : err}</p>}
           <button className={s.btn} onClick={create} disabled={busy}>{busy ? t("host.creating") : t("host.create")}</button>
-          <p><a href="/host?edit">{t("editor.newQuiz")}</a></p>
+          <p className={s.sub}><a href="/host?edit">{t("editor.newQuiz")}</a></p>
         </main>
       ) : (
-        <Stage view={view} prog={prog} cmd={cmd} now={() => conn.current?.now() ?? Date.now()} onNew={newGame} />
+        <Game view={view} prog={prog} cmd={cmd} now={() => conn.current?.now() ?? Date.now()} onNew={newGame} scale={prefs.textScale} />
       )}
     </div>
   );
@@ -118,150 +118,59 @@ function Settings({ prefs, set }: { prefs: HostPrefs; set: (p: Partial<HostPrefs
   );
 }
 
-interface StageProps { view: HostView; prog: { answered: number; connected: number } | null; cmd: (c: object) => void; now: () => number; onNew: () => void }
+interface GameProps { view: HostView; prog: { answered: number; connected: number } | null; cmd: (c: object) => void; now: () => number; onNew: () => void; scale: number }
 
-function Stage({ view: v, prog, cmd, now, onNew }: StageProps) {
+function Game({ view: v, prog, cmd, now, onNew, scale }: GameProps) {
   const q = v.question;
   const answered = prog?.answered ?? v.answered;
   const connected = prog?.connected ?? v.connected;
-  const joinUrl = `${location.origin}/#${v.code}`;
-  const [tick, setTick] = useState(0);
+  const [, setTick] = useState(0);
   useEffect(() => {
     if (v.phase !== "open") return;
     const id = setInterval(() => setTick((x) => x + 1), 250);
     return () => clearInterval(id);
   }, [v.phase]);
   useEffect(() => {
-    if (v.phase === "lobby") void import("../net/math"); // prefetch KaTeX while players join
+    if (v.phase === "lobby") { void import("../net/math"); void loadGsap(); } // prefetch while players join
   }, [v.phase]);
-  void tick;
-  const left = Math.max(0, Math.ceil((v.closesAt - now()) / 1000));
+  const msLeft = Math.max(0, v.closesAt - now());
+  const left = Math.ceil(msLeft / 1000);
+  const frac = q ? msLeft / q.timeMs : 0;
 
-  const top = (
-    <header className={s.top}>
-      <span className={s.title}>{v.title}</span>
-      {q && v.phase !== "lobby" && <span>{t("q.counter", { i: v.qi + 1, n: v.total })}</span>}
-    </header>
-  );
-
-  if (v.phase === "lobby")
-    return (
-      <main className={s.stage}>
-        {top}
-        <div className={s.lobby}>
-          <Qr text={joinUrl} size={320} />
-          <div>
-            <p className={s.sub}>{t("lobby.hostJoinAt")} <b>{location.host}</b></p>
-            <p className={s.code} data-testid="code">{v.code}</p>
-            <p className={s.sub}>{t("lobby.hostPlayerCount", { count: v.players.length })}</p>
-          </div>
-        </div>
-        <ul className={s.players} data-no-clip>
-          {v.players.length === 0 && <li className={s.sub}>{t("lobby.hostEmpty")}</li>}
-          {v.players.map((p) => (
-            <li key={p.id} className={s.player} data-offline={!p.connected}>
-              <span>{p.name}</span>
-              <button className={s.small} onClick={() => cmd({ t: "kick", playerId: p.id })} aria-label={`${t("host.kick")} ${p.name}`}>{t("host.kick")}</button>
-            </li>
-          ))}
-        </ul>
-        <div className={s.row}>
-          <button className={s.btn} onClick={() => cmd({ t: "start" })} disabled={v.players.length === 0}>{t("lobby.hostStart")}</button>
-          <button className={s.btn2} onClick={() => cmd({ t: "lockRoom", on: !v.locked })}>{v.locked ? t("host.unlock") : t("lobby.hostLock")}</button>
-        </div>
-      </main>
+  const next = <button className={s.btn} onClick={() => cmd({ t: "next" })}>{t("q.hostNext")}</button>;
+  let screen: React.ReactNode = null;
+  let ctl: React.ReactNode = null;
+  if (v.phase === "lobby") {
+    screen = <Lobby v={v} cmd={cmd} />;
+    ctl = (
+      <>
+        <button className={s.btn} onClick={() => cmd({ t: "start" })} disabled={v.players.length === 0}>{t("lobby.hostStart")}</button>
+        <button className={s.btn2} onClick={() => cmd({ t: "lockRoom", on: !v.locked })}>{v.locked ? t("host.unlock") : t("lobby.hostLock")}</button>
+      </>
     );
-
-  if (q && (v.phase === "intro" || v.phase === "open" || v.phase === "closed" || v.phase === "reveal")) {
-    const rev = v.phase === "reveal" ? v.reveal : null;
-    return (
-      <main className={s.stage}>
-        {top}
-        <h1 className={s.prompt}><Rich text={q.prompt} /></h1>
-        <QImage pack={v.pack} path={q.media} />
-        {q.type === "info" && q.body && <p className={s.body}><Rich text={q.body} /></p>}
-        {q.choices.length > 0 && (
-          <div className={s.choices}>
-            {q.choices.map((c, i) => {
-              const ok = rev?.correct.includes(c.id);
-              return (
-                <div key={c.id} className={`${s.choice} ${s[`c${i % 4}`]}`} data-dim={rev && !ok} data-correct={ok || undefined}>
-                  <b>{"ABCDEF"[i]}</b>
-                  <Rich text={c.text} />
-                  <QImage pack={v.pack} path={c.image} />
-                  {rev && <span className={s.count}>{rev.distribution[c.id] ?? 0}</span>}
-                </div>
-              );
-            })}
-          </div>
-        )}
-        {rev && q.type === "text" && (
-          <p className={s.body}>{t("q.revealCorrect")}: <b>{rev.accept.join(" / ")}</b> ({rev.correctCount}/{rev.answered})</p>
-        )}
-        <div className={s.row}>
-          {v.phase === "open" && <span className={s.timer}>{left}s</span>}
-          {(v.phase === "open" || v.phase === "closed") && <span>{t("q.answeredCount", { answered, connected })}</span>}
-          {v.phase === "open" && <button className={s.btn2} onClick={() => cmd({ t: "endQuestion" })}>{t("q.hostEndQuestion")}</button>}
-          {(v.phase === "reveal" || q.type === "info" || v.phase === "intro") && <button className={s.btn} onClick={() => cmd({ t: "next" })}>{t("q.hostNext")}</button>}
-          {(v.phase === "intro" || v.phase === "open") && q.type !== "info" && <button className={s.small} onClick={() => cmd({ t: "skip" })}>{t("q.hostSkip")}</button>}
-        </div>
-      </main>
+  } else if (q && (v.phase === "intro" || v.phase === "open" || v.phase === "closed" || v.phase === "reveal")) {
+    screen = <Question key={q.qid} v={v} left={left} frac={frac} answered={answered} connected={connected} scale={scale} />;
+    ctl = (
+      <>
+        {v.phase === "open" && <button className={s.btn2} onClick={() => cmd({ t: "endQuestion" })}>{t("q.hostEndQuestion")}</button>}
+        {(v.phase === "reveal" || q.type === "info" || v.phase === "intro") && next}
+        {(v.phase === "intro" || v.phase === "open") && q.type !== "info" && <button className={s.small} onClick={() => cmd({ t: "skip" })}>{t("q.hostSkip")}</button>}
+      </>
     );
+  } else if (v.phase === "explain") {
+    screen = <Explain v={v} />;
+    ctl = next;
+  } else if (v.phase === "board") {
+    screen = <Board v={v} />;
+    ctl = next;
+  } else if (v.phase === "podium" || v.phase === "awards" || v.phase === "ended") {
+    screen = <Podium v={v} />;
+    ctl = v.phase === "podium" ? <button className={s.btn} onClick={() => cmd({ t: "next" })}>{t("podium.hostShowAwards")}</button> : <button className={s.btn} onClick={onNew}>{t("host.newGame")}</button>;
   }
-
-  if (v.phase === "explain")
-    return (
-      <main className={s.stage}>
-        {top}
-        <h1 className={s.h1}>{t("q.explainTitle")}</h1>
-        <p className={s.body}><Rich text={v.explain?.text ?? ""} /></p>
-        <div className={s.row}><button className={s.btn} onClick={() => cmd({ t: "next" })}>{t("q.hostNext")}</button></div>
-      </main>
-    );
-
-  if (v.phase === "board")
-    return (
-      <main className={s.stage}>
-        {top}
-        <h1 className={s.h1}>{t("board.title")}</h1>
-        {v.board?.hidden ? (
-          <p className={s.sub}>{t("board.hidden")}</p>
-        ) : (
-          <ol className={s.board} data-no-clip>
-            {v.board?.top.map((r) => {
-              const c = v.board?.climbers.find((x) => x.id === r.id);
-              return (
-                <li key={r.id}><span>{r.rank}. {r.name}</span><span>{r.score}{c ? ` · ${t("board.climber", { n: c.from - c.to })}` : ""}</span></li>
-              );
-            })}
-          </ol>
-        )}
-        <div className={s.row}><button className={s.btn} onClick={() => cmd({ t: "next" })}>{t("q.hostNext")}</button></div>
-      </main>
-    );
-
-  if (v.phase === "podium" || v.phase === "awards" || v.phase === "ended")
-    return (
-      <main className={s.stage}>
-        {top}
-        <h1 className={s.h1}>{t("podium.title")}</h1>
-        <ol className={s.board} data-no-clip>
-          {v.podium?.map((r) => (
-            <li key={r.id}><span>{t(`podium.place${Math.min(r.rank, 3) as 1 | 2 | 3}`)}: {r.name}</span><span>{r.score}</span></li>
-          ))}
-        </ol>
-        {v.awards && (
-          <ul className={s.board} data-no-clip>
-            {v.awards.map((a) => (
-              <li key={a.id}><span>{t(`awards.${a.id}`)}: {a.name}</span><span>{Math.round(a.value)}</span></li>
-            ))}
-          </ul>
-        )}
-        <div className={s.row}>
-          {v.phase === "podium" && <button className={s.btn} onClick={() => cmd({ t: "next" })}>{t("podium.hostShowAwards")}</button>}
-          {v.phase !== "podium" && <button className={s.btn} onClick={onNew}>{t("host.newGame")}</button>}
-        </div>
-      </main>
-    );
-  return null;
+  return (
+    <>
+      {screen}
+      <div className={s.ctl}>{ctl}</div>
+    </>
+  );
 }

@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-19T23:50:04Z
 Needs: P03, P04, P05
 Touches: tests only, plus fixes for what it finds
 Model: Sonnet 5.5 · high — evaluator pass against the spec; a builder grading itself misses broken loops

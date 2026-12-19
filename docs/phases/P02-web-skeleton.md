@@ -17,9 +17,9 @@ Read: docs/spec/architecture.md#Frontend, docs/spec/protocol.md
 ## Done when
 - [x] e2e green (Chromium: host + 3 phones, 360px phone at 4x CPU throttle, reload-resume, no console errors); size ok (phone JS 72.8/90 KB, host 80.3/250)
 - [x] contact sheet checked (lobby, host question, phone pads; locked shot caught the look-up screen)
-- [ ] report contains the Cloudflare connect steps and, once the user connects, the live URL
+- [x] live URL: https://harre.mi-makase24.workers.dev/ (Workers Builds connected, build #43128005 ok; `/`, `/host`, `/api/usage` return 200)
 ## Log
 - 2026-12-19 P02 PARTIAL. Done: Vite 2 entries, socket client, player + host classic flow, KaTeX lazy, settings stub, size script, e2e, wrangler assets (build `npm ci && npm run build`, deploy `npx wrangler deploy`).
-- Remaining: (a) step 5 icons: assets/brand/source/** is read-denied for this session, so icon.svg is a placeholder and favicon.ico / apple-touch-icon 180 / maskable 512 PNG are missing; (b) WebKit iPhone emulation not installed (only Chromium in /opt/pw-browsers); (c) Cloudflare connect + live URL (user step).
+- Remaining: (a) step 5 icons: assets/brand/source/** is read-denied for this session, so icon.svg is a placeholder and favicon.ico / apple-touch-icon 180 / maskable 512 PNG are missing; (b) WebKit iPhone emulation not installed (only Chromium in /opt/pw-browsers); (c) DONE: Cloudflare connected, live.
 - Gotchas: `import { X } from "@harre/core"` in web pulls zod (+25 KB gz): use `import type` only. wrangler dev serves apps/web/dist, so rebuild before `npm run e2e`. One phone per browser context (token is per-room in localStorage).
 - 2026-12-20 manager: closed as DONE. Icons moved to INBOX (rabbit icon comes later by design decision; the read-deny on assets/brand/source was the manager's mistake). WebKit emulation moved to P06. Cloudflare connect = user step.

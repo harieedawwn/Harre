@@ -134,6 +134,81 @@ export const PlayerView = z.object({
 });
 export type PlayerView = z.infer<typeof PlayerView>;
 
+// ---------- picker mode (hide-and-seek) ----------
+export const PickerPhase = z.enum(["lobby", "hiding", "seeking", "caught", "ended"]);
+export type PickerPhase = z.infer<typeof PickerPhase>;
+
+export const PickerSettings = z.object({
+  /** number of hiding spots; 0 = auto from the player count (6–12) */
+  spots: z.number().int().refine((n) => n === 0 || (n >= 6 && n <= 12)),
+  /** people caught per round */
+  catches: z.number().int().min(1).max(5),
+  pace: z.enum(["fast", "cinematic"]),
+  /** seek length in ms; 0 = pace default (fast 12 s, cinematic 20 s) */
+  durationMs: z.number().int().refine((n) => n === 0 || (n >= 6000 && n <= 40000)),
+});
+export type PickerSettings = z.infer<typeof PickerSettings>;
+export const DEFAULT_PICKER_SETTINGS: PickerSettings = { spots: 0, catches: 1, pace: "fast", durationMs: 0 };
+
+/** One stop of the seeker. `at` = ms after seekAt when it arrives; it stays `hold` ms. */
+export const SeekStep = z.object({
+  spot: z.number().int(),
+  at: z.number().int(),
+  hold: z.number().int(),
+  kind: z.enum(["glance", "search", "fake", "catch"]),
+});
+export type SeekStep = z.infer<typeof SeekStep>;
+
+export const PickerHostView = z.object({
+  role: z.literal("host"),
+  mode: z.literal("picker"),
+  phase: PickerPhase,
+  code: z.string(),
+  locked: z.boolean(),
+  settings: PickerSettings,
+  round: z.number(),
+  players: z.array(z.object({ id: z.string(), name: z.string(), connected: z.boolean() })),
+  spots: z.number(),
+  /** counts only: who hid where is never sent */
+  hidden: z.number(),
+  sitOut: z.number(),
+  connected: z.number(),
+  seed: z.number().nullable(),
+  seekAt: z.number(),
+  endsAt: z.number(),
+  path: z.array(SeekStep).nullable(),
+  /** only in `caught` / `ended` */
+  caught: z.array(z.object({ id: z.string(), name: z.string(), spot: z.number() })).nullable(),
+});
+export type PickerHostView = z.infer<typeof PickerHostView>;
+
+export const PickerPlayerView = z.object({
+  role: z.literal("play"),
+  mode: z.literal("picker"),
+  phase: PickerPhase,
+  round: z.number(),
+  me: z.object({ id: z.string(), name: z.string() }),
+  spots: z.number(),
+  /** own choice only: spot index, "out" = sat out, null = not chosen */
+  mine: z.union([z.number(), z.literal("out")]).nullable(),
+  /** false = joined mid-round, plays next round */
+  inRound: z.boolean(),
+  endsAt: z.number(),
+  result: z.enum(["caught", "safe", "out"]).nullable(),
+});
+export type PickerPlayerView = z.infer<typeof PickerPlayerView>;
+
+export const PickHistory = z.object({
+  /** names picked in recent rounds (×0.25) */
+  recent: z.array(z.string().max(60)).max(200),
+  /** names picked in the last round (×0.1) */
+  last: z.array(z.string().max(60)).max(20),
+});
+export type PickHistory = z.infer<typeof PickHistory>;
+
+export type AnyHostView = HostView | PickerHostView;
+export type AnyPlayerView = PlayerView | PickerPlayerView;
+
 // ---------- client → server ----------
 export const HostCmd = z.discriminatedUnion("t", [
   z.object({ t: z.literal("start") }),
@@ -144,6 +219,8 @@ export const HostCmd = z.discriminatedUnion("t", [
   z.object({ t: z.literal("kick"), playerId: z.string().max(40) }),
   z.object({ t: z.literal("settings"), settings: Settings.partial() }),
   z.object({ t: z.literal("end") }),
+  z.object({ t: z.literal("seek"), history: PickHistory }),
+  z.object({ t: z.literal("pickerSettings"), settings: PickerSettings.partial() }),
 ]);
 export type HostCmd = z.infer<typeof HostCmd>;
 
@@ -152,6 +229,8 @@ export const ClientMsg = z.discriminatedUnion("t", [
   /** c = client clock; rtt = client's best measured rtt so far (lets the server clamp elapsed fairly) */
   z.object({ t: z.literal("sync"), c: z.number(), rtt: z.number().min(0).max(10000).optional() }),
   z.object({ t: z.literal("answer"), qid: z.string().max(16), value: AnswerValueSchema, elapsed: z.number() }),
+  /** picker: choose a hiding spot; null = sit out */
+  z.object({ t: z.literal("hide"), spot: z.number().int().min(0).max(11).nullable() }),
   ...HostCmd.options,
 ]);
 export type ClientMsg = z.infer<typeof ClientMsg>;
@@ -165,9 +244,9 @@ export const RejectReason = z.enum(["closed", "stale", "late", "dup", "invalid",
 export type RejectReason = z.infer<typeof RejectReason>;
 
 export const ServerMsg = z.discriminatedUnion("t", [
-  z.object({ t: z.literal("welcome"), playerId: z.string(), token: z.string(), view: PlayerView }),
-  z.object({ t: z.literal("view"), view: PlayerView }),
-  z.object({ t: z.literal("host"), view: HostView }),
+  z.object({ t: z.literal("welcome"), playerId: z.string(), token: z.string(), view: z.union([PlayerView, PickerPlayerView]) }),
+  z.object({ t: z.literal("view"), view: z.union([PlayerView, PickerPlayerView]) }),
+  z.object({ t: z.literal("host"), view: z.union([HostView, PickerHostView]) }),
   z.object({ t: z.literal("sync"), c: z.number(), s: z.number() }),
   z.object({ t: z.literal("locked"), qid: z.string() }),
   z.object({ t: z.literal("rejected"), qid: z.string(), reason: RejectReason }),

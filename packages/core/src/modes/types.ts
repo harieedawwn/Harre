@@ -1,5 +1,5 @@
 /** Contract between a mode reducer (pure, in core) and the RoomDO shell (I/O only). */
-import type { HostCmd, HostView, PlayerView, ServerMsg, Settings } from "../protocol.js";
+import type { AnyHostView, AnyPlayerView, HostCmd, PickerSettings, ServerMsg, Settings } from "../protocol.js";
 import type { Quiz } from "../quiz/schema.js";
 import type { AnswerValue } from "../scoring.js";
 
@@ -9,6 +9,7 @@ export type RoomEvent =
   | { e: "leave"; playerId: string }
   | { e: "rtt"; playerId: string; rtt: number }
   | { e: "answer"; playerId: string; qid: string; value: AnswerValue; elapsed: number }
+  | { e: "hide"; playerId: string; spot: number | null }
   | { e: "host"; cmd: HostCmd }
   | { e: "tick" };
 
@@ -32,16 +33,16 @@ export interface Step<S> {
 export interface InitParams {
   code: string;
   quiz: Quiz;
-  settings?: Partial<Settings>;
+  settings?: Partial<Settings> | Partial<PickerSettings>;
   now: number;
 }
 
-export interface Mode<S> {
+export interface Mode<S, H extends AnyHostView = AnyHostView, P extends AnyPlayerView = AnyPlayerView> {
   id: string;
   init(p: InitParams): S;
   reduce(state: S, ev: RoomEvent, now: number): Step<S>;
-  hostView(state: S): HostView;
+  hostView(state: S): H;
   /** null when the player doesn't exist (kicked) */
-  playerView(state: S, playerId: string): PlayerView | null;
+  playerView(state: S, playerId: string): P | null;
   alarmAt(state: S): number | null;
 }

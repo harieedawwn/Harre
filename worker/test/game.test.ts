@@ -110,7 +110,7 @@ describe("RoomDO game", () => {
     await host.wait((m) => m.t === "host" && m.view.players.find((p) => p.name === "An")?.connected === false);
     const a2 = await joinPlayer(code, "tên khác", a.token!);
     const w = a2.msgs[0]!;
-    expect(w.t === "welcome" && w.playerId === a.playerId && w.view.answered && w.view.me.name === "An").toBe(true);
+    expect(w.t === "welcome" && w.playerId === a.playerId && "answered" in w.view && w.view.answered && w.view.me.name === "An").toBe(true);
     // a late joiner mid-question can't answer this one
     const late = await joinPlayer(code, "Đến muộn");
     expect(late.view && "eligible" in late.view && late.view.eligible).toBe(false);

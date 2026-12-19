@@ -559,4 +559,4 @@ function init(p: InitParams): S {
   };
 }
 
-export const classic: Mode<ClassicState> = { id: "classic", init, reduce, hostView, playerView, alarmAt };
+export const classic: Mode<ClassicState, HostView, PlayerView> = { id: "classic", init, reduce, hostView, playerView, alarmAt };

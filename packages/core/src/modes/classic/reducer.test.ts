@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import sample from "../../quiz/samples/sample-vi.json" with { type: "json" };
 import { parseQuiz } from "../../quiz/schema.js";
-import type { HostCmd, ServerMsg } from "../../protocol.js";
+import type { HostCmd, PlayerView, ServerMsg } from "../../protocol.js";
 import type { Out, RoomEvent } from "../types.js";
 import { classic, OPEN_LEAD_MS, type ClassicState } from "./reducer.js";
 
@@ -34,7 +34,7 @@ class Room {
     const id = `p${this.s.players.length + 1}`;
     this.ev({ e: "join", name, token, newId: id, newToken: `tok-${id}` });
     const w = this.out.find((o) => "msg" in o && o.msg.t === "welcome");
-    return w && "msg" in w && w.msg.t === "welcome" ? w.msg : null;
+    return w && "msg" in w && w.msg.t === "welcome" ? (w.msg as Extract<ServerMsg, { t: "welcome" }> & { view: PlayerView }) : null;
   }
   msgs(): ServerMsg[] {
     return this.out.flatMap((o) => ("msg" in o ? [o.msg] : []));

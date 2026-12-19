@@ -23,7 +23,7 @@ describe("HTTP API", () => {
     expect(room.code).toMatch(/^\d{6}$/);
     const host = await Client.connect("host", room.code, "host", room.hostKey);
     const v = await host.waitPhase("lobby");
-    expect(v.t === "host" && v.view.title).toBe("Mới");
+    expect(v.t === "host" && "title" in v.view && v.view.title).toBe("Mới");
     const p = await joinPlayer(room.code, "An");
     expect(p.msgs[0]!.t).toBe("welcome");
   });

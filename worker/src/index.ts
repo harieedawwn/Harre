@@ -1,6 +1,6 @@
 /**
  * Routes (docs/spec/architecture.md "Routing"):
- *   POST /api/rooms            {quizId? | quiz?, settings?} → {code, hostKey, warn}
+ *   POST /api/rooms            {quizId? | quiz?, settings?, mode?: "classic"|"picker"} → {code, hostKey, warn}
  *   GET  /ws/<code>?role=host&key=<hostKey> | ?role=play  → RoomDO WebSocket
  *   POST /api/quiz             quiz JSON → {id, editKey}
  *   GET  /api/quiz/<id>        → quiz
@@ -55,7 +55,8 @@ function sampleQuiz(): Quiz {
 }
 
 async function createRoom(req: Request, env: Env): Promise<Response> {
-  const body = ((await readJson(req)) ?? {}) as { quizId?: unknown; quiz?: unknown; settings?: Partial<Settings> };
+  const body = ((await readJson(req)) ?? {}) as { quizId?: unknown; quiz?: unknown; settings?: Partial<Settings>; mode?: unknown };
+  const mode = body.mode === "picker" ? "picker" : "classic";
   let quiz: Quiz;
   if (typeof body.quizId === "string") {
     if (!QUIZ_ID.test(body.quizId)) throw new HttpError(400, "bad_id");
@@ -74,7 +75,7 @@ async function createRoom(req: Request, env: Env): Promise<Response> {
   const settings = body.settings && typeof body.settings === "object" ? body.settings : undefined;
   for (let i = 0; i < 8; i++) {
     const code = randomCode();
-    if (await roomStub(env, code).init({ code, quiz, hostKey, settings })) {
+    if (await roomStub(env, code).init({ code, quiz, hostKey, settings, mode })) {
       const usage = await usageStub(env).hit();
       return json({ code, hostKey, warn: usage.warn }, 201);
     }

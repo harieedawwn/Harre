@@ -1,4 +1,4 @@
-import { ServerMsg, type HostView, type PlayerView } from "@harre/core";
+import { ServerMsg, type AnyHostView, type AnyPlayerView } from "@harre/core";
 import { SELF } from "cloudflare:test";
 
 /** Every frame any test client received, in order (secrecy spy). */
@@ -8,7 +8,7 @@ export class Client {
   msgs: ServerMsg[] = [];
   closed: { code: number } | null = null;
   private waiters: { pred: (m: ServerMsg) => boolean; from: number; resolve: (m: ServerMsg) => void }[] = [];
-  view: HostView | PlayerView | null = null;
+  view: AnyHostView | AnyPlayerView | null = null;
   playerId: string | null = null;
   token: string | null = null;
 
@@ -67,7 +67,7 @@ export class Client {
   /** Wait for a view (host or player) in phase [and question index]. */
   waitPhase(phase: string, qi?: number, from = 0) {
     return this.wait(
-      (m) => (m.t === "host" || m.t === "view" || m.t === "welcome") && m.view.phase === phase && (qi === undefined || m.view.qi === qi),
+      (m) => (m.t === "host" || m.t === "view" || m.t === "welcome") && m.view.phase === phase && (qi === undefined || ("qi" in m.view && m.view.qi === qi)),
       from,
     );
   }

@@ -6,7 +6,9 @@
  *   GET  /api/quiz/<id>        → quiz
  *   PUT  /api/quiz/<id>        quiz JSON, header X-Edit-Key → {ok}
  *   GET  /api/usage            → {day, rooms, warn}
- *   GET  /m/<quizId>/<hash>    media pack (P03)
+ *   PUT  /api/quiz/<id>/img?path=images/a.webp   image bytes (≤ 1 MB), header X-Edit-Key → {ok}
+ *   GET  /api/quiz/<id>/media  → {hash|null}  (hash of the media pack)
+ *   GET  /m/<quizId>/<hash>    media pack: one binary, immutable cache
  * Static assets of apps/web are served by the assets binding (P02).
  */
 import { parseQuiz, type Quiz, type Settings } from "@harre/core";
@@ -109,6 +111,42 @@ async function quizRoutes(req: Request, env: Env, id: string | null): Promise<Re
   throw new HttpError(405, "method");
 }
 
+const IMG_PATH = /^images\/[\w.\-]{1,100}$/;
+
+async function quizMedia(req: Request, env: Env, id: string, kind: "img" | "media", url: URL): Promise<Response> {
+  if (!QUIZ_ID.test(id)) throw new HttpError(404, "not_found");
+  const stub = quizStub(env, id);
+  if (kind === "media" && req.method === "GET") return json({ hash: await stub.mediaHash() });
+  if (kind === "img" && req.method === "PUT") {
+    const key = req.headers.get("X-Edit-Key") ?? "";
+    const p = url.searchParams.get("path") ?? "";
+    if (!key) throw new HttpError(403, "forbidden");
+    if (!IMG_PATH.test(p)) throw new HttpError(400, "bad_path");
+    const len = Number(req.headers.get("content-length") ?? 0);
+    if (len > 1024 * 1024 + 16) throw new HttpError(413, "too_large");
+    const type = (req.headers.get("content-type") ?? "").split(";")[0]!.trim();
+    const res = await stub.putImage(p, type, await req.arrayBuffer(), await sha256(key));
+    if (res === "missing") throw new HttpError(404, "not_found");
+    if (res === "forbidden") throw new HttpError(403, "forbidden");
+    if (res === "too_large") throw new HttpError(413, "too_large");
+    if (res === "bad_type") throw new HttpError(415, "bad_type");
+    if (res === "too_many") throw new HttpError(409, "too_many");
+    return json({ ok: true });
+  }
+  throw new HttpError(405, "method");
+}
+
+async function mediaPack(req: Request, env: Env, id: string, hash: string): Promise<Response> {
+  const cache = (caches as unknown as { default: Cache }).default;
+  const hit = await cache.match(req.url);
+  if (hit) return hit;
+  const buf = await quizStub(env, id).pack(hash);
+  if (!buf) return json({ error: "not_found" }, 404);
+  const res = new Response(buf, { headers: { "content-type": "application/octet-stream", "cache-control": "public, max-age=31536000, immutable" } });
+  await cache.put(req.url, res.clone());
+  return res;
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
@@ -122,8 +160,11 @@ export default {
       if (path === "/api/rooms" && req.method === "POST") return await createRoom(req, env);
       const qm = path.match(/^\/api\/quiz(?:\/([^/]+))?$/);
       if (qm) return await quizRoutes(req, env, qm[1] ?? null);
+      const qs = path.match(/^\/api\/quiz\/([^/]+)\/(img|media)$/);
+      if (qs) return await quizMedia(req, env, qs[1]!, qs[2] as "img" | "media", url);
       if (path === "/api/usage" && req.method === "GET") return json(await usageStub(env).read());
-      if (path.startsWith("/m/")) return json({ error: "not_found" }, 404); // media pack: P03
+      const mm = path.match(/^\/m\/([0-9A-Za-z]{8})\/([0-9a-f]{16})$/);
+      if (mm && req.method === "GET") return await mediaPack(req, env, mm[1]!, mm[2]!);
       return json({ error: "not_found" }, 404);
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.code, ...e.extra }, e.status);

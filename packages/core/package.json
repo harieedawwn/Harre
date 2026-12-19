@@ -3,11 +3,20 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts", "./*": "./src/*" },
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "vitest run --reporter=dot"
   },
-  "dependencies": { "zod": "4.6.7" },
-  "devDependencies": { "vitest": "4.1.12", "@types/node": "22.20.8" }
+  "dependencies": {
+    "fflate": "0.8.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "vitest": "4.1.12"
+  }
 }

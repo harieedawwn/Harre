@@ -1,5 +1,6 @@
 import { SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
+import { openPack } from "@harre/core";
 import { Client, joinPlayer } from "./client.js";
 
 const base = "http://harre.test";
@@ -44,5 +45,39 @@ describe("HTTP API", () => {
     expect((await SELF.fetch(`${base}/m/abc/def`)).status).toBe(404);
     expect((await SELF.fetch(`${base}/ws/999999`)).status).toBe(426);
     await expect(Client.connect("x", "000001", "play")).rejects.toThrow(/404/);
+  });
+});
+
+describe("media", () => {
+  const withImg = { harre: 1, title: "A", questions: [{ type: "info", prompt: "p", image: "images/a.webp" }, { type: "info", prompt: "q", image: "images/b.png" }] };
+  it("uploads images, builds one pack that slices back byte-identical, rejects bad writes", async () => {
+    let res = await SELF.fetch(`${base}/api/quiz`, { method: "POST", body: JSON.stringify(withImg) });
+    const { id, editKey } = await res.json<{ id: string; editKey: string }>();
+    const put = (p: string, key: string, body: Uint8Array, type = "image/webp") =>
+      SELF.fetch(`${base}/api/quiz/${id}/img?path=${p}`, { method: "PUT", headers: { "X-Edit-Key": key, "content-type": type }, body });
+    const a = new Uint8Array(3000).map((_, i) => i % 200);
+    const b = new Uint8Array(500).map((_, i) => (i * 3) % 256);
+    expect((await (await SELF.fetch(`${base}/api/quiz/${id}/media`)).json<{ hash: string | null }>()).hash).toBeNull();
+    expect((await put("images/a.webp", "bad", a)).status).toBe(403);
+    expect((await put("images/a.webp", editKey, a, "text/html")).status).toBe(415);
+    expect((await put("../x", editKey, a)).status).toBe(400);
+    expect((await put("images/a.webp", editKey, new Uint8Array(1024 * 1024 + 1))).status).toBe(413);
+    expect((await put("images/a.webp", editKey, a)).status).toBe(200);
+    expect((await put("images/b.png", editKey, b, "image/png")).status).toBe(200);
+    const { hash } = await (await SELF.fetch(`${base}/api/quiz/${id}/media`)).json<{ hash: string }>();
+    expect(hash).toMatch(/^[0-9a-f]{16}$/);
+    res = await SELF.fetch(`${base}/m/${id}/${hash}`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toContain("immutable");
+    const pack = openPack(new Uint8Array(await res.arrayBuffer()));
+    expect(pack.bytes("images/a.webp")).toEqual(a);
+    expect(pack.bytes("images/b.png")).toEqual(b);
+    expect((await SELF.fetch(`${base}/m/${id}/0000000000000000`)).status).toBe(404);
+    // removing b from the quiz drops its row and changes the hash
+    const only = { ...withImg, questions: [withImg.questions[0]] };
+    await SELF.fetch(`${base}/api/quiz/${id}`, { method: "PUT", headers: { "X-Edit-Key": editKey }, body: JSON.stringify(only) });
+    const h2 = (await (await SELF.fetch(`${base}/api/quiz/${id}/media`)).json<{ hash: string }>()).hash;
+    expect(h2).not.toBe(hash);
+    expect((await SELF.fetch(`${base}/m/${id}/${hash}`)).status).toBe(200); // old pack stays cached/immutable for running games
   });
 });

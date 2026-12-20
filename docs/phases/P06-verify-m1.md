@@ -37,3 +37,4 @@ Bugs found and fixed:
 3. **Phones received prompt, choice text, media path and info body** (spec says letter pads only; wasted 4G bytes) → core `phoneQuestion()`; tests in reducer.test.ts and m1.spec.ts.
 Filed (not fixed, in INBOX): after reload the answered pad is locked but its ring (own choice) is not restored; `join.inAppHint` only shows on the code screen, not for people arriving by QR/hash; protocol.md still says phones show the prompt at intro; media pack is rebuilt on every `/m/` request (≈10 MB for 20 × 500 KB images; fine at 1 per game, watch CPU on Free).
 Gotchas: with a silent bot the question waits its full 20 s, so scripts end it from the host; `q.phoneLocked` is unused by the phone app (locked = ringed pad).
+Deploy: requested by a follow-up commit tagged [deploy] (first commit missed the tag).

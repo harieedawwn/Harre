@@ -5,3 +5,4 @@ export * from "./quiz/schema.js";
 export * from "./quiz/export.js";
 export * from "./media.js";
 export * from "./modes/index.js";
+export * from "./teams.js";

@@ -1,5 +1,5 @@
 /** Contract between a mode reducer (pure, in core) and the RoomDO shell (I/O only). */
-import type { AnyHostView, AnyPlayerView, HostCmd, PickerSettings, ServerMsg, Settings } from "../protocol.js";
+import type { AnyHostView, AnyPlayerView, HostCmd, PickerSettings, ServerMsg, Settings, TeamConfig } from "../protocol.js";
 import type { Quiz } from "../quiz/schema.js";
 import type { AnswerValue } from "../scoring.js";
 
@@ -12,6 +12,7 @@ export type RoomEvent =
   | { e: "hide"; playerId: string; spot: number | null }
   | { e: "vote"; playerId: string; options: number[] }
   | { e: "post"; playerId: string; text: string }
+  | { e: "team"; playerId: string; team: number }
   | { e: "host"; cmd: HostCmd }
   | { e: "tick" };
 
@@ -35,7 +36,7 @@ export interface Step<S> {
 export interface InitParams {
   code: string;
   quiz: Quiz;
-  settings?: Partial<Settings> | Partial<PickerSettings>;
+  settings?: Partial<Settings> | Partial<PickerSettings> | Partial<TeamConfig>;
   now: number;
 }
 

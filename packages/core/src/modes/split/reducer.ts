@@ -1,0 +1,169 @@
+/**
+ * Group splitter (class tool): phones join a lobby, the host picks who takes part (all / ticked / random N),
+ * team count or team size, optional pasted names; one press deals balanced teams. Phones see only their own team.
+ */
+import {
+  ROOM_CAP,
+  SplitParams as SplitParamsSchema,
+  type HostCmd,
+  type SplitHostView,
+  type SplitParams,
+  type SplitPhase,
+  type SplitPlayerView,
+} from "../../protocol.js";
+import { assignTeams, clampTeams, countForSize, seededRng } from "../../teams.js";
+import { cleanName, uniqueName } from "../../text-normalize.js";
+import type { InitParams, Mode, Out, RoomEvent, Step } from "../types.js";
+
+interface SplitPlayer {
+  id: string;
+  name: string;
+  token: string;
+  connected: boolean;
+  /** team index after a split; null = not part of it */
+  team: number | null;
+}
+
+export interface SplitState {
+  mode: "split";
+  code: string;
+  phase: SplitPhase;
+  round: number;
+  locked: boolean;
+  players: SplitPlayer[];
+  banned: string[];
+  teams: { index: number; members: string[] }[] | null;
+  lastActivity: number;
+}
+type S = SplitState;
+const views: Out = { to: "views" };
+
+/** Pick the participants, deal them (plus typed names) into balanced teams. */
+export function splitPeople(
+  players: readonly { id: string; name: string }[],
+  p: SplitParams,
+): { teamOfPlayer: Record<string, number>; teams: { index: number; members: string[] }[] } {
+  const rnd = seededRng(p.seed ^ 0x5bd1e995);
+  let chosen = [...players];
+  if (p.who === "some") chosen = chosen.filter((x) => p.ids.includes(x.id));
+  else if (p.who === "random") {
+    for (let i = chosen.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      [chosen[i], chosen[j]] = [chosen[j]!, chosen[i]!];
+    }
+    chosen = chosen.slice(0, p.n);
+  }
+  const manual = p.manual.map((m) => cleanName(m)).filter(Boolean);
+  // internal keys: phones by id, typed names by "m<i>"
+  const keys = [...chosen.map((x) => x.id), ...manual.map((_, i) => `m${i}`)];
+  const label = new Map<string, string>([...chosen.map((x) => [x.id, x.name] as const), ...manual.map((m, i) => [`m${i}`, m] as const)]);
+  const count = Math.min(clampTeams(p.by === "count" ? p.value : countForSize(keys.length, p.value)), Math.max(1, keys.length));
+  const dealt = assignTeams(keys, count, p.seed);
+  const teams = Array.from({ length: count }, (_, index) => ({ index, members: keys.filter((k) => dealt[k] === index).map((k) => label.get(k)!) }));
+  return { teamOfPlayer: dealt, teams };
+}
+
+function hostCmd(s: S, cmd: HostCmd, out: Out[]) {
+  switch (cmd.t) {
+    case "split": {
+      const parsed = SplitParamsSchema.safeParse(cmd.params);
+      if (!parsed.success || s.phase === "ended") return;
+      const r = splitPeople(s.players, parsed.data);
+      s.round++;
+      s.phase = "done";
+      s.teams = r.teams;
+      for (const p of s.players) p.team = r.teamOfPlayer[p.id] ?? null;
+      return void out.push(views);
+    }
+    case "lockRoom":
+      s.locked = cmd.on;
+      return void out.push(views);
+    case "kick": {
+      const p = s.players.find((x) => x.id === cmd.playerId);
+      if (!p) return;
+      s.players = s.players.filter((x) => x !== p);
+      s.banned.push(p.token);
+      return void out.push({ to: { player: p.id }, msg: { t: "kicked" }, close: true }, views);
+    }
+    case "end":
+      s.phase = "ended";
+      return void out.push(views);
+    case "start":
+    case "next":
+      // back to the lobby for another split
+      if (s.phase === "done") {
+        s.phase = "lobby";
+        s.teams = null;
+        for (const p of s.players) p.team = null;
+        out.push(views);
+      }
+  }
+}
+
+function join(s: S, ev: Extract<RoomEvent, { e: "join" }>, out: Out[]) {
+  const err = (code: "locked" | "full" | "kicked" | "ended" | "name") => out.push({ to: "self", msg: { t: "error", code }, close: code !== "name" });
+  if (ev.token && s.banned.includes(ev.token)) return err("kicked");
+  let p = ev.token ? s.players.find((x) => x.token === ev.token) : undefined;
+  if (!p) {
+    if (s.phase === "ended") return err("ended");
+    if (s.locked) return err("locked");
+    if (s.players.length >= ROOM_CAP) return err("full");
+    const name = cleanName(ev.name);
+    if (!name) return err("name");
+    p = { id: ev.newId, name: uniqueName(name, s.players.map((x) => x.name)), token: ev.newToken, connected: true, team: null };
+    s.players.push(p);
+  }
+  p.connected = true;
+  out.push({ to: "self", msg: { t: "welcome", playerId: p.id, token: p.token, view: playerView(s, p.id)! } }, views);
+}
+
+function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
+  const s: S = structuredClone(state);
+  const out: Out[] = [];
+  let persist = true;
+  switch (ev.e) {
+    case "join":
+      join(s, ev, out);
+      break;
+    case "leave": {
+      const p = s.players.find((x) => x.id === ev.playerId);
+      if (p) {
+        p.connected = false;
+        out.push(views);
+      }
+      break;
+    }
+    case "host":
+      hostCmd(s, ev.cmd, out);
+      break;
+    default:
+      persist = false;
+  }
+  if (ev.e !== "tick" && ev.e !== "rtt") s.lastActivity = now;
+  return { state: s, out, alarmAt: null, persist };
+}
+
+function hostView(s: S): SplitHostView {
+  return {
+    role: "host",
+    mode: "split",
+    phase: s.phase,
+    code: s.code,
+    locked: s.locked,
+    players: s.players.map((p) => ({ id: p.id, name: p.name, connected: p.connected })),
+    round: s.round,
+    teams: s.teams,
+  };
+}
+
+function playerView(s: S, id: string): SplitPlayerView | null {
+  const p = s.players.find((x) => x.id === id);
+  if (!p) return null;
+  return { role: "play", mode: "split", phase: s.phase, me: { id: p.id, name: p.name }, round: s.round, team: s.phase === "done" || s.phase === "ended" ? p.team : null };
+}
+
+function init(p: InitParams): SplitState {
+  return { mode: "split", code: p.code, phase: "lobby", round: 0, locked: false, players: [], banned: [], teams: null, lastActivity: p.now };
+}
+
+export const split: Mode<SplitState, SplitHostView, SplitPlayerView> = { id: "split", init, reduce, hostView, playerView, alarmAt: () => null };

@@ -1,0 +1,5 @@
+.team{--tc:var(--c1);flex:1;display:grid;place-items:center;border-radius:var(--r-tile);background:var(--tc);color:#fff;box-shadow:var(--shade);animation:pop .35s var(--ease-out) both}
+.team[data-team="2"]{color:var(--on3)}
+.name{margin:0;font:800 56px/1.1 var(--font-display);text-align:center;text-wrap:balance}
+@keyframes pop{from{opacity:0;transform:scale(.96)}}
+:global(:root[data-motion=off]) .team{animation:none}

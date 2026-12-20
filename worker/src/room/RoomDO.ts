@@ -17,6 +17,7 @@ import {
   type RoomEvent,
   type ServerMsg,
   type PickerSettings,
+  type TeamConfig,
   type Settings,
 } from "@harre/core";
 import { DurableObject } from "cloudflare:workers";
@@ -38,7 +39,7 @@ export interface RoomInit {
   quiz: Quiz;
   hostKey: string;
   mode?: string;
-  settings?: Partial<Settings> | Partial<PickerSettings>;
+  settings?: Partial<Settings> | Partial<PickerSettings> | Partial<TeamConfig>;
 }
 
 export class RoomDO extends DurableObject<Env> {
@@ -121,6 +122,8 @@ export class RoomDO extends DurableObject<Env> {
       await this.run({ e: "vote", playerId: att.playerId, options: msg.options }, ws);
     } else if (msg.t === "post" && att.playerId) {
       await this.run({ e: "post", playerId: att.playerId, text: msg.text }, ws);
+    } else if (msg.t === "pickTeam" && att.playerId) {
+      await this.run({ e: "team", playerId: att.playerId, team: msg.team }, ws);
     } else if (msg.t === "answer" && att.playerId) {
       await this.run({ e: "answer", playerId: att.playerId, qid: msg.qid, value: msg.value, elapsed: msg.elapsed }, ws);
     }

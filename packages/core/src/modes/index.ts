@@ -3,6 +3,8 @@ import { classic } from "./classic/reducer.js";
 import { picker } from "./picker/reducer.js";
 import { poll } from "./poll/reducer.js";
 import { wall } from "./wall/reducer.js";
+import { split } from "./split/reducer.js";
+import { team } from "./team/reducer.js";
 import type { Mode } from "./types.js";
 
 export const modes: Record<string, Mode<any>> = {
@@ -10,6 +12,8 @@ export const modes: Record<string, Mode<any>> = {
   picker,
   poll,
   wall,
+  team,
+  split,
 };
 export type { Mode, Out, RoomEvent, Step, Target, InitParams } from "./types.js";
 export { classic, type ClassicState } from "./classic/reducer.js";
@@ -18,3 +22,5 @@ export { spotLayout, SEEKER_START, PACE_MS, planSeek, buildPath, pickWeight, wei
 export { poll, tally, HOST_PUSH_MS, type PollState } from "./poll/reducer.js";
 export { wall, cleanPost, type WallState } from "./wall/reducer.js";
 export { wordCounts, normalizeWord } from "./wall/logic.js";
+export { team, type TeamState } from "./team/reducer.js";
+export { split, splitPeople, type SplitState } from "./split/reducer.js";

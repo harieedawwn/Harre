@@ -12,6 +12,8 @@
  --c2:light-dark(oklch(.52 .19 258),oklch(.6 .16 258));
  --c3:light-dark(oklch(.8 .16 78),oklch(.8 .14 78));
  --c4:light-dark(oklch(.6 .16 152),oklch(.66 .14 152));
+ --c5:light-dark(oklch(.56 .11 205),oklch(.64 .1 205));
+ --c6:light-dark(oklch(.6 .16 50),oklch(.68 .15 50));
  --on3:oklch(.25 .05 70);
  --win:oklch(.62 .17 150);
  --font-display:Unbounded,system-ui,sans-serif;

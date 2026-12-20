@@ -285,8 +285,81 @@ export const WallPlayerView = z.object({
 });
 export type WallPlayerView = z.infer<typeof WallPlayerView>;
 
-export type AnyHostView = HostView | PickerHostView | PollHostView | WallHostView;
-export type AnyPlayerView = PlayerView | PickerPlayerView | PollPlayerView | WallPlayerView;
+// ---------- team battle (classic flow + teams) ----------
+export const TEAM_MIN = 2;
+export const TEAM_MAX = 6;
+export const TeamConfig = z.object({
+  count: z.number().int().min(TEAM_MIN).max(TEAM_MAX),
+  /** person = everyone plays on their own phone; team = one phone per team */
+  device: z.enum(["person", "team"]),
+  /** per-team device: let a second phone join the same team */
+  allowSecond: z.boolean(),
+});
+export type TeamConfig = z.infer<typeof TeamConfig>;
+export const DEFAULT_TEAM_CONFIG: TeamConfig = { count: 4, device: "person", allowSecond: false };
+
+export const TeamRow = z.object({
+  index: z.number(),
+  score: z.number(),
+  /** points gained on the last scored question */
+  delta: z.number(),
+  rank: z.number(),
+  members: z.array(z.object({ id: z.string(), name: z.string(), connected: z.boolean() })),
+});
+export type TeamRow = z.infer<typeof TeamRow>;
+
+export const TeamHostView = HostView.extend({ mode: z.literal("team"), cfg: TeamConfig, teams: z.array(TeamRow) });
+export type TeamHostView = z.infer<typeof TeamHostView>;
+export const TeamPlayerView = PlayerView.extend({
+  mode: z.literal("team"),
+  cfg: TeamConfig,
+  /** own team index, null = not in a team yet (per-team device: pick one) */
+  team: z.number().nullable(),
+  /** per-team device: team indices already taken by another phone */
+  taken: z.array(z.number()),
+});
+export type TeamPlayerView = z.infer<typeof TeamPlayerView>;
+
+// ---------- group splitter (class tool) ----------
+export const SplitPhase = z.enum(["lobby", "done", "ended"]);
+export type SplitPhase = z.infer<typeof SplitPhase>;
+export const SplitParams = z.object({
+  /** all phones / ticked phones / random N of the phones */
+  who: z.enum(["all", "some", "random"]),
+  ids: z.array(z.string().max(40)).max(200),
+  n: z.number().int().min(1).max(200),
+  by: z.enum(["count", "size"]),
+  value: z.number().int().min(2).max(60),
+  /** names typed by the host (classes with few phones) */
+  manual: z.array(z.string().max(60)).max(200),
+  /** host-chosen seed so a re-split differs */
+  seed: z.number().int().min(0).max(2147483647),
+});
+export type SplitParams = z.infer<typeof SplitParams>;
+export const SplitHostView = z.object({
+  role: z.literal("host"),
+  mode: z.literal("split"),
+  phase: SplitPhase,
+  code: z.string(),
+  locked: z.boolean(),
+  players: z.array(z.object({ id: z.string(), name: z.string(), connected: z.boolean() })),
+  round: z.number(),
+  teams: z.array(z.object({ index: z.number(), members: z.array(z.string()) })).nullable(),
+});
+export type SplitHostView = z.infer<typeof SplitHostView>;
+export const SplitPlayerView = z.object({
+  role: z.literal("play"),
+  mode: z.literal("split"),
+  phase: SplitPhase,
+  me: z.object({ id: z.string(), name: z.string() }),
+  round: z.number(),
+  /** own team after the split; null = not in this split */
+  team: z.number().nullable(),
+});
+export type SplitPlayerView = z.infer<typeof SplitPlayerView>;
+
+export type AnyHostView = HostView | PickerHostView | PollHostView | WallHostView | TeamHostView | SplitHostView;
+export type AnyPlayerView = PlayerView | PickerPlayerView | PollPlayerView | WallPlayerView | TeamPlayerView | SplitPlayerView;
 
 // ---------- client → server ----------
 export const HostCmd = z.discriminatedUnion("t", [
@@ -318,6 +391,9 @@ export const HostCmd = z.discriminatedUnion("t", [
   z.object({ t: z.literal("wallDisplay"), display: WallDisplay }),
   z.object({ t: z.literal("wallHide"), postId: z.string().max(20), hidden: z.boolean() }),
   z.object({ t: z.literal("wallApprove"), postId: z.string().max(20) }),
+  z.object({ t: z.literal("teamSettings"), settings: TeamConfig.partial() }),
+  z.object({ t: z.literal("reshuffle") }),
+  z.object({ t: z.literal("split"), params: SplitParams }),
 ]);
 export type HostCmd = z.infer<typeof HostCmd>;
 
@@ -332,6 +408,8 @@ export const ClientMsg = z.discriminatedUnion("t", [
   z.object({ t: z.literal("vote"), options: z.array(z.number().int().min(0).max(POLL_MAX_OPTIONS - 1)).min(1).max(POLL_MAX_OPTIONS) }),
   /** wall: one anonymous post */
   z.object({ t: z.literal("post"), text: z.string().max(1000) }),
+  /** team battle, per-team device: join a team */
+  z.object({ t: z.literal("pickTeam"), team: z.number().int().min(0).max(TEAM_MAX - 1) }),
   ...HostCmd.options,
 ]);
 export type ClientMsg = z.infer<typeof ClientMsg>;
@@ -339,15 +417,18 @@ export type ClientMsg = z.infer<typeof ClientMsg>;
 export const HOST_CMDS: ReadonlySet<string> = new Set(HostCmd.options.map((o) => o.shape.t.value));
 
 // ---------- server → client ----------
-export const ErrorCode = z.enum(["locked", "full", "kicked", "ended", "started", "name", "noRoom", "badKey", "overloaded"]);
+export const ErrorCode = z.enum(["locked", "full", "kicked", "ended", "started", "name", "teamTaken", "noRoom", "badKey", "overloaded"]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 export const RejectReason = z.enum(["closed", "stale", "late", "dup", "invalid", "lateJoin", "rate", "cap"]);
 export type RejectReason = z.infer<typeof RejectReason>;
 
+const PlayerViewAny = z.union([TeamPlayerView, PickerPlayerView, PollPlayerView, WallPlayerView, SplitPlayerView, PlayerView]);
+const HostViewAny = z.union([TeamHostView, PickerHostView, PollHostView, WallHostView, SplitHostView, HostView]);
+
 export const ServerMsg = z.discriminatedUnion("t", [
-  z.object({ t: z.literal("welcome"), playerId: z.string(), token: z.string(), view: z.union([PlayerView, PickerPlayerView, PollPlayerView, WallPlayerView]) }),
-  z.object({ t: z.literal("view"), view: z.union([PlayerView, PickerPlayerView, PollPlayerView, WallPlayerView]) }),
-  z.object({ t: z.literal("host"), view: z.union([HostView, PickerHostView, PollHostView, WallHostView]) }),
+  z.object({ t: z.literal("welcome"), playerId: z.string(), token: z.string(), view: PlayerViewAny }),
+  z.object({ t: z.literal("view"), view: PlayerViewAny }),
+  z.object({ t: z.literal("host"), view: HostViewAny }),
   z.object({ t: z.literal("sync"), c: z.number(), s: z.number() }),
   z.object({ t: z.literal("locked"), qid: z.string() }),
   z.object({ t: z.literal("rejected"), qid: z.string(), reason: RejectReason }),

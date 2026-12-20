@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import type { AnyHostView, HostView } from "@harre/core";
+import type { AnyHostView, HostView, TeamHostView } from "@harre/core";
 import { Conn } from "../net/socket";
 import { t } from "../text/t";
 import { loadGsap } from "./motion";
@@ -12,6 +12,11 @@ const KEY = "harre.host.room";
 const PickerHost = lazy(() => import("./picker/Picker"));
 const PollHost = lazy(() => import("./poll/Poll"));
 const WallHost = lazy(() => import("./wall/Wall"));
+const SplitHost = lazy(() => import("./split/Split"));
+const TeamLobby = lazy(() => import("./team/Team").then((m) => ({ default: m.TeamLobby })));
+const TeamBoard = lazy(() => import("./team/Team").then((m) => ({ default: m.TeamBoard })));
+const TeamPodium = lazy(() => import("./team/Team").then((m) => ({ default: m.TeamPodium })));
+type Mode = "classic" | "team" | "split" | "picker" | "poll" | "wall";
 type Msg = Record<string, unknown> & { t: string };
 
 export function App() {
@@ -53,7 +58,7 @@ export function App() {
     return () => conn.current?.close();
   }, [connect]);
 
-  const create = async (mode: "classic" | "picker" | "poll" | "wall" = "classic") => {
+  const create = async (mode: Mode = "classic") => {
     setBusy(true);
     setErr(null);
     try {
@@ -87,6 +92,8 @@ export function App() {
           <p className={s.sub}>{t("host.sampleNote")}</p>
           {err && <p role="alert" className={s.err}>{err.includes(".") ? t(err as "net.overloaded") : err}</p>}
           <button className={s.btn} onClick={() => create()} disabled={busy}>{busy ? t("host.creating") : t("host.create")}</button>
+          <button className={s.btn2} onClick={() => create("team")} disabled={busy}>{t("team.hostCreate")}</button>
+          <button className={s.btn2} onClick={() => create("split")} disabled={busy}>{t("split.hostCreate")}</button>
           <button className={s.btn2} onClick={() => create("picker")} disabled={busy}>{t("picker.hostCreate")}</button>
           <button className={s.btn2} onClick={() => create("poll")} disabled={busy}>{t("poll.hostCreate")}</button>
           <button className={s.btn2} onClick={() => create("wall")} disabled={busy}>{t("wall.hostCreate")}</button>
@@ -96,8 +103,10 @@ export function App() {
         <Suspense fallback={null}><PollHost v={view} cmd={cmd} onNew={newGame} /></Suspense>
       ) : "mode" in view && view.mode === "wall" ? (
         <Suspense fallback={null}><WallHost v={view} cmd={cmd} onNew={newGame} /></Suspense>
-      ) : "mode" in view ? (
+      ) : "mode" in view && view.mode === "picker" ? (
         <Suspense fallback={null}><PickerHost v={view} cmd={cmd} now={() => conn.current?.now() ?? Date.now()} onNew={newGame} /></Suspense>
+      ) : "mode" in view && view.mode === "split" ? (
+        <Suspense fallback={null}><SplitHost v={view} cmd={cmd} onNew={newGame} /></Suspense>
       ) : (
         <Game view={view} prog={prog} cmd={cmd} now={() => conn.current?.now() ?? Date.now()} onNew={newGame} scale={prefs.textScale} />
       )}
@@ -130,10 +139,11 @@ function Settings({ prefs, set }: { prefs: HostPrefs; set: (p: Partial<HostPrefs
   );
 }
 
-interface GameProps { view: HostView; prog: { answered: number; connected: number } | null; cmd: (c: object) => void; now: () => number; onNew: () => void; scale: number }
+interface GameProps { view: HostView | TeamHostView; prog: { answered: number; connected: number } | null; cmd: (c: object) => void; now: () => number; onNew: () => void; scale: number }
 
 function Game({ view: v, prog, cmd, now, onNew, scale }: GameProps) {
   const q = v.question;
+  const tv = "mode" in v ? v : null; // team battle: same flow, team screens for lobby / board / podium
   const answered = prog?.answered ?? v.answered;
   const connected = prog?.connected ?? v.connected;
   const [, setTick] = useState(0);
@@ -153,7 +163,7 @@ function Game({ view: v, prog, cmd, now, onNew, scale }: GameProps) {
   let screen: React.ReactNode = null;
   let ctl: React.ReactNode = null;
   if (v.phase === "lobby") {
-    screen = <Lobby v={v} cmd={cmd} />;
+    screen = tv ? <Suspense fallback={null}><TeamLobby v={tv} cmd={cmd} /></Suspense> : <Lobby v={v} cmd={cmd} />;
     ctl = (
       <>
         <button className={s.btn} onClick={() => cmd({ t: "start" })} disabled={v.players.length === 0}>{t("lobby.hostStart")}</button>
@@ -173,10 +183,10 @@ function Game({ view: v, prog, cmd, now, onNew, scale }: GameProps) {
     screen = <Explain v={v} />;
     ctl = next;
   } else if (v.phase === "board") {
-    screen = <Board v={v} />;
+    screen = tv ? <Suspense fallback={null}><TeamBoard v={tv} /></Suspense> : <Board v={v} />;
     ctl = next;
   } else if (v.phase === "podium" || v.phase === "awards" || v.phase === "ended") {
-    screen = <Podium v={v} />;
+    screen = tv && v.phase === "podium" ? <Suspense fallback={null}><TeamPodium v={tv} /></Suspense> : <Podium v={v} />;
     ctl = v.phase === "podium" ? <button className={s.btn} onClick={() => cmd({ t: "next" })}>{t("podium.hostShowAwards")}</button> : <button className={s.btn} onClick={onNew}>{t("host.newGame")}</button>;
   }
   return (

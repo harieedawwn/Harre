@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AnyPlayerView, PlayerView, You } from "@harre/core";
+import type { AnyPlayerView, PlayerView, TeamPlayerView, You } from "@harre/core";
 import { Conn } from "../net/socket";
 import { loadSaved, parseHash, save } from "../net/token";
 import { t, type TextKey } from "../text/t";
@@ -7,6 +7,8 @@ import { Pad } from "../ui/base";
 import { PickerPlay } from "./picker/Picker";
 import { PollPlay } from "./poll/Poll";
 import { WallPlay } from "./wall/Wall";
+import { SplitPlay } from "./split/Split";
+import { TeamBadge, TeamChip, TeamPick } from "./team/Team";
 import s from "./play.module.css";
 
 type Stage = "code" | "connecting" | "name" | "game" | "error";
@@ -22,6 +24,7 @@ export function App() {
   const [view, setView] = useState<AnyPlayerView | null>(null);
   const [you, setYou] = useState<You | null>(null);
   const [down, setDown] = useState(false);
+  const [taken, setTaken] = useState(false);
   const [rej, setRej] = useState<{ qid: string; reason: string } | null>(null);
   const conn = useRef<Conn | null>(null);
   const ident = useRef({ code: "", name: "", token: "" });
@@ -61,12 +64,15 @@ export function App() {
             setView(m.view as AnyPlayerView);
             setStage("game");
           } else if (m.t === "view") {
+            setTaken(false);
             setView(m.view as AnyPlayerView);
             if ((m.view as AnyPlayerView).phase === "open") conn.current?.sync();
           } else if (m.t === "rejected") {
             setRej({ qid: String(m.qid), reason: String(m.reason) });
           } else if (m.t === "you") {
             setYou(m as unknown as You);
+          } else if (m.t === "error" && m.code === "teamTaken") {
+            setTaken(true);
           } else if (m.t === "error" || m.t === "kicked") {
             const code2 = m.t === "kicked" ? "kicked" : String(m.code);
             if (code2 === "name") {
@@ -141,12 +147,20 @@ export function App() {
   if (!view) return null;
   return (
     <Shell banner={down ? t("net.reconnecting") : null} me={view.me.name}>
-      {"mode" in view ? <ModePlay view={view} send={(m) => conn.current?.send(m)} now={() => conn.current?.now() ?? Date.now()} /> : <Game view={view} you={you} conn={conn} rej={rej} />}
+      {"mode" in view && (view.mode === "picker" || view.mode === "poll" || view.mode === "wall") ? (
+        <ModePlay view={view} send={(m) => conn.current?.send(m)} now={() => conn.current?.now() ?? Date.now()} />
+      ) : "mode" in view && view.mode === "split" ? (
+        <SplitPlay view={view} />
+      ) : "mode" in view && view.mode === "team" && view.team === null && (view.phase === "lobby" || view.cfg.device === "team") ? (
+        <TeamPick view={view} send={(m) => conn.current?.send(m)} taken={taken} />
+      ) : (
+        <Game view={view as PlayerView} team={"mode" in view && view.mode === "team" ? (view as TeamPlayerView).team : undefined} you={you} conn={conn} rej={rej} />
+      )}
     </Shell>
   );
 }
 
-function ModePlay({ view, send, now }: { view: Exclude<AnyPlayerView, PlayerView>; send: (m: object) => void; now: () => number }) {
+function ModePlay({ view, send, now }: { view: Extract<AnyPlayerView, { mode: "picker" | "poll" | "wall" }>; send: (m: object) => void; now: () => number }) {
   if (view.mode === "poll") return <PollPlay view={view} send={send} />;
   if (view.mode === "wall") return <WallPlay view={view} send={send} now={now} />;
   return <PickerPlay view={view} send={send} />;
@@ -168,7 +182,7 @@ const Count = ({ i, n }: { i: number; n: number }) => (
   <span className={s.cnt}>{cw.trim()} <b>{i}</b><span>{cof.replace("\u0001", String(n))}</span></span>
 );
 
-function Game({ view, you, conn, rej }: { view: PlayerView; you: You | null; conn: React.RefObject<Conn | null>; rej: { qid: string; reason: string } | null }) {
+function Game({ view, team, you, conn, rej }: { view: PlayerView; team?: number | null; you: You | null; conn: React.RefObject<Conn | null>; rej: { qid: string; reason: string } | null }) {
   const q = view.question;
   const [lockedQid, setLockedQid] = useState<string | null>(null);
   const [rejected, setRejected] = useState<string | null>(null);
@@ -220,12 +234,14 @@ function Game({ view, you, conn, rej }: { view: PlayerView; you: You | null; con
   const bar = (
     <header className={s.top}>
       {q && view.total > 0 && view.phase !== "lobby" ? <Count i={view.qi + 1} n={view.total} /> : <span />}
+      {team !== undefined && <TeamChip team={team} />}
       {view.phase === "open" && q?.type !== "info" && <b className={s.sec} data-low={secs <= 5 || undefined}>{secs}</b>}
     </header>
   );
   const ids = mine?.qid === q?.qid ? mine?.ids ?? [] : [];
 
-  if (view.phase === "lobby") return <>{bar}<Center>{t("lobby.phoneWaiting")}</Center></>;
+  if (view.phase === "lobby")
+    return team != null ? <>{bar}<Center><TeamBadge team={team} /><p className={s.sub}>{t("lobby.phoneWaiting")}</p></Center></> : <>{bar}<Center>{t("lobby.phoneWaiting")}</Center></>;
   if (q && q.type !== "info" && (view.phase === "intro" || view.phase === "open" || ((view.phase === "closed" || view.phase === "reveal" || view.phase === "explain") && view.answered))) {
     const off = !enabled || !view.eligible || view.phase !== "open";
     const done = locked || view.phase !== "open";

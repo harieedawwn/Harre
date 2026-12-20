@@ -1,4 +1,4 @@
-Status: CLAIMED 2026-12-20T03:14Z
+Status: DONE
 Needs: P06
 Touches: packages/core/src/modes/team/**, packages/core/src/modes/split/**, packages/core/src/teams.ts, apps/web/src/host/team/**, apps/web/src/host/split/**, apps/web/src/play/team/**, apps/web/src/play/split/**, small registry/menu lines in host/App.tsx + play/App.tsx + modes/index.ts
 Model: Sonnet 5.5 · medium — reuses the classic engine and locked UI; rules below are exact and testable
@@ -13,5 +13,10 @@ Read: docs/spec/protocol.md#Classic phases, docs/DESIGN.md (tokens, tile states)
 5. Tests: assignment balance over 1k seeds; average scoring table; per-team-device refusal; no answer leak in team mode; e2e: host + 4 phones in 2 teams play 3 questions.
 6. New UI strings: keys with [English placeholder] in vi.json + list under "Strings waiting" in INBOX.
 ## Done when
-- [ ] tests + e2e green; budgets pass; sheet: team lobby, team board, split reveal, phone team screen
+- [x] tests + e2e green; budgets pass; sheet: team lobby, team board, split reveal, phone team screen
 ## Log
+- core: `teams.ts` (seeded balanced deal, rebalance, team average, rank); modes `team` (wraps classic reducer: same flow/secrecy, team score = average of members present at open, per-team device via `pickTeam`, `teamTaken` error) and `split` (all/ticked/random N, by count or size, typed names). Protocol: TeamHost/PlayerView, SplitHost/PlayerView, cmds `teamSettings`/`reshuffle`/`split`, msg `pickTeam`. View unions list the specific views before classic (zod strips unknown keys otherwise).
+- web: host `team/Team.tsx` (lobby, board, podium), `split/Split.tsx`, mode picker on host home (classic, team, split, picker; picker art exists so no "coming later"); phone `team/`, `split/`. Added `--c5`/`--c6` to tokens.css (teal, orange) for teams 5-6.
+- Tests: teams.test (1k seeds), team.test, split.test, worker/test/team.test, e2e/team.spec (4 phones/2 teams x3 questions; split 6 phones + typed names). Sheet qa/sheet.png: team lobby, team board, split setup, split reveal, phone team screen.
+- Gotcha: phone importing a value from @harre/core pulls zod (+29 KB, over budget); phone files keep a local colour helper.
+- Not done: phones on real devices; team-mode awards stay individual (classic awards page).

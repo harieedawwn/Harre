@@ -34,3 +34,6 @@ docs/phases/Pxx-*.md, one per phase (Status/Needs/Touches/Model). Bugs and wishe
 
 ## Compact instructions
 Keep: current phase id + its Done-when state, files changed, failing test names. Drop: tool output, logs, screenshots.
+
+## Deploy
+GitHub Actions (.github/workflows/deploy.yml) deploys on pushes to main with [deploy] in the message, or by hand. Live version: /version.txt (commit sha). Cloudflare Workers Builds is disconnected; don't re-add it.

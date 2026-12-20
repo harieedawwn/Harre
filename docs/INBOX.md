@@ -14,3 +14,10 @@ User writes bugs and wishes here. Executors fix small items first (when no other
 - Free-tier ceiling is DO rows written (~1k per game → ~100 games/day). Fine for M1. If usage grows: persist answers in batches per question close, keep only a compact in-progress row.
 - App icon from the rabbit (assets/brand/source/face-front.png → SVG + favicon/apple/maskable). Later, its own small phase; mascot does not appear on screens for now.
 - WebKit/iPhone emulation for e2e: try in P06 (`npx playwright install webkit`); if the VM can't download it, note it.
+
+## From P06 (found, not fixed)
+- Phone: after a reload the answered pad is locked but own-choice ring is not restored (server only says `answered`). Cosmetic; echo the player's own value in PlayerView if wanted.
+- Phone: `join.inAppHint` only on the code screen; players arriving through the QR/link hash never see it.
+- docs/spec/protocol.md "Question flow" says phones show the prompt at intro; CLAUDE.md screen split wins and the server now strips it (manager: update protocol.md wording).
+- Worker: `/m/<quiz>/<hash>` rebuilds the pack from SQLite on every request (≈10 MB for 20 images). Cache it if Free-plan CPU limits bite.
+- Unused key: `q.phoneLocked` (phone shows a ringed pad instead).

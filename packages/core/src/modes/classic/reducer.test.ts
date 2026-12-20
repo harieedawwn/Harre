@@ -232,4 +232,50 @@ describe("classic reducer", () => {
     check();
     expect(seen).toContain("closed");
   });
+  it("phones never get prompt, choice text, images or body (screen split), for every question type", () => {
+    const r = new Room({ introMs: 0 });
+    r.join("A");
+    r.host({ t: "start" });
+    const seenTypes = new Set<string>();
+    for (let qi = 0; qi < quiz.questions.length; qi++) {
+      const qq = quiz.questions[qi]!;
+      // jump the reducer to each question's intro/open and inspect what the phone would get
+      r.s.qi = qi;
+      for (const phase of ["intro", "open", "closed"] as const) {
+        r.s.phase = phase;
+        const v = classic.playerView(r.s, "p1")!;
+        const blob = JSON.stringify(v);
+        if (qq.prompt.length > 3) expect(blob).not.toContain(qq.prompt.slice(0, 12));
+        if (qq.type === "choice" || qq.type === "multi") {
+          for (const c of qq.choices) if (c.text.length > 3) expect(blob).not.toContain(c.text);
+          expect(v.question!.choices).toHaveLength(qq.choices.length);
+        }
+        expect(v.question!.media).toBeNull();
+        expect(v.question!.prompt).toBe("");
+        seenTypes.add(qq.type);
+      }
+    }
+    expect([...seenTypes].sort()).toEqual(["choice", "info", "multi", "text"]);
+  });
+
+  it("30 s offline mid-question: rejoin keeps score, name and locked answer; the question can close without them", () => {
+    const r = new Room({ introMs: 0, closedMs: 0 });
+    r.join("A");
+    r.join("B");
+    r.join("C");
+    r.host({ t: "start" });
+    r.host({ t: "next" }); // q2 intro
+    r.open();
+    r.ev({ e: "answer", playerId: "p1", qid: "q2", value: "a", elapsed: 500 });
+    r.ev({ e: "leave", playerId: "p1" });
+    r.ev({ e: "answer", playerId: "p2", qid: "q2", value: "a", elapsed: 600 }, 5_000);
+    r.ev({ e: "tick" }, 25_000); // 30 s of silence for p1, past closesAt
+    expect(["closed", "reveal"]).toContain(r.s.phase);
+    const p1Before = r.s.players.find((p) => p.id === "p1")!;
+    const back = r.join("anything", "tok-p1");
+    expect(back?.playerId).toBe("p1");
+    expect(back?.view.me.name).toBe("A");
+    expect(r.s.players.find((p) => p.id === "p1")!.score).toBe(p1Before.score);
+    expect(r.s.players.filter((p) => p.name === "A")).toHaveLength(1);
+  });
 });

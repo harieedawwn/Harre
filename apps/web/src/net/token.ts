@@ -10,8 +10,21 @@ export function parseHash(h: string): { code: string; token: string } | null {
   return m ? { code: m[1]!, token: m[2] ?? "" } : null;
 }
 
+/** Reading `window.localStorage` itself throws when storage is blocked (private mode, in-app browsers), so never touch it outside a try. */
+function stores(): Storage[] {
+  const out: Storage[] = [];
+  for (const k of ["localStorage", "sessionStorage"] as const) {
+    try {
+      out.push(window[k]);
+    } catch {
+      /* blocked */
+    }
+  }
+  return out;
+}
+
 export function loadSaved(code: string, hashToken: string): Saved | null {
-  for (const st of [localStorage, sessionStorage]) {
+  for (const st of stores()) {
     try {
       const v = JSON.parse(st.getItem(key(code)) ?? "null") as Saved | null;
       if (v?.token) return v;
@@ -24,7 +37,7 @@ export function loadSaved(code: string, hashToken: string): Saved | null {
 
 export function save(code: string, s: Saved): void {
   const v = JSON.stringify(s);
-  for (const st of [localStorage, sessionStorage]) {
+  for (const st of stores()) {
     try {
       st.setItem(key(code), v);
     } catch {

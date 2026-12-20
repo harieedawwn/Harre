@@ -102,6 +102,12 @@ function publicQuestion(qq: Question): PublicQuestion {
   };
 }
 
+/** What a phone gets: pads only. The prompt, choice text, images and body stay on the projector (screen split). */
+function phoneQuestion(qq: Question): PublicQuestion {
+  const pq = publicQuestion(qq);
+  return { qid: pq.qid, type: pq.type, prompt: "", media: null, choices: pq.choices.map((c) => ({ id: c.id, text: "", image: null })), timeMs: pq.timeMs, points: pq.points };
+}
+
 /** Competition ranking (1,1,3), ties keep join order. */
 export function ranking(players: readonly Player[]): { p: Player; rank: number }[] {
   const sorted = [...players].sort((a, b) => b.score - a.score);
@@ -475,7 +481,7 @@ function playerView(s: S, playerId: string): PlayerView | null {
     pack: s.quiz.pack ?? null,
     qi: s.qi,
     total: s.quiz.questions.length,
-    question: live && qq ? publicQuestion(qq) : null,
+    question: live && qq ? phoneQuestion(qq) : null,
     openAt: s.openAt,
     closesAt: s.closesAt,
     answered: live && !!s.answers[p.id],

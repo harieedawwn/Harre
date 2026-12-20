@@ -47,7 +47,7 @@ export function App() {
         },
         onStatus: (st) => setDown(st !== "open"),
         onOpen: () => {
-          if (ident.current.name) doJoin();
+          if (ident.current.name || ident.current.token) doJoin(); // hash-only token (storage wiped): the server knows the name
           else setStage((p) => (p === "connecting" ? "name" : p));
         },
         onMsg: (m: Msg) => {

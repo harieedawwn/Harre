@@ -10,7 +10,8 @@ Harre: classroom web app (Kahoot-like quiz + class tools like a hide-and-seek na
 
 ## State (2026-12-20)
 - P00 taste gate DONE: DESIGN.md LOCKED ("Sân khấu", Unbounded + Lexend, mirrored "Loang màu" fill), prototype at docs/design/taste-gate-final.html, report docs/design/P00-report.md. Rabbit = app icon only, later.
-- P01, P02 DONE. Next: P03 ∥ P04 (both Sonnet · medium), then P05 (Opus · medium), P06 verify (Sonnet · high). Cloudflare connect is a user step.
+- P01–P06 DONE (M1). Live: https://harre.mi-makase24.workers.dev (on 2026-12-20 the user still saw the old P02 UI → check Cloudflare Builds). Picker (P05) art waits for a real background illustration; anything needing new art is paused.
+- M2 queued: P07 teams + splitter ∥ P08 poll + wall, then P09 order/pinpoint + M2 verify. Deferred: tug-of-war, tournament, Google sign-in, sound/music, icon, 3D avatars, picker art. User has little Claude quota left: keep phases few.
 - Executor prompt: same text every phase (the user has executor_prompt.txt).
 
 ## Errors met / avoid

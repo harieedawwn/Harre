@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-20T03:14Z
 Needs: P06
 Touches: packages/core/src/modes/team/**, packages/core/src/modes/split/**, packages/core/src/teams.ts, apps/web/src/host/team/**, apps/web/src/host/split/**, apps/web/src/play/team/**, apps/web/src/play/split/**, small registry/menu lines in host/App.tsx + play/App.tsx + modes/index.ts
 Model: Sonnet 5.5 · medium — reuses the classic engine and locked UI; rules below are exact and testable

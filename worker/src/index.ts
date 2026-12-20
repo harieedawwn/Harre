@@ -1,6 +1,6 @@
 /**
  * Routes (docs/spec/architecture.md "Routing"):
- *   POST /api/rooms            {quizId? | quiz?, settings?, mode?: "classic"|"picker"} → {code, hostKey, warn}
+ *   POST /api/rooms            {quizId? | quiz?, settings?, mode?: "classic"|"picker"|"poll"|"wall"} → {code, hostKey, warn}
  *   GET  /ws/<code>?role=host&key=<hostKey> | ?role=play  → RoomDO WebSocket
  *   POST /api/quiz             quiz JSON → {id, editKey}
  *   GET  /api/quiz/<id>        → quiz
@@ -56,7 +56,7 @@ function sampleQuiz(): Quiz {
 
 async function createRoom(req: Request, env: Env): Promise<Response> {
   const body = ((await readJson(req)) ?? {}) as { quizId?: unknown; quiz?: unknown; settings?: Partial<Settings>; mode?: unknown };
-  const mode = body.mode === "picker" ? "picker" : "classic";
+  const mode = body.mode === "picker" || body.mode === "poll" || body.mode === "wall" ? body.mode : "classic";
   let quiz: Quiz;
   if (typeof body.quizId === "string") {
     if (!QUIZ_ID.test(body.quizId)) throw new HttpError(400, "bad_id");

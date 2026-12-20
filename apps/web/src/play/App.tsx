@@ -5,6 +5,8 @@ import { loadSaved, parseHash, save } from "../net/token";
 import { t, type TextKey } from "../text/t";
 import { Pad } from "../ui/base";
 import { PickerPlay } from "./picker/Picker";
+import { PollPlay } from "./poll/Poll";
+import { WallPlay } from "./wall/Wall";
 import s from "./play.module.css";
 
 type Stage = "code" | "connecting" | "name" | "game" | "error";
@@ -139,9 +141,15 @@ export function App() {
   if (!view) return null;
   return (
     <Shell banner={down ? t("net.reconnecting") : null} me={view.me.name}>
-      {"mode" in view ? <PickerPlay view={view} send={(m) => conn.current?.send(m)} /> : <Game view={view} you={you} conn={conn} rej={rej} />}
+      {"mode" in view ? <ModePlay view={view} send={(m) => conn.current?.send(m)} now={() => conn.current?.now() ?? Date.now()} /> : <Game view={view} you={you} conn={conn} rej={rej} />}
     </Shell>
   );
+}
+
+function ModePlay({ view, send, now }: { view: Exclude<AnyPlayerView, PlayerView>; send: (m: object) => void; now: () => number }) {
+  if (view.mode === "poll") return <PollPlay view={view} send={send} />;
+  if (view.mode === "wall") return <WallPlay view={view} send={send} now={now} />;
+  return <PickerPlay view={view} send={send} />;
 }
 
 function Shell({ children, banner, me, inApp: showHint }: { children: React.ReactNode; banner?: string | null; me?: string; inApp?: boolean }) {

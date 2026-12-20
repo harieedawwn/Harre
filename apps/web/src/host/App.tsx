@@ -10,6 +10,8 @@ import s from "./host.module.css";
 
 const KEY = "harre.host.room";
 const PickerHost = lazy(() => import("./picker/Picker"));
+const PollHost = lazy(() => import("./poll/Poll"));
+const WallHost = lazy(() => import("./wall/Wall"));
 type Msg = Record<string, unknown> & { t: string };
 
 export function App() {
@@ -51,11 +53,11 @@ export function App() {
     return () => conn.current?.close();
   }, [connect]);
 
-  const create = async (mode: "classic" | "picker" = "classic") => {
+  const create = async (mode: "classic" | "picker" | "poll" | "wall" = "classic") => {
     setBusy(true);
     setErr(null);
     try {
-      const res = await fetch("/api/rooms", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(mode === "picker" ? { mode } : {}) });
+      const res = await fetch("/api/rooms", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(mode === "classic" ? {} : { mode }) });
       if (res.status === 503) throw new Error("net.overloaded");
       if (!res.ok) throw new Error("host.errCreate");
       const r = (await res.json()) as { code: string; hostKey: string };
@@ -86,8 +88,14 @@ export function App() {
           {err && <p role="alert" className={s.err}>{err.includes(".") ? t(err as "net.overloaded") : err}</p>}
           <button className={s.btn} onClick={() => create()} disabled={busy}>{busy ? t("host.creating") : t("host.create")}</button>
           <button className={s.btn2} onClick={() => create("picker")} disabled={busy}>{t("picker.hostCreate")}</button>
+          <button className={s.btn2} onClick={() => create("poll")} disabled={busy}>{t("poll.hostCreate")}</button>
+          <button className={s.btn2} onClick={() => create("wall")} disabled={busy}>{t("wall.hostCreate")}</button>
           <p className={s.sub}><a href="/host?edit">{t("editor.newQuiz")}</a></p>
         </main>
+      ) : "mode" in view && view.mode === "poll" ? (
+        <Suspense fallback={null}><PollHost v={view} cmd={cmd} onNew={newGame} /></Suspense>
+      ) : "mode" in view && view.mode === "wall" ? (
+        <Suspense fallback={null}><WallHost v={view} cmd={cmd} onNew={newGame} /></Suspense>
       ) : "mode" in view ? (
         <Suspense fallback={null}><PickerHost v={view} cmd={cmd} now={() => conn.current?.now() ?? Date.now()} onNew={newGame} /></Suspense>
       ) : (

@@ -117,6 +117,10 @@ export class RoomDO extends DurableObject<Env> {
       await this.run({ e: "join", name: msg.name, token: msg.token, newId: randomId(10), newToken: randomKey() }, ws);
     } else if (msg.t === "hide" && att.playerId) {
       await this.run({ e: "hide", playerId: att.playerId, spot: msg.spot }, ws);
+    } else if (msg.t === "vote" && att.playerId) {
+      await this.run({ e: "vote", playerId: att.playerId, options: msg.options }, ws);
+    } else if (msg.t === "post" && att.playerId) {
+      await this.run({ e: "post", playerId: att.playerId, text: msg.text }, ws);
     } else if (msg.t === "answer" && att.playerId) {
       await this.run({ e: "answer", playerId: att.playerId, qid: msg.qid, value: msg.value, elapsed: msg.elapsed }, ws);
     }

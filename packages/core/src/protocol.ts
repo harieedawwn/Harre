@@ -206,8 +206,87 @@ export const PickHistory = z.object({
 });
 export type PickHistory = z.infer<typeof PickHistory>;
 
-export type AnyHostView = HostView | PickerHostView;
-export type AnyPlayerView = PlayerView | PickerPlayerView;
+// ---------- poll mode (anonymous live poll) ----------
+export const POLL_MIN_OPTIONS = 2;
+export const POLL_MAX_OPTIONS = 6;
+export const PollPhase = z.enum(["lobby", "open", "closed", "ended"]);
+export type PollPhase = z.infer<typeof PollPhase>;
+
+export const PollHostView = z.object({
+  role: z.literal("host"),
+  mode: z.literal("poll"),
+  phase: PollPhase,
+  code: z.string(),
+  locked: z.boolean(),
+  round: z.number(),
+  /** names only; who voted what is never sent */
+  players: z.array(z.object({ id: z.string(), name: z.string(), connected: z.boolean() })),
+  connected: z.number(),
+  prompt: z.string(),
+  options: z.array(z.string()),
+  multi: z.boolean(),
+  counts: z.array(z.number()),
+  voted: z.number(),
+});
+export type PollHostView = z.infer<typeof PollHostView>;
+
+export const PollPlayerView = z.object({
+  role: z.literal("play"),
+  mode: z.literal("poll"),
+  phase: PollPhase,
+  round: z.number(),
+  me: z.object({ id: z.string(), name: z.string() }),
+  /** letter pads only: no option text on phones */
+  options: z.number(),
+  multi: z.boolean(),
+  /** own vote only */
+  mine: z.array(z.number()).nullable(),
+});
+export type PollPlayerView = z.infer<typeof PollPlayerView>;
+
+// ---------- wall mode (anonymous wall + word cloud) ----------
+export const WALL_MAX_PER_PLAYER = 10;
+export const WALL_POST_GAP_MS = 5000;
+export const WALL_MAX_POSTS = 400;
+export const WallPhase = z.enum(["lobby", "open", "closed", "ended"]);
+export type WallPhase = z.infer<typeof WallPhase>;
+export const WallDisplay = z.enum(["cards", "cloud"]);
+export type WallDisplay = z.infer<typeof WallDisplay>;
+
+export const WallHostView = z.object({
+  role: z.literal("host"),
+  mode: z.literal("wall"),
+  phase: WallPhase,
+  code: z.string(),
+  locked: z.boolean(),
+  round: z.number(),
+  players: z.array(z.object({ id: z.string(), name: z.string(), connected: z.boolean() })),
+  connected: z.number(),
+  prompt: z.string(),
+  display: WallDisplay,
+  perPlayer: z.number(),
+  approve: z.boolean(),
+  /** no author ever; `shown` = visible on screen (approved and not hidden) */
+  posts: z.array(z.object({ id: z.string(), text: z.string(), hidden: z.boolean(), approved: z.boolean() })),
+});
+export type WallHostView = z.infer<typeof WallHostView>;
+
+export const WallPlayerView = z.object({
+  role: z.literal("play"),
+  mode: z.literal("wall"),
+  phase: WallPhase,
+  round: z.number(),
+  me: z.object({ id: z.string(), name: z.string() }),
+  /** posts this player may still send */
+  left: z.number(),
+  /** server epoch ms before which the next post is refused (0 = now) */
+  nextAt: z.number(),
+  approve: z.boolean(),
+});
+export type WallPlayerView = z.infer<typeof WallPlayerView>;
+
+export type AnyHostView = HostView | PickerHostView | PollHostView | WallHostView;
+export type AnyPlayerView = PlayerView | PickerPlayerView | PollPlayerView | WallPlayerView;
 
 // ---------- client → server ----------
 export const HostCmd = z.discriminatedUnion("t", [
@@ -221,6 +300,24 @@ export const HostCmd = z.discriminatedUnion("t", [
   z.object({ t: z.literal("end") }),
   z.object({ t: z.literal("seek"), history: PickHistory }),
   z.object({ t: z.literal("pickerSettings"), settings: PickerSettings.partial() }),
+  z.object({
+    t: z.literal("pollOpen"),
+    prompt: z.string().max(200),
+    options: z.array(z.string().max(80)).min(POLL_MIN_OPTIONS).max(POLL_MAX_OPTIONS),
+    multi: z.boolean(),
+  }),
+  z.object({ t: z.literal("pollClose") }),
+  z.object({
+    t: z.literal("wallOpen"),
+    prompt: z.string().max(200),
+    display: WallDisplay,
+    perPlayer: z.number().int().min(1).max(WALL_MAX_PER_PLAYER),
+    approve: z.boolean(),
+  }),
+  z.object({ t: z.literal("wallClose") }),
+  z.object({ t: z.literal("wallDisplay"), display: WallDisplay }),
+  z.object({ t: z.literal("wallHide"), postId: z.string().max(20), hidden: z.boolean() }),
+  z.object({ t: z.literal("wallApprove"), postId: z.string().max(20) }),
 ]);
 export type HostCmd = z.infer<typeof HostCmd>;
 
@@ -231,6 +328,10 @@ export const ClientMsg = z.discriminatedUnion("t", [
   z.object({ t: z.literal("answer"), qid: z.string().max(16), value: AnswerValueSchema, elapsed: z.number() }),
   /** picker: choose a hiding spot; null = sit out */
   z.object({ t: z.literal("hide"), spot: z.number().int().min(0).max(11).nullable() }),
+  /** poll: option indexes (one, or several when multi) */
+  z.object({ t: z.literal("vote"), options: z.array(z.number().int().min(0).max(POLL_MAX_OPTIONS - 1)).min(1).max(POLL_MAX_OPTIONS) }),
+  /** wall: one anonymous post */
+  z.object({ t: z.literal("post"), text: z.string().max(1000) }),
   ...HostCmd.options,
 ]);
 export type ClientMsg = z.infer<typeof ClientMsg>;
@@ -240,13 +341,13 @@ export const HOST_CMDS: ReadonlySet<string> = new Set(HostCmd.options.map((o) =>
 // ---------- server → client ----------
 export const ErrorCode = z.enum(["locked", "full", "kicked", "ended", "started", "name", "noRoom", "badKey", "overloaded"]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
-export const RejectReason = z.enum(["closed", "stale", "late", "dup", "invalid", "lateJoin"]);
+export const RejectReason = z.enum(["closed", "stale", "late", "dup", "invalid", "lateJoin", "rate", "cap"]);
 export type RejectReason = z.infer<typeof RejectReason>;
 
 export const ServerMsg = z.discriminatedUnion("t", [
-  z.object({ t: z.literal("welcome"), playerId: z.string(), token: z.string(), view: z.union([PlayerView, PickerPlayerView]) }),
-  z.object({ t: z.literal("view"), view: z.union([PlayerView, PickerPlayerView]) }),
-  z.object({ t: z.literal("host"), view: z.union([HostView, PickerHostView]) }),
+  z.object({ t: z.literal("welcome"), playerId: z.string(), token: z.string(), view: z.union([PlayerView, PickerPlayerView, PollPlayerView, WallPlayerView]) }),
+  z.object({ t: z.literal("view"), view: z.union([PlayerView, PickerPlayerView, PollPlayerView, WallPlayerView]) }),
+  z.object({ t: z.literal("host"), view: z.union([HostView, PickerHostView, PollHostView, WallHostView]) }),
   z.object({ t: z.literal("sync"), c: z.number(), s: z.number() }),
   z.object({ t: z.literal("locked"), qid: z.string() }),
   z.object({ t: z.literal("rejected"), qid: z.string(), reason: RejectReason }),

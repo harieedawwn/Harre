@@ -1,13 +1,20 @@
 /** Mode registry: one line per mode. */
 import { classic } from "./classic/reducer.js";
 import { picker } from "./picker/reducer.js";
+import { poll } from "./poll/reducer.js";
+import { wall } from "./wall/reducer.js";
 import type { Mode } from "./types.js";
 
 export const modes: Record<string, Mode<any>> = {
   classic,
   picker,
+  poll,
+  wall,
 };
 export type { Mode, Out, RoomEvent, Step, Target, InitParams } from "./types.js";
 export { classic, type ClassicState } from "./classic/reducer.js";
 export { picker, type PickerState } from "./picker/reducer.js";
 export { spotLayout, SEEKER_START, PACE_MS, planSeek, buildPath, pickWeight, weightedSample, rng } from "./picker/logic.js";
+export { poll, tally, HOST_PUSH_MS, type PollState } from "./poll/reducer.js";
+export { wall, cleanPost, type WallState } from "./wall/reducer.js";
+export { wordCounts, normalizeWord } from "./wall/logic.js";

@@ -10,6 +10,8 @@ export type RoomEvent =
   | { e: "rtt"; playerId: string; rtt: number }
   | { e: "answer"; playerId: string; qid: string; value: AnswerValue; elapsed: number }
   | { e: "hide"; playerId: string; spot: number | null }
+  | { e: "vote"; playerId: string; options: number[] }
+  | { e: "post"; playerId: string; text: string }
   | { e: "host"; cmd: HostCmd }
   | { e: "tick" };
 

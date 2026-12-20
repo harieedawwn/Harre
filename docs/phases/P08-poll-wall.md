@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-20T03:14Z
 Needs: P06
 Touches: packages/core/src/modes/poll/**, packages/core/src/modes/wall/**, apps/web/src/host/poll/**, apps/web/src/host/wall/**, apps/web/src/play/poll/**, apps/web/src/play/wall/**, one registry line each in modes/index.ts + host/play mode menus
 Model: Sonnet 5.5 · medium — two small class tools on the existing room engine

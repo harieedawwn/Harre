@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-20T03:39Z
 Needs: P07, P08
 Touches: packages/core/src/quiz/**, packages/core/src/modes/classic/**, apps/web/src/host/Question.tsx area for new types, apps/web/src/play/** pads for new types, apps/web/src/editor/** for new types, docs/spec/ai-guide.md, tests
 Model: Sonnet 5.5 · high — new question types touch the scoring core, then the milestone-2 evaluator pass (verify pattern)

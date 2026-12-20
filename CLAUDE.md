@@ -21,7 +21,8 @@ Classroom web app (Vietnam, Vietnamese UI). Two halves: in-lesson class tools (h
 - Correct answers never reach a player socket (or the host) before the `reveal` step. A test guards this.
 - In Durable Objects: no setTimeout/setInterval (they keep the object awake and billed). Use one storage alarm. Persist state on every transition (hibernation wipes memory).
 - Phone (`/`) gets no GSAP, no three, no KaTeX unless the quiz has math (lazy). Animate only transform/opacity/clip-path. Budgets in architecture.md.
-- Every UI string comes from `apps/web/src/text/vi.json` by key. Never invent Vietnamese names or labels in code: names come from the user's wording AI (Gemini acc 1); add a key with an English placeholder and list it in docs/INBOX.md.
+- Every UI string comes from `apps/web/src/text/vi.json` by key. New keys get plain, standard Vietnamese right away (never [English placeholders]: they showed up in the live UI). Product/mode names may be polished later by Gemini acc 1.
+- Entry flow is Kahoot-like: `/` = join with a code + link "create your own"; `/host` = home with quiz list (Play / Team / Edit), "new quiz" and class tools. Anyone can both join and create; never split users into roles.
 - Never Read single screenshots: tile with `python3 tools/contact_sheet.py ... --out qa/sheet.png` (crop to the changed region) and Read only the sheet. "Unchanged" = `python3 tools/imgdiff.py before.png after.png`, with `before` shot before the first edit.
 - Run dev servers in the background; kill any command running over 3 minutes.
 - No emoji in UI, no neon-purple + glass cards, no bells/folk drums/ASMR sounds (see DESIGN.md bans).

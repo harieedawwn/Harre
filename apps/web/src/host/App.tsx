@@ -8,6 +8,16 @@ import { Board, Explain, Lobby, Podium } from "./Screens";
 import { usePrefs, type HostPrefs } from "./settings";
 import s from "./host.module.css";
 
+/** Saved quizzes from the editor's list (same key as editor/store.ts; inlined so the host home doesn't pull the editor bundle). */
+const listSaved = (): { id: string; title: string }[] => {
+  try {
+    const v = JSON.parse(localStorage.getItem("harre.quizzes") ?? "[]");
+    return Array.isArray(v) ? v.filter((x) => typeof x?.id === "string").map((x) => ({ id: x.id, title: String(x.title || x.id) })) : [];
+  } catch {
+    return [];
+  }
+};
+
 const KEY = "harre.host.room";
 const PickerHost = lazy(() => import("./picker/Picker"));
 const PollHost = lazy(() => import("./poll/Poll"));
@@ -58,11 +68,11 @@ export function App() {
     return () => conn.current?.close();
   }, [connect]);
 
-  const create = async (mode: Mode = "classic") => {
+  const create = async (mode: Mode = "classic", quizId?: string) => {
     setBusy(true);
     setErr(null);
     try {
-      const res = await fetch("/api/rooms", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(mode === "classic" ? {} : { mode }) });
+      const res = await fetch("/api/rooms", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...(mode === "classic" ? {} : { mode }), ...(quizId ? { quizId } : {}) }) });
       if (res.status === 503) throw new Error("net.overloaded");
       if (!res.ok) throw new Error("host.errCreate");
       const r = (await res.json()) as { code: string; hostKey: string };
@@ -88,16 +98,38 @@ export function App() {
       {down && view && <div className={s.banner} role="status">{t("net.reconnecting")}</div>}
       {!view ? (
         <main className={s.home}>
-          <h1 className={s.h1}>{t("app.name")}</h1>
-          <p className={s.sub}>{t("host.sampleNote")}</p>
+          <div className={s.homeTop}>
+            <h1 className={s.h1}>{t("app.name")}</h1>
+            <a className={s.btn2} href="/">{t("home.joinWithCode")}</a>
+          </div>
           {err && <p role="alert" className={s.err}>{err.includes(".") ? t(err as "net.overloaded") : err}</p>}
-          <button className={s.btn} onClick={() => create()} disabled={busy}>{busy ? t("host.creating") : t("host.create")}</button>
-          <button className={s.btn2} onClick={() => create("team")} disabled={busy}>{t("team.hostCreate")}</button>
-          <button className={s.btn2} onClick={() => create("split")} disabled={busy}>{t("split.hostCreate")}</button>
-          <button className={s.btn2} onClick={() => create("picker")} disabled={busy}>{t("picker.hostCreate")}</button>
-          <button className={s.btn2} onClick={() => create("poll")} disabled={busy}>{t("poll.hostCreate")}</button>
-          <button className={s.btn2} onClick={() => create("wall")} disabled={busy}>{t("wall.hostCreate")}</button>
-          <p className={s.sub}><a href="/host?edit">{t("editor.newQuiz")}</a></p>
+          <section className={s.homeSec}>
+            <div className={s.homeHead}>
+              <h2 className={s.h2s}>{t("home.quizzes")}</h2>
+              <a className={s.btn} href="/host?edit">{t("editor.newQuiz")}</a>
+            </div>
+            <ul className={s.quizList}>
+              {[{ id: "", title: t("home.sample") }, ...listSaved()].map((x) => (
+                <li key={x.id || "sample"} className={s.quizCard}>
+                  <span className={s.quizTitle}>{x.title}</span>
+                  <span className={s.quizBtns}>
+                    <button className={s.btn} disabled={busy} onClick={() => create("classic", x.id || undefined)}>{t("home.play")}</button>
+                    <button className={s.btn2} disabled={busy} onClick={() => create("team", x.id || undefined)}>{t("team.hostCreate")}</button>
+                    {x.id && <a className={s.btn2} href={`/host?edit=${x.id}`}>{t("editor.edit")}</a>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className={s.homeSec}>
+            <h2 className={s.h2s}>{t("home.tools")}</h2>
+            <div className={s.toolRow}>
+              <button className={s.btn2} onClick={() => create("poll")} disabled={busy}>{t("poll.hostCreate")}</button>
+              <button className={s.btn2} onClick={() => create("wall")} disabled={busy}>{t("wall.hostCreate")}</button>
+              <button className={s.btn2} onClick={() => create("split")} disabled={busy}>{t("split.hostCreate")}</button>
+              <button className={s.btn2} onClick={() => create("picker")} disabled={busy}>{t("picker.hostCreate")}</button>
+            </div>
+          </section>
         </main>
       ) : "mode" in view && view.mode === "poll" ? (
         <Suspense fallback={null}><PollHost v={view} cmd={cmd} onNew={newGame} /></Suspense>

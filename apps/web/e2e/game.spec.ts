@@ -40,7 +40,7 @@ test("host + 3 phones play the sample to the podium; one phone reloads and resum
   const host = await hostCtx.newPage();
   watch(host, "host");
   await host.goto("/host");
-  await host.getByRole("button", { name: vi["host.create"] }).click();
+  await host.getByRole("button", { name: vi["home.play"], exact: true }).first().click();
   const code = (await host.getByTestId("code").textContent())!.trim();
   expect(code).toMatch(/^\d{6}$/);
 

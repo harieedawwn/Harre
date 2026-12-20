@@ -42,7 +42,7 @@ test("42 bots + a real host page play the whole sample; no leaks, consistent sco
       await host.waitForTimeout(700); // some answers are in
       await host.reload();
       // resumed: no home screen, same question, same live counters
-      await expect(host.getByRole("button", { name: vi["host.create"] })).toHaveCount(0);
+      await expect(host.getByRole("button", { name: vi["home.play"], exact: true })).toHaveCount(0);
       await expect(host.getByText(String(qi + 1)).first()).toBeVisible();
     }
   });

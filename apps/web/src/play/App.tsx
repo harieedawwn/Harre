@@ -115,6 +115,7 @@ export function App() {
           {err && <p role="alert" className={s.err}>{t(err)}</p>}
           <button className={s.btn} type="submit">{t("join.codeSubmit")}</button>
         </form>
+        <a className={s.createLink} href="/host">{t("home.createOwn")}</a>
       </Shell>
     );
   if (stage === "connecting") return <Shell><p className={s.note}>{t("net.reconnecting")}</p></Shell>;

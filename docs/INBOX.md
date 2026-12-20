@@ -8,6 +8,7 @@ User writes bugs and wishes here. Executors fix small items first (when no other
 - P03: all `editor.*` keys added in P03 (editor.title … editor.mediaRequests) and `quizErr.*` (one per issue code, placeholder = the code); docs/spec/ai-guide.md prompt text needs a review pass
 - P08: all `poll.*` and `wall.*` keys added in P08
 - P07: team.count, team.devicePerson, team.deviceTeam, team.allowSecond, team.reshuffle, team.pick, team.taken, team.phoneYours, team.empty, team.phoneWait, split.hostCreate, split.who, split.whoAll, split.whoSome, split.whoRandom, split.randomN, split.by, split.byCount, split.bySize, split.manual, split.go, split.again, split.back, split.title, split.phoneOut, team.hostCreate (team.name = "Đội {n}" is the user's own wording)
+- P09: q.orderHint, q.orderSubmit, q.pinHint, q.pinSubmit, q.pinNoImage, editor.typeOrder, editor.typePinpoint, editor.orderHint, editor.orderItem, editor.addItem, editor.regionHint, editor.regionN, editor.pinNeedImage, quizErr.{items_count,items_missing,regions_count,regions_missing,region_invalid,pinpoint_image} (quizErr.unsupported_type removed)
 
 ## From P04
 - tokens.css: dark theme white text on --c4 was 2.93:1; fixed locally in ui/base (dark ink on green in dark theme). Manager may fold it into tokens.

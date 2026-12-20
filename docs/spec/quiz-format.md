@@ -38,6 +38,17 @@ Upload as `quiz.json`, or a `.zip` containing `quiz.json` + an `images/` folder.
       "points": "double"
     },
     {
+      "type": "order",
+      "prompt": "Sắp xếp các triều đại theo thứ tự thời gian",
+      "items": ["Ngô", "Đinh", "Tiền Lê", "Lý"]
+    },
+    {
+      "type": "pinpoint",
+      "prompt": "Chỉ vào Hà Nội trên bản đồ",
+      "image": "images/map.webp",
+      "regions": [{ "x": 0.42, "y": 0.18, "w": 0.08, "h": 0.1 }]
+    },
+    {
       "type": "info",
       "prompt": "Phần 2: Hóa học",
       "body": "Sẵn sàng chưa?"
@@ -52,7 +63,8 @@ Upload as `quiz.json`, or a `.zip` containing `quiz.json` + an `images/` folder.
 - `choice`: 2–6 choices, exactly 1 correct. `multi`: 2–6 choices, ≥1 correct. Choice `text` ≤ 120 chars or `image`.
 - `text`: `accept` 1–10 strings ≤ 80 chars; `ignoreDiacritics` optional.
 - `info`: `body` ≤ 600, no scoring, no timer (host advances).
-- Reserved for milestone 2 (parse, reject with a clear "chưa hỗ trợ"): `pinpoint` {image, regions:[{x,y,w,h} in 0–1]}, `order` {items[] in correct order; phone taps items in order, no drag}.
+- `order`: `items` 3–6 strings (≤ 120 chars) **in the correct order**. The projector shows them shuffled under letters A–F (shuffle fixed per room, never already solved); the phone shows the letters as pads, the player taps them in order (tap the last one again to undo) and confirms. Full points only if fully correct; with the room setting `partial`: points × longest run of correctly placed positions / n.
+- `pinpoint`: `image` (required) and `regions` 1–10 × `{x, y, w, h}` in 0–1 of the image (x+w ≤ 1, y+h ≤ 1). The player taps a point; correct if inside any region. Exception to the screen split: the phone shows this one image (single request, not the media pack). Reveal shows the regions and a heat of every tap. Use it for map/location questions (a map image).
 - Rich text in `prompt`, `text`, `body`: plain text + inline math `$…$`, display math `$$…$$`, chemistry `\ce{…}` inside math (KaTeX + mhchem). No HTML; `**bold**` only. Line breaks with `\n`.
 - Images: webp/png/jpg/gif/svg-as-image(not inline). The editor recompresses everything to WebP ≤ 1600 px long edge, ≤ 1 MB. Missing image file → error with the path.
 - Shorthand accepted on import and normalised: `"answer": "B"` or `"answer": [0,2]` instead of `correct` flags; `"answers"` as alias of `choices`; `timeSec` as string digits.

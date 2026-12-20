@@ -54,3 +54,8 @@ Each mode = `core/modes/<id>/` with its own phases and messages, sharing join/id
 - Ended rooms still accept sockets (players see the final result) until 2 h after last activity; then the alarm deletes all storage.
 - Host messages are rate-limited at 40/s (phones 10/s).
 - Settings (all optional in `settings{}`): phoneResult, hideBoardBeforeFinal, partial, ignoreDiacritics, lateJoin, introMs, closedMs.
+
+## As built in P09 (order + pinpoint)
+- `PublicQuestion.type` adds `order` and `pinpoint`. `order`: `choices` are the items shuffled, ids a–f by display position; the correct sequence is secret until reveal (`reveal.correct` = letter ids in the right order, `distribution[letter]` = players who placed it right). Phones get empty-text pads. Answer value = all letters in tapped order.
+- `pinpoint`: answer value = `"x,y"` (0–1, ≤ 6 decimals). The phone's question keeps `media` (image path) — the only type that does — and fetches `GET <pack>/<file>` (one image, immutable, not the pack). `reveal.regions` and `reveal.taps` (≤ 300) exist only at reveal.
+- The per-room shuffle of `order` items is stored in the room state (`question.shown`), set at init from room code + qid.

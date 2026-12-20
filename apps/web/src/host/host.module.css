@@ -80,3 +80,12 @@
 .award b{font:800 44px/1.2 var(--font-display);overflow-wrap:anywhere}
 .qtext :global(.katex-display){margin:.15em 0}
 .tx :global(.katex-display){margin:.2em 0}
+.pin{position:absolute;left:64px;right:64px;top:420px;bottom:48px;display:flex;align-items:center;justify-content:center}
+.pinframe{position:relative;display:inline-block;line-height:0;border-radius:var(--r-tile);overflow:hidden;box-shadow:0 0 0 3px var(--line)}
+.pinimg{display:block;max-width:1472px;max-height:432px}
+.heat{position:absolute;inset:0;pointer-events:none}
+.heat i{position:absolute;width:72px;height:72px;margin:-36px 0 0 -36px;border-radius:50%;background:radial-gradient(closest-side in oklch,color-mix(in oklch,var(--c1) 60%,transparent),transparent)}
+.reg{position:absolute;box-sizing:border-box;border:5px solid var(--win);border-radius:8px;background:color-mix(in oklch,var(--win) 22%,transparent);animation:regin .35s ease both}
+@keyframes regin{from{opacity:0;transform:scale(1.08)}}
+:global(:root[data-motion=off]) .reg{animation:none}
+.pinn{position:absolute;left:16px;top:16px;padding:8px 16px;border-radius:var(--r-ctl);background:var(--ink);color:var(--bg);font:600 26px/1.2 var(--font-body)}

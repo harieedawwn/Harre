@@ -9,6 +9,7 @@
  *   PUT  /api/quiz/<id>/img?path=images/a.webp   image bytes (≤ 1 MB), header X-Edit-Key → {ok}
  *   GET  /api/quiz/<id>/media  → {hash|null}  (hash of the media pack)
  *   GET  /m/<quizId>/<hash>    media pack: one binary, immutable cache
+ *   GET  /m/<quizId>/<hash>/<file>  one image of the pack (phone pinpoint only)
  * Static assets of apps/web are served by the assets binding (P02).
  */
 import { parseQuiz, type Quiz, type Settings } from "@harre/core";
@@ -149,6 +150,18 @@ async function mediaPack(req: Request, env: Env, id: string, hash: string): Prom
   return res;
 }
 
+/** One image of a pack: only for pinpoint on phones (everything else uses the single pack request). */
+async function mediaImage(req: Request, env: Env, id: string, hash: string, name: string): Promise<Response> {
+  const cache = (caches as unknown as { default: Cache }).default;
+  const hit = await cache.match(req.url);
+  if (hit) return hit;
+  const img = await quizStub(env, id).image(hash, `images/${name}`);
+  if (!img) return json({ error: "not_found" }, 404);
+  const res = new Response(img.bytes, { headers: { "content-type": img.type, "cache-control": "public, max-age=31536000, immutable" } });
+  await cache.put(req.url, res.clone());
+  return res;
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
@@ -167,6 +180,8 @@ export default {
       if (path === "/api/usage" && req.method === "GET") return json(await usageStub(env).read());
       const mm = path.match(/^\/m\/([0-9A-Za-z]{8})\/([0-9a-f]{16})$/);
       if (mm && req.method === "GET") return await mediaPack(req, env, mm[1]!, mm[2]!);
+      const mi = path.match(/^\/m\/([0-9A-Za-z]{8})\/([0-9a-f]{16})\/([\w.\-]{1,100})$/);
+      if (mi && req.method === "GET") return await mediaImage(req, env, mi[1]!, mi[2]!, mi[3]!);
       return json({ error: "not_found" }, 404);
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.code, ...e.extra }, e.status);

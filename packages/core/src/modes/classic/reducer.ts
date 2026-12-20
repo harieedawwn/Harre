@@ -15,8 +15,9 @@ import {
   type Settings,
   type You,
 } from "../../protocol.js";
-import type { Question, Quiz } from "../../quiz/schema.js";
-import { acceptedElapsed, judge, lateGrace, streakBonus, type AnswerValue } from "../../scoring.js";
+import { orderCorrect, orderShown, seedQuiz } from "../../quiz/order.js";
+import { CHOICE_IDS, type Question, type Quiz } from "../../quiz/schema.js";
+import { acceptedElapsed, judge, lateGrace, parsePoint, streakBonus, type AnswerValue } from "../../scoring.js";
 import { cleanName, normalizeAnswer, uniqueName } from "../../text-normalize.js";
 import type { InitParams, Mode, Out, RoomEvent, Step } from "../types.js";
 
@@ -26,6 +27,7 @@ export const PROGRESS_EVERY_MS = 250;
 export const DEFAULT_RTT = 200;
 const BOARD_TOP = 5;
 const CLIMBERS = 3;
+const MAX_TAPS = 300;
 
 export interface Player {
   id: string;
@@ -89,13 +91,20 @@ const eligible = (s: S, p: Player) => p.fromQi <= s.qi;
 const scored = (qq: Question) => qq.type !== "info" && qq.points !== "none";
 const boardHidden = (s: S) => s.settings.hideBoardBeforeFinal && s.qi >= s.quiz.questions.length - 3;
 
+/** order: the items shuffled under letters (the shuffle is part of the question, the answer is not) */
+function publicChoices(qq: Question): PublicQuestion["choices"] {
+  if (qq.type === "choice" || qq.type === "multi") return qq.choices.map((c) => ({ id: c.id, text: c.text, image: c.image }));
+  if (qq.type === "order") return orderShown(qq).map((item, i) => ({ id: CHOICE_IDS[i]!, text: qq.items[item]!, image: null }));
+  return [];
+}
+
 function publicQuestion(qq: Question): PublicQuestion {
   return {
     qid: qq.qid,
     type: qq.type,
     prompt: qq.prompt,
     media: qq.image,
-    choices: qq.type === "choice" || qq.type === "multi" ? qq.choices.map((c) => ({ id: c.id, text: c.text, image: c.image })) : [],
+    choices: publicChoices(qq),
     timeMs: qq.timeMs,
     points: qq.points,
     ...(qq.type === "info" ? { body: qq.body } : {}),
@@ -105,7 +114,8 @@ function publicQuestion(qq: Question): PublicQuestion {
 /** What a phone gets: pads only. The prompt, choice text, images and body stay on the projector (screen split). */
 function phoneQuestion(qq: Question): PublicQuestion {
   const pq = publicQuestion(qq);
-  return { qid: pq.qid, type: pq.type, prompt: "", media: null, choices: pq.choices.map((c) => ({ id: c.id, text: "", image: null })), timeMs: pq.timeMs, points: pq.points };
+  // pinpoint is the one exception to the screen split: the phone needs the image to tap on
+  return { qid: pq.qid, type: pq.type, prompt: "", media: qq.type === "pinpoint" ? qq.image : null, choices: pq.choices.map((c) => ({ id: c.id, text: "", image: null })), timeMs: pq.timeMs, points: pq.points };
 }
 
 /** Competition ranking (1,1,3), ties keep join order. */
@@ -203,9 +213,19 @@ function computeReveal(s: S, qq: Question): NonNullable<HostView["reveal"]> {
     }
     for (const [k, n] of Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 8)) distribution[k] = n;
   }
+  let taps: [number, number][] = [];
+  if (qq.type === "order") {
+    const right = orderCorrect(qq);
+    for (const id of right) distribution[id] = 0;
+    for (const a of answers) if (Array.isArray(a.value)) a.value.forEach((v, i) => right[i] === v && (distribution[v] = (distribution[v] ?? 0) + 1));
+  } else if (qq.type === "pinpoint") {
+    taps = answers.map((a) => parsePoint(a.value)).filter((x): x is [number, number] => !!x).slice(0, MAX_TAPS);
+  }
   return {
-    correct: qq.type === "choice" || qq.type === "multi" ? qq.choices.filter((c) => c.correct).map((c) => c.id) : [],
+    correct: qq.type === "choice" || qq.type === "multi" ? qq.choices.filter((c) => c.correct).map((c) => c.id) : qq.type === "order" ? orderCorrect(qq) : [],
     accept: qq.type === "text" ? qq.accept : [],
+    regions: qq.type === "pinpoint" ? qq.regions : [],
+    taps,
     distribution,
     correctCount: answers.filter((a) => a.correct).length,
     answered: answers.length,
@@ -484,7 +504,8 @@ function playerView(s: S, playerId: string): PlayerView | null {
     question: live && qq ? phoneQuestion(qq) : null,
     openAt: s.openAt,
     closesAt: s.closesAt,
-    answered: live && !!s.answers[p.id],
+    // answers stay in the state until the next intro, so a phone that answered still knows it at reveal/explain
+    answered: (live || s.phase === "reveal" || s.phase === "explain") && !!s.answers[p.id],
     eligible: eligible(s, p),
     me: { id: p.id, name: p.name },
     you: showYou ? p.you : null,
@@ -544,7 +565,7 @@ function init(p: InitParams): S {
   return {
     mode: "classic",
     code: p.code,
-    quiz: p.quiz,
+    quiz: seedQuiz(p.quiz, p.code),
     settings: SettingsSchema.parse({ ...DEFAULT_SETTINGS, ...p.settings }),
     phase: "lobby",
     phaseAt: p.now,

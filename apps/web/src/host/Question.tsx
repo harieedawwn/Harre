@@ -6,6 +6,7 @@ import { Rich } from "../ui/Rich";
 import { Answered, Counter, Header, Stage, Tile, Timer, TimerTrack } from "../ui/base";
 import { fitText, useRefit } from "./fit";
 import { kOf, level, loadGsap, playIntro, playReveal } from "./motion";
+import { PinStage } from "./Pin";
 import { Words } from "./Words";
 import s from "./host.module.css";
 
@@ -102,8 +103,9 @@ export function Question({ v, left, frac, answered, connected, scale }: { v: Hos
         {!info && <TimerTrack frac={open ? frac : v.phase === "intro" ? 1 : frozen.current} low={open && left <= 5} paused={!open} />}
         <div className={s.qt}>
           <div className={s.qtext} data-prompt data-fit><Words text={q.prompt} /></div>
-          <QImage pack={v.pack} path={q.media} className={s.qimg} max="230px" />
+          {q.type !== "pinpoint" && <QImage pack={v.pack} path={q.media} className={s.qimg} max="230px" />}
         </div>
+        {q.type === "pinpoint" && <PinStage pack={v.pack} path={q.media} reveal={v.reveal} />}
         {info && q.body && <div className={s.body}><Rich text={q.body} /></div>}
         {showTiles && (
           <div className={s.chs} data-n={q.choices.length > 6 ? 6 : q.choices.length}>
@@ -117,7 +119,7 @@ export function Question({ v, left, frac, answered, connected, scale }: { v: Hos
                   out={rv && !win}
                   win={win}
                   rv={rv}
-                  tag={win ? t("q.revealCorrect") : undefined}
+                  tag={rv && q.type === "order" ? String((v.reveal?.correct.indexOf(c.id) ?? 0) + 1) : win ? t("q.revealCorrect") : undefined}
                   count={v.reveal?.distribution[c.id] ?? 0}
                   p={Math.max(0, (v.reveal?.distribution[c.id] ?? 0) / Math.max(1, ...Object.values(v.reveal?.distribution ?? {})))}
                   extra={c.image ? <QImage pack={v.pack} path={c.image} className={s.cimg} max="120px" /> : null}

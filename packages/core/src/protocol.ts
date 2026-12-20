@@ -53,7 +53,7 @@ export const AnswerValueSchema = z.union([
 /** Question as anyone may see it before reveal: never correctness. */
 export const PublicQuestion = z.object({
   qid: z.string(),
-  type: z.enum(["choice", "multi", "text", "info"]),
+  type: z.enum(["choice", "multi", "text", "info", "order", "pinpoint"]),
   prompt: z.string(),
   media: z.string().nullable(),
   choices: z.array(z.object({ id: z.string(), text: z.string(), image: z.string().nullable() })),
@@ -95,6 +95,9 @@ export const HostView = z.object({
     .object({
       correct: z.array(z.string()),
       accept: z.array(z.string()),
+      /** pinpoint: the correct regions (0–1) and every tap, capped; order: `correct` is the letter sequence */
+      regions: z.array(z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() })).default([]),
+      taps: z.array(z.tuple([z.number(), z.number()])).default([]),
       distribution: z.record(z.string(), z.number()),
       correctCount: z.number(),
       answered: z.number(),

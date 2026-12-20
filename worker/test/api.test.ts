@@ -73,6 +73,14 @@ describe("media", () => {
     expect(pack.bytes("images/a.webp")).toEqual(a);
     expect(pack.bytes("images/b.png")).toEqual(b);
     expect((await SELF.fetch(`${base}/m/${id}/0000000000000000`)).status).toBe(404);
+    // single image for a phone (pinpoint): same bytes, right type, wrong hash / unknown / traversal → 404
+    res = await SELF.fetch(`${base}/m/${id}/${hash}/b.png`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("image/png");
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(b);
+    expect((await SELF.fetch(`${base}/m/${id}/0000000000000000/b.png`)).status).toBe(404);
+    expect((await SELF.fetch(`${base}/m/${id}/${hash}/nope.png`)).status).toBe(404);
+    expect((await SELF.fetch(`${base}/m/${id}/${hash}/..%2Fx`)).status).toBe(404);
     // removing b from the quiz drops its row and changes the hash
     const only = { ...withImg, questions: [withImg.questions[0]] };
     await SELF.fetch(`${base}/api/quiz/${id}`, { method: "PUT", headers: { "X-Edit-Key": editKey }, body: JSON.stringify(only) });

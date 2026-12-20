@@ -141,7 +141,15 @@ function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
   if (n.phase === "open" && before !== "open") n.present = n.players.filter((p) => p.connected && p.fromQi <= n.qi && n.teamOf[p.id] !== undefined).map((p) => p.id);
   if (before === "open" && n.phase === "closed") scoreTeams(n);
   if (ev.e === "host" && ev.cmd.t === "kick" && n.phase === "lobby" && n.cfg.device === "person") rebalance(n.teamOf, ids(n), n.cfg.count);
-  return { state: n, out: step.out as Out[], alarmAt: step.alarmAt, persist: step.persist };
+  // the welcome frame must already carry team + cfg (a plain classic view would flash the wrong screen on a phone)
+  const out = (step.out as Out[]).map((o) => {
+    if ("msg" in o && o.msg.t === "welcome") {
+      const pv = playerView(n, o.msg.playerId);
+      if (pv) return { ...o, msg: { ...o.msg, view: pv } };
+    }
+    return o;
+  });
+  return { state: n, out, alarmAt: step.alarmAt, persist: step.persist };
 }
 
 function hostView(s: S): TeamHostView {

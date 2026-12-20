@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { CHOICE_IDS, type Choice, type Question, type Quiz, type QuizIssue } from "@harre/core";
+import { CHOICE_IDS, type Choice, type Question, type Quiz, type QuizIssue, type Region } from "@harre/core";
 import { importJsonText, importZip, issuesReport } from "@harre/core/quiz/import.js";
 import { MediaPack } from "../net/media";
 import { t, type TextKey } from "../text/t";
@@ -16,12 +16,15 @@ function newQ(type: Kind, n: number): Question {
   const base = { qid: `q${n}`, prompt: "", image: null, timeMs: 20000, points: "standard" as const, explain: null };
   if (type === "choice" || type === "multi") return { ...base, type, choices: mkChoices(4) };
   if (type === "text") return { ...base, type, accept: [""], ignoreDiacritics: false };
+  if (type === "order") return { ...base, type, items: ["", "", ""] };
+  if (type === "pinpoint") return { ...base, type, regions: [] };
   return { ...base, type: "info", body: "", points: "none" };
 }
 function convert(q: Question, type: Kind): Question {
   const n = newQ(type, 1);
   const choices = q.type === "choice" || q.type === "multi" ? q.choices : null;
   const out = { ...n, qid: q.qid, prompt: q.prompt, image: q.image, timeMs: q.timeMs, explain: q.explain } as Question;
+  if (out.type === "order" && choices) out.items = [...choices.map((c) => c.text), "", "", ""].slice(0, Math.max(3, Math.min(6, choices.length)));
   if (type === "info") out.points = "none";
   else out.points = q.points === "none" ? "standard" : q.points;
   if ((out.type === "choice" || out.type === "multi") && choices) {
@@ -303,6 +306,8 @@ function QuestionCard({ i, n, q, img, onPatch, setQ, onType, onMove, onDel, onPi
           <option value="choice">{t("editor.typeChoice")}</option>
           <option value="multi">{t("editor.typeMulti")}</option>
           <option value="text">{t("editor.typeText")}</option>
+          <option value="order">{t("editor.typeOrder")}</option>
+          <option value="pinpoint">{t("editor.typePinpoint")}</option>
           <option value="info">{t("editor.typeInfo")}</option>
         </select>
         <button onClick={() => onMove(-1)} disabled={i === 0}>{t("editor.moveUp")}</button>
@@ -336,6 +341,23 @@ function QuestionCard({ i, n, q, img, onPatch, setQ, onType, onMove, onDel, onPi
       {choices && choices.length < 6 && (
         <button onClick={() => setQ((x) => (x.type === "choice" || x.type === "multi" ? { ...x, choices: [...x.choices, { id: CHOICE_IDS[x.choices.length]!, text: "", image: null, correct: false }] } : x))}>{t("editor.addChoice")}</button>
       )}
+      {q.type === "order" && (
+        <>
+          <p style={{ margin: 0, color: "var(--muted)" }}>{t("editor.orderHint")}</p>
+          {q.items.map((it, j) => (
+            <div key={j} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <b>{j + 1}</b>
+              <input style={{ flex: "1 1 160px", width: "auto" }} value={it} maxLength={120} aria-label={t("editor.orderItem", { n: j + 1 })} placeholder={t("editor.orderItem", { n: j + 1 })}
+                onChange={(e) => setQ((x) => (x.type === "order" ? { ...x, items: x.items.map((y, k) => (k === j ? e.target.value : y)) } : x))} />
+              {q.items.length > 3 && <button onClick={() => setQ((x) => (x.type === "order" ? { ...x, items: x.items.filter((_, k) => k !== j) } : x))}>{t("editor.delete")}</button>}
+            </div>
+          ))}
+          {q.items.length < 6 && <button onClick={() => setQ((x) => (x.type === "order" ? { ...x, items: [...x.items, ""] } : x))}>{t("editor.addItem")}</button>}
+        </>
+      )}
+      {q.type === "pinpoint" && (
+        src ? <RegionDraw src={src} regions={q.regions} onChange={(regions) => onPatch({ regions })} /> : <p style={{ margin: 0, color: "var(--muted)" }}>{t("editor.pinNeedImage")}</p>
+      )}
       {q.type === "text" && (
         <>
           <label style={{ display: "grid", gap: 4 }}>{t("editor.accept")}
@@ -360,3 +382,47 @@ function QuestionCard({ i, n, q, img, onPatch, setQ, onType, onMove, onDel, onPi
     </section>
   );
 }
+
+/** Draw correct areas on the image by dragging (0–1 coordinates, so they survive any image size). */
+function RegionDraw({ src, regions, onChange }: { src: string; regions: Region[]; onChange: (r: Region[]) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [draft, setDraft] = useState<Region | null>(null);
+  const start = useRef<[number, number] | null>(null);
+  const at = (e: React.PointerEvent): [number, number] => {
+    const r = box.current!.getBoundingClientRect();
+    const c = (v: number) => Math.min(1, Math.max(0, v));
+    return [c((e.clientX - r.left) / r.width), c((e.clientY - r.top) / r.height)];
+  };
+  const rect = (a: [number, number], b: [number, number]): Region => ({ x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: Math.abs(a[0] - b[0]), h: Math.abs(a[1] - b[1]) });
+  const pct = (n: number) => `${n * 100}%`;
+  const show = (r: Region, k: string | number, dim = false) => (
+    <b key={k} style={{ position: "absolute", left: pct(r.x), top: pct(r.y), width: pct(r.w), height: pct(r.h), border: "2px solid var(--c2)", background: "color-mix(in oklch, var(--c2) 25%, transparent)", opacity: dim ? 0.6 : 1, boxSizing: "border-box" }} />
+  );
+  return (
+    <div style={{ display: "grid", gap: 6 }}>
+      <p style={{ margin: 0, color: "var(--muted)" }}>{t("editor.regionHint")}</p>
+      <div ref={box} data-testid="region-draw" style={{ position: "relative", display: "inline-block", lineHeight: 0, maxWidth: 560, touchAction: "none", cursor: "crosshair", userSelect: "none" }}
+        onPointerDown={(e) => { if (regions.length >= 10) return; e.currentTarget.setPointerCapture(e.pointerId); start.current = at(e); setDraft({ ...rect(start.current, start.current) }); }}
+        onPointerMove={(e) => { if (start.current) setDraft(rect(start.current, at(e))); }}
+        onPointerUp={(e) => {
+          if (!start.current) return;
+          const r = rect(start.current, at(e));
+          start.current = null;
+          setDraft(null);
+          if (r.w > 0.01 && r.h > 0.01) onChange([...regions, r].map((x) => ({ x: round(x.x), y: round(x.y), w: round(x.w), h: round(x.h) })));
+        }}
+        onPointerCancel={() => { start.current = null; setDraft(null); }}>
+        <img src={src} alt="" draggable={false} style={{ maxWidth: "100%", display: "block" }} />
+        {regions.map((r, j) => show(r, j))}
+        {draft && show(draft, "d", true)}
+      </div>
+      {regions.map((_, j) => (
+        <div key={j} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <span>{t("editor.regionN", { n: j + 1 })}</span>
+          <button onClick={() => onChange(regions.filter((__, k) => k !== j))}>{t("editor.delete")}</button>
+        </div>
+      ))}
+    </div>
+  );
+}
+const round = (n: number) => Math.round(n * 10000) / 10000;

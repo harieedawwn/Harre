@@ -15,6 +15,10 @@ export const LIMITS = {
   body: 600,
   acceptItem: 80,
   acceptCount: 10,
+  orderMin: 3,
+  orderMax: 6,
+  orderItem: 120,
+  regionsMax: 10,
   questions: 100,
   timeSecMin: 5,
   timeSecMax: 240,
@@ -81,7 +85,33 @@ const infoQ = z.object({
   body: z.string({ error: "not_text" }).max(LIMITS.body, { error: "body_long" }).default(""),
 });
 
-const question = z.discriminatedUnion("type", [choiceQ, multiQ, textQ, infoQ], { error: "type_invalid" });
+const orderQ = z.object({
+  type: z.literal("order"),
+  ...common,
+  /** in the correct order; the projector shows them shuffled with letters */
+  items: z
+    .array(str(LIMITS.orderItem, "choice_long"), { error: "items_missing" })
+    .min(LIMITS.orderMin, { error: "items_count" })
+    .max(LIMITS.orderMax, { error: "items_count" }),
+});
+
+const unit = z.number({ error: "region_invalid" }).min(0, { error: "region_invalid" }).max(1, { error: "region_invalid" });
+const region = z
+  .object({ x: unit, y: unit, w: unit.refine((n) => n > 0, { error: "region_invalid" }), h: unit.refine((n) => n > 0, { error: "region_invalid" }) })
+  .refine((r) => r.x + r.w <= 1.0001 && r.y + r.h <= 1.0001, { error: "region_invalid" });
+
+const pinpointQ = z
+  .object({
+    type: z.literal("pinpoint"),
+    ...common,
+    regions: z
+      .array(region, { error: "regions_missing" })
+      .min(1, { error: "regions_count" })
+      .max(LIMITS.regionsMax, { error: "regions_count" }),
+  })
+  .refine((q) => !!q.image, { error: "pinpoint_image", path: ["image"] });
+
+const question = z.discriminatedUnion("type", [choiceQ, multiQ, textQ, infoQ, orderQ, pinpointQ], { error: "type_invalid" });
 
 const quizInput = z.object({
   harre: z.literal(1, { error: "version_invalid" }),
@@ -125,7 +155,24 @@ export interface InfoQuestion extends QBase {
   type: "info";
   body: string;
 }
-export type Question = ChoiceQuestion | TextQuestion | InfoQuestion;
+export interface OrderQuestion extends QBase {
+  type: "order";
+  /** correct order */
+  items: string[];
+  /** display position → item index. Set per room at init (shuffle); absent = default shuffle from qid. */
+  shown?: number[];
+}
+export interface Region {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+export interface PinpointQuestion extends QBase {
+  type: "pinpoint";
+  regions: Region[];
+}
+export type Question = ChoiceQuestion | TextQuestion | InfoQuestion | OrderQuestion | PinpointQuestion;
 export interface Quiz {
   harre: 1;
   title: string;
@@ -143,7 +190,6 @@ export interface QuizIssue {
 export type ParseResult = { ok: true; quiz: Quiz } | { ok: false; issues: QuizIssue[] };
 
 export const CHOICE_IDS = ["a", "b", "c", "d", "e", "f"] as const;
-const RESERVED = new Set(["pinpoint", "order"]);
 
 /** Recursively trim strings (NFC + collapse spaces on one line; keep \n in multi-line fields). */
 function trimDeep(v: unknown): unknown {
@@ -216,7 +262,10 @@ const ENGLISH: Record<string, string> = {
   choices_count: "needs 2–6 choices",
   choice_one_correct: "exactly one choice must be correct",
   multi_min_correct: "at least one choice must be correct",
-  unsupported_type: "question type not supported yet",
+  items_count: "needs 3–6 items",
+  regions_count: "needs 1–10 regions",
+  region_invalid: "region must be inside the image (0–1)",
+  pinpoint_image: "pinpoint needs an image",
   image_missing: "image file not found in the upload",
   empty: "must not be empty",
 };
@@ -229,21 +278,10 @@ export interface ParseOptions {
 export function parseQuiz(raw: unknown, opts: ParseOptions = {}): ParseResult {
   const issues: QuizIssue[] = [];
   const input = expandShorthand(trimDeep(raw), issues);
-  // milestone-2 types: reject with a clear code instead of a generic type error
-  const qs = (input as { questions?: unknown })?.questions;
-  if (Array.isArray(qs)) {
-    qs.forEach((q, i) => {
-      const t = (q as { type?: unknown })?.type;
-      if (typeof t === "string" && RESERVED.has(t)) {
-        issues.push({ path: `questions[${i}].type`, code: "unsupported_type", message: ENGLISH.unsupported_type! });
-      }
-    });
-  }
   const res = quizInput.safeParse(input);
   if (!res.success) {
     for (const iss of res.error.issues) {
       const path = formatPath(iss.path);
-      if (issues.some((x) => x.code === "unsupported_type" && path.startsWith(x.path.replace(/\.type$/, "")))) continue;
       const code = /^[a-z_]+$/.test(iss.message) ? iss.message : "invalid";
       issues.push({ path, code, message: ENGLISH[code] ?? iss.message });
     }
@@ -271,6 +309,10 @@ export function parseQuiz(raw: unknown, opts: ParseOptions = {}): ParseResult {
         return { ...base, type: "text", accept: q.accept, ignoreDiacritics: q.ignoreDiacritics ?? false };
       case "info":
         return { ...base, type: "info", body: q.body };
+      case "order":
+        return { ...base, type: "order", items: q.items };
+      case "pinpoint":
+        return { ...base, type: "pinpoint", regions: q.regions.map((r) => ({ x: r.x, y: r.y, w: r.w, h: r.h })) };
     }
   });
   const quiz: Quiz = { harre: 1, title: d.title, lang: "vi", questions };

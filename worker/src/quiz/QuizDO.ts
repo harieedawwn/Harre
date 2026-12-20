@@ -65,6 +65,14 @@ export class QuizDO extends DurableObject<Env> {
     if (!rows.length) return null;
     return (await sha256Hex(rows.map((r) => `${r.path}:${r.hash}`).join("\n"))).slice(0, 16);
   }
+  /** One image (for the phone's pinpoint question) of the pack `hash`; null if the quiz changed or the path is not used. */
+  async image(hash: string, path: string): Promise<{ type: string; bytes: ArrayBuffer } | null> {
+    if ((await this.mediaHash()) !== hash) return null;
+    const q = (await this.ctx.storage.get<Stored>("q"))!.quiz;
+    if (!imageRefs(q).some(([, p]) => p === path)) return null;
+    const r = this.ctx.storage.sql.exec<{ type: string; bytes: ArrayBuffer }>("SELECT type, bytes FROM images WHERE path = ?", path).toArray()[0];
+    return r ?? null;
+  }
   /** The media pack for `hash`, or null if the quiz changed since (or has no images). */
   async pack(hash: string): Promise<ArrayBuffer | null> {
     if ((await this.mediaHash()) !== hash) return null;

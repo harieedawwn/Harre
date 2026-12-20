@@ -47,6 +47,7 @@ describe("quiz schema", () => {
         { type: "choice", prompt: "p", choices: [{ text: "only", correct: true }] },
         { type: "choice", prompt: "p", choices: ["a", "b"] },
         { type: "pinpoint", prompt: "p", image: "x.png", regions: [] },
+        { type: "order", prompt: "p", items: ["a", "b"] },
         { type: "choice", prompt: "p", choices: ["a", "b"], answer: "E" },
       ],
     });
@@ -55,9 +56,9 @@ describe("quiz schema", () => {
     const got = r.issues.map((i) => `${i.path}:${i.code}`);
     expect(got).toContain("questions[1].choices:choices_count");
     expect(got).toContain("questions[2].choices:choice_one_correct");
-    expect(got).toContain("questions[3].type:unsupported_type");
-    expect(got).toContain("questions[4].answer:answer_invalid");
-    expect(got.filter((g) => g.startsWith("questions[3]"))).toHaveLength(1);
+    expect(got).toContain("questions[3].regions:regions_count");
+    expect(got).toContain("questions[4].items:items_count");
+    expect(got).toContain("questions[5].answer:answer_invalid");
   });
 
   it("checks image references against uploaded files", () => {

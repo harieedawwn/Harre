@@ -1,5 +1,6 @@
 /** Scoring rules (docs/spec/protocol.md "Scoring defaults"). Pure functions, no state. */
-import type { PointsMode, Question } from "./quiz/schema.js";
+import { CHOICE_IDS, type PointsMode, type Question, type Region } from "./quiz/schema.js";
+import { longestRun, orderCorrect } from "./quiz/order.js";
 import { answerMatches } from "./text-normalize.js";
 
 export const BASE_POINTS = 1000;
@@ -34,6 +35,21 @@ export interface JudgeOptions {
   ignoreDiacritics?: boolean;
 }
 
+const CHOICE_ID_SET = new Set<string>(CHOICE_IDS);
+const CHOICE_ID_SET_INDEX = (v: string) => CHOICE_IDS.indexOf(v as (typeof CHOICE_IDS)[number]);
+
+/** Pinpoint answers are "x,y" with both in 0–1 (4 decimals are enough for a 1600 px image). */
+export function parsePoint(v: AnswerValue): [number, number] | null {
+  if (typeof v !== "string") return null;
+  const m = /^(\d(?:\.\d{1,6})?),(\d(?:\.\d{1,6})?)$/.exec(v);
+  if (!m) return null;
+  const x = Number(m[1]), y = Number(m[2]);
+  return x <= 1 && y <= 1 ? [x, y] : null;
+}
+export function pointInRegions([x, y]: readonly [number, number], regions: readonly Region[]): boolean {
+  return regions.some((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
+}
+
 /** Judge one answer. Returns null when the value's shape doesn't fit the question (rejected). */
 export function judge(q: Question, value: AnswerValue, elapsed: number, opts: JudgeOptions = {}): Judged | null {
   switch (q.type) {
@@ -57,6 +73,23 @@ export function judge(q: Question, value: AnswerValue, elapsed: number, opts: Ju
       if (correct) return { correct, points: full };
       if (!opts.partial) return { correct, points: 0 };
       return { correct, points: Math.round(full * Math.max(0, (cp - wp) / right.length)) };
+    }
+    case "order": {
+      if (!Array.isArray(value) || value.length !== q.items.length) return null;
+      const ids = new Set(value);
+      if (ids.size !== value.length || value.some((v) => !CHOICE_ID_SET.has(v) || CHOICE_ID_SET_INDEX(v) >= q.items.length)) return null;
+      const right = orderCorrect(q);
+      const run = longestRun(value, right);
+      const full = timePoints(elapsed, q.timeMs, q.points);
+      if (run === right.length) return { correct: true, points: full };
+      if (!opts.partial) return { correct: false, points: 0 };
+      return { correct: false, points: Math.round((full * run) / right.length) };
+    }
+    case "pinpoint": {
+      const pt = parsePoint(value);
+      if (!pt) return null;
+      const hit = pointInRegions(pt, q.regions);
+      return { correct: hit, points: hit ? timePoints(elapsed, q.timeMs, q.points) : 0 };
     }
     case "text": {
       if (typeof value !== "string") return null;

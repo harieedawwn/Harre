@@ -69,7 +69,7 @@ export default function PollHost({ v, cmd, onNew }: Props) {
               {v.options.map((o, i) => (
                 <li key={i} className={s.row2} style={{ ["--cc" as string]: `var(--c${(i % 4) + 1})` }} data-testid="poll-row">
                   <span className={s.letter}>{"ABCDEF"[i]}</span>
-                  <span className={s.otext}>{o}</span>
+                  <span className={s.otext} data-long={o.length > 40 || undefined}>{o}</span>
                   <span className={s.track}><i style={{ ["--p" as string]: (v.counts[i] ?? 0) / max }} /></span>
                   <b className={s.n} data-testid="poll-count">{v.counts[i]}</b>
                 </li>

@@ -6,7 +6,9 @@ export function Words({ text }: { text: string }) {
   const out: React.ReactNode[] = [];
   parts.forEach((p, i) => {
     if (i % 2 === 1) {
-      out.push(<span key={i} className="w"><span className="wi" data-wi><Rich text={p} /></span></span>);
+      // display math takes its own line and must not be cropped by the word mask
+      const block = p.startsWith("$$") ? { display: "block", overflow: "visible" } : undefined;
+      out.push(<span key={i} className="w" style={block}><span className="wi" data-wi><Rich text={p} /></span></span>);
       return;
     }
     p.split(/(\s+)/).forEach((w, j) => {

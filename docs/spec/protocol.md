@@ -10,7 +10,7 @@ JSON messages over one WebSocket per client, shape `{ t: "<type>", ... }`. Unkno
 
 ## Clock and fairness
 - Clock sync: 3 `{t:"sync", c}` → `{t:"sync", c, s}` at join, 1 before each question. offset = s − (c + rtt/2), keep the sample with the smallest rtt of the last 5. Store per-player rtt on the server too.
-- Question flow: `intro` (question visible on projector; phones show the prompt, pads disabled) → `open` with `openAt`, `closesAt`. Phones enable pads at `openAt` in their corrected clock.
+- Question flow: `intro` (question visible on projector; phones show the letter pads only (no prompt or choice text), disabled) → `open` with `openAt`, `closesAt`. Phones enable pads at `openAt` in their corrected clock.
 - Answer: `{t:"answer", qid, value, elapsed}` where `elapsed` = phone-measured ms from pads enabled to tap (performance.now). Server: `serverElapsed = recvAt − openAt`; accepted elapsed = clamp(elapsed, max(0, serverElapsed − rtt − 300), serverElapsed). Late if recvAt > closesAt + min(1500, 500 + rtt/2). One answer per question, final. Server acks `{t:"locked", qid}`; the phone shows its locked screen immediately on tap (optimistic) and only reverts if the server rejects.
 - Question closes when everyone connected has answered or at `closesAt` (alarm), or on host `endQuestion`.
 

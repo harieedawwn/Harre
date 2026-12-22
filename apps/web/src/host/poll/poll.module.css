@@ -1,10 +1,11 @@
 .wrap{position:absolute;inset:0;padding:64px}
 .q{margin:0 0 36px;font:800 56px/1.2 var(--font-display);letter-spacing:-.02em;text-wrap:balance;overflow-wrap:anywhere;max-height:200px;overflow:hidden}
 .rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:18px}
-.row2{display:grid;grid-template-columns:72px minmax(0,320px) 1fr 90px;align-items:center;gap:20px;min-height:84px}
+.row2{display:grid;grid-template-columns:72px minmax(0,520px) 1fr 90px;align-items:center;gap:20px;min-height:84px}
 .letter{width:72px;height:72px;border-radius:var(--r-badge);background:var(--cc);color:#fff;display:grid;place-items:center;font:800 40px/1 var(--font-display)}
 .row2:nth-child(4n+3) .letter{color:var(--on3)}
-.otext{font:600 34px/1.2 var(--font-body);overflow-wrap:anywhere;max-height:84px;overflow:hidden}
+.otext{font:600 34px/1.2 var(--font-body);overflow-wrap:anywhere;max-height:3.6em;overflow:hidden}
+.otext[data-long]{font-size:28px}
 .track{height:56px;border-radius:14px;background:light-dark(oklch(0 0 0 / .07),oklch(1 0 0 / .1));overflow:hidden}
 .track i{display:block;height:100%;background:var(--cc);transform-origin:0 50%;transform:scaleX(var(--p,0));transition:transform .6s cubic-bezier(.16,1,.3,1)}
 :global(:root[data-motion=off]) .track i,:global(:root[data-motion=low]) .track i{transition:none}

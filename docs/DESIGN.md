@@ -26,22 +26,22 @@
 ## Tile states
 - Idle (before the fill): a tint of 16% colour mixed into bg, a 3px inset outline in the tile colour, ink text, and a solid badge.
 - Filled: the solid colour plus an inset bottom shade (`inset 0 -8px 0 oklch(0 0 0/.2)`) and white text (--on3 on amber).
-- Wrong after reveal: the fill drained back to idle, opacity .7, saturate(.6).
-- Correct: scale 1.045, a ring in the tile colour, and the "Đáp án đúng" tag above the top-left edge.
+- Wrong after reveal: the fill drained back to idle, then dimmed gently: brightness(.82) saturate(.7), opacity 1, a light inset shade.
+- Correct: never scaled and no outer ring. It keeps the fill, lifts 3px with a soft shadow (0 10px 24px oklch(0 0 0/.18)) and gets an inset 3px light ring. The "Đáp án đúng" tag straddles the top-left edge and stays inside the grid gap.
 - Distribution bar along the bottom with the count bottom-right (Unbounded 800 30px).
 
 ## Motion (GSAP on the projector only; times at level high; medium ×0.85)
 Intro "Loang màu", about 2.1 s:
 - Four soft colour pools (each answer colour at 42% fading to transparent, 1400px) grow from the four corners: scale .2→1, 1.1 s power2.out, stagger .08.
-- A giant question number (Unbounded 420px) appears as an outline (.5 s expo.out at .12), fills from the bottom with `clip-path inset` (.75 s power3.inOut at .38), and the outline fades at 1.1.
+- A giant question number (Unbounded 420px) appears as an outline (an SVG filter on the solid glyph, never text-stroke; .5 s expo.out at .12), fills from the bottom with `clip-path inset` (.75 s power3.inOut at .38), and the outline fades at 1.1.
 - The number flies onto the header counter number: x/y plus scale 44/420, .8 s expo.inOut at 1.25. It swaps for the real header number at 2.05. The pools fade out over .7 s from 1.3.
 - The question starts at 1.35: words go from blur(12px) y18 to sharp, .7 s power3.out, stagger .035. The other header parts come in from y -14 at +.55.
 - Tiles fade from scale .96 (.45 s, stagger .06). At +.55 all four fills spread at once: `clip-path circle(0→160%)`, starting from the inner edge (A and C at 100% 50%; B and D at 0% 50%), .95 s **expo.inOut** (slow, fast in the middle, soft landing). The text turns white at the midpoint.
 
 Reveal:
 - Hitstop 90 ms (medium 60, low 0).
-- Wrong fills drain back toward their inner edge: circle 160%→0, .8 s expo.inOut. Text returns to ink at +.4. The tiles go to opacity .7 and saturate .6 over .5 s.
-- Correct tile: scale 1.045 back.out(2.2) .55 s. Ring scale 1.12→1, .5 s expo.out. Tag pops with back.out(2) at +.55.
+- Wrong fills drain back toward their inner edge: circle 160%→0, .8 s expo.inOut. Text returns to ink at +.4. The tiles dim to brightness .82 and saturate .7 over .5 s.
+- Correct tile: lifts 3px (spring .55 s), shadow and inner ring fade in .5 s. Tag pops with back.out(2) at +.55.
 - Screen shake of 6px with trauma², 380 ms, at level high only.
 - Bars: expo.out .8 s, stagger .06 at +.5. Counts roll .8 s power3.out. The phone result appears at +.75.
 

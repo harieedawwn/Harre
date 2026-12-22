@@ -135,6 +135,12 @@ export function Question({ v, left, frac, answered, connected, scale }: { v: Hos
         )}
         <div className={s.intro} data-intro>
           <div className={s.pools} data-pools><i data-pool /><i data-pool /><i data-pool /><i data-pool /></div>
+          <svg width="0" height="0" aria-hidden style={{ position: "absolute" }}>
+            <filter id="numOutline" x="-10%" y="-10%" width="120%" height="120%">
+              <feMorphology in="SourceGraphic" operator="dilate" radius="4" result="d" />
+              <feComposite in="d" in2="SourceAlpha" operator="out" />
+            </filter>
+          </svg>
           <div className={s.gnum} data-gnum><span>{v.qi + 1}</span><span>{v.qi + 1}</span></div>
         </div>
       </div>

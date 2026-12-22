@@ -1,4 +1,4 @@
-Status: CLAIMED 2026-12-22T05:23Z
+Status: DONE
 Needs: -
 Touches: apps/web/src/host/**, apps/web/src/play/**, apps/web/src/ui/base/**, docs/DESIGN.md (Tile states + intro number lines only)
 Model: Sonnet 5.5 · medium — two precise visual fixes + a full visual sweep with contact sheets
@@ -16,6 +16,10 @@ Read: docs/DESIGN.md#Tile states, #Motion; apps/web/src/host/motion.ts; apps/web
    - Works with 1–4 correct answers and with long 2-line choices.
 3. Full visual sweep of the live flow at 1600×900 dark + light, and the phone at 360×640: home, editor, lobby, intro (mid-frame + end), question, reveal (1 correct and multi with 2 correct), explain, board, podium, awards, team board, poll, wall cards, word cloud, split reveal, order + pinpoint questions, phone pads/locked/result/team/poll/wall. Fix anything that overlaps, clips, overflows, has low contrast, or looks unfinished; list what you fixed in the Log.
 ## Done when
-- [ ] sheet A: digits 1–20 outline (no inner lines); sheet B: reveal 1-correct + 2-correct, dark + light; sheets C/D: sweep
-- [ ] build, tests, e2e, size budgets pass
+- [x] sheet A: digits 1–20 outline (no inner lines); sheet B: reveal 1-correct + 2-correct, dark + light; sheets C/D: sweep
+- [x] build, tests, e2e, size budgets pass
 ## Log
+- Outline: `filter:url(#numOutline)` (dilate 4 minus SourceAlpha) on the outline layer; svg lives in Question.tsx. Digits 1-20 checked in Chromium only.
+- Reveal: no scale or outer ring; lift 3px + shadow + inset ring; tag straddles the top edge inside the 22px gap; wrong tiles dimmed.
+- Sweep fixes: tied ranks squeezed the podium (compact names, fixed plinths); long poll options were cut off; word cloud words overlapped (now measured with canvas); display math in a prompt sat beside the text.
+- INBOX small items: in-app browser hint now also on the name screen (QR/link path); protocol.md intro wording.

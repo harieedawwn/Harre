@@ -7,9 +7,12 @@ export function layoutCloud(words: { word: string; count: number }[], W: number,
   const list = words.slice(0, maxWords);
   const max = list[0]?.count ?? 1;
   const out: Placed[] = [];
+  // real glyph widths: Unbounded is very wide, a per-character guess makes words overlap
+  const ctx = document.createElement("canvas").getContext("2d")!;
   for (const { word, count } of list) {
     const size = Math.round(30 + 90 * Math.sqrt(count / max));
-    const w = [...word].length * size * 0.56 + 16, h = size * 1.2;
+    ctx.font = `800 ${size}px Unbounded, sans-serif`;
+    const w = ctx.measureText(word).width + (count > 1 ? size * 0.3 : 0) + 16, h = size * 1.2;
     const ang0 = (hash(word) % 360) * (Math.PI / 180);
     for (let k = 0; k < 4000; k++) {
       const a = ang0 + k * 0.35, r = 3.2 * k ** 0.62 * 1.9;

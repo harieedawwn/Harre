@@ -133,7 +133,7 @@ export function Podium({ v }: { v: HostView }) {
           ))}
         </div>
       ) : (
-        <div ref={ref} className={s.podium} data-no-clip>
+        <div ref={ref} className={s.podium} data-tie={places.some((p) => p.rows.length > 1) || undefined} data-no-clip>
           {places.map(({ n, rows }) => (
             <div key={n} className={s.col} data-place={n}>
               {rows.map((r) => (

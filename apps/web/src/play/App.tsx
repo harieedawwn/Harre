@@ -121,7 +121,7 @@ export function App() {
   if (stage === "connecting") return <Shell><p className={s.note}>{t("net.reconnecting")}</p></Shell>;
   if (stage === "name")
     return (
-      <Shell>
+      <Shell inApp>
         <form
           className={s.form}
           onSubmit={(e) => {

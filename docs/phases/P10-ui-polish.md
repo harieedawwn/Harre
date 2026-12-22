@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-22T05:23Z
 Needs: -
 Touches: apps/web/src/host/**, apps/web/src/play/**, apps/web/src/ui/base/**, docs/DESIGN.md (Tile states + intro number lines only)
 Model: Sonnet 5.5 · medium — two precise visual fixes + a full visual sweep with contact sheets

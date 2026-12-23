@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-23T10:46Z
 Needs: none
 Touches: apps/web/src/three/**, apps/web/src/host/picker/**, apps/web/src/play/picker/**, packages/core/src/modes/picker/**, apps/web/public/3d/map/**, tools/3d/**, apps/web/e2e/picker.spec.ts, worker/test/picker.test.ts
 Model: Opus 5.6 · high — new 3D world, camera and character feel; several systems and no fixed recipe

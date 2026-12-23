@@ -12,11 +12,12 @@ Read: docs/DESIGN.md, docs/spec/product.md, docs/spec/modes.md#Registry and #Sam
 Someone who has used Kahoot opens Harre and knows what to do at once, and the class notices how good it looks. Today only the question screen has real design; home, lobby, board, tools, editor and phone look like forms. Bring every screen to the level of the question screen, in one style, with transitions that carry elements from screen to screen.
 
 ## Fixed
-- DESIGN.md: "Screens that carry the flow", the loudness table, tokens, fonts, bans, motion levels. The question, intro and reveal screens keep their locked look; polish only what is broken.
+- DESIGN.md: the flow, the loudness table, the bans and the motion levels. The signature stays (colour spreading into the answers). Otherwise the user wants no old frame to limit you: improve layout, type scale, colour use, components and transitions wherever you can make them clearly better, on the question screen too, and rewrite DESIGN.md to match.
+- Between questions the class should react: show `HostView.moment` from P14 (only one person right, everyone right, new leader, long streak…) as short, well-staged beats, not pop-ups.
 - First step, pushed to main within your first half hour so other phases can add to it: `apps/web/src/host/modes.ts` (registry as in modes.md) with home, mode chooser and routing reading from it. Modes `tug`, `race`, `cup` come from P14; hide a mode whose core entry doesn't exist yet.
 - Two clicks from home to a lobby. Every host screen has one primary button in the same corner, also on Space and →. Same-room actions (play again, other mode, other quiz) use the `switch` command from modes.md; if P14 hasn't pushed it yet, build against the spec.
-- Mode covers and lobby backdrop: leave one clear component (`<Cover id>`, `<Backdrop>`) that P15 fills with renders of the 3D world; until then a composed flat illustration from tokens, not an empty box.
-- Phone: comfortable one-hand layout at 360×640 up to tablets, portrait and landscape, inside Zalo; visible connection state; after a reload the pad chosen earlier is ringed (`PlayerView.myAnswer`, sent by P14). No new weight: budgets hold.
+- Mode covers and lobby backdrop: leave one clear component (`<Cover id>`, `<Backdrop>`) that P16 fills with renders of the 3D world; until then a composed flat illustration from tokens, not an empty box.
+- Phone: the user finds today's UI too big. Tighter scale: body 15–16 px, titles 20–24, controls 44–48 px high, compact spacing; only the answer pads stay large. Comfortable one-hand layout at 360×640 up to tablets, portrait and landscape, inside Zalo. Someone running a room from a phone also gets a working host view; visible connection state; after a reload the pad chosen earlier is ringed (`PlayerView.myAnswer`, sent by P14). No new weight: budgets hold.
 - Editor: question list beside the question being edited, live preview of the real projector tile, autosaved draft, undo for delete, import by drop or button, AI guide in three clear steps (copy prompt, ask the AI, drop the file). Our own Vietnamese file button instead of the browser's.
 - Text for the back row: lobby code and QR, board names and tool results readable at the largest text scale without overflow.
 - App icon from assets/brand/source/face-front.png as clean SVG, plus favicon, apple-touch and maskable; share preview (title, description, image) for links sent in Zalo.
@@ -24,11 +25,11 @@ Someone who has used Kahoot opens Harre and knows what to do at once, and the cl
 
 ## Done when
 - [ ] e2e specs updated to the new flow and passing; a keyboard-only run from home to podium passes
-- [ ] an automated sweep (axe or tools/contrast.mjs plus the overflow fixture) over every host and phone state in both themes at 1600×900, 1024×768, 360×640 and 640×360: 0 contrast failures, 0 overflow, 0 console errors, with 45 players and long Vietnamese names and questions
+- [ ] an automated sweep (axe or tools/contrast.mjs plus the overflow fixture) over every host and phone state in both themes at 1600×900, 1024×768, 360×640 and 640×360: 0 contrast failures, 0 overflow, 0 console errors, also host screens at 390×844, with 45 players and long Vietnamese names and questions
 - [ ] sheets: home, chooser, lobby, board, podium, team, poll, wall, split, editor (light and dark); phone states; one sheet of 3 transitions at 5 frames. `critic` pass done, defects fixed
 - [ ] `python3 tools/slop_scan.py apps/web/src` clean when the tool is available
 
 ## Not now
-- 3D scenes, avatars on phones, picker screens (P12, P15); sound
+- 3D scenes, avatars on phones, picker screens (P12, P16); sound (P15), except the mute and volume control in settings
 
 ## Log

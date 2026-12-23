@@ -6,19 +6,20 @@ Harre: classroom web app (Kahoot-like quiz + class tools like a hide-and-seek na
 ## User (likes / dislikes)
 - Talks Vietnamese, wants short answers, tables for comparisons; manager-style work: decide, plan phases for Claude Code workers, relay prompts to other AIs as .txt files (Gemini acc 1 = wording/naming, acc 2 = Q&A/ideas, ChatGPT/Gemini Deep Research, Grok, Antigravity+Blender for 3D). Usage is precious: tile screenshots into one contact sheet, never view single images.
 - Taste: clean with breathing room + a touch of TV game show; several colours used smartly; every press animated with tasteful easing; bounce only at hero moments; projector motion 4/5, phone 2/5; light + dark both. Bans: emoji as UI, neon purple + glass cards, AI-landing-page look, "phèn", school-admin dryness, Be Vietnam Pro as main font, robotic linear slides. Likes Kahoot's look/animation and Quiz.com's question types. Bold-ish borders as accents OK. Mascot rabbit (assets/brand/source, colours may change) appears selectively.
-- All UI text and names go through Gemini acc 1 (apps/web/src/text/vi.json is final for M1 keys).
+- UI text is polished by Gemini acc 1 in batches; workers write plain Vietnamese meanwhile. Rejects bells, folk drums, cheap or unfinished sounds. Likes Vietnamese flavour, humour, expressive characters, compact phone UI.
 
 ## State (2026-12-23)
 - Milestones 1 and 2 done and live (P00–P10, archived). Live: https://harre.mi-makase24.workers.dev, deployed by GitHub Actions on `[deploy]` commits; `/version.txt` shows the commit.
 - New workflow: repo kit installed. A session is started by typing `chạy P##`; the executor follows docs/EXECUTOR.md. No prompt to paste.
-- Milestone 3 running, target "finished and polished" today: P11 avatars in Blender (must run locally on the user's Windows PC, Blender MCP) ∥ P12 hide-and-seek in 3D ∥ P13 UI ∥ P14 load + tug/race/cup → P15 avatars and 3D everywhere → P16 fresh verify. Specs: docs/spec/{art-kit,modes,architecture}.md, DESIGN.md.
+- Milestone 3 running: P11 avatars in Blender (local on the user's Windows PC) ∥ P12 hide-and-seek 3D ∥ P13 UI ∥ P14 load + tug/race/cup ∥ P15 sound effects → P16 avatars everywhere, ending cutscene, sound hookup → P17 fresh verify. Specs: docs/spec/{art-kit,modes,architecture,sound}.md, DESIGN.md.
 - User has plenty of quota for this milestone (Opus 5.6 up to high allowed) and wants speed through parallel sessions.
-- Waiting on the user: wording JSON from Gemini acc 1 (manager merges it into vi.json: accept only known keys, same placeholders); concept images from acc 2 (docs/ref/avatar-sheet, docs/ref/map).
+- Wording from acc 1 merged. The user rejected Gemini's 3D concept images (generic, a bit ugly) and gave the art direction to us: vinyl toys with drawn faces (art-kit.md).
+- The user got lost when the plan table and the steps didn't match: give one table with window, where, model, what to type.
 
 ## Decisions
 - Seeker is a person, not the rabbit. Projector scenes stay bright. Question screen stays 2D and calm. Phone never loads a 3D engine.
 - Movement and rig come from KayKit CC0, not hand-made.
-- Sound and Google sign-in are not in this milestone.
+- Sound effects are in; background music and Google sign-in are not. Old frames (P00 look, KayKit bodies) must not limit quality.
 
 ## Errors met / avoid
 - `git fetch origin main:refs/remotes/origin/main --depth=50` in shallow clones.

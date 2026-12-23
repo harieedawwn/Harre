@@ -1,50 +1,78 @@
 # 3D art kit (contract between the Blender phase, the 3D runtime and every screen that shows an avatar)
 
-## Look
-A toy diorama seen in late-afternoon light: chunky rounded shapes, soft bevels, clean matte colours, no outlines, no noise textures. Same family as KayKit (docs/ref/kaykit-base.jpg), more modern and cuter. When `docs/ref/avatar-sheet.*` or `docs/ref/map.*` exist, they are the approved target and win over this text.
-Projectors wash out dark pictures: every scene stays bright and high-contrast. Suspense comes from camera, staging and timing, never from a dark screen.
+## Direction: collectible vinyl toys in a bright toy town
+The concept images made earlier were rejected by the user ("hơi xấu, đừng bắt chước"): too generic, realistic little-kid renders. Don't imitate them. What we make instead:
+- **Figures you'd want on a shelf.** Smooth, slightly squashed big head (38–42% of the height with hair), tiny sturdy body, mitten hands, big shoes. Few, bold, confident shapes. Every silhouette is recognisable in black.
+- **Modelled head, drawn face.** The face is crisp 2D art on a smooth head: tall oval eyes with one highlight, separate brows, a small mouth, a hint of blush. Eyes, brows and mouth are cells of a face atlas, swapped at runtime. This is what makes them cute, expressive and never uncanny. No modelled lips, nostrils, teeth or eyelids; a tiny nose bump at most.
+- **Hair as sculpture:** 3–7 thick clumps with a clear flow, a clean parting, a bevel that catches light. Never a helmet, never thin strands or cards.
+- **Clothes exaggerated like doll clothes:** thick hems, chunky collars, oversized pockets, buttons and soles; prints are flat graphic shapes.
+- **Shading:** clean matte colour, a soft two-step light ramp, a gentle rim light so figures pop from the map, coloured (not grey) shadows. No outlines, no noise, no plastic gloss.
+KayKit gives the skeleton and the professional clips (docs/ref/kaykit-base.jpg shows its construction). Its bodies, faces and costumes are not our style. If a rule here stands in the way of something clearly more beautiful, do the beautiful thing and update this file; only names, units and budgets are fixed.
+Projectors wash out dark pictures: scenes stay bright and high-contrast. Suspense comes from camera, staging and timing.
 
 ## Sources (CC0, pinned; clone into a temp folder, commit only what ships, credit in assets/CREDITS.md)
 | What | Repo (github.com/…) | Commit |
 |---|---|---|
-| Rig, base bodies, 76 clips (Idle, Walking_A–C, Running_A/B, Running_Strafe_L/R, Jump_Start/Idle/Land/Full, Dodge_*, Cheer, Hit_A/B, Interact, PickUp, Throw, Sit_Floor_*, Sit_Chair_*, Lie_*) | KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0 | 672074b |
+| Rig and 76 clips (Idle, Walking_A–C, Running_A/B, Running_Strafe_L/R, Jump_*, Dodge_*, Cheer, Hit_A/B, Interact, PickUp, Throw, Sit_Floor_*, Sit_Chair_*, Lie_*) | KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0 | 672074b |
 | Houses, roads, cars, bush, hydrant, bench, street lights, bins | KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0 | 6397691 |
 | Shelves, tables, couch, beds, cabinets, rugs, lamps, books | KayKit-Game-Assets/KayKit-Furniture-Bits-1.0 | 96d5930 |
 | Kitchen, crates, food, walls, floors | KayKit-Game-Assets/KayKit-Restaurant-Bits-1.0 | 153c8a7 |
 | Fences, gates, benches, trees, lanterns (skip graves, bones, coffins) | KayKit-Game-Assets/KayKit-Halloween-Bits-1.0 | 6dc69bf |
-| Trees, grass (check the licence of each file before use) | KenneyNL/Starter-Kit-City-Builder, KenneyNL/Starter-Kit-3D-Platformer | HEAD |
-| Extra CC0 locomotion (crouch, sneak, dance…; needs retargeting) | J-Ponzo/gltf-universal-animation-library | e24c23c |
-Movement references: three.js example `webgl_animation_skinning_blending`; pmndrs/ecctrl (MIT) for acceleration and turning.
+| Trees, grass (check each file's licence) | KenneyNL/Starter-Kit-City-Builder, KenneyNL/Starter-Kit-3D-Platformer | HEAD |
+| Extra CC0 locomotion and gestures (needs retargeting) | J-Ponzo/gltf-universal-animation-library | e24c23c |
+Movement references: three.js example `webgl_animation_skinning_blending`; pmndrs/ecctrl (MIT) for acceleration and turning. Raw pack pieces get recoloured and restyled until the whole map reads as one set.
 
 ## Units
-Metres, Y up, characters face +Z in the GLB, origin at the feet, 1 avatar ≈ 1.15 m tall. Head (with hair) 38–42% of the height: big, not a bobblehead.
+Metres, Y up, characters face +Z in the GLB, origin at the feet, 1 avatar ≈ 1.15 m tall.
 
 ## Avatar code
 `packages/core/src/avatar.ts`: 8 base-36 characters `body skin hair hairColor outfit hat face back`, e.g. `10372041`.
-| Slot | Values | Content |
-|---|---|---|
-| body | 0–1 | 0 boy, 1 girl (face and lashes; same proportions, so every outfit fits both) |
-| skin | 0–3 | natural tones |
-| hair | 0–b (12) | 0–5 usually boys, 6–b usually girls, anyone may pick any. Real hairstyles with volume and a clear silhouette: side part, two-block, curly, undercut, messy, cap-friendly short; bob, ponytail, twin tails, long straight, bun, braid |
-| hairColor | 0–5 | black, dark brown, chestnut, honey, ash, one playful colour |
-| outfit | 0–b (12) | white school shirt with trousers, school shirt with skirt, hoodie, varsity jacket, tee with shorts, dungarees, sweater, tracksuit, áo dài, raincoat, football kit, cardigan with dress |
-| hat | 0–9 | 0 none; cap, backwards cap, bucket hat, beanie, nón lá, headphones, beret, straw hat, bow |
-| face | 0–5 | 0 none; round glasses, square glasses, sunglasses, sport goggles, mask |
-| back | 0–5 | 0 none; school backpack, small backpack, tote, scarf, cape |
-The server picks a random valid code on join (boys' and girls' parts combine sensibly); unknown characters clamp to 0. Codes are cosmetic and public.
+| Slot | Values |
+|---|---|
+| body | 2: boy, girl (face set and lashes; same proportions, so everything fits both) |
+| skin | 5 natural tones |
+| hair | 20: side part, two-block, curly, undercut, messy short, buzz cut, mohawk-lite, long fringe, bowl cut, short perm; bob, ponytail, twin tails, long straight, bun, two buns, braid, wavy long, short pixie, half-up with ribbon |
+| hairColor | 8: black, dark brown, chestnut, honey, ash grey, wine red, navy, pastel pink |
+| outfit | 36, see below |
+| hat | 20, 0 = none |
+| face | 10, 0 = none: round glasses, square glasses, sunglasses, heart glasses, medical mask, sports goggles, smiling Mid-Autumn paper mask, plaster on the cheek, moustache |
+| back | 12, 0 = none: school backpack, mini backpack, tote, star lantern, kite, woven basket (gùi), guitar, cape, swim ring, milk-tea cup, small wings |
+Outfits (index order; keep the spirit, improve the idea):
+- 0–5 school and street: white shirt with navy trousers; white shirt with skirt and red scarf; PE tracksuit; hoodie; varsity jacket; dungarees with striped tee.
+- 6–17 Vietnamese: white áo dài; red brocade Tết áo dài with khăn đóng; modern short áo dài; áo bà ba with khăn rằn; áo tứ thân; floral "đồ bộ"; vest with shorts and honeycomb sandals (the neighbourhood uncle); hooded sun jacket (the scooter ninja); plastic rain poncho; ride-hailing green jacket (invented brand mark); red football-fan tee with yellow star; highland brocade outfit.
+- 18–24 the world: hanbok, yukata, Tang jacket, kurta, cowboy, kilt, Hawaiian shirt.
+- 25–30 roles: chef, doctor, astronaut, football kit, detective coat, rock band jacket.
+- 31–35 silly: bánh mì costume, milk-tea cup costume, dinosaur onesie, panda onesie, king's robe.
+Hats: nón lá, khăn đóng, motorbike half-helmet, bucket hat (tai bèo), khăn rằn headwrap, cap, backwards cap, beanie, beret, straw hat, headphones, big bow, cowboy hat, chef hat, party cone, lion-dance head, frog hood, crown, flower garland.
+National and traditional clothes are drawn with affection and accuracy in cut and colour, never as a joke. No real brands or logos.
+The server picks a random valid code on join: 70% everyday and Vietnamese sets that match, 30% wild. Unknown characters clamp to 0. Codes are cosmetic and public.
 
-## Files (names are the contract; `.glb`, meshopt-compressed, one atlas ≤ 1024² WebP)
+## Expressions and personality
+Expressions (face atlas): `neutral smile laugh proud smug wink surprised worried sad cry_happy determined sleepy shy angry_cute kiss dizzy` + blink for each. A clip can carry expression cues; the runtime can override.
+Personality, derived from the player id: `confident shy silly cool sweet dramatic sleepy`. It picks idle habits, poses, expression mix, pace and reaction to the same event, so neighbours never do the same thing.
+
+## Files (names are the contract; `.glb`, meshopt-compressed, WebP textures ≤ 1024²)
 `apps/web/public/3d/avatar/`
-- `avatar.glb` ≤ 1.3 MB: one skeleton `Rig` with deform bones only (KayKit names and rest pose kept, so its clips play without retargeting) and skinned meshes `body_0 body_1 hair_00…hair_11 outfit_00…outfit_11 hat_01…hat_09 face_01…face_05 back_01…back_05`. One shared material. Vertex colour R marks skin and G marks hair, so the runtime tints them. Hair has a part that hides under hats: `hair_XX_top` (child node); a hat hides it. Eyes can blink.
-- `clips.glb` ≤ 700 KB: `Idle Idle_Look Walk Run Run_Fast Jump_Start Jump_Air Jump_Land Hop Cheer Wave Clap Sit_Floor Crouch_Idle Peek Cover_Eyes Startled Caught Pull_Idle Pull_Strain Fall_Over Dance`. In-place (no root travel). `extras.speed` on Walk, Run and Run_Fast is the ground speed in m/s at timeScale 1 where feet don't slide.
-- Budget: a dressed avatar ≤ 4,000 triangles; ≤ 24 bones.
-`apps/web/public/3d/props/yard.glb`: pieces the CC0 packs lack, nodes `school_front school_gate flag_pole tree_round tree_tall slide swing sandbox bike_rack planter_box parasol_table food_cart water_tank banner bush_big`.
+- `avatar.glb` ≤ 2.5 MB: one skeleton `Rig` with deform bones only (KayKit names and rest pose kept, so its clips play without retargeting) and skinned meshes `body_0 body_1 hair_00… outfit_00… hat_01… face_01… back_01…`. Shared material and atlas. Vertex colour R marks skin and G marks hair for tinting. `hair_XX_top` (child node) is hidden by hats that need it. Skin covered by clothes is removed (a mask per outfit), so nothing pokes through.
+- `faces.webp`: the face atlas, with `faces.json` naming its cells.
+- `clips.glb` ≤ 1 MB, in place, `extras.speed` on Walk, Run, Run_Fast = ground speed in m/s where feet don't slide:
+  `Idle Idle_Look Idle_Stretch Idle_Phone Walk Walk_Bouncy Run Run_Fast Run_Silly Jump_Start Jump_Air Jump_Land Hop Cheer Wave Clap Sit_Floor Crouch_Idle Peek Cover_Eyes Startled Caught Pull_Idle Pull_Strain Fall_Over Dance_A Dance_B Dance_C`
+  and poses (0.5–1.5 s into a held, breathing pose): `Pose_Hero Pose_Peace Pose_Shy Pose_Cool Pose_Silly Pose_Proud Pose_Bow Pose_Selfie Pose_Heart Pose_Trophy Victory_Jump Cry_Happy Good_Sport`.
+- A dressed avatar ≤ 5,000 triangles, ≤ 24 bones.
+`apps/web/public/3d/props/yard.glb`: what the packs lack: `school_front school_gate flag_pole tree_round tree_tall slide swing sandbox bike_rack planter_box parasol_table food_cart water_tank banner bush_big podium trophy rope`.
 `apps/web/public/3d/map/<id>.glb` ≤ 3 MB, ≤ 120k triangles, ≤ 90 draw calls after instancing/merging.
+Until `avatar.glb` lands, the runtime uses KayKit bodies behind the same API; swapping is a file change.
 
-Until `avatar.glb` lands, the runtime uses KayKit's own Mage/Rogue/Knight/Barbarian bodies behind the same API; swapping is a file change.
-
-## Movement (what makes it feel real)
-- Speed eases in and out (accelerate ~0.25 s, brake ~0.2 s); no constant-speed sliding between points. Turn rate limited, body leans into turns, head looks toward the target first.
+## Movement
+- Speed eases in and out (accelerate ~0.25 s, brake ~0.2 s). Turn rate limited, body leans into turns, head looks toward the target first.
 - Idle ↔ walk ↔ run cross-fade by actual speed, phase-matched; clip timeScale = speed / `extras.speed`. Planted-foot drift ≤ 6 cm per step at constant speed.
-- Paths are smooth curves around obstacles, characters keep apart from each other, and stops have an anticipation and a settle.
-- Every character has a random phase, a slightly different pace and its own idle habit, so a crowd never moves in sync. Blinks every 2–6 s.
+- Paths are smooth curves around obstacles, characters keep apart, stops have an anticipation and a settle.
+- Random phase, pace and habits per character; a crowd never moves in sync. Blinks every 2–6 s.
+- Secondary motion on hair tails, skirts, capes and hats (simple spring or baked), subtle and stable.
+
+## No flicker (the user called this out)
+- No coplanar surfaces: decals and layered clothes sit ≥ 4 mm apart or are one mesh. Camera near/far ratio ≤ 1:500.
+- Cut-outs use alpha test with alpha-to-coverage, not blending; no unsorted transparency.
+- Shadow frustum snaps to texels, with normal bias tuned to no acne and no swimming. Quality changes have hysteresis and happen only at cuts or phase changes.
+- Poses never pop: every clip change cross-fades; the first frame of an avatar is already posed, never a T-pose.
+- Test: `tools/3d/flicker.mjs` renders 20 frames with the camera drifting 1 mm per frame and the world frozen; pixels changing by more than 24/255 stay under 0.05%.

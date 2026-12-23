@@ -12,11 +12,11 @@ Read: docs/spec/modes.md, docs/spec/architecture.md, docs/spec/protocol.md
 A whole school can play at once without errors or a dead site, on the free plan; and three new modes (Kéo co, Đường đua, Tournament) plus class guess work from lobby to result.
 
 ## Fixed
-- Part 1, pushed first: load targets in architecture.md, `ROOM_CAP` 200, avatar code (art-kit.md) on every player in host views, `setAvatar` message (lobby only, changes nothing else), `PlayerView.myAnswer`, the `switch` command. Existing behaviour and tests stay valid.
+- Part 1, pushed first, with `HostView.moment` and the new awards from modes.md: load targets in architecture.md, `ROOM_CAP` 200, avatar code (art-kit.md) on every player in host views, `setAvatar` message (lobby only, changes nothing else), `PlayerView.myAnswer`, the `switch` command. Existing behaviour and tests stay valid.
 - Never weaken: secrecy before reveal, fairness of timing, reconnect with score.
 - When a daily limit or an error hits, people see the friendly overload screen and running rooms degrade before new ones: refuse new rooms first. Reconnects after a deploy or outage are spread out (jitter), not simultaneous.
 - Part 2: `tug`, `race`, `cup`, `guess`, accuracy setting, exactly as the rules in modes.md; core reducers pure and tested. Phone screens reuse the pads and show the mode's own state (side, place and distance, opponent or backed player).
-- Projector screens for the new modes are complete and playable in 2D from the locked tokens (rope, lanes, bracket with 32 readable names). P15 replaces the rope and the race with 3D and keeps the bracket, so split state from drawing.
+- Projector screens for the new modes are complete and playable in 2D from the locked tokens (rope, lanes, bracket with 32 readable names). P16 replaces the rope and the race with 3D and keeps the bracket, so split state from drawing.
 - `tools/load.mjs`: N rooms × M phones over raw WebSockets with realistic timing; prints join time, ack p50/p95/p99, frames and bytes per phone, errors. Default target is local; a remote target needs an explicit flag and refuses more than 3 rooms.
 
 ## Done when

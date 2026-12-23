@@ -25,6 +25,10 @@ Everyone runs toward a finish line; progress 0–100, never backwards.
 ## guess · Đoán lớp (inside classic, team, tug, race; setting `guess`, default on)
 After locking an answer, a phone may tap one of five ranges (0–20 … 80–100%) for "how many of the class are right". WHEN the answer is revealed THE SYSTEM SHALL show the class's average guess next to the real share. No points. Never sent to anyone before reveal.
 
+## Moments and awards
+`HostView.moment` at `board` (one at most, most surprising first): `solo` (exactly one right, ≥ 8 answered), `noneRight`, `allRight` (≥ 8), `leadChange`, `streak` (someone reaches 5, 8, 12), `fastest`. Data `{id, name?, n?}`, text `moment.<id>` in vi.json. Never two of the same kind in a row.
+Awards in addition to fastest, streak, comeback, accurate: `allAnswered` (no missed question), `guesser` (best class guesses), `supporter` (best cup supporter), `lastSprint` (biggest climb in the last question), `calm` (accurate and slow), `pillar` (most points for the team), `hardest` (right on the question fewest got), `steady` (smallest rank swings). At most 6 per game, each person once, spread so different people win. Text `awards.<id>`.
+
 ## Accuracy setting
 `settings.speed: false` gives full points to every correct answer regardless of time.
 

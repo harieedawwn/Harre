@@ -20,7 +20,8 @@ Team battle, group splitter, poll, anonymous wall and word cloud, order and pinp
 
 ## Milestone 3 (current, decided 2026-12-23; specs: modes.md, art-kit.md, DESIGN.md)
 3D avatars and a 3D world; hide-and-seek rebuilt in 3D with bot and manual seeker; tug-of-war, race, tournament; class guess; same room for the next game; UI brought to one polished style; 200-player rooms and many rooms at once on the free plan; leftovers from INBOX.
-Later, not now: sound and music, Google sign-in.
+Also in: designed sound effects (sound.md), an ending cutscene, moments between questions, compact phone UI.
+Later, not now: background music, Google sign-in.
 
 ## Dropped
 Blooket-style attack/steal cards (toxic for this class: "thắng là do leo lên, không phải đẩy người khác xuống").

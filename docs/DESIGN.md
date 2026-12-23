@@ -1,4 +1,4 @@
-# DESIGN (locked 2026-12-20, extended 2026-12-23 with the 3D world; reference: docs/design/taste-gate-final.html for the question screen, docs/spec/art-kit.md for 3D)
+# DESIGN (base locked 2026-12-20, extended 2026-12-23 with the 3D world; reference: docs/design/taste-gate-final.html for the question screen, docs/spec/art-kit.md for 3D)
 
 ## Concept
 "Sân khấu" (stage): a quiz show set seen in calm light. The background is flat, with one faint light from above. On the question screen colour lives in the four answer tiles and nowhere else. The signature moment is colour spreading into the answers and draining from the wrong ones.

@@ -1,0 +1,27 @@
+# Freesound id | FSD50K split | author | title    (all CC0 1.0; page: https://freesound.org/s/<id>/)
+397317|dev|DesignDean|kids_WOAH.wav
+106237|dev|CaptainVideo890|reaction_moment.aiff.aif
+124996|dev|phmiller42|aww.wav
+416703|dev|FunWithSound|Laugh Group of Children.wav
+403057|dev|Vesperia94|hooray.wav
+242223|dev|ehohnke|EndApplause3.wav
+127555|dev|romulofs|Leather.wav
+128331|dev|Plexant|Yogamat.7.wav
+128332|dev|Plexant|Yogamat.6.wav
+128316|dev|Plexant|Yogamat.10.wav
+159645|dev|rightpurdy|CHAIR,_WOODEN_SQUEAKS2.wav
+104006|dev|RutgerMuller|Wood_Scrape_Soft_Close.aif
+106130|dev|j1987|leafpilehit.wav
+411070|dev|Hjkloom11|Crumpling Leaves
+387983|dev|DCPoke|Car Door Open and Close 01.wav
+50698|dev|RutgerMuller|Car Door Porter Closing Muffled.wav
+50697|dev|RutgerMuller|Car Door Handle.wav
+386445|dev|giddster|Door (cabinet) opening and closing
+60381|dev|uwesoundboiz|clothes into rucksack and zip up 002.WAV
+215473|dev|JoeNovice|CardboardBoxes_03.wav
+398886|dev|Anthousai|jelly beans 01.wav
+369639|dev|SpliceSound|01-29 Footsteps, Wood, Barefoot, Running 1.wav
+394859|dev|islandan|tlf-walking_running_gravel_02.wav
+60013|dev|qubodup|Clean Whoosh Sound
+60002|dev|qubodup|Swoosh 15 Windy
+334214|dev|Sethroph|Cardboard Box with Tape

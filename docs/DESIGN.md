@@ -82,8 +82,11 @@ Phone (motion 2/5): a tap gives a white 28% ripple from the touch point (.45 s),
 - Library cards show cover, title, number of questions, last played. Empty library: one button to make a quiz, one to import.
 - Transitions between screens share an element (code, number, avatar, card) instead of cutting to a new page.
 
-## ×2 ×3 ×4 card (3.0 s, before the intro)
-One enamelled metal card, blue, violet or red, glides in from the right edge to the centre while it makes half a turn from back to front, floats for a breath, then glides up and out. Never a full turn, no bounce, no shake, no words. It has no stage of its own: the screen that was there blurs and darkens at the edges, then clears. `host/boost/card.ts` on the projector, two pictures and CSS on phones. The violet is enamel, not the banned neon.
+## ×2 ×3 ×4 moment (3.0 s, before the intro)
+The screen that is there goes out of focus and nearly black at the edges, with a pool of the card's colour in the middle. One enamelled metal card, blue, violet or red, swings in from the right on a spring and turns once from back to front, less than a full turn. "Nhân Đôi Điểm" / "Nhân Ba Điểm" / "Nhân Bốn Điểm" pops over its lower edge word by word: white, heavy, with a coloured edge and a deep shadow. The card dips and is thrown up and out. A light in the card's colour stays on the frame of the screen for the whole question, on projector and phones, and goes when the board comes. This light is the one glow in the product; it always means "worth more". The violet is enamel, not the banned neon.
+
+## Question to question
+The projector blurs over: the old screen loses focus and swells a little (.42 s), the new one comes into focus (.7 s, starting .26 s in). Phones crossfade.
 
 ## Bans
 - Flat drawn towns, clouds, houses, trees or little flat people as decoration; round bubbly type; pill buttons and thick bottom shades; pastel or cream pages.

@@ -1,0 +1,32 @@
+/* ×2 ×3 ×4, shared by projector and player. --bx the card's light, --bd its dark; sizes in cqw of the screen (set container-type:size there) */
+.b2{--bx:oklch(.6 .19 258);--bd:oklch(.2 .09 262)}.b3{--bx:oklch(.58 .2 300);--bd:oklch(.19 .1 298)}.b4{--bx:oklch(.6 .21 24);--bd:oklch(.2 .09 22)}
+
+/* light on the frame of the screen: comes with the card, stays for the whole question, goes when the board comes. Painted once, only opacity moves */
+.aura{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 .35cqmax color-mix(in oklch,var(--bx) 90%,white),inset 0 0 2.2cqmax color-mix(in oklch,var(--bx) 75%,transparent),inset 0 0 9cqmax color-mix(in oklch,var(--bx) 46%,transparent);animation:aura .9s cubic-bezier(.16,1,.3,1) calc(1s - var(--at,9s)) both}
+.aura[data-off]{opacity:0;animation:none;transition:opacity .5s ease}
+@keyframes aura{from{opacity:0}}
+
+/* title: three words pop over the card's lower edge */
+.title{position:absolute;left:0;right:0;top:69%;display:flex;justify-content:center;gap:.26em;font:850 8.4cqw/1.15 var(--font-display);font-stretch:118%;letter-spacing:-.03em;color:#fff;white-space:nowrap;pointer-events:none;
+ text-shadow:0 .035em 0 color-mix(in oklch,var(--bx) 45%,white),0 .075em 0 var(--bd),0 .16em .22em oklch(0 0 0/.55),0 .3em .7em oklch(0 0 0/.5)}
+.title span{display:block;transform-origin:50% 90%;animation:pop .52s cubic-bezier(.2,1.7,.35,1) calc(1.02s + var(--i)*.1s - var(--at,0s)) both,leave .3s cubic-bezier(.6,0,.9,.3) calc(2.36s + var(--i)*.035s - var(--at,0s)) forwards}
+@keyframes pop{from{opacity:0;transform:translateY(.42em) scale(.55) rotate(-5deg)}35%{opacity:1}}
+@keyframes leave{to{opacity:0;transform:translateY(-.3em) scale(1.08)}}
+
+/* projector: the screen behind goes out of focus and dark, with a pool of the card's colour round the card */
+.veil{position:absolute;inset:0;opacity:0;pointer-events:none;backdrop-filter:blur(1.3cqw);background:radial-gradient(46% 64% at 50% 44% in oklch,color-mix(in oklch,var(--bx) 50%,transparent),color-mix(in oklch,var(--bd) 82%,transparent) 62%,transparent 100%),radial-gradient(70% 85% at 50% 46% in oklch,oklch(.1 .03 262/.62),oklch(.045 .01 262/.97) 88%)}
+.card{position:absolute;inset:0;width:100%;height:100%}
+.still{position:absolute;left:50%;top:12%;height:62%;transform:translateX(-50%)}
+
+/* player: two pictures, transform and opacity only */
+.play{position:absolute;inset:0;overflow:hidden;perspective:70cqmax;container-type:size}
+.shade{position:absolute;inset:0;background:radial-gradient(75% 48% at 50% 46% in oklch,color-mix(in oklch,var(--bx) 45%,transparent),color-mix(in oklch,var(--bd) 80%,transparent) 60%,transparent),oklch(.06 .015 262/.94);animation:shade 3s linear calc(0s - var(--at,0s)) both}
+@keyframes shade{0%,100%{opacity:0}16%,84%{opacity:1}}
+.fly{position:absolute;left:50%;top:44%;width:min(62cqw,40cqh);aspect-ratio:2.54/3.54;margin:calc(min(62cqw,40cqh)*-.7) 0 0 calc(min(62cqw,40cqh)*-.5);transform-style:preserve-3d;will-change:transform;animation:in 1.15s cubic-bezier(.17,.89,.24,1.04) calc(0s - var(--at,0s)) both,out .65s cubic-bezier(.6,-.32,.85,.3) calc(2.3s - var(--at,0s)) forwards}
+.flip{position:absolute;inset:0;transform-style:preserve-3d;animation:turn 1.5s cubic-bezier(.3,.6,.25,1.1) calc(.05s - var(--at,0s)) both}
+.flip img{position:absolute;inset:0;width:100%;height:100%;backface-visibility:hidden;-webkit-backface-visibility:hidden}.flip img+img{transform:rotateY(180deg)}
+.play .title{top:66%;font-size:min(10.4cqw,9cqh)}
+@keyframes in{from{transform:translate3d(170%,22%,0) rotateZ(-16deg)}}
+@keyframes out{to{transform:translate3d(-18%,-220%,0) rotateZ(8deg)}}
+@keyframes turn{from{transform:rotateY(194deg)}}
+.quiet .title span{animation:none}.quiet .aura,.quiet .shade,.quiet .fly,.quiet .flip{animation:none}.quiet .veil{opacity:1}

@@ -32,7 +32,7 @@ One set of colours joins 2D and 3D: map and outfits use the answer hues, softene
 
 ## Layout
 Host frame (`host/shell`): the screen on top, one bar below. In the bar: menu left, room code, actions right; the primary button is always the bottom-right one. Forms and editor share it.
-Projector canvas (`Stage fluid`): at least 1600×900 and as wide or tall as the box, so 4:3 and 16:10 projectors have no dead bands; a phone held upright gets a 760-wide portrait canvas with one column of answers. The picker keeps an exact 1600×900.
+Projector canvas (`Stage fluid`): at least 1600×900 and as wide or tall as the box, so 4:3 and 16:10 projectors have no dead bands; a phone held upright gets a 760-wide portrait canvas with one column of answers. The picker fills the screen above the bar with the 3D world.
 Question screen at 1600×900:
 - Header at top 40px: "Câu" (Lexend 600 30px, ink 82%), the number (Unbounded 800 44px, ink), "/12" (Unbounded 600 32px, ink 82%), all baseline-aligned; on the right, "x/42 đã trả lời", then the timer (Unbounded 800 56px, turning red with a 1.25→1 pulse in the last 5 s).
 - Timer track: 8px, at top 112px.

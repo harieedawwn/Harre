@@ -1,6 +1,8 @@
 /**
  * Hide-and-seek picker ("trốn tìm"): lobby → hiding → seeking → caught → (next: new round) … → ended.
  * Phones only choose a spot or sit out; everything else plays on the projector.
+ * Bot seeker: targets and path are drawn when seeking starts. Manual seeker: `seeking` waits for the host to pick an
+ * anonymous shadow, runs there, reveals it in `caught`, and the host may pick the next one from there.
  * Secrecy: who hid where never leaves the reducer, except the caught players in `caught`.
  */
 import {
@@ -14,11 +16,12 @@ import {
   type PickerSettings,
   type SeekStep,
 } from "../../protocol.js";
-import { cleanAvatar } from "../../avatar.js";
+import { cleanAvatar, randomAvatar } from "../../avatar.js";
 import { cleanName, uniqueName } from "../../text-normalize.js";
 import { setAvatar } from "../poll/common.js";
 import type { InitParams, Mode, Out, RoomEvent, Step } from "../types.js";
-import { hash32, planSeek, spotCount } from "./logic.js";
+import { crowdSlots, hash32, MANUAL_GRAB_MS, manualLeg, planSeek, rng, spotCount } from "./logic.js";
+import { PICKER_MAPS } from "./maps.js";
 
 /** ms between the seeking broadcast and the seeker starting, so every screen has the path in time */
 export const SEEK_LEAD_MS = 600;
@@ -33,6 +36,8 @@ export interface PickerPlayer {
   spot: number | "out" | null;
   /** joined after hiding closed: waits for the next round */
   inRound: boolean;
+  /** added by the host, no phone: hides at random */
+  typed?: boolean;
 }
 
 export interface PickerState {
@@ -51,6 +56,11 @@ export interface PickerState {
   endsAt: number;
   path: SeekStep[] | null;
   caught: { id: string; name: string; spot: number }[] | null;
+  /** manual seeker: player id behind each shadow; never sent */
+  slots: string[] | null;
+  gone: number[];
+  cur: number | null;
+  from: number | null;
   lastActivity: number;
 }
 type S = PickerState;
@@ -62,10 +72,15 @@ function enterHiding(s: S, now: number, out: Out[]) {
   s.phaseAt = now;
   s.round++;
   s.spots = spotCount(s.settings.spots, s.players.length);
+  const rnd = rng(hash32(`${s.code}:${s.round}:${now}:typed`));
   for (const p of s.players) {
-    p.spot = null;
+    p.spot = p.typed ? Math.floor(rnd() * s.spots) : null;
     p.inRound = true;
   }
+  s.slots = null;
+  s.gone = [];
+  s.cur = null;
+  s.from = null;
   s.seed = null;
   s.seekAt = 0;
   s.endsAt = 0;
@@ -81,6 +96,21 @@ function enterSeeking(s: S, cmd: Extract<HostCmd, { t: "seek" }>, now: number, o
   const hidden = hiddenPlayers(s);
   if (!hidden.length) return; // nobody to find: the host screen says so
   s.seed = hash32(`${s.code}:${s.round}:${now}`);
+  if (s.settings.seeker === "manual") {
+    // one identical shadow per hidden player on shuffled places: where it stands says nothing about the spot chosen
+    const rnd = rng(s.seed);
+    const ids = hidden.map((p) => p.id);
+    for (let i = ids.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      [ids[i], ids[j]] = [ids[j]!, ids[i]!];
+    }
+    s.slots = ids.slice(0, crowdSlots(PICKER_MAPS[s.settings.map]).length);
+    s.phase = "seeking";
+    s.phaseAt = now;
+    s.caught = [];
+    out.push(views);
+    return;
+  }
   const plan = planSeek(
     hidden.map((p) => ({ id: p.id, name: p.name, spot: p.spot })),
     s.spots,
@@ -97,7 +127,26 @@ function enterSeeking(s: S, cmd: Extract<HostCmd, { t: "seek" }>, now: number, o
   out.push(views);
 }
 
+/** Manual seeker: run to a shadow. Works while waiting for the first pick and again after each reveal. */
+function seekPick(s: S, slot: number, now: number, out: Out[]) {
+  if (!s.slots || slot >= s.slots.length || s.gone.includes(slot)) return;
+  if (!(s.phase === "caught" || (s.phase === "seeking" && s.cur === null))) return;
+  if (!s.players.some((p) => p.id === s.slots![slot])) return;
+  s.from = s.cur;
+  s.cur = slot;
+  s.phase = "seeking";
+  s.phaseAt = now;
+  s.seekAt = now + SEEK_LEAD_MS / 2;
+  s.endsAt = s.seekAt + Math.round(manualLeg(PICKER_MAPS[s.settings.map], s.from, slot).dur * 1000) + MANUAL_GRAB_MS;
+  out.push(views);
+}
+
 function enterCaught(s: S, now: number, out: Out[]) {
+  if (s.slots && s.cur !== null) {
+    const p = s.players.find((x) => x.id === s.slots![s.cur!]);
+    if (p) s.caught = [...(s.caught ?? []), { id: p.id, name: p.name, spot: typeof p.spot === "number" ? p.spot : 0 }];
+    s.gone.push(s.cur);
+  }
   s.phase = "caught";
   s.phaseAt = now;
   out.push(views);
@@ -113,8 +162,12 @@ function hostCmd(s: S, cmd: HostCmd, now: number, out: Out[]) {
       return;
     case "next":
       if (s.phase === "caught") enterHiding(s, now, out);
-      else if (s.phase === "seeking" && now >= s.endsAt) enterCaught(s, now, out);
+      else if (s.phase === "seeking" && s.endsAt && now >= s.endsAt) enterCaught(s, now, out);
       return;
+    case "seekPick":
+      return seekPick(s, cmd.slot, now, out);
+    case "pickerNames":
+      return typedNames(s, cmd.names, now, out);
     case "lockRoom":
       s.locked = cmd.on;
       return void out.push(views);
@@ -122,6 +175,7 @@ function hostCmd(s: S, cmd: HostCmd, now: number, out: Out[]) {
       const p = s.players.find((x) => x.id === cmd.playerId);
       if (!p) return;
       s.players = s.players.filter((x) => x !== p);
+      if (p.typed) return void out.push(views);
       s.banned.push(p.token);
       return void out.push({ to: { player: p.id }, msg: { t: "kicked" }, close: true }, views);
     }
@@ -142,6 +196,35 @@ function hostCmd(s: S, cmd: HostCmd, now: number, out: Out[]) {
     default:
       return; // classic-only commands
   }
+}
+
+/** Replace the typed list; names that stay keep their player (and their spot). */
+function typedNames(s: S, names: readonly string[], now: number, out: Out[]) {
+  if (s.phase === "ended") return;
+  const old = s.players.filter((p) => p.typed);
+  s.players = s.players.filter((p) => !p.typed);
+  const rnd = rng(hash32(`${s.code}:${now}:names`));
+  const open = s.phase === "lobby" || s.phase === "hiding";
+  names.forEach((raw, i) => {
+    const clean = cleanName(raw);
+    if (!clean || s.players.length >= ROOM_CAP) return;
+    const name = uniqueName(clean, s.players.map((x) => x.name));
+    const keep = old.find((p) => p.name === name);
+    s.players.push(
+      keep ?? {
+        id: `t${hash32(`${s.code}:${now}:${i}`).toString(36)}`,
+        name,
+        token: "",
+        avatar: randomAvatar(rng(hash32(`${s.code}:${now}:${i}:look`))),
+        connected: true,
+        spot: s.phase === "hiding" ? Math.floor(rnd() * s.spots) : null,
+        inRound: open,
+        typed: true,
+      },
+    );
+  });
+  if (s.phase === "lobby") s.spots = spotCount(s.settings.spots, s.players.length);
+  out.push(views);
 }
 
 function join(s: S, ev: Extract<RoomEvent, { e: "join" }>, out: Out[]) {
@@ -181,7 +264,7 @@ function hide(s: S, ev: Extract<RoomEvent, { e: "hide" }>, out: Out[]) {
 }
 
 function tick(s: S, now: number, out: Out[]) {
-  if (s.phase === "seeking" && now >= s.endsAt) enterCaught(s, now, out);
+  if (s.phase === "seeking" && s.endsAt && now >= s.endsAt) enterCaught(s, now, out);
 }
 
 // ---------- views ----------
@@ -196,7 +279,7 @@ function hostView(s: S): PickerHostView {
     locked: s.locked,
     settings: s.settings,
     round: s.round,
-    players: s.players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, connected: p.connected })),
+    players: s.players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, connected: p.connected, ...(p.typed ? { typed: true } : {}) })),
     spots: s.spots,
     hidden: inRound.filter((p) => typeof p.spot === "number").length,
     sitOut: inRound.filter((p) => p.spot === "out").length,
@@ -206,6 +289,7 @@ function hostView(s: S): PickerHostView {
     endsAt: s.endsAt,
     path: showPath ? s.path : null,
     caught: s.phase === "caught" || (s.phase === "ended" && s.caught) ? s.caught : null,
+    manual: showPath && s.slots ? { count: s.slots.length, gone: s.gone, cur: s.cur, from: s.from } : null,
   };
 }
 
@@ -219,6 +303,7 @@ function playerView(s: S, playerId: string): PickerPlayerView | null {
     role: "play",
     mode: "picker",
     phase: s.phase,
+    map: s.settings.map,
     round: s.round,
     me: { id: p.id, name: p.name, avatar: p.avatar },
     spots: s.spots,
@@ -230,7 +315,7 @@ function playerView(s: S, playerId: string): PickerPlayerView | null {
 }
 
 function alarmAt(s: S): number | null {
-  return s.phase === "seeking" ? s.endsAt : null;
+  return s.phase === "seeking" && s.endsAt ? s.endsAt : null;
 }
 
 function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
@@ -287,6 +372,10 @@ function init(p: InitParams): S {
     endsAt: 0,
     path: null,
     caught: null,
+    slots: null,
+    gone: [],
+    cur: null,
+    from: null,
     lastActivity: p.now,
   };
 }

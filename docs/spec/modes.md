@@ -38,4 +38,7 @@ Host command `{t:"switch", mode, quizId?, settings?}` from lobby, podium, awards
 ## picker additions
 - `seeker: "bot" | "manual"`. Manual: after hiding closes, hidden players appear on the map as identical anonymous shadows, one each, spaced so each can be clicked at 4:3 with 45 players; slots are shuffled so position doesn't reveal the spot chosen. The host clicks a shadow (`{t:"seekPick", slot}`), the seeker runs there with a sack and reveals that person. Until picked, no frame says who a shadow is.
 - Host can type names (one per line, remembered in this browser) for classes with few phones; typed names hide at random spots.
+- Two maps, `yard` and `home`, 12 spots each (6–12 in use). Geometry, obstacles and spots live in `core/modes/picker/maps.ts`; routes and speeds in `nav.ts`, shared by the reducer and the 3D world. Phones choose from numbered pictures of the real spots (`/3d/map/<id>-spots.webp`, one sheet per map).
+- The seeker's path is a list of stops (`glance search listen fake catch`); `listen` = it sets off, stops halfway and doubles back. The projector replays it from `seekAt`, so a reload lands in the right place.
+- What moves during hiding is staged by order of leaving, never by the spot a phone sent; the host receives only counts.
 - Fairness, durations, sit-out and secrecy stay as they are.

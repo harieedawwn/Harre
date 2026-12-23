@@ -1,0 +1,495 @@
+/**
+ * Avatars: spawn(code, name) → a character that walks, turns, blinks and plays clips by the names in docs/spec/art-kit.md.
+ * Bodies come from avatar.glb (wardrobe.ts), or are built in code when that file is missing; callers can't tell.
+ * Clips: standin.glb holds the moves tuned here (gaits share a step phase and have measured speeds), clips.glb adds the rest.
+ */
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { planLeg, sampleLeg, wrapPi, type Leg, type P2 } from "./walk";
+import { avatarMaterial, vinylMaterial, type ToyMaterial } from "./look";
+import { cellOf, faceAtlas, type Expression } from "./faces";
+import { buildLook, mergeLook, type StandinKind } from "./standin";
+import { SEEKER_CODE, Wardrobe } from "./wardrobe";
+
+export type { Expression } from "./faces";
+export const PERSONALITIES = ["confident", "shy", "silly", "cool", "sweet", "dramatic", "sleepy"] as const;
+export type Personality = (typeof PERSONALITIES)[number];
+export type AvatarKind = StandinKind;
+
+export const makeLoader = () => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+
+/** The site answers unknown paths with index.html, so presence means "starts with glTF", not "200". */
+export async function loadIfPresent(url: string): Promise<{ scene: THREE.Group; animations: THREE.AnimationClip[]; userData: Record<string, unknown> } | null> {
+  try {
+    const r = await fetch(url);
+    if (!r.ok || (r.headers.get("content-type") ?? "").includes("html")) return null;
+    const b = await r.arrayBuffer();
+    if (new TextDecoder().decode(b.slice(0, 4)) !== "glTF") return null;
+    return (await makeLoader().parseAsync(b, "")) as never;
+  } catch {
+    return null;
+  }
+}
+
+export const hashOf = (s: string): number => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+  // final mix: ids that differ in one character must not give neighbouring values
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+  return (h ^ (h >>> 15)) >>> 0;
+};
+export const personalityFor = (id: string): Personality => PERSONALITIES[hashOf(`${id}:who`) % PERSONALITIES.length]!;
+
+interface ClipInfo {
+  clip: THREE.AnimationClip;
+  speed: number;
+  loop: boolean;
+}
+type Gait = "Walk" | "Walk_Bouncy" | "Run" | "Run_Fast" | "Run_Silly";
+const GAITS: ReadonlySet<string> = new Set<Gait>(["Walk", "Walk_Bouncy", "Run", "Run_Fast", "Run_Silly"]);
+export interface StepEvent {
+  avatar: Avatar;
+  foot: "l" | "r";
+  run: boolean;
+}
+
+export class AvatarFactory {
+  readonly clips = new Map<string, ClipInfo>();
+  /** called on every footfall of a walking avatar */
+  onStep: ((e: StepEvent) => void) | null = null;
+  private rig: THREE.Object3D;
+  private bones: string[];
+  private inverses: THREE.Matrix4[];
+  private faces: THREE.Texture | null;
+  private anon: THREE.BufferGeometry | null = null;
+
+  private constructor(rig: THREE.Object3D, readonly wardrobe: Wardrobe | null, sources: THREE.AnimationClip[][], faces: THREE.Texture | null) {
+    this.rig = rig;
+    this.faces = faces;
+    const list: THREE.Bone[] = [];
+    rig.traverse((n) => {
+      if ((n as THREE.Bone).isBone || (n !== rig && n.type === "Object3D")) list.push(n as THREE.Bone);
+    });
+    if (wardrobe) list.sort((a, b) => wardrobe.bones.indexOf(a.name) - wardrobe.bones.indexOf(b.name));
+    this.bones = list.map((b) => b.name);
+    rig.updateMatrixWorld(true);
+    this.inverses = list.map((b) => b.matrixWorld.clone().invert());
+    for (const clips of sources)
+      for (const clip of clips) {
+        const x = clip.userData as { speed?: number; loop?: boolean };
+        this.clips.set(clip.name, { clip, speed: x.speed ?? 0, loop: x.loop ?? /^(Idle|Walk|Run|Sit|Crouch|Cover|Jump_Air|Dance|Pull_Idle|Pose|Caught)/.test(clip.name) });
+      }
+  }
+
+  static async load(base = "/3d"): Promise<AvatarFactory> {
+    const [model, clips, stand] = await Promise.all([
+      loadIfPresent(`${base}/avatar/avatar.glb`),
+      loadIfPresent(`${base}/avatar/clips.glb`),
+      loadIfPresent(`${base}/map/standin.glb`),
+    ]);
+    const wardrobe = model ? await Wardrobe.from(model.scene, base) : null;
+    if (!wardrobe && !stand) throw new Error("no avatar files");
+    const rig = wardrobe?.rig ?? stand!.scene.getObjectByName("Rig") ?? stand!.scene;
+    rig.removeFromParent();
+    return new AvatarFactory(rig, wardrobe, [clips?.animations ?? [], stand?.animations ?? []], wardrobe ? null : faceAtlas());
+  }
+
+  /** Bones cloned, geometry built or picked for this code. */
+  skeletonOf(): { rig: THREE.Object3D; skeleton: THREE.Skeleton; bone: (n: string) => THREE.Object3D } {
+    const rig = this.rig.clone(true);
+    const by = new Map<string, THREE.Object3D>();
+    rig.traverse((n) => by.set(n.name, n));
+    const bone = (n: string) => by.get(n) ?? by.get(n.replace(".", "")) ?? rig;
+    return { rig, skeleton: new THREE.Skeleton(this.bones.map((b) => by.get(b) as THREE.Bone), this.inverses), bone };
+  }
+
+  /** body geometry (shared = many avatars use it) and the material that goes with it */
+  dress(code: string, kind: AvatarKind): { geo: THREE.BufferGeometry; mat: ToyMaterial; shared: boolean } {
+    const w = this.wardrobe;
+    const shared = kind === "shadow";
+    if (w) {
+      const [skin, hair] = w.colours(code);
+      return { geo: shared ? (this.anon ??= w.plain()) : w.body(code), mat: vinylMaterial(w.atlas, skin, hair), shared };
+    }
+    const l = buildLook(code, kind);
+    const mat = avatarMaterial(this.faces);
+    (mat.u.uPal!.value as THREE.Color[]).forEach((c, i) => c.setHex(l.palette[i] ?? 0xffffff));
+    return { geo: shared ? (this.anon ??= mergeLook(l.parts, this.bones)) : mergeLook(l.parts, this.bones), mat, shared };
+  }
+
+  spawn(code: string, name: string, opt: { kind?: AvatarKind; id?: string; scale?: number } = {}): Avatar {
+    const kind = opt.kind ?? "kid";
+    return new Avatar(this, kind === "seeker" && this.wardrobe ? SEEKER_CODE : code, name, kind, opt.id ?? name, opt.scale ?? 1);
+  }
+}
+
+interface Layer {
+  action: THREE.AnimationAction;
+  w: number;
+  target: number;
+  rate: number;
+}
+const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
+const qa = new THREE.Quaternion();
+const qb = new THREE.Quaternion();
+const va = new THREE.Vector3();
+
+/** What drives a body from outside (the seeker's plan): place, heading, speed, distance walked, turning rate. */
+export interface Drive {
+  x: number;
+  z: number;
+  h: number;
+  v: number;
+  dist: number;
+  w: number;
+}
+
+export class Avatar {
+  readonly root = new THREE.Group();
+  readonly mesh: THREE.SkinnedMesh;
+  /** the sculpted face; an expression is a geometry */
+  private faceMesh: THREE.SkinnedMesh | null = null;
+  readonly personality: Personality;
+  /** heading, radians: 0 faces +Z */
+  h = 0;
+  v = 0;
+  /** 0 = itself, 1 = anonymous shadow */
+  shade = 0;
+  onGround: (x: number, z: number) => number = () => 0;
+  private rig: THREE.Object3D;
+  private mixer: THREE.AnimationMixer;
+  private layers = new Map<string, Layer>();
+  private current = "";
+  private base = "Idle";
+  private busyUntil = 0;
+  private after: (() => void) | null = null;
+  private gait: Gait | null = null;
+  private phase = 0;
+  private vGait = 0;
+  private lastDist = 0;
+  private leg: { leg: Leg; t: number; done?: () => void } | null = null;
+  private turnTo: number | null = null;
+  private pend: Drive | null = null;
+  private wTurn = 0;
+  private time = 0;
+  private expr: Expression = "neutral";
+  private exprUntil = Infinity;
+  private exprBase: Expression = "neutral";
+  private blinkAt: number;
+  private blinkEnd = 0;
+  private look: { x: number; y: number; z: number } | null = null;
+  private lookY = 0;
+  private lookP = 0;
+  private lean = 0;
+  private tilt = 0;
+  private bones: { head: THREE.Object3D; chest: THREE.Object3D };
+  private saved = [new THREE.Quaternion(), new THREE.Quaternion()];
+  private dirty = false;
+  private shared: boolean;
+  readonly material: ToyMaterial;
+  /** gait clips this character prefers */
+  gaits: { walk: Gait; run: Gait } = { walk: "Walk", run: "Run" };
+  private rnd: () => number;
+  readonly bone: (n: string) => THREE.Object3D;
+
+  constructor(private f: AvatarFactory, readonly code: string, readonly name: string, readonly kind: AvatarKind, readonly id: string, scale: number) {
+    let s = hashOf(id);
+    this.rnd = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
+    this.personality = personalityFor(id);
+    const { rig, skeleton, bone } = f.skeletonOf();
+    this.rig = rig;
+    this.bone = bone;
+    const { geo, mat, shared } = f.dress(code, kind);
+    this.shared = shared;
+    this.material = mat;
+    this.mesh = new THREE.SkinnedMesh(geo, mat);
+    this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.1, 0), 2);
+    rig.add(this.mesh);
+    rig.updateMatrixWorld(true);
+    this.mesh.bind(skeleton);
+    if (f.wardrobe) {
+      this.faceMesh = new THREE.SkinnedMesh(f.wardrobe.face(code, "neutral", false), mat);
+      this.faceMesh.boundingSphere = this.mesh.boundingSphere;
+      rig.add(this.faceMesh);
+      this.faceMesh.updateMatrixWorld(true);
+      this.faceMesh.bind(skeleton, this.mesh.bindMatrix);
+    }
+    this.root.add(rig);
+    this.root.scale.setScalar(scale);
+    this.bones = { head: bone("head"), chest: bone("chest") };
+    this.mixer = new THREE.AnimationMixer(rig);
+    if (this.personality === "silly") this.gaits.walk = "Walk_Bouncy";
+    this.blinkAt = this.rnd() * 4;
+    if (kind === "shadow") this.shade = 1;
+    // posed from the first frame, at a random point of the breath: never a T-pose, never in step with the neighbour
+    this.toward("Idle", 0);
+    this.layers.get("Idle")!.action.time = this.rnd() * 2.4;
+    this.setExpr("neutral");
+    this.update(0);
+  }
+
+  get x() { return this.root.position.x; }
+  get z() { return this.root.position.z; }
+  get moving() { return !!this.leg; }
+  /** true while a one-shot clip is playing */
+  get busy() { return this.time < this.busyUntil; }
+  /** seconds of a clip */
+  length(clip: string) { return this.f.clips.get(clip)?.clip.duration ?? 0; }
+
+  place(x: number, z: number, h = this.h) {
+    this.root.position.set(x, this.onGround(x, z), z);
+    this.h = h;
+    this.leg = null;
+    this.turnTo = null;
+    this.v = 0;
+    this.lastDist = 0;
+  }
+
+  // ---------- clips ----------
+  private toward(name: string, fade: number, speed = 1, restart = false) {
+    const info = this.f.clips.get(name) ?? this.f.clips.get("Idle")!;
+    let l = this.layers.get(name);
+    if (!l) {
+      const action = this.mixer.clipAction(info.clip);
+      action.setLoop(info.loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
+      action.clampWhenFinished = true;
+      action.play();
+      action.setEffectiveWeight(0);
+      this.layers.set(name, (l = { action, w: 0, target: 0, rate: 1 }));
+      restart = true;
+    }
+    if (restart) l.action.reset().play();
+    l.action.timeScale = speed;
+    for (const [k, o] of this.layers) {
+      o.target = k === name ? 1 : 0;
+      o.rate = fade > 0 ? 1 / fade : 1e6;
+    }
+    if (fade <= 0) for (const [k, o] of this.layers) o.w = k === name ? 1 : 0;
+    this.current = name;
+  }
+
+  /** Play a clip. One-shots return to the base loop by themselves; loops become the new base. */
+  play(name: string, o: { fade?: number; speed?: number; hold?: boolean; then?: () => void } = {}) {
+    const info = this.f.clips.get(name) ?? this.f.clips.get("Idle")!;
+    const speed = o.speed ?? 1;
+    this.after = o.then ?? null;
+    if (info.loop) {
+      this.base = name;
+      this.busyUntil = 0;
+    } else this.busyUntil = o.hold ? Infinity : this.time + info.clip.duration / speed;
+    this.toward(name, o.fade ?? 0.22, speed, !info.loop);
+  }
+  /** back to standing */
+  rest(fade = 0.25) {
+    this.base = "Idle";
+    this.busyUntil = 0;
+    this.after = null;
+    this.toward("Idle", fade);
+  }
+
+  // ---------- face ----------
+  setExpr(e: Expression, secs = Infinity) {
+    if (secs === Infinity) this.exprBase = e;
+    this.expr = e;
+    this.exprUntil = this.time + secs;
+    this.face(false);
+  }
+  private face(blink: boolean) {
+    if (this.faceMesh) return void (this.faceMesh.geometry = this.f.wardrobe!.face(this.code, this.expr, blink));
+    const [x, y] = cellOf(this.expr, blink);
+    (this.material.u.uCell!.value as THREE.Vector2).set(x, y);
+  }
+  /** head turns to a point; null = ahead */
+  lookAt(p: { x: number; y: number; z: number } | null) {
+    this.look = p;
+  }
+
+  // ---------- movement ----------
+  /** walk a curve (points every few cm); eases in and out, turns before leaving */
+  moveTo(path: P2[], cruise: number, done?: () => void) {
+    this.leg = { leg: planLeg(path, this.h, cruise), t: 0, done };
+    this.lastDist = 0;
+    this.turnTo = null;
+  }
+  stop() {
+    this.leg = null;
+    this.v = 0;
+  }
+  face3(h: number) {
+    this.turnTo = h;
+  }
+  /** driven from outside; call before update() each frame */
+  drive(d: Drive) {
+    this.leg = null;
+    this.root.position.set(d.x, this.onGround(d.x, d.z), d.z);
+    this.h = d.h;
+    this.wTurn = d.w;
+    this.pend = d;
+  }
+  /** after a jump in the plan (seek, reconnect): don't walk the difference */
+  resync(dist: number) {
+    this.lastDist = dist;
+  }
+
+  /** gait by speed with hysteresis, phase by distance: the planted foot stays planted */
+  private advance(ds: number, v: number, dt: number) {
+    const g = this.gait;
+    const { walk, run } = this.gaits;
+    // a start goes straight to the gait it is heading for, a stop keeps the one it has: no walk-run-sprint shuffle on the spot
+    const acc = dt > 0 ? (v - this.vGait) / dt : 0;
+    this.vGait = v;
+    const u = acc > 2 ? v + acc * 0.16 : v;
+    let next: Gait | null;
+    if (v < 0.06) next = null;
+    else if (g && acc < -2) next = g;
+    else if (g === "Run_Fast" ? u > 2.9 : u > 3.3) next = "Run_Fast";
+    else if (g === run || g === "Run_Fast" ? u > 1.25 : u > 1.5) next = run;
+    else next = walk;
+    if (next !== g) {
+      this.gait = next;
+      if (next) this.toward(next, g ? 0.16 : 0.12, 0);
+      else this.toward(this.busy ? this.current : this.base, 0.2);
+    }
+    if (!next || ds <= 0) return;
+    // a blend of gaits takes a step as long as the blend says, and half-standing feet sweep half as far
+    let stride = 0;
+    let sum = 0;
+    for (const [k, l] of this.layers) {
+      sum += l.w;
+      const c = this.f.clips.get(k)!;
+      if (GAITS.has(k)) stride += l.w * c.speed * c.clip.duration;
+    }
+    const lead = this.f.clips.get(next)!;
+    const full = lead.speed * lead.clip.duration;
+    stride = sum > 0 ? Math.max(stride / sum, full * 0.45) : full;
+    const before = this.phase;
+    this.phase += ds / Math.max(0.1, stride * this.root.scale.x);
+    for (const k of GAITS) {
+      const l = this.layers.get(k);
+      if (l) l.action.time = (this.phase % 1) * l.action.getClip().duration;
+    }
+    const a = Math.floor(before * 2);
+    const b = Math.floor(this.phase * 2);
+    if (a !== b && this.f.onStep) this.f.onStep({ avatar: this, foot: b % 2 ? "r" : "l", run: v > 1.4 });
+  }
+
+  update(dt: number) {
+    dt = Math.max(0, dt);
+    this.time += dt;
+    const p = this.root.position;
+    let w = this.wTurn;
+    let acc = 0;
+    const v0 = this.v;
+    if (this.leg) {
+      const l = this.leg;
+      l.t += dt;
+      const s = sampleLeg(l.leg, l.t);
+      p.set(s.x, this.onGround(s.x, s.z), s.z);
+      w = dt > 0 ? wrapPi(s.h - this.h) / dt : 0;
+      this.h = s.h;
+      this.v = s.v;
+      this.advance(s.s - this.lastDist, s.v, dt);
+      this.lastDist = s.s;
+      if (l.t >= l.leg.dur) {
+        this.leg = null;
+        this.v = 0;
+        this.advance(0, 0, dt);
+        this.lastDist = 0;
+        l.done?.();
+      }
+    } else if (this.pend) {
+      const d = this.pend;
+      this.pend = null;
+      this.v = d.v;
+      this.advance(d.dist - this.lastDist, d.v, dt);
+      this.lastDist = d.dist;
+    } else if (this.turnTo !== null) {
+      const d = wrapPi(this.turnTo - this.h);
+      const step = Math.sign(d) * Math.min(Math.abs(d), Math.min(7, 2 + Math.abs(d) * 6) * dt);
+      this.h += step;
+      if (Math.abs(d) < 0.01) this.turnTo = null;
+    }
+    if (dt > 0) acc = (this.v - v0) / dt;
+    if (this.busyUntil && this.time >= this.busyUntil) {
+      this.busyUntil = 0;
+      const a = this.after;
+      this.after = null;
+      if (!this.gait) this.toward(this.base, 0.28);
+      a?.();
+    }
+
+    // weights ease toward their targets and always add up to one
+    let sum = 0;
+    for (const l of this.layers.values()) {
+      l.w = l.target > l.w ? Math.min(l.target, l.w + l.rate * dt) : Math.max(l.target, l.w - l.rate * dt);
+      sum += l.w;
+    }
+    for (const [k, l] of this.layers) {
+      const on = l.w > 0.0005;
+      l.action.enabled = on || l.target > 0;
+      l.action.setEffectiveWeight(sum > 0 ? l.w / sum : 0);
+      if (!on && l.target === 0) {
+        l.action.stop();
+        this.layers.delete(k);
+      }
+    }
+    const { head, chest } = this.bones;
+    if (this.dirty) {
+      head.quaternion.copy(this.saved[0]!);
+      chest.quaternion.copy(this.saved[1]!);
+    }
+    this.mixer.update(dt);
+
+    // lean into speed changes and curves; the head leads
+    this.tilt = damp(this.tilt, THREE.MathUtils.clamp(acc * 0.018, -0.2, 0.16) + this.v * 0.012, 11, dt);
+    this.lean = damp(this.lean, THREE.MathUtils.clamp(-w * this.v * 0.03, -0.24, 0.24), 9, dt);
+    this.root.rotation.set(0, this.h, 0);
+    this.rig.rotation.set(this.tilt, 0, this.lean);
+
+    let ty = 0;
+    let tp = 0;
+    if (this.look) {
+      const dx = this.look.x - p.x;
+      const dz = this.look.z - p.z;
+      ty = THREE.MathUtils.clamp(wrapPi(Math.atan2(dx, dz) - this.h), -1.25, 1.25);
+      if (Math.abs(wrapPi(Math.atan2(dx, dz) - this.h)) > 2.4) ty = 0;
+      tp = THREE.MathUtils.clamp(-Math.atan2(this.look.y - p.y - 0.85, Math.hypot(dx, dz) + 0.05), -0.55, 0.5);
+    } else if (this.v > 0.2) ty = THREE.MathUtils.clamp(w * 0.12, -0.5, 0.5);
+    this.lookY = damp(this.lookY, ty, 8, dt);
+    this.lookP = damp(this.lookP, tp, 8, dt);
+    this.saved[0]!.copy(head.quaternion);
+    this.saved[1]!.copy(chest.quaternion);
+    this.dirty = true;
+    if (Math.abs(this.lookY) + Math.abs(this.lookP) > 0.002) {
+      chest.quaternion.multiply(qa.setFromAxisAngle(va.set(0, 1, 0), this.lookY * 0.3));
+      head.quaternion.multiply(qa.setFromAxisAngle(va.set(0, 1, 0), this.lookY * 0.62)).multiply(qb.setFromAxisAngle(va.set(1, 0, 0), this.lookP));
+    }
+
+    // blinks every 2–6 s, now and then a double one
+    if (this.time > this.exprUntil) {
+      this.expr = this.exprBase;
+      this.exprUntil = Infinity;
+      this.face(false);
+    }
+    if (this.time > this.blinkAt) {
+      this.blinkEnd = this.time + 0.11;
+      this.blinkAt = this.time + (this.rnd() < 0.15 ? 0.26 : 2 + this.rnd() * 4);
+      this.face(true);
+    } else if (this.blinkEnd && this.time > this.blinkEnd) {
+      this.blinkEnd = 0;
+      this.face(false);
+    }
+    this.material.u.uSil!.value = this.shade;
+  }
+
+  dispose() {
+    this.root.removeFromParent();
+    this.mixer.stopAllAction();
+    this.mixer.uncacheRoot(this.rig);
+    if (!this.shared) this.mesh.geometry.dispose();
+    this.material.dispose();
+    this.mesh.skeleton.dispose();
+  }
+}

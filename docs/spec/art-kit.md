@@ -62,7 +62,8 @@ Personality, derived from the player id: `confident shy silly cool sweet dramati
 - A dressed avatar ≤ 5,000 triangles, ≤ 24 bones.
 `apps/web/public/3d/props/yard.glb`: what the packs lack: (standard material, no mask; `rope` is 6 m along z, raise it to y = 0.44 for `Pull_*`; the trophy is held in `handslot.r`) `school_front school_gate flag_pole tree_round tree_tall slide swing sandbox bike_rack planter_box parasol_table food_cart water_tank banner bush_big podium trophy rope`.
 `apps/web/public/3d/map/<id>.glb` ≤ 3 MB, ≤ 120k triangles, ≤ 90 draw calls after instancing/merging.
-Until `avatar.glb` lands, the runtime uses KayKit bodies behind the same API; swapping is a file change.
+`src/three/wardrobe.ts` reads `avatar.glb` + `faces.json` (one body mesh and one face mesh per avatar). If the file is missing, simple children are built in code on the same skeleton (`standin.ts`). `map/standin.glb` holds the moves tuned for the hunt (gaits share a step phase, measured ground speeds) and wins over `clips.glb` for clips of the same name; `clips.glb` adds the rest.
+Each map also ships `<id>-spots.webp` (4 × 3 pictures of the spots, for phones and the 2D fallback) and `<id>-cover.webp` (lobby).
 
 ## Movement
 - Speed eases in and out (accelerate ~0.25 s, brake ~0.2 s). Turn rate limited, body leans into turns, head looks toward the target first.
@@ -76,4 +77,5 @@ Until `avatar.glb` lands, the runtime uses KayKit bodies behind the same API; sw
 - Cut-outs use alpha test with alpha-to-coverage, not blending; no unsorted transparency.
 - Shadow frustum snaps to texels, with normal bias tuned to no acne and no swimming. Quality changes have hysteresis and happen only at cuts or phase changes.
 - Poses never pop: every clip change cross-fades; the first frame of an avatar is already posed, never a T-pose.
-- Test: `tools/3d/flicker.mjs` renders 20 frames with the camera drifting 1 mm per frame and the world frozen; pixels changing by more than 24/255 stay under 0.05%.
+- Test: `tools/3d/flicker.mjs` renders 20 frames with the camera drifting 1 mm per frame (0.3 mm in close-ups, where a millimetre is three times larger on screen) and the world frozen; pixels changing by more than 24/255 stay under 0.05%. Frames are averaged from 3 × 3 pixels: with plain 4 × MSAA every edge jumps in 25% steps and 0.5–1.2% of pixels pass the limit without any fault. A planted z-fight must fail the same test.
+- Chrome cuts the WebGL layer wrongly under an opaque square box that springs in over it: give such overlays rounded corners.

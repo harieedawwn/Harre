@@ -1,269 +1,296 @@
 /**
- * Hide-and-seek on the projector: a stage of set pieces, a seeker with a torch light that searches
- * along the server's path (timed from seekAt), then the hero moment with the caught name(s).
- * Lazy-loaded from host/App only for picker rooms.
+ * Hide-and-seek on the projector. The 3D world (world.ts, lazy) is the screen; this file holds what sits on it:
+ * the join panel, the choices, the counter, the big name. Without WebGL2, or when the GPU gives up, Flat.tsx plays instead.
  */
-import { useEffect, useLayoutEffect, useRef } from "react";
-import { SEEKER_START, spotLayout, type HostView, type PickerHostView, type PickHistory, type SeekStep } from "@harre/core";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { PickerHostView, PickHistory } from "@harre/core";
 import { t } from "../../text/t";
-import { Stage } from "../../ui/base";
-import { level, loadGsap } from "../motion";
-import { Lobby } from "../Screens";
-import { Prop } from "./props";
-import hs from "../host.module.css";
+import { level } from "../motion";
+import { Qr } from "../Qr";
+import { Ctl, Sec } from "../shell/Shell";
+import { Flat } from "./Flat";
+import type { PickerWorld } from "./world";
 import s from "./picker.module.css";
 
-type Gsap = Awaited<ReturnType<typeof loadGsap>>;
 const HIST = "harre.picker.hist";
+const NAMES = "harre.picker.names";
 const KEEP = 6;
-/** seeker stands beside the set piece (clear of its number), its light on the piece */
-const BODY_DX = 118;
-const BODY_DY = 8;
 
-// ---------- pick history (this device = this class) ----------
-function readHist(): { round: string; names: string[] }[] {
+// ---------- memory (this device = this class) ----------
+function read<T>(key: string, or: T): T {
   try {
-    const h = JSON.parse(localStorage.getItem(HIST) ?? "[]");
-    return Array.isArray(h) ? h : [];
+    const h = JSON.parse(localStorage.getItem(key) ?? "null") as T | null;
+    return Array.isArray(h) ? h : or;
   } catch {
-    return [];
+    return or;
   }
 }
+function write(key: string, x: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(x));
+  } catch {
+    /* private window: play without memory */
+  }
+}
+type Hist = { round: string; names: string[] }[];
 export function historyForSeek(): PickHistory {
-  const h = readHist();
+  const h = read<Hist>(HIST, []);
   const last = h.at(-1)?.names ?? [];
   const recent = [...new Set(h.slice(0, -1).flatMap((r) => r.names))];
   return { recent: recent.slice(0, 200), last: last.slice(0, 20) };
 }
 function remember(id: string, names: string[]) {
-  const h = readHist();
-  if (h.some((r) => r.round === id)) return;
+  const h = read<Hist>(HIST, []).filter((r) => r.round !== id);
   h.push({ round: id, names });
-  localStorage.setItem(HIST, JSON.stringify(h.slice(-KEEP)));
+  write(HIST, h.slice(-KEEP));
 }
 
-// ---------- seek timeline ----------
-function buildSeek(g: Gsap, root: HTMLElement, path: SeekStep[], n: number, lv: string) {
-  const pos = spotLayout(n);
-  const seeker = root.querySelector<HTMLElement>("[data-seeker]")!;
-  const body = seeker.querySelector<HTMLElement>("[data-body]")!;
-  const eyes = seeker.querySelector<HTMLElement>("[data-eyes]")!;
-  const light = root.querySelector<HTMLElement>("[data-light]")!;
-  const props = [...root.querySelectorAll<HTMLElement>("[data-prop]")];
-  const still = lv === "off" || lv === "low";
-  const tl = g.timeline({ paused: true });
-  g.set([light, seeker], { xPercent: -50, yPercent: -50 });
-  g.set(light, { x: SEEKER_START.x, y: SEEKER_START.y, scale: 1, autoAlpha: 0 });
-  g.set(seeker, { x: SEEKER_START.x + BODY_DX, y: SEEKER_START.y, autoAlpha: 1 });
-  g.set(props, { clearProps: "transform" });
-  tl.to(light, { autoAlpha: 1, duration: still ? 0.18 : 0.5, ease: "power2.out" }, 0);
-  let tPrev = 0;
-  let prev = SEEKER_START;
-  for (const st of path) {
-    const p = pos[st.spot]!;
-    const prop = props[st.spot]!;
-    const arrive = st.at / 1000;
-    const hold = st.hold / 1000;
-    const walk = Math.max(0.05, arrive - tPrev);
-    if (still) {
-      // low/off: hop between spots with a short fade, no travel
-      tl.set([light], { x: p.x, y: p.y - 35 }, arrive).set(seeker, { x: p.x + BODY_DX, y: p.y + BODY_DY }, arrive);
-      if (lv === "low") tl.fromTo(seeker, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.18 }, arrive);
-    } else {
-      const ant = Math.min(0.16, walk * 0.2);
-      const dir = Math.sign(p.x - prev.x) || 1;
-      // anticipation: squash and look where it is going, then travel and settle
-      tl.to(body, { scaleY: 0.86, scaleX: 1.1, duration: ant, ease: "power2.out" }, tPrev)
-        .to(eyes, { x: 7 * dir, duration: ant, ease: "power2.out" }, tPrev)
-        .to(light, { x: p.x, y: p.y - 35, duration: walk - ant, ease: "power2.inOut" }, tPrev + ant * 0.6)
-        .to(seeker, { x: p.x + BODY_DX, y: p.y + BODY_DY, duration: walk - ant, ease: "power2.inOut" }, tPrev + ant)
-        .to(body, { scaleY: 1.04, scaleX: 0.96, duration: Math.min(0.2, walk * 0.3), ease: "power1.out" }, tPrev + ant)
-        .to(body, { scaleY: 1, scaleX: 1, duration: 0.35, ease: "back.out(2.5)" }, arrive - 0.04)
-        .to(eyes, { x: 0, duration: 0.2, ease: "power2.out" }, arrive);
-      const beat = arrive + 0.08;
-      if (st.kind === "glance") {
-        tl.to(eyes, { x: -6, duration: 0.14, ease: "power2.out" }, beat).to(eyes, { x: 6, duration: 0.18, ease: "power2.inOut" }).to(eyes, { x: 0, duration: 0.12 });
-      } else if (st.kind === "search") {
-        tl.to(prop, { rotation: -3, transformOrigin: "50% 100%", duration: 0.1, ease: "power1.inOut", yoyo: true, repeat: 3 }, beat)
-          .to(eyes, { y: -4, duration: 0.15, yoyo: true, repeat: 1 }, beat + 0.1)
-          .set(prop, { rotation: 0 }, beat + 0.45);
-      } else if (st.kind === "fake") {
-        // the near-miss: lift, hold, nobody there, put it back
-        const up = Math.min(0.32, hold * 0.25);
-        tl.to(prop, { y: -26, rotation: -4, transformOrigin: "50% 100%", duration: up, ease: "power3.out" }, beat)
-          .to(eyes, { scale: 1.35, duration: 0.16, ease: "back.out(3)" }, beat + up * 0.6)
-          .to(prop, { y: 0, rotation: 0, duration: 0.22, ease: "power2.in" }, beat + hold * 0.62)
-          .to(eyes, { scale: 1, duration: 0.2 }, beat + hold * 0.62)
-          .to(body, { y: 6, duration: 0.16, yoyo: true, repeat: 1, ease: "power1.inOut" }, beat + hold * 0.7);
-      } else {
-        // catch: the piece flips up, the light opens, the seeker hops
-        tl.to(prop, { y: -64, rotation: -9, transformOrigin: "50% 100%", duration: 0.5, ease: "back.out(2)" }, beat + 0.12)
-          .to(light, { scale: 1.45, duration: 0.6, ease: "expo.out" }, beat + 0.12)
-          .to(body, { y: -26, duration: 0.2, ease: "power2.out", yoyo: true, repeat: 1 }, beat)
-          .to(eyes, { scale: 1.3, duration: 0.2, ease: "back.out(3)" }, beat);
-      }
-    }
-    tPrev = arrive + hold;
-    prev = p;
-  }
-  return tl;
-}
-
-// ---------- scene ----------
-function Scene({ v, now }: { v: PickerHostView; now: () => number }) {
-  const root = useRef<HTMLDivElement>(null);
-  const card = useRef<HTMLDivElement>(null);
-  const pos = spotLayout(v.spots);
-  const seeking = v.phase === "seeking" || ((v.phase === "caught" || v.phase === "ended") && !!v.path);
-
-  useLayoutEffect(() => {
-    if (!seeking || !v.path || !root.current) return;
-    let dead = false;
-    let tl: ReturnType<Gsap["timeline"]> | null = null;
-    let call: ReturnType<Gsap["delayedCall"]> | null = null;
-    void loadGsap().then((g) => {
-      if (dead || !root.current) return;
-      tl = buildSeek(g, root.current, v.path!, v.spots, level());
-      const el = (now() - v.seekAt) / 1000;
-      if (v.phase !== "seeking" || el >= tl.duration()) tl.progress(1);
-      else if (el < 0) call = g.delayedCall(-el, () => tl?.play());
-      else tl.seek(el).play();
-    });
-    return () => {
-      dead = true;
-      call?.kill();
-      tl?.kill();
-    };
-    // the timeline belongs to one seek; caught keeps it at its end
-  }, [v.seed, seeking]);
-
-  // hero moment: the caught name(s)
-  useEffect(() => {
-    if (v.phase !== "caught" || !card.current) return;
-    remember(`${v.code}:${v.round}:${v.seed}`, (v.caught ?? []).map((c) => c.name));
-    const lv = level();
-    if (lv === "off") return;
-    let dead = false;
-    void loadGsap().then((g) => {
-      if (dead || !card.current) return;
-      const items = card.current.querySelectorAll("[data-name]");
-      if (lv === "low") g.from(card.current, { autoAlpha: 0, duration: 0.18 });
-      else
-        g.timeline()
-          .from(card.current.querySelector("[data-found]"), { autoAlpha: 0, y: 16, duration: 0.4, ease: "power3.out" })
-          .from(items, { autoAlpha: 0, scale: 0.6, y: 30, duration: 0.6, ease: "back.out(2.2)", stagger: 0.12 }, 0.12);
-    });
-    return () => {
-      dead = true;
-    };
-  }, [v.phase, v.round]);
-
-  const caught = v.phase === "caught" || v.phase === "ended" ? (v.caught ?? []) : [];
-  const nameSize = caught.length <= 1 ? 96 : caught.length === 2 ? 68 : 48;
-  return (
-    <Stage>
-      <div ref={root} className={s.scene} data-phase={v.phase}>
-        <div className={hs.top}>
-          <span className={hs.title}>{t("picker.title")}</span>
-          {v.phase === "hiding" && (
-            <span className={s.count} data-testid="hidden">{t("picker.hidden", { hidden: v.hidden, total: v.connected })}</span>
-          )}
-        </div>
-        {v.phase === "hiding" && (
-          <p className={s.join}>
-            {t("lobby.hostJoinAt")} <b>{location.host}</b> <b className={s.code}>{v.code}</b>
-          </p>
-        )}
-        <div className={s.set}>
-          {pos.map((p, i) => (
-            <div key={i} className={s.spot} style={{ left: p.x, top: p.y, zIndex: Math.round(p.y), ["--cc" as string]: `var(--c${(i % 4) + 1})` }}>
-              <div className={s.prop} data-prop>
-                <Prop k={i} />
-              </div>
-              <b className={s.num}>{i + 1}</b>
-            </div>
-          ))}
-        </div>
-        <div className={s.light} data-light aria-hidden="true" />
-        <div className={s.seeker} data-seeker aria-hidden="true">
-          <div className={s.body} data-body>
-            <div className={s.eyes} data-eyes>
-              <i />
-              <i />
-            </div>
-          </div>
-        </div>
-        {v.phase === "hiding" && v.hidden === 0 && <p className={s.none}>{t("picker.noneHidden")}</p>}
-        {caught.length > 0 && (
-          <div ref={card} className={s.card} data-testid="caught">
-            <p className={s.found} data-found>{t("picker.found")}</p>
-            <div className={s.names} style={{ fontSize: nameSize }}>
-              {caught.map((c) => (
-                <span key={c.id} className={s.name} data-name style={{ ["--cc" as string]: `var(--c${(c.spot % 4) + 1})` }}>
-                  {c.name}
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-    </Stage>
-  );
-}
-
-// ---------- host controls ----------
 interface Props {
   v: PickerHostView;
   cmd: (c: object) => void;
   now: () => number;
   onNew: () => void;
 }
+const PANEL_U = 452; // width of the lobby panel with its margins, in 1/1600 of the stage
+
+const webgl2 = () => {
+  try {
+    return !!document.createElement("canvas").getContext("webgl2");
+  } catch {
+    return false;
+  }
+};
 
 export default function PickerHost({ v, cmd, now, onNew }: Props) {
+  const [flat, setFlat] = useState(() => new URLSearchParams(location.search).has("flat") || !webgl2());
+  const [hero, setHero] = useState(false);
+  const [list, setList] = useState(false);
+  const caught = v.phase === "caught" || v.phase === "ended" ? (v.caught ?? []) : [];
+  useEffect(() => {
+    if (v.phase === "caught" && v.caught?.length) remember(`${v.code}:${v.round}:${v.seed}`, v.caught.map((c) => c.name));
+  }, [v.phase, v.round, v.caught?.length]);
+
+  const main =
+    v.phase === "lobby" ? { text: t("lobby.hostStart"), go: () => cmd({ t: "start" }), off: v.players.length === 0 }
+    : v.phase === "hiding" ? { text: t("picker.hostSeek"), go: () => cmd({ t: "seek", history: historyForSeek() }), off: v.hidden === 0 }
+    : v.phase === "caught" ? { text: t("picker.hostAgain"), go: () => cmd({ t: "next" }), off: false }
+    : v.phase === "ended" ? { text: t("host.newGame"), go: onNew, off: false }
+    : null;
+  const manualWait = !!v.manual && !hero && (v.phase === "caught" ? v.manual.gone.length < v.manual.count : v.phase === "seeking" && v.manual.cur === null);
+  // the close-up shows the newest name; with a manual seeker the earlier ones move to a strip
+  const big = v.manual ? caught.slice(-1) : caught;
+  const showBand = caught.length > 0 && (!v.manual || hero || flat || v.manual.gone.length >= v.manual.count);
+  return (
+    <div className={s.root} data-phase={v.phase}>
+      {flat ? <Flat v={v} now={now} pick={manualWait || (flat && !!v.manual && v.phase === "caught") ? (slot) => cmd({ t: "seekPick", slot }) : null} />
+        : <World v={v} now={now} onLost={() => setFlat(true)} onHero={setHero} onPick={(slot) => cmd({ t: "seekPick", slot })} />}
+      <div className={s.ui}>
+        {v.phase === "lobby" ? (
+          <Panel v={v} cmd={cmd} openList={() => setList(true)} />
+        ) : (
+          <header className={s.top}>
+            <span className={s.pill}>{t("picker.title")}</span>
+            {v.phase === "hiding" && <span className={s.count} data-testid="hidden">{t("picker.hidden", { hidden: v.hidden, total: v.connected })}</span>}
+            {manualWait && <span className={s.count}>{t("picker.manualPrompt")}</span>}
+          </header>
+        )}
+        {v.phase === "hiding" && v.hidden === 0 && flat && <p className={s.none}>{t("picker.noneHidden")}</p>}
+        {v.manual && caught.length > (showBand ? 1 : 0) && (
+          <ul className={s.found} data-testid={showBand ? undefined : "caught"}>
+            {(showBand ? caught.slice(0, -1) : caught).map((c) => <li key={c.id} data-name={showBand ? undefined : ""}>{c.name}</li>)}
+          </ul>
+        )}
+        {showBand && <Band key={`${v.round}:${big[0]?.id}`} names={big} />}
+      </div>
+      <Ctl primary={main && { label: main.text, onClick: main.go, disabled: main.off }}>
+        {v.phase !== "ended" && v.phase !== "lobby" && <Sec onClick={() => setList(true)}>{t("picker.names")}</Sec>}
+        {v.phase === "caught" && <Sec onClick={() => { cmd({ t: "end" }); onNew(); }}>{t("host.newGame")}</Sec>}
+      </Ctl>
+      {list && <Names v={v} cmd={cmd} close={() => setList(false)} />}
+    </div>
+  );
+}
+
+const ON = ["#fff", "#fff", "var(--on3)", "var(--on4)"];
+/** The name fills the screen: sized to its length, never cut. */
+function Band({ names }: { names: { id: string; name: string; spot: number }[] }) {
+  const longest = Math.max(...names.map((n) => n.name.length));
+  const lines = names.length > 2 ? 2 : 1;
+  const per = Math.ceil(names.length / lines);
+  const size = Math.min(names.length === 1 ? 160 : names.length === 2 ? 104 : 76, 1440 / (longest * 0.74 * per + per * 0.6));
+  return (
+    <div className={s.band} data-testid="caught" style={{ ["--cc" as string]: `var(--c${(names[0]!.spot % 4) + 1})`, ["--on" as string]: ON[names[0]!.spot % 4] }}>
+      <p>{t("picker.found")}</p>
+      <div className={s.names} style={{ ["--fs" as string]: size.toFixed(1) }}>
+        {names.map((c, i) => <span key={c.id} data-name style={{ ["--i" as string]: i }}>{c.name}</span>)}
+      </div>
+    </div>
+  );
+}
+
+function Panel({ v, cmd, openList }: { v: PickerHostView; cmd: (c: object) => void; openList: () => void }) {
   const set = (settings: object) => cmd({ t: "pickerSettings", settings });
-  let ctl: React.ReactNode = null;
-  if (v.phase === "lobby") {
-    ctl = (
-      <>
-        <button className={hs.btn} onClick={() => cmd({ t: "start" })} disabled={v.players.length === 0}>{t("lobby.hostStart")}</button>
-        <button className={hs.btn2} onClick={() => cmd({ t: "lockRoom", on: !v.locked })}>{v.locked ? t("host.unlock") : t("lobby.hostLock")}</button>
-        <label className={s.opt}>{t("picker.pace")}
-          <select value={v.settings.pace} onChange={(e) => set({ pace: e.target.value })}>
-            <option value="fast">{t("picker.paceFast")}</option>
-            <option value="cinematic">{t("picker.paceCinematic")}</option>
+  const st = v.settings;
+  return (
+    <aside className={s.panel}>
+      <h1>{t("picker.title")}</h1>
+      <div className={s.join}>
+        <div className={s.qr}><Qr text={`${location.origin}/#${v.code}`} size={0} /></div>
+        <p>{t("lobby.hostJoinAt")} <b>{location.host}</b></p>
+        <p className={s.code} data-testid="code">{v.code}</p>
+      </div>
+      <div className={s.who}>
+        <span>{t("lobby.hostPlayerCount", { count: v.players.length })}</span>
+        <button className={s.link} onClick={openList}>{t("picker.names")}</button>
+        <button className={s.link} onClick={() => cmd({ t: "lockRoom", on: !v.locked })}>{v.locked ? t("host.unlock") : t("lobby.hostLock")}</button>
+      </div>
+      <div className={s.maps} role="group" aria-label={t("picker.map")}>
+        {(["yard", "home"] as const).map((id) => (
+          <button key={id} aria-pressed={st.map === id} onClick={() => set({ map: id })}>
+            <img src={`/3d/map/${id}-cover.webp`} alt="" width={320} height={180} />
+            <span>{t(id === "yard" ? "picker.mapYard" : "picker.mapHome")}</span>
+          </button>
+        ))}
+      </div>
+      <div className={s.opts}>
+        <label className={s.wideOpt}>{t("picker.seeker")}
+          <select value={st.seeker} onChange={(e) => set({ seeker: e.target.value })}>
+            <option value="bot">{t("picker.seekerBot")}</option>
+            <option value="manual">{t("picker.seekerManual")}</option>
           </select>
         </label>
-        <label className={s.opt}>{t("picker.catches")}
-          <select value={v.settings.catches} onChange={(e) => set({ catches: Number(e.target.value) })}>
-            {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
-        </label>
-        <label className={s.opt}>{t("picker.spots")}
-          <select value={v.settings.spots} onChange={(e) => set({ spots: Number(e.target.value) })}>
+        <label>{t("picker.spots")}
+          <select value={st.spots} onChange={(e) => set({ spots: Number(e.target.value) })}>
             <option value={0}>{t("picker.spotsAuto")}</option>
             {[6, 7, 8, 9, 10, 11, 12].map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
         </label>
-      </>
-    );
-  } else if (v.phase === "hiding") {
-    ctl = <button className={hs.btn} onClick={() => cmd({ t: "seek", history: historyForSeek() })} disabled={v.hidden === 0}>{t("picker.hostSeek")}</button>;
-  } else if (v.phase === "caught") {
-    ctl = (
-      <>
-        <button className={hs.btn} onClick={() => cmd({ t: "next" })}>{t("picker.hostAgain")}</button>
-        <button className={hs.btn2} onClick={() => { cmd({ t: "end" }); onNew(); }}>{t("host.newGame")}</button>
-      </>
-    );
-  } else if (v.phase === "ended") {
-    ctl = <button className={hs.btn} onClick={onNew}>{t("host.newGame")}</button>;
-  }
-  // the classic lobby screen only needs title, code and players
-  const lobbyView = { ...v, title: t("picker.title") } as unknown as HostView;
+        <label>{t("picker.catches")}
+          <select value={st.catches} disabled={st.seeker === "manual"} onChange={(e) => set({ catches: Number(e.target.value) })}>
+            {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </label>
+        <label>{t("picker.pace")}
+          <select value={st.pace} disabled={st.seeker === "manual"} onChange={(e) => set({ pace: e.target.value })}>
+            <option value="fast">{t("picker.paceFast")}</option>
+            <option value="cinematic">{t("picker.paceCinematic")}</option>
+          </select>
+        </label>
+      </div>
+    </aside>
+  );
+}
+
+/** Players in the room, and names typed for people without a phone. */
+function Names({ v, cmd, close }: { v: PickerHostView; cmd: (c: object) => void; close: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [text, setText] = useState(() => {
+    const typed = v.players.filter((p) => p.typed).map((p) => p.name);
+    return (typed.length ? typed : read<string[]>(NAMES, [])).join("\n");
+  });
+  useEffect(() => ref.current?.showModal(), []);
+  const save = () => {
+    const names = text.split("\n").map((x) => x.trim().slice(0, 60)).filter(Boolean).slice(0, 60);
+    write(NAMES, names);
+    cmd({ t: "pickerNames", names });
+    close();
+  };
+  const phones = v.players.filter((p) => !p.typed);
   return (
-    <>
-      {v.phase === "lobby" ? <Lobby v={lobbyView} cmd={cmd} /> : <Scene key={v.round} v={v} now={now} />}
-      <div className={hs.ctl}>{ctl}</div>
-    </>
+    <dialog ref={ref} className={s.dialog} onClose={close} onClick={(e) => e.target === ref.current && close()}>
+      <div className={s.sheet}>
+        <label>
+          <b>{t("picker.addNames")}</b>
+          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={9} spellCheck={false} />
+          <small>{t("picker.namesHint")}</small>
+        </label>
+        <div className={s.rowBtns}>
+          <button className={s.btn} onClick={save}>{t("picker.namesSave")}</button>
+          <button className={s.btn2} onClick={close}>{t("picker.close")}</button>
+        </div>
+        {phones.length > 0 && (
+          <ul className={s.people}>
+            {phones.map((p) => (
+              <li key={p.id} data-offline={!p.connected}>
+                <span>{p.name}</span>
+                <button className={s.link} onClick={() => cmd({ t: "kick", playerId: p.id })} aria-label={`${t("host.kick")} ${p.name}`}>{t("host.kick")}</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </dialog>
+  );
+}
+
+/** Mounts the 3D world and keeps it in step with the view. */
+function World({ v, now, onLost, onHero, onPick }: { v: PickerHostView; now: () => number; onLost: () => void; onHero: (on: boolean) => void; onPick: (slot: number) => void }) {
+  const el = useRef<HTMLDivElement>(null);
+  const tags = useRef<HTMLDivElement>(null);
+  const world = useRef<PickerWorld | null>(null);
+  const view = useRef(v);
+  view.current = v;
+  const [ready, setReady] = useState(false);
+  const [lv, setLv] = useState(level);
+  // the motion setting applies at once: the world is rebuilt from the view
+  useEffect(() => {
+    const o = new MutationObserver(() => setLv(level()));
+    o.observe(document.documentElement, { attributes: true, attributeFilter: ["data-motion"] });
+    return () => o.disconnect();
+  }, []);
+  useLayoutEffect(() => {
+    let dead = false;
+    let w: PickerWorld | null = null;
+    const resized = () => w?.reframe();
+    void import("./world")
+      .then((m) =>
+        dead ? null : m.PickerWorld.create(el.current!, tags.current!, view.current, {
+          now, onLost, onHero,
+          still: lv === "low" || lv === "off",
+          frozen: lv === "off",
+          perf: new URLSearchParams(location.search).has("perf"),
+          css: { name: s.tag!, spot: s.num!, bubble: s.bubble! },
+          text: { counting: t("picker.counting") },
+          panel: () => {
+            const { clientWidth: w, clientHeight: h } = el.current ?? document.body;
+            return (PANEL_U * Math.min(w / 1600, h / 900)) / w;
+          },
+        }),
+      )
+      .then((x) => {
+        if (!x) return;
+        if (dead) return x.dispose();
+        w = world.current = x;
+        x.sync(view.current);
+        (window as unknown as { __picker?: PickerWorld }).__picker = x;
+        addEventListener("resize", resized);
+        setReady(true);
+      })
+      .catch((e: unknown) => {
+        console.warn("3D unavailable", e);
+        if (!dead) onLost();
+      });
+    return () => {
+      dead = true;
+      removeEventListener("resize", resized);
+      world.current = null;
+      w?.dispose();
+    };
+  }, [lv]);
+  useEffect(() => world.current?.sync(v), [v]);
+  const at = useCallback((e: React.PointerEvent) => {
+    const r = el.current!.getBoundingClientRect();
+    return world.current?.slotAt(e.clientX - r.left, e.clientY - r.top) ?? null;
+  }, []);
+  const manual = !!v.manual;
+  const handlers = useMemo(() => (manual ? {
+    onPointerMove: (e: React.PointerEvent) => { const i = at(e); world.current?.point(i); el.current!.style.cursor = i === null ? "" : "pointer"; },
+    onPointerUp: (e: React.PointerEvent) => { const i = at(e); if (i !== null) onPick(i); },
+  } : {}), [manual]);
+  return (
+    <div className={s.world} data-ready={ready} {...handlers}>
+      <div ref={el} className={s.canvas} />
+      <div ref={tags} className={s.tags} aria-hidden="true" />
+    </div>
   );
 }

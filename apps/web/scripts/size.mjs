@@ -1,5 +1,6 @@
 // Gzip budgets (docs/spec/architecture.md): phone JS ≤ 90 KB, phone CSS ≤ 25 KB, host JS ≤ 250 KB (initial, static imports only).
-import { readFileSync } from "node:fs";
+// 3D: lazy code ≤ 260 KB gzip, files under /3d ≤ 8 MB in all, one map ≤ 3 MB.
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,4 +29,17 @@ for (const [k, name, jsMax, cssMax] of entries) {
   if (!ok) bad = true;
   console.log(`${ok ? "ok  " : "FAIL"} ${name}: js ${(r.js / 1024).toFixed(1)} KB / ${jsMax}, css ${(r.css / 1024).toFixed(1)} KB / ${cssMax}`);
 }
+const line = (ok, text) => (console.log(`${ok ? "ok  " : "FAIL"} ${text}`), ok || (bad = true));
+// everything the 3D scene adds on top of the host page
+const seen = new Set();
+const walk = (k, into) => mf[k] && !into.has(k) && (into.add(k), (mf[k].imports ?? []).forEach((i) => walk(i, into)));
+walk("host.html", seen);
+const world = new Set();
+walk("src/host/picker/world.ts", world);
+const js3d = [...world].filter((k) => !seen.has(k)).reduce((a, k) => a + gz(mf[k].file), 0) / 1024;
+line(js3d > 0 && js3d <= 260, `3D code: ${js3d.toFixed(1)} KB / 260`);
+const files = readdirSync(join(dist, "3d"), { recursive: true }).map((f) => join(dist, "3d", String(f))).filter((f) => statSync(f).isFile());
+const mb = (f) => statSync(f).size / 1048576;
+line(files.reduce((a, f) => a + mb(f), 0) <= 8, `3D files: ${files.reduce((a, f) => a + mb(f), 0).toFixed(2)} MB / 8`);
+for (const f of files.filter((f) => /[\\/]map[\\/].*\.glb$/.test(f))) line(mb(f) <= 3, `  ${f.slice(dist.length + 1)}: ${mb(f).toFixed(2)} MB / 3`);
 process.exit(bad ? 1 : 0);

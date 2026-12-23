@@ -44,7 +44,7 @@ Worker: ~3 per phone (ws upgrade, media pack, join) + host ≈ 130. DO: 42 conne
 - Host: GSAP (free incl. plugins) for timelines; View Transitions where they fit; plain three.js (no R3F) in a lazy chunk under `src/three/`, loaded only by screens that show the 3D world, with a 2D fallback when WebGL2 is missing.
 - Phone: CSS transitions/WAAPI only. Optimistic tap feedback < 50 ms (lock the pad locally before the server ack).
 - Math: KaTeX + mhchem, `trust: false`, loaded lazily only when a quiz contains `$`/`\ce{`; prefetch during lobby.
-- Budgets (gzip, checked in verify): phone initial JS ≤ 90 KB, phone CSS ≤ 25 KB, host initial JS ≤ 250 KB, 3D chunk ≤ 260 KB, 3D assets ≤ 8 MB in total, loaded progressively during the lobby, immutable cache.
+- Budgets (gzip, checked in verify): phone initial JS ≤ 90 KB, phone CSS ≤ 25 KB, host initial JS ≤ 250 KB, 3D chunk ≤ 260 KB, 3D assets ≤ 8 MB in total (one map ≤ 3 MB), loaded progressively during the lobby, immutable cache.
 - 3D frame budget on an office laptop with integrated graphics: 45 avatars on the map, ≤ 350k triangles, ≤ 200 draw calls. The runtime measures frame time and lowers pixel ratio and shadow size first; geometry, avatars and animation never drop. The loop stops when nothing moves or the tab is hidden. `?perf` shows fps, calls, triangles.
 - Phone avatars: pre-rendered layered WebP sprites from the same GLB (`apps/web/public/avatar/`), loaded per category on demand. Fonts: self-hosted woff2 with Vietnamese subset, `font-display: swap`.
 - Settings stored per browser: projector text scale (auto-fit text with a max scale), motion level high/medium/low/off (prefers-reduced-motion → low), theme light/dark, phone sound (default muted, remembered).

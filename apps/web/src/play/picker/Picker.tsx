@@ -9,6 +9,9 @@ export function PickerPlay({ view, send }: { view: PickerPlayerView; send: (m: o
   // optimistic choice until the server's view confirms it
   const [mine, setMine] = useState(view.mine);
   useEffect(() => setMine(view.mine), [view.mine, view.round]);
+  // the pictures of the real spots are one small sheet per map, fetched while waiting in the lobby
+  const sheet = `/3d/map/${view.map}-spots.webp`;
+  useEffect(() => void (new Image().src = sheet), [sheet]);
   const choose = (spot: number | null) => {
     setMine(spot === null ? "out" : spot);
     send({ t: "hide", spot });
@@ -43,7 +46,8 @@ export function PickerPlay({ view, send }: { view: PickerPlayerView; send: (m: o
               aria-pressed={mine === i}
               onClick={() => choose(i)}
             >
-              {i + 1}
+              <i className={s.pic} style={{ backgroundImage: `url(${sheet})`, backgroundPosition: `${(i % 4) * (100 / 3)}% ${Math.floor(i / 4) * 50}%` }} />
+              <b className={s.num}>{i + 1}</b>
             </button>
           ))}
         </div>

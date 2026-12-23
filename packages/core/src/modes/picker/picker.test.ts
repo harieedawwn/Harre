@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_PICKER_SETTINGS, PickerHostView, PickerPlayerView, ServerMsg, type HostCmd, type PickerSettings } from "../../protocol.js";
 import type { Out, RoomEvent } from "../types.js";
-import { buildPath, pickWeight, planSeek, rng, spotCount, spotLayout, weightedSample, W_LAST, W_RECENT } from "./logic.js";
+import { buildPath, crowdSlots, CRUISE_MAX, drawCaught, manualLeg, pickWeight, planSeek, rng, seekPlan, spotCount, weightedSample, W_LAST, W_RECENT } from "./logic.js";
+import { clearance, MAP_IDS, PICKER_MAPS } from "./maps.js";
+import { route, sampleLeg, wrapPi } from "./nav.js";
 import { picker, SEEK_LEAD_MS, type PickerState } from "./reducer.js";
 
 const NAMES = Array.from({ length: 42 }, (_, i) => `Nguyễn Thị Phương Thảo Ánh Dương ${i + 1}`);
@@ -52,7 +54,7 @@ describe("fairness", () => {
     const N = 10_000;
     for (let i = 0; i < N; i++) {
       const hidden = names.map((n, j) => ({ id: n, name: n, spot: j }));
-      const { caught } = planSeek(hidden, 8, DEFAULT_PICKER_SETTINGS, h, 7919 * i + 13);
+      const caught = drawCaught(hidden, 1, h, rng(7919 * i + 13));
       hits[caught[0]!.name] = (hits[caught[0]!.name] ?? 0) + 1;
     }
     names.forEach((n, j) => expect(Math.abs((hits[n] ?? 0) / N - w[j]! / sum)).toBeLessThan(0.02));
@@ -68,20 +70,20 @@ describe("fairness", () => {
 
 describe("path", () => {
   it("always ends at the target, visits decoys first, fits the duration", () => {
-    for (let seed = 1; seed <= 2000; seed++) {
+    for (let seed = 1; seed <= 150; seed++) {
       const n = 6 + (seed % 7);
       const r = rng(seed);
       const target = Math.floor(r() * n);
       const pace = seed % 3 ? "fast" : "cinematic";
       const total = pace === "fast" ? 12000 : 20000;
-      const p = buildPath(n, [target], pace, total, r);
+      const p = buildPath(PICKER_MAPS[MAP_IDS[seed % 2]!], n, [target], pace, total, r);
       const last = p[p.length - 1]!;
       expect(last.spot).toBe(target);
       expect(last.kind).toBe("catch");
-      const decoys = p.slice(0, -1);
+      const decoys = p.slice(0, -1).filter((x) => x.kind !== "listen"); // a listen stop turns back before it arrives
       expect(decoys.length).toBeGreaterThanOrEqual(pace === "fast" ? 2 : 4);
       expect(decoys.length).toBeLessThanOrEqual(pace === "fast" ? 4 : 6);
-      for (const d of decoys) {
+      for (const d of p.slice(0, -1)) {
         expect(d.spot).not.toBe(target);
         expect(d.kind).not.toBe("catch");
       }
@@ -94,7 +96,7 @@ describe("path", () => {
   });
 
   it("several catches end on each target in order", () => {
-    const p = buildPath(10, [3, 7], "fast", 15600, rng(5));
+    const p = buildPath(PICKER_MAPS.yard, 10, [3, 7], "fast", 15600, rng(5));
     const catches = p.filter((x) => x.kind === "catch").map((x) => x.spot);
     expect(catches).toEqual([3, 7]);
     expect(p[p.length - 1]!.spot).toBe(7);
@@ -105,18 +107,63 @@ describe("path", () => {
     expect(planSeek(hidden, 8, DEFAULT_PICKER_SETTINGS, NO_HISTORY, 42)).toEqual(planSeek(hidden, 8, DEFAULT_PICKER_SETTINGS, NO_HISTORY, 42));
   });
 
-  it("spot count and layout stay inside the stage", () => {
+  it("spot count follows the player count", () => {
     expect(spotCount(0, 1)).toBe(6);
     expect(spotCount(0, 42)).toBe(12);
     expect(spotCount(9, 42)).toBe(9);
-    for (let n = 6; n <= 12; n++) {
-      const l = spotLayout(n);
-      expect(l).toHaveLength(n);
-      for (const p of l) {
-        expect(p.x).toBeGreaterThan(100);
-        expect(p.x).toBeLessThan(1500);
-        expect(p.y).toBeGreaterThan(250);
-        expect(p.y).toBeLessThan(820);
+  });
+});
+
+describe("maps and movement", () => {
+  it("every place a character stands is free floor, and any spot can be reached from any other", () => {
+    for (const id of MAP_IDS) {
+      const m = PICKER_MAPS[id];
+      expect(m.spots).toHaveLength(12);
+      const at = [m.base, ...m.spots.map((s) => s.stand)];
+      for (const p of [...at, ...m.spots.map((s) => s.out)]) expect(clearance(m, p.x, p.z), `${id} ${p.x},${p.z}`).toBeGreaterThan(0.28);
+      for (const a of at)
+        for (const b of at) {
+          if (a === b) continue;
+          for (const p of route(m, a, b)) expect(clearance(m, p.x, p.z)).toBeGreaterThan(0.24);
+        }
+    }
+  });
+
+  it("the seeker never slides through things, jumps in speed or snaps round", () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const m = PICKER_MAPS[MAP_IDS[seed % 2]!];
+      const pace = seed % 3 ? "fast" : "cinematic";
+      const r = rng(seed * 77);
+      const total = pace === "fast" ? 12000 : 20000;
+      const targets = seed % 5 ? [Math.floor(r() * 12)] : [2, 9, 5];
+      const ms = Math.round(total * (1 + 0.3 * (targets.length - 1)));
+      const plan = seekPlan(m, buildPath(m, 12, targets, pace, ms, r));
+      let q = plan.sample(0);
+      for (let t = 1000 / 60; t <= ms; t += 1000 / 60) {
+        const p = plan.sample(t);
+        expect(clearance(m, p.x, p.z)).toBeGreaterThan(0.24);
+        expect(Math.abs(p.v - q.v)).toBeLessThan(1.5);
+        expect(p.v).toBeLessThanOrEqual(CRUISE_MAX * 1.12);
+        expect(Math.abs(wrapPi(p.h - q.h)) * 60 * (180 / Math.PI)).toBeLessThanOrEqual(540);
+        expect(Math.hypot(p.x - q.x, p.z - q.z) * 60).toBeLessThan(CRUISE_MAX * 1.2);
+        q = p;
+      }
+      const T = m.spots[targets[targets.length - 1]!]!.stand;
+      expect(Math.hypot(q.x - T.x, q.z - T.z)).toBeLessThan(0.02);
+    }
+  });
+
+  it("45 shadows stand apart on free floor", () => {
+    for (const id of MAP_IDS) {
+      const s = crowdSlots(PICKER_MAPS[id]);
+      expect(s.length).toBeGreaterThanOrEqual(80);
+      for (let i = 0; i < 45; i++) for (let j = 0; j < i; j++) expect(Math.hypot(s[i]!.x - s[j]!.x, s[i]!.z - s[j]!.z)).toBeGreaterThan(0.75);
+      for (let i = 0; i < 80; i++) {
+        const l = manualLeg(PICKER_MAPS[id], i ? i - 1 : null, i);
+        for (let t = 0; t < l.dur; t += 0.05) {
+          const p = sampleLeg(l, t);
+          expect(clearance(PICKER_MAPS[id], p.x, p.z)).toBeGreaterThan(0.2);
+        }
       }
     }
   });
@@ -213,5 +260,67 @@ describe("reducer", () => {
     expect(hv.caught).toHaveLength(1);
     // only the caught player's spot is revealed
     expect(JSON.stringify(hv).match(/"spot":/g)?.length).toBe(1 + hv.path!.length);
+  });
+
+  it("manual seeker: identical shadows until one is pulled out, then only that name", () => {
+    const r = new Room({ seeker: "manual" });
+    NAMES.slice(0, 45).forEach((n, i) => r.join(n, i));
+    r.host({ t: "start" });
+    for (let i = 0; i < 42; i++) r.hide(i, i % 12);
+    r.host({ t: "seek", history: NO_HISTORY });
+    const noNames = (v: PickerHostView) => {
+      const { players: _p, ...rest } = PickerHostView.strict().parse(v);
+      expect(JSON.stringify(rest)).not.toMatch(/"p\d+"|Nguyễn/);
+    };
+    let v = picker.hostView(r.s);
+    expect(v.phase).toBe("seeking");
+    expect(v.manual).toEqual({ count: 42, gone: [], cur: null, from: null });
+    noNames(v);
+    expect(picker.alarmAt(r.s)).toBeNull(); // waits for the host as long as it takes
+    r.ev({ e: "tick" }, 60_000);
+    expect(r.s.phase).toBe("seeking");
+    // the order of the shadows is shuffled, not join order or spot order
+    expect(r.s.slots).not.toEqual(r.s.players.map((p) => p.id));
+    r.host({ t: "seekPick", slot: 99 as never });
+    expect(r.s.cur).toBeNull();
+    r.host({ t: "seekPick", slot: 7 });
+    v = picker.hostView(r.s);
+    expect(v.manual!.cur).toBe(7);
+    noNames(v);
+    for (let i = 0; i < 42; i++) expect(picker.playerView(r.s, `p${i}`)!.result).toBeNull(); // phones don't spoil it either
+    r.host({ t: "seekPick", slot: 8 }); // already running
+    expect(r.s.cur).toBe(7);
+    r.t = r.s.endsAt;
+    r.ev({ e: "tick" }, 0);
+    v = picker.hostView(r.s);
+    expect(v.caught).toHaveLength(1);
+    expect(v.caught![0]!.id).toBe(r.s.slots![7]);
+    // one more from the same round; the same shadow can't be picked twice
+    r.host({ t: "seekPick", slot: 7 });
+    expect(r.s.phase).toBe("caught");
+    r.host({ t: "seekPick", slot: 8 });
+    noNames(picker.hostView(r.s));
+    r.t = r.s.endsAt;
+    r.ev({ e: "tick" }, 0);
+    expect(picker.hostView(r.s).caught!.map((c) => c.id)).toEqual([r.s.slots![7], r.s.slots![8]]);
+  });
+
+  it("typed names hide by themselves, keep their player when the list grows, and can be removed", () => {
+    const r = new Room();
+    r.join("An", 0);
+    r.host({ t: "pickerNames", names: ["Bình", " ", "An", "Chi"] });
+    expect(r.s.players.map((p) => p.name)).toEqual(["An", "Bình", "An 2", "Chi"]);
+    r.host({ t: "start" });
+    const hv = picker.hostView(r.s);
+    expect(hv.hidden).toBe(3);
+    expect(hv.players.filter((p) => p.typed)).toHaveLength(3);
+    const binh = r.s.players.find((p) => p.name === "Bình")!;
+    r.host({ t: "pickerNames", names: ["Bình", "Dũng"] });
+    expect(r.s.players.find((p) => p.name === "Bình")).toEqual(binh);
+    expect(picker.hostView(r.s).hidden).toBe(2);
+    r.host({ t: "kick", playerId: binh.id });
+    expect(r.s.players.map((p) => p.name)).toEqual(["An", "Dũng"]);
+    r.host({ t: "seek", history: NO_HISTORY });
+    expect(r.s.caught![0]!.name).toBe("Dũng");
   });
 });

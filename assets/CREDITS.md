@@ -6,6 +6,9 @@
 | Skills emil-animate/improve-animations/remove-animations/gestures | github.com/emilkowalski/skills | MIT (Emil Kowalski) | .claude/skills/emil-* |
 | Font Unbounded 600/800 (npm @fontsource/unbounded) | Google Fonts / Fontsource | SIL OFL 1.1 | apps/web (self-hosted) |
 | Font Lexend 400/600 (npm @fontsource/lexend) | Google Fonts / Fontsource | SIL OFL 1.1 | apps/web (self-hosted) |
+| Skeleton and clips in apps/web/public/3d/map/standin.glb | KayKit Character Pack Adventures 1.0 (Kay Lousberg), commit 672074b | CC0 | hide-and-seek 3D |
+| Car, sofa, standing lamp in apps/web/public/3d/map/{yard,home}.glb (recoloured; everything else in the maps is our own code) | KayKit City Builder Bits 6397691, Furniture Bits 96d5930 | CC0 | hide-and-seek 3D |
+| three.js 0.188 (npm three), host only; three-mesh-bvh (map builder) | three.js authors; Garrett Johnson | MIT | apps/web host, tools/3d |
 | GSAP 3.15.1 (npm gsap), host only | GreenSock | GreenSock standard licence (free) | apps/web host |
 | Foley: cards, chips, books, cloth, leather, wood, impacts, footsteps | Kenney (kenney.nl) Casino Audio, RPG Audio, Impact Sounds, via github.com/kapishdima/soundcn | CC0 1.0 | apps/web/public/sfx (built by tools/sfx/build.py) |
 | "kids_WOAH.wav" by DesignDean | freesound.org/s/397317/, via FSD50K | CC0 1.0 | apps/web/public/sfx |

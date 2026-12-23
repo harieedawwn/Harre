@@ -177,16 +177,20 @@ export const PickerSettings = z.object({
   pace: z.enum(["fast", "cinematic"]),
   /** seek length in ms; 0 = pace default (fast 12 s, cinematic 20 s) */
   durationMs: z.number().int().refine((n) => n === 0 || (n >= 6000 && n <= 40000)),
+  map: z.enum(["yard", "home"]),
+  /** bot = the seeker searches by itself; manual = the host clicks one of the anonymous shadows */
+  seeker: z.enum(["bot", "manual"]),
 });
 export type PickerSettings = z.infer<typeof PickerSettings>;
-export const DEFAULT_PICKER_SETTINGS: PickerSettings = { spots: 0, catches: 1, pace: "fast", durationMs: 0 };
+export const DEFAULT_PICKER_SETTINGS: PickerSettings = { spots: 0, catches: 1, pace: "fast", durationMs: 0, map: "yard", seeker: "bot" };
 
 /** One stop of the seeker. `at` = ms after seekAt when it arrives; it stays `hold` ms. */
 export const SeekStep = z.object({
   spot: z.number().int(),
   at: z.number().int(),
   hold: z.number().int(),
-  kind: z.enum(["glance", "search", "fake", "catch"]),
+  /** listen = on the way to `spot` it stops, listens and doubles back */
+  kind: z.enum(["glance", "search", "fake", "listen", "catch"]),
 });
 export type SeekStep = z.infer<typeof SeekStep>;
 
@@ -198,7 +202,8 @@ export const PickerHostView = z.object({
   locked: z.boolean(),
   settings: PickerSettings,
   round: z.number(),
-  players: z.array(z.object({ id: z.string(), name: z.string(), avatar: z.string(), connected: z.boolean() })),
+  /** typed = added by the host without a phone */
+  players: z.array(z.object({ id: z.string(), name: z.string(), avatar: z.string(), connected: z.boolean(), typed: z.boolean().optional() })),
   spots: z.number(),
   /** counts only: who hid where is never sent */
   hidden: z.number(),
@@ -210,6 +215,11 @@ export const PickerHostView = z.object({
   path: z.array(SeekStep).nullable(),
   /** only in `caught` / `ended` */
   caught: z.array(z.object({ id: z.string(), name: z.string(), spot: z.number() })).nullable(),
+  /**
+   * Manual seeker: `count` identical shadows on crowd slots 0…count-1, shuffled. Who a shadow is stays on the server
+   * until it has been pulled out (then it is the last entry of `caught`).
+   */
+  manual: z.object({ count: z.number(), gone: z.array(z.number()), cur: z.number().nullable(), from: z.number().nullable() }).nullable(),
 });
 export type PickerHostView = z.infer<typeof PickerHostView>;
 
@@ -217,6 +227,7 @@ export const PickerPlayerView = z.object({
   role: z.literal("play"),
   mode: z.literal("picker"),
   phase: PickerPhase,
+  map: PickerSettings.shape.map,
   round: z.number(),
   me: z.object({ id: z.string(), name: z.string(), avatar: z.string() }),
   spots: z.number(),
@@ -485,6 +496,10 @@ export const HostCmd = z.discriminatedUnion("t", [
   z.object({ t: z.literal("end") }),
   z.object({ t: z.literal("seek"), history: PickHistory }),
   z.object({ t: z.literal("pickerSettings"), settings: PickerSettings.partial() }),
+  /** picker, manual seeker: pull out the shadow on this slot */
+  z.object({ t: z.literal("seekPick"), slot: z.number().int().min(0).max(ROOM_CAP - 1) }),
+  /** picker: the whole list of typed names (people without a phone); replaces the previous list */
+  z.object({ t: z.literal("pickerNames"), names: z.array(z.string().max(60)).max(ROOM_CAP) }),
   z.object({
     t: z.literal("pollOpen"),
     prompt: z.string().max(200),

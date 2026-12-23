@@ -40,16 +40,20 @@ async function one(c) {
     await page.waitForTimeout(c.dom ?? 500);
     let t = 0;
     for (const at of c.at) {
-      const r = await page.evaluate((dt) => {
+      await page.evaluate((dt) => {
         const l = window.live, st = l.stage;
         for (let i = 0, n = Math.round(dt * 30); i < n; i++) st.time += 1 / 30, st.hooks.forEach((f) => f(1 / 30, st.time)), st.director.update(1 / 30);
         st.step(0); // draw once
+      }, at - t);
+      await page.evaluate(() => document.querySelectorAll("[data-live] [class*=tag]").forEach((e) => (e.style.transition = "none"))); // names fade in real time
+      const r = await page.evaluate(() => {
+        const l = window.live, st = l.stage;
         const W = innerWidth, H = innerHeight, v = l.ctx.vec(0, 0, 0), cam = st.camera;
         const at = (x, y, z) => (v.set(x, y, z).project(cam), [(v.x / 2 + 0.5) * st.size.w, (0.5 - v.y / 2) * st.size.h]);
         const men = l.scene.people().filter((a) => a.root.visible).map((a) => { const p = a.root.position, s = a.root.scale.x; return { n: a.name, x: p.x, y: p.y, z: p.z, s, feet: at(p.x, p.y, p.z), top: at(p.x, p.y + 1.25 * s, p.z), l: at(p.x - 0.25 * s, p.y + 0.8 * s, p.z)[0], r: at(p.x + 0.25 * s, p.y + 0.8 * s, p.z)[0], chin: at(p.x, p.y + 0.62 * s, p.z), brow: at(p.x, p.y + 0.98 * s, p.z) }; });
         const tags = [...document.querySelectorAll("[data-live] [class*=tag]")].filter((e) => getComputedStyle(e).opacity !== "0").map((e) => { const b = e.getBoundingClientRect(); return { t: e.textContent, x: b.left, y: b.top, r: b.right, b: b.bottom, f: parseFloat(getComputedStyle(e).fontSize) }; });
         return { men, tags, c: st.counters(), W, H };
-      }, at - t);
+      });
       t = at;
       const out = r.men.filter((m) => m.top[1] < -4 || m.feet[1] > r.H + 4 || m.l < -4 || m.r > r.W + 4);
       let gap = 9, who = "";

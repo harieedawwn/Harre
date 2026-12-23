@@ -72,6 +72,13 @@ export class Tags {
     const t = this.tags.get(id);
     if (t) t.on = on;
   }
+  /** starts unseen, without a fade */
+  hide(id: string) {
+    const t = this.tags.get(id);
+    if (!t) return;
+    t.on = t.shown = false;
+    t.el.style.opacity = "0";
+  }
   remove(id: string) {
     this.tags.get(id)?.el.remove();
     this.tags.delete(id);

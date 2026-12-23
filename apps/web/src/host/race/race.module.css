@@ -7,14 +7,18 @@
 .lane[data-done]{background:color-mix(in oklab,var(--c3) 24%,var(--bg))}
 /* the dot's centre runs from the start line to the finish */
 .runner{position:absolute;z-index:2;left:0;top:0;height:100%;width:0;transform:translateX(calc(54px + (100cqw - 92px) * var(--x)));transition:transform calc(1.3s*var(--k)) var(--ease-move)}
-.dot{position:absolute;left:0;top:50%;width:min(88cqh,64px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;display:grid;place-items:center;background:var(--rc);color:#fff;font:800 min(46cqh,30px)/1 var(--font-display);box-shadow:0 0 0 3px var(--bg)}
-.dot[data-i="2"]{color:var(--on3)}
+.dot{position:absolute;left:0;top:50%;width:min(88cqh,64px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:color-mix(in oklab,var(--rc) 55%,var(--bg));box-shadow:0 0 0 3px var(--bg)}
 .name{position:absolute;top:50%;left:calc(min(44cqh,32px) + 12px);transform:translateY(-50%);white-space:nowrap;font:600 min(58cqh,34px)/1.2 var(--font-body)}
+.name b{margin-right:.45em;font-family:var(--font-display);font-variant-numeric:tabular-nums}
 .runner[data-flip] .name{left:auto;right:calc(min(44cqh,32px) + 12px)}
 .crowd{position:absolute;top:50%;left:0;display:flex;transform:translate(-50%,-50%)}
-.crowd i{width:min(60cqh,40px);aspect-ratio:1;margin:0 -8px;border-radius:50%;background:var(--c2);box-shadow:0 0 0 3px var(--bg)}
-.crowd i:nth-child(2){background:var(--c4)}.crowd i:nth-child(3){background:var(--c1)}.crowd i:nth-child(4){background:var(--c5)}.crowd i:nth-child(5){background:var(--c6)}
+.crowd canvas{width:min(60cqh,40px);height:auto;aspect-ratio:1;margin:0 -8px;border-radius:50%;background:color-mix(in oklab,var(--c4) 50%,var(--bg));box-shadow:0 0 0 3px var(--bg)}
 .crowd~.name{left:80px}.runner[data-flip] .crowd~.name{right:80px}
 :global(:root[data-motion=low]) .runner,:global(:root[data-motion=off]) .runner{transition:none}
 [data-portrait] .track,[data-portrait] .title{left:24px;right:24px}
 [data-portrait] .name{font-size:min(58cqh,24px)}
+
+/* in 3D the names stand on the track; the list stays for screen readers */
+.plate{position:absolute;left:44px;top:36px;margin:0;padding:6px 26px 10px;border-radius:var(--r-badge);background:var(--g0);color:#fff;font:800 48px/1.2 var(--font-display);letter-spacing:-.025em}
+.pitch{position:absolute;inset:112px 24px 24px}
+.read{position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%)}

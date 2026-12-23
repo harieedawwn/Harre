@@ -1,5 +1,10 @@
 /** What scenes.mjs shows: mock view, screen size, seconds of scene time to stop at. */
-export const CASES = ({ HOST, people, pupils, crowd, W, N, P }) => [
+export const CASES = ({ HOST, people, pupils, crowd, W, N, P }) => {
+  const split = (v, n = 45) => { const all = pupils(n); return { ...v, players: all, teams: v.teams.map((x, i) => ({ ...x, members: all.filter((_, k) => k % 2 === i) })) }; };
+  const race = (n, k) => { const all = pupils(n); const m = Math.min(12, n);
+    const pos = (i, x) => Math.max(0, Math.min(100, x - (i * 53) % 31 - i * 2));
+    return { ...HOST.race(), players: all, runners: all.slice(0, m).map((p, i) => ({ id: p.id, name: p.name, place: i + 1, from: k ? pos(i, k) : 0, pos: k ? Math.min(100, pos(i, k) + (i % 3 === 2 ? 0 : 14)) : [18, 16, 14, 14, 12, 0][i % 6], done: k > 0 && pos(i, k) + (i % 3 === 2 ? 0 : 14) >= 100 })), crowd: { n: n - m, pos: k * 0.4, from: k * 0.3 } }; };
+  return [
   ...[1, 3, 7, 20, 45].map((n) => ({ name: `lobby-${n}`, kind: "crowd", view: crowd(n), at: [1] })),
   ...[3, 45].map((n) => ({ name: `lobby-${n}`, kind: "crowd", view: crowd(n), at: [1], size: N, theme: "light" })),
   { name: "lobby-20", kind: "crowd", view: crowd(20), at: [1], size: P, lim: { face: 1 } },
@@ -9,4 +14,15 @@ export const CASES = ({ HOST, people, pupils, crowd, W, N, P }) => [
   { name: "podium", kind: "podium", view: HOST.podium, at: [4], dom: 3500, size: N },
   { name: "podium-tie", kind: "podium", view: HOST.podiumTie, at: [4], dom: 3500 },
   { name: "podium-team", kind: "podium", view: HOST.teamPodium, at: [4], dom: 3500 },
+  ...[["even", 4, -8, null, "board"], ["hard", -78, -34, null, "board"], ["won", -100, -22, 0, "podium"], ["draw", 0, 0, "draw", "podium"]].map(([k, pos, move, winner, phase], i) => ({
+    name: `tug-${k}`, kind: "tug", at: phase === "board" ? [0.3, 2, 4] : [1.2, 2.8, 5], lim: { gap: -0.1, out: winner === 0 ? 24 : 0 },
+    view: () => split({ ...HOST.tugBoard(), phase, pos, move, winner }),
+  })),
+  { name: "race-start", kind: "race", at: [0.4, 1.6, 4], view: () => race(45, 0), lim: { out: 45, face: 4 } },
+  { name: "race-mid", kind: "race", at: [0.4, 1.4, 4], view: () => race(45, 62), lim: { out: 45, face: 4 } },
+  { name: "race-end", kind: "race", at: [2.4, 7], view: () => race(45, 97), lim: { out: 45, face: 4 } },
+  { name: "race-4", kind: "race", at: [4], view: () => race(4, 60), size: N },
+  { name: "tug-small", kind: "tug", at: [4], view: () => split(HOST.tugBoard(), 8), size: N, lim: { gap: -0.1 } },
+  { name: "tug-tall", kind: "tug", at: [4], view: () => split(HOST.tugBoard(), 20), size: P, lim: { gap: -0.1 } },
 ];
+};

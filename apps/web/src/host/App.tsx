@@ -240,7 +240,7 @@ function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz }:
     return () => clearInterval(id);
   }, [v.phase]);
   useEffect(() => {
-    if (v.phase === "lobby") { void import("../net/math"); void loadGsap(); warm3D(); if ("mode" in v) void EXTRA[v.mode]?.load(); } // prefetch while players join
+    if (v.phase === "lobby") { void import("../net/math"); void loadGsap(); warm3D(viewMode(v)); if ("mode" in v) void EXTRA[v.mode]?.load(); } // prefetch while players join
   }, [v.phase]);
   const msLeft = Math.max(0, v.closesAt - now());
   const next = <Ctl primary={{ label: t("q.hostNext"), onClick: () => cmd({ t: "next" }) }} />;

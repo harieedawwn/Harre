@@ -6,9 +6,12 @@ import { Stage3D } from "../../three/stage";
 import { Tags } from "../../three/tags";
 import type { CueId, PlayOpts } from "../../sound";
 import { Crowd, type CrowdState } from "./crowd";
+import { Props } from "./field";
 import { PodiumPeople, type PodiumState } from "./podium";
+import { Race, type RaceScene } from "./race";
+import { Tug, type TugScene } from "./tug";
 
-export interface SceneState { crowd: CrowdState; podium: PodiumState }
+export interface SceneState { crowd: CrowdState; podium: PodiumState; tug: TugScene; race: RaceScene }
 export type SceneKind = keyof SceneState;
 export interface Runner<K extends SceneKind> { set(s: SceneState[K]): void; dispose(): void }
 export interface Env {
@@ -31,6 +34,8 @@ export interface Ctx extends Omit<Env, "say" | "area" | "onLost" | "dead"> {
   stage: Stage3D;
   f: AvatarFactory;
   tags: Tags;
+  /** yard.glb, for the scenes on the sports ground */
+  props: Props | null;
   fx: Fx;
   /** px of the screen per px of a 1600-wide stage */
   u: number;
@@ -48,18 +53,20 @@ export interface Scene<S> {
   people(): Avatar[];
   dispose(): void;
 }
-const SCENES: { [K in SceneKind]: { make: (c: Ctx) => Scene<SceneState[K]>; clear: boolean } } = {
-  crowd: { make: (c) => new Crowd(c), clear: true },
-  podium: { make: (c) => new PodiumPeople(c), clear: true },
+const SCENES: { [K in SceneKind]: { make: (c: Ctx) => Scene<SceneState[K]>; field?: { x: number; z: number; size: number } } } = {
+  crowd: { make: (c) => new Crowd(c) },
+  podium: { make: (c) => new PodiumPeople(c) },
+  tug: { make: (c) => new Tug(c), field: { x: 0, z: -3, size: 17 } },
+  race: { make: (c) => new Race(c), field: { x: 0, z: -3, size: 17 } },
 };
 
-export const warm = () => AvatarFactory.load();
+export const warm = (field: boolean) => Promise.all([AvatarFactory.load(), field ? Props.load() : null]);
 
 export async function start<K extends SceneKind>(kind: K, el: HTMLElement, state: SceneState[K], env: Env): Promise<Runner<K> | null> {
-  const f = await AvatarFactory.load();
-  if (env.dead()) return null;
   const S = SCENES[kind];
-  const stage = new Stage3D(el, { onLost: env.onLost, clear: S.clear, perf: new URLSearchParams(location.search).has("perf") });
+  const [f, props] = await Promise.all([AvatarFactory.load(), S.field ? Props.load() : null]);
+  if (env.dead()) return null;
+  const stage = new Stage3D(el, { onLost: env.onLost, clear: !S.field, area: S.field, perf: new URLSearchParams(location.search).has("perf") });
   stage.run(false);
   const layer = document.createElement("div");
   layer.style.cssText = "position:absolute;inset:0";
@@ -73,7 +80,7 @@ export async function start<K extends SceneKind>(kind: K, el: HTMLElement, state
     return a && a.width > 20 && a.height > 20 ? { x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height } : { x: 0, y: 0, w: b.width || 1, h: b.height || 1 };
   };
   const ctx: Ctx = {
-    el, stage, f, tags, fx, region, u: 1, still: env.still, k: env.k, calm: env.calm, css: env.css,
+    el, stage, f, props, tags, fx, region, u: 1, still: env.still, k: env.k, calm: env.calm, css: env.css,
     vec: (x, y, z) => new THREE.Vector3(x, y, z),
     say: (id, at, o) => env.say(id, { ...(at ? { pan: Math.max(-1, Math.min(1, v.copy(at).project(stage.camera).x)) * 0.8 } : {}), ...o }),
   };
@@ -112,6 +119,7 @@ export async function start<K extends SceneKind>(kind: K, el: HTMLElement, state
       scene.dispose();
       tags.clear();
       f.release();
+      props?.release();
       stage.dispose();
       layer.remove();
     },

@@ -25,12 +25,14 @@ function hasGl(): boolean {
 }
 /** [is this screen in 3D, `onReady` for <Live>]: places for the figures or the flat pictures */
 export const use3D = (): [boolean, (ok: boolean) => void] => useState(can3D);
+/** twelve lanes need a wide picture */
+export const useWide3D = (): [boolean, (ok: boolean) => void] => useState(() => can3D() && innerWidth > innerHeight);
 export const can3D = () => level() !== "off" && hasGl();
 const chunk = () => import("./scenes");
 /** while people join: code, bodies and clips, so the first board opens at once */
-export const warm3D = () => { if (can3D()) void chunk().then((m) => m.warm(), () => { /* offline: the flat version plays */ }); };
+export const warm3D = (mode: string) => { if (can3D()) void chunk().then((m) => m.warm(mode === "tug" || mode === "race"), () => { /* offline: the flat version plays */ }); };
 
-const OWN: Record<SceneKind, readonly string[]> = { crowd: ["lobby.land"], podium: ["end.place", "end.winner"] };
+const OWN: Record<SceneKind, readonly string[]> = { crowd: ["lobby.land"], podium: ["end.place", "end.winner"], tug: ["tug."], race: ["race."] };
 
 /**
  * `area` = selector of the element the scene is framed in; the canvas itself covers the whole stage, so people can fall in from

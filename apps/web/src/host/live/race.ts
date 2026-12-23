@@ -1,0 +1,240 @@
+/** The race: a lane for each of the first twelve, a little pack for everyone behind them, the rest of the class at the fence. */
+import * as THREE from "three";
+import type { Avatar } from "../../three/avatars";
+import { ContactShadows } from "../../three/fx";
+import { shortNames } from "../../three/tags";
+import type { TrackState } from "../race/state";
+import { CHALK, CLAY, cssColor, GRASS, Paint, SAND, surroundings } from "./field";
+import type { Ctx, Scene } from "./scenes";
+
+export type RaceScene = TrackState & { code: (id: string) => string; pack: string; others: readonly { id: string; name: string }[] };
+
+const FOV = 24;
+/** seconds: on the marks, the go */
+const GO = 0.75;
+const INK = 0x3a3266;
+interface Man { av: Avatar; id: string; x0: number; x1: number; z: number; lane: number; done: boolean; fresh: boolean; crossed: boolean; gone: boolean }
+
+export class Race implements Scene<RaceScene> {
+  private men: Man[] = [];
+  private fans: { av: Avatar; next: number }[] = [];
+  private discs = new ContactShadows(120);
+  private world: THREE.Object3D[] = [];
+  private s: RaceScene | null = null;
+  private key = "";
+  private t = 0;
+  private L = 12;
+  private step = 0.64;
+  private lanes = 12;
+  private shot = 0;
+  private lastStep = 0;
+  private finishAt = 0;
+
+  constructor(private c: Ctx) {
+    c.stage.scene.add(this.discs.mesh);
+    c.stage.renderer.shadowMap.autoUpdate = false;
+    if (c.still || c.calm) c.stage.director.drift = 0;
+  }
+  private X = (pos: number) => -this.L / 2 + (this.L * Math.min(100, pos)) / 100;
+  private Z = (lane: number) => ((this.lanes - 1) / 2 - lane) * this.step;
+
+  private build() {
+    const { stage, props, el } = this.c;
+    for (const o of this.world) o.removeFromParent();
+    const h = (this.lanes * this.step) / 2, x0 = -this.L / 2, x1 = this.L / 2;
+    const p = new Paint().rect(-40, 40, -34, 28, 0, SAND).rect(-18, 18, -h - 1.2, h + 1, 1, GRASS).rect(-18, 18, -h, h, 2, CLAY);
+    for (let i = 0; i <= this.lanes; i++) p.rect(-18, 18, -h + i * this.step - 0.02, -h + i * this.step + 0.02, 3, CHALK);
+    p.rect(x0 - 0.05, x0 + 0.05, -h, h, 4, CHALK);
+    for (const q of [0.25, 0.5, 0.75]) p.rect(x0 + this.L * q - 0.02, x0 + this.L * q + 0.02, -h, h, 4, 0xf0a184);
+    // chequered line, and a gate over it that everybody runs through
+    const n = Math.round((h * 2) / 0.22), d = (h * 2) / n;
+    for (let i = 0; i < n; i++) for (const k of [0, 1]) p.rect(x1 - 0.22 + k * 0.22, x1 + k * 0.22, -h + i * d, -h + (i + 1) * d, 4, (i + k) % 2 ? INK : CHALK);
+    const col = cssColor("--c1", el);
+    for (const s of [-1, 1]) p.post(x1, s * (h + 0.25), 0.07, 2.3, col).box(x1, 2.3, s * (h + 0.25), 0.24, 0.12, 0.24, CHALK);
+    const ground = p.mesh();
+    const around = surroundings(props!, this.L / 2 + 1.4, -h - 3.6);
+    this.world = [ground, around];
+    stage.scene.add(...this.world);
+    stage.renderer.shadowMap.needsUpdate = true;
+  }
+
+  set(s: RaceScene) {
+    this.s = s;
+    if (s.key === this.key) return;
+    this.key = s.key;
+    const { f, stage, tags, css, still } = this.c;
+    for (const a of this.people()) a.dispose();
+    tags.clear();
+    this.pos.clear();
+    this.t = 0;
+    this.shot = 0;
+    this.finishAt = 0;
+    this.fans = [];
+    this.lanes = Math.max(3, s.runners.length + (s.crowd.n ? 1 : 0));
+    this.step = this.lanes <= 6 ? 0.95 : 0.66;
+    this.L = this.lanes <= 6 ? 7.6 : 9.8;
+    this.build();
+    const names = shortNames([...s.runners, ...s.others]);
+    const put = (id: string, name: string, from: number, to: number, done: boolean, lane: number, back = 0) => {
+      const av = f.spawn(s.code(id), name, { id });
+      const was = done && from >= 100;
+      const x0 = was ? this.L / 2 + 0.95 : this.X(from) - 0.22 - back;
+      const x1 = done ? this.L / 2 + 0.95 : this.X(to) - 0.22 - back;
+      const m: Man = { av, id, x0, x1, z: this.Z(lane), lane, done, fresh: done && !was, crossed: was, gone: was || still };
+      av.place(still ? x1 : x0, m.z, was ? 0.25 : Math.PI / 2);
+      av.setExpr(was ? "laugh" : "determined");
+      if (still || was) this.settle(m);
+      stage.scene.add(av.root);
+      this.men.push(m);
+      return m;
+    };
+    this.men = [];
+    s.runners.forEach((r, i) => {
+      put(r.id, r.name, r.from, r.pos, r.done, i);
+      const el = tags.add(r.id, names.get(r.id) ?? r.name, css.tag!);
+      const b = document.createElement("b");
+      b.textContent = String(r.place);
+      el.prepend(b);
+      el.toggleAttribute("data-first", r.place === 1);
+      tags.hide(r.id);
+    });
+    if (s.crowd.n) {
+      s.others.slice(0, 3).forEach((p, i) => put(p.id, p.name, s.crowd.from, s.crowd.pos, false, s.runners.length, i * 0.55));
+      tags.add("pack", s.pack, css.tag!);
+      tags.hide("pack");
+    }
+    const h = (this.lanes * this.step) / 2;
+    s.others.slice(3, 33).forEach((p, i, all) => {
+      const cols = Math.min(all.length, 15), row = Math.floor(i / 15);
+      const av = f.spawn(s.code(p.id), p.name, { id: p.id });
+      av.place(((i % 15) - (cols - 1) / 2) * 0.82 + row * 0.4, -h - 1.15 - row * 0.85, 0);
+      av.setExpr("smile");
+      stage.scene.add(av.root);
+      this.fans.push({ av, next: Math.random() * 2 });
+    });
+    this.layout();
+  }
+
+  private wide() {
+    const h = (this.lanes * this.step) / 2;
+    return this.c.stage.director.fit(-this.L / 2 - 1.75, this.L / 2 + 1.35, -h - (this.fans.length ? 1.2 : 0), h, 1.3, 36, FOV, 1);
+  }
+  layout() {
+    const d = this.c.stage.director;
+    if (this.c.still || this.shot > 0 || !this.men.length) return d.cut(this.wide());
+    // on the marks: low and close to the group that is about to move most
+    const go = this.men.filter((m) => m.x1 - m.x0 > 0.1);
+    const g = go.length ? go : this.men;
+    const x = g.reduce((a, m) => a + m.x0, 0) / g.length;
+    const z = g.reduce((a, m) => a + m.z, 0) / g.length;
+    d.cut({ at: this.c.vec(x + 0.7, 0.55, z), az: 38, el: 15, d: 6 + this.lanes * 0.42, fov: FOV });
+  }
+
+  private settle(m: Man) {
+    const a = m.av;
+    m.gone = true;
+    if (m.done) {
+      a.setExpr("laugh");
+      a.face3(0.25);
+      if (this.c.still) a.play("Cheer", { fade: 0, hold: true });
+      else a.play("Victory_Jump", { fade: 0.25, speed: 0.92 + (m.lane % 3) * 0.08 });
+    } else if (m.x1 - m.x0 > 0.1) {
+      a.setExpr("smile");
+      a.play(m.lane === 0 ? "Pose_Proud" : "Hop");
+    } else a.setExpr("worried");
+  }
+
+  update(dt: number) {
+    const { k, still, tags, say, stage, fx, f } = this.c;
+    if (!this.s) return;
+    const step = still ? 0 : dt;
+    const was = this.t;
+    this.t += step;
+    const t = this.t;
+    if (!still && was < GO && t >= GO) {
+      f.onStep = (e) => {
+        const p = e.avatar.root.position;
+        fx.dust(p.x, 0.04, p.z, 1, 0.05, 0xf0b08f);
+        if (this.t - this.lastStep > 0.07) {
+          this.lastStep = this.t;
+          say("race.step", p, { gain: 0.55 });
+        }
+      };
+      let any = false;
+      for (const m of this.men) {
+        const len = m.x1 - m.x0;
+        if (len < 0.05 || m.gone) {
+          if (!m.gone) this.settle(m);
+          continue;
+        }
+        any = true;
+        const n = Math.ceil(len / 0.05);
+        m.av.moveTo(Array.from({ length: n + 1 }, (_, i) => ({ x: m.x0 + (len * i) / n, z: m.z })), Math.min(4.9, Math.max(1.1, len / (1.15 * k))), () => this.settle(m));
+      }
+      if (any) say("race.run", null);
+    }
+    // the picture opens as they run; whoever crosses the line gets a look of their own, then the whole field again
+    const d = stage.director;
+    if (!still && this.shot === 0 && t > GO + 0.35) {
+      this.shot = 1;
+      d.move(this.wide(), 1.5 * k);
+    }
+    for (const m of this.men) {
+      const a = m.av;
+      a.update(step);
+      if (m.fresh && !m.crossed && a.x >= this.L / 2 - 0.1) {
+        m.crossed = true;
+        a.setExpr("cry_happy");
+        if (!this.finishAt) {
+          this.finishAt = t;
+          say("race.finish", a.root.position);
+          if (!this.c.calm) for (const s of [-1, 1]) fx.confetti(this.L / 2, 2.3, (s * this.lanes * this.step) / 2, 0.06, 60);
+          const near = this.men.filter((q) => q.fresh);
+          const z = near.reduce((x, q) => x + q.z, 0) / near.length;
+          this.shot = 2;
+          d.move({ at: this.c.vec(this.L / 2 + 0.3, 0.7, z), az: 28, el: 16, d: 6.5 + near.length * 0.7, fov: FOV }, 0.7 * k);
+        }
+      }
+    }
+    if (this.shot === 2 && t > this.finishAt + 2.6 * k) {
+      this.shot = 3;
+      d.move(this.wide(), 1.2 * k);
+    }
+    this.discs.begin();
+    const calm = still || (this.shot === 1 && t > GO + 1.1) || (this.shot === 3 && t > this.finishAt + 3.2 * k);
+    for (const m of this.men) {
+      this.discs.put(m.av.x, 0.04, m.av.z, 0.8);
+      if (tags.has(m.id)) this.label(m.id, m, calm);
+    }
+    const first = this.men.filter((m) => m.lane === this.s!.runners.length);
+    if (first.length) this.label("pack", first[first.length - 1]!, calm);
+    for (const q of this.fans) {
+      q.next -= step;
+      if (q.next < 0 && !q.av.busy) {
+        q.av.play((["Cheer", "Clap", "Wave", "Hop"] as const)[Math.floor(Math.random() * 4)]!);
+        q.av.setExpr("laugh", 1.5);
+        q.next = 1.2 + Math.random() * 2.6;
+      }
+      if (this.men[0]) q.av.lookAt({ x: this.men[0].av.x, y: 0.7, z: this.men[0].z });
+      q.av.update(step);
+      this.discs.put(q.av.x, 0.02, q.av.z, 0.8);
+    }
+    this.discs.end();
+  }
+  private pos = new Map<string, number>();
+  /** the name lies on the lane behind the runner, where nobody else can be */
+  private label(id: string, m: Man, on: boolean) {
+    const { tags, stage, region } = this.c;
+    let w = this.pos.get(id);
+    if (!w) this.pos.set(id, (w = tags.get(id)!.offsetWidth / 2));
+    const r = region().w || 1;
+    const cam = stage.camera;
+    const mpp = (2 * Math.tan((cam.fov * Math.PI) / 360) * stage.director.now.d * cam.aspect) / r;
+    tags.at(id, m.av.x - 0.42 - w * mpp, 0, m.z + 0.16);
+    tags.show(id, on);
+  }
+  people = () => [...this.men.map((m) => m.av), ...this.fans.map((q) => q.av)];
+  dispose() {
+    for (const a of this.people()) a.dispose();
+  }
+}

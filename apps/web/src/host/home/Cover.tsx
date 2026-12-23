@@ -1,6 +1,6 @@
 /**
  * Pictures of the toy town, drawn flat from tokens. `<Cover id>` is a mode or quiz cover, `<Backdrop>` the ground
- * behind the lobby and podium. P16 swaps the drawings for renders of the 3D world; nothing else needs to change.
+ * behind the lobby and podium. P16 replaces the drawings with avatar cut-outs on the one-hue ground (docs/DESIGN.md).
  */
 import type { CSSProperties, ReactNode } from "react";
 import { Figure } from "../../ui/Figure";

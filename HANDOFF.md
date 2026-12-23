@@ -5,15 +5,17 @@ Harre: classroom web app (Kahoot-like quiz + class tools like a hide-and-seek na
 
 ## User (likes / dislikes)
 - Talks Vietnamese, wants short answers, tables for comparisons; manager-style work: decide, plan phases for Claude Code workers, relay prompts to other AIs as .txt files (Gemini acc 1 = wording/naming, acc 2 = Q&A/ideas, ChatGPT/Gemini Deep Research, Grok, Antigravity+Blender for 3D). Usage is precious: tile screenshots into one contact sheet, never view single images.
-- Taste: clean with breathing room + a touch of TV game show; several colours used smartly; every press animated with tasteful easing; bounce only at hero moments; projector motion 4/5, phone 2/5; light + dark both. Bans: emoji as UI, neon purple + glass cards, AI-landing-page look, "phèn", school-admin dryness, Be Vietnam Pro as main font, robotic linear slides. Likes Kahoot's look/animation and Quiz.com's question types. Bold-ish borders as accents OK. Mascot rabbit (assets/brand/source, colours may change) appears selectively.
+- Taste: bold, darker, fashion; Kahoot energy in one hue with light and dark steps, never childish; several colours used smartly; every press animated with tasteful easing; bounce only at hero moments; projector motion 4/5, phone 2/5; light + dark both. Bans: emoji as UI, neon purple + glass cards, AI-landing-page look, "phèn", school-admin dryness, Be Vietnam Pro as main font, robotic linear slides. Likes Kahoot's look/animation and Quiz.com's question types. Bold-ish borders as accents OK. Mascot rabbit (assets/brand/source, colours may change) appears selectively.
 - UI text is polished by Gemini acc 1 in batches; workers write plain Vietnamese meanwhile. Rejects bells, folk drums, cheap or unfinished sounds. Likes Vietnamese flavour, humour, expressive characters, compact phone UI.
 
 ## State (2026-12-23)
 - Milestones 1 and 2 done and live (P00–P10, archived). Live: https://harre.mi-makase24.workers.dev, deployed by GitHub Actions on `[deploy]` commits; `/version.txt` shows the commit.
 - New workflow: repo kit installed. A session is started by typing `chạy P##`; the executor follows docs/EXECUTOR.md. No prompt to paste.
-- Milestone 3 running: P11 avatars in Blender (local on the user's Windows PC) ∥ P12 hide-and-seek 3D ∥ P13 UI ∥ P14 load + tug/race/cup ∥ P15 sound effects → P16 avatars everywhere, ending cutscene, sound hookup → P17 fresh verify. Specs: docs/spec/{art-kit,modes,architecture,sound}.md, DESIGN.md.
+- Milestone 3: P11–P15 done and live. The user found the flat SVG town and the round buttons childish and ugly, so the look was redone before the avatars go everywhere: P16 Lookbook restyle + ×2/×3 boost (locked preview docs/design/lookbook.html, artifact "Harre Lookbook") → P17 avatars everywhere, wardrobe, sounds → P18 ending film → P19 fresh verify. One after another, no parallel.
+- Waiting on the user: OK on the preview (hue: ink, emerald or wine; ground style: silk, large planes, studio), three Gemini acc 2 ground images, sound verdicts from /sfx.html. A new hue = `--h`/`--c` in tokens.css + rerun tools/ground.py.
+- Quota: the user noticed 27–30 image reads in one phase. Every phase now has a sheet budget.
 - User has plenty of quota for this milestone (Opus 5.6 up to high allowed) and wants speed through parallel sessions.
-- Wording from acc 1 merged. The user rejected Gemini's 3D concept images (generic, a bit ugly) and gave the art direction to us: vinyl toys with drawn faces (art-kit.md).
+- Wording from acc 1 merged. The user rejected Gemini's 3D concept images (generic, a bit ugly) and gave the art direction to us: vinyl toys with sculpted faces (art-kit.md).
 - The user got lost when the plan table and the steps didn't match: give one table with window, where, model, what to type.
 
 ## Decisions

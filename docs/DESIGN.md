@@ -1,45 +1,39 @@
-# DESIGN (reference: docs/design/taste-gate-final.html for the question screen, docs/spec/art-kit.md for 3D)
+# DESIGN (locked target: docs/design/lookbook.html; 3D: docs/spec/art-kit.md)
 
 ## Concept
-"Sân khấu" (stage): a quiz show set seen in calm light. The background is flat, with one faint light from above. On the question screen colour lives in the four answer tiles and nowhere else. The signature moment is colour spreading into the answers and draining from the wrong ones.
-
-Around the questions there is one world: a small, bright toy town (art-kit.md) where everyone's avatar lives. It carries home, lobby, mode screens, picker and podium, and it is what makes Harre recognisable.
+"Lookbook": a fashion shoot in class. One deep hue fills the screen like a studio backdrop, the pupils' 3D avatars are the models, type is wide and heavy, controls are square-shouldered and plain. Kahoot's energy without the kindergarten. The signature moments are colour spreading into the answers and the ×2 / ×3 entrance.
 | Surface | How loud |
 |---|---|
-| Question, reveal, board, explain | calm stage, exactly as locked below. No 3D behind text |
-| Lobby, podium, tug, race, cup, picker | the 3D world is the screen; text sits on solid surfaces from tokens.css, never on glass |
-| Home, mode chooser | flat page; each mode and quiz has a cover from the same world (`<Cover id>`: flat town drawn from tokens until the 3D renders replace it; `<Backdrop>` behind lobby and podium) |
-| Editor, settings | quiet tool, dense and clear, same type and controls |
-| Phone | no 3D engine; a light SVG figure (`ui/Figure`) stands in until avatars come as pre-rendered layers of the same models |
-One set of colours joins 2D and 3D: map and outfits use the answer hues, softened, plus natural greens and warm wood.
+| Question, reveal, board, explain | the ground darkened, colour only in the four answers. No 3D behind text |
+| Home, mode chooser, lobby, podium | the studio: one-hue ground, large avatars, huge type |
+| Picker, tug, race | the 3D yard is the screen; text sits on solid steps of the hue |
+| Editor, settings | same tokens, dense and quiet |
+| Phone | the same hue, one thing per screen, no 3D engine; avatars as pre-rendered pictures |
+Beyond the hue, colour comes from three places only: the four answers, team colours, and what the avatars wear.
 
-## Fonts (Google Fonts, Vietnamese subset verified)
-- Display, numbers and answer letters: **Unbounded** 600/800, letter-spacing -0.02 to -0.03em, line-height ≥ 1.2 when wrapping Vietnamese.
-- Body, answers and labels: **Lexend** 400/600.
+## Fonts
+- **Archivo** for everything (OFL, Vietnamese verified). Display, numbers, letters: wdth 118, wght 850, letter-spacing -0.025em, line-height ≥ 1.12. Text: wdth 100, wght 400–700. No round or bubbly face anywhere.
 - Formulas: KaTeX + mhchem, with the text parts inheriting the host font and weight:
   `.katex{font:inherit;letter-spacing:0;white-space:nowrap} .katex .mathrm,.katex .textrm{font-family:inherit;font-weight:inherit}`
 - Changing numbers use `font-variant-numeric: tabular-nums`.
 
-## Palette (OKLCH, light / dark via light-dark(); see tokens.css)
-- Page and stage: warm white (L .985, hue 85) / deep indigo (L .20, C .045, hue 275).
-- Top light: a radial gradient (60% 45% at 50% -8%) of --light into transparent. This is the only gradient on the screen.
-- Answer colours: A red (hue 25), B blue (258), C amber (78), D green (152); teams add teal (205) and orange (45–50). Text on them reaches 4.5:1 at any size: white on red and blue, dark on amber (--on3) and green (--on4); teal and orange carry white in light, --on4 in dark. Correct badge: --win-solid.
-- Town colours (--sky, --grass, --leaf, --wood, --wall, --t1…--t4) are the answer hues softened; windows light up in the dark theme. Used only in covers, backdrop and figures.
-- Tints of an answer or team colour on a surface are mixed `in oklab` (in oklch the hue drifts to purple on the dark page). Text plates standing in the town use --plate, not --surf.
+## Palette (OKLCH; values in the preview's :root)
+- One ramp `--g0…--g5` built from `--h` and `--c`: g0 darkest ground and dark ink, g1 quiet controls, g2 page, g3 surfaces and bars, g4 selected, g5 light tint. White is the primary button, the leader's row and the text. Default hue: ink blue 258 / .105.
+- Ground picture: `/ground/{host,phone}.webp`, light and dark of that one hue, made by `tools/ground.py` from any image. Calm, abstract, never a scene.
+- Answers: A red (hue 25), B blue (262), C amber (78), D green (156), deeper than before; dark text on amber, white on the others, 4.5:1 at any size. Teams add teal (205) and orange (45–50).
+- Deep is the default. The light theme is a switch for weak projectors: question, reveal, board and explain on a near-white sheet of the hue with dark ink.
 - A score bar ends before the score column; only the leader's fills the row. A line never starts with a dash (`nb()` in `host/Words`). Posts waiting for approval are a number on the stage; their text shows only when the teacher opens the list.
-- --soft is the fill of quiet controls, --lift the one shadow of floating panels.
-- Ink and muted text are tinted toward the hue of the indigo, never pure grey.
 
 ## Layout
 Host frame (`host/shell`): the screen on top, one bar below. In the bar: menu left, room code, actions right; the primary button is always the bottom-right one. Forms and editor share it.
 Projector canvas (`Stage fluid`): at least 1600×900 and as wide or tall as the box, so 4:3 and 16:10 projectors have no dead bands; a phone held upright gets a 760-wide portrait canvas with one column of answers. The picker fills the screen above the bar with the 3D world.
 Question screen at 1600×900:
-- Header at top 40px: "Câu" (Lexend 600 30px, ink 82%), the number (Unbounded 800 44px, ink), "/12" (Unbounded 600 32px, ink 82%), all baseline-aligned; on the right, "x/42 đã trả lời", then the timer (Unbounded 800 56px, turning red with a 1.25→1 pulse in the last 5 s).
+- Header at top 40px: "Câu" (Archivo 650 30px, ink 82%), the number (Archivo display 44px, ink), "/12" (Archivo display 32px, ink 82%), all baseline-aligned; on the right, "x/42 đã trả lời", then the timer (Archivo display 56px, turning red with a 1.25→1 pulse in the last 5 s).
 - Timer track: 8px, at top 112px.
-- Question block from top 150px, height 250px: Unbounded 800 54px.
-- Answers: a 2×2 grid, gap 22px, radius 22px, 68px letter badge, Lexend 600 32px.
+- Question block from top 150px, height 250px: Archivo display 54px.
+- Answers: a 2×2 grid, gap 18px, radius 11px, a full-height letter block 118px wide, text weight 700 33px.
 
-Phone: body 15–16px, titles 20–24, controls 46–48 high, 10px gaps; only the pads are big (2×2 letters, Unbounded 800, 36–84px with the space). Counter top-left, seconds top-right, own name and connection state in one line at the bottom. Sideways, the width goes to the pads. No helper sentences. After a reload the chosen pad is ringed again.
+Phone: body 15–16px, titles 20–24, controls 46–48 high, 10px gaps; only the pads are big (2×2 letters, Archivo display, 36–84px with the space). Counter top-left, seconds top-right, own name and connection state in one line at the bottom. Sideways, the width goes to the pads. No helper sentences. After a reload the chosen pad is ringed again.
 Editor: question list, form, projector tile live beside it (the real component); under 1180px the tile moves above the form, under 760px the list becomes a row of numbers.
 
 ## Tile states
@@ -47,12 +41,12 @@ Editor: question list, form, projector tile live beside it (the real component);
 - Filled: the solid colour plus an inset bottom shade (`inset 0 -8px 0 oklch(0 0 0/.2)`) and white text (--on3 on amber, --on4 on green).
 - Wrong after reveal: the fill drained back to idle, then dimmed gently: brightness(.82) saturate(.7), opacity 1, a light inset shade.
 - Correct: never scaled and no outer ring. It keeps the fill, lifts 3px with a soft shadow (0 10px 24px oklch(0 0 0/.18)) and gets an inset 3px light ring. The "Đáp án đúng" tag straddles the top-left edge and stays inside the grid gap.
-- Distribution bar along the bottom with the count bottom-right (Unbounded 800 30px).
+- Distribution bar along the bottom with the count bottom-right (Archivo display 30px).
 
 ## Motion (GSAP on the projector only; times at level high; medium ×0.85)
 Intro "Loang màu", about 2.1 s:
 - Four soft colour pools (each answer colour at 42% fading to transparent, 1400px) grow from the four corners: scale .2→1, 1.1 s power2.out, stagger .08.
-- A giant question number (Unbounded 420px) appears as an outline (an SVG filter on the solid glyph, never text-stroke; .5 s expo.out at .12), fills from the bottom with `clip-path inset` (.75 s power3.inOut at .38), and the outline fades at 1.1.
+- A giant question number (display 420px) appears as an outline (an SVG filter on the solid glyph, never text-stroke; .5 s expo.out at .12), fills from the bottom with `clip-path inset` (.75 s power3.inOut at .38), and the outline fades at 1.1.
 - The number flies onto the header counter number: x/y plus scale 44/420, .8 s expo.inOut at 1.25. It swaps for the real header number at 2.05. The pools fade out over .7 s from 1.3.
 - The question starts at 1.35: words go from blur(12px) y18 to sharp, .7 s power3.out, stagger .035. The other header parts come in from y -14 at +.55.
 - Tiles fade from scale .96 (.45 s, stagger .06). At +.55 all four fills spread at once: `clip-path circle(0→160%)`, starting from the inner edge (A and C at 100% 50%; B and D at 0% 50%), .95 s **expo.inOut** (slow, fast in the middle, soft landing). The text turns white at the midpoint.
@@ -88,7 +82,11 @@ Phone (motion 2/5): a tap gives a white 28% ripple from the touch point (.45 s),
 - Library cards show cover, title, number of questions, last played. Empty library: one button to make a quiz, one to import.
 - Transitions between screens share an element (code, number, avatar, card) instead of cutting to a new page.
 
+## ×2 / ×3 entrance (3.0 s, before the intro)
+Curtain in the hue (.42 s expo.inOut) → one "1000" card drops (.28) → it splits into two or three (.82, back.out 1.5) → dark band opens (1.02) and the letters of "Nhân Đôi Điểm" / "Nhân Ba Điểm" rise (1.08) → the ×2 / ×3 block stamps (1.12) → slow drift → cards fly off, curtain opens on the question (2.55–3.1). The one full-stage colour moment allowed besides the page itself. Timeline: `boost()` in the preview.
+
 ## Bans
+- Flat drawn towns, clouds, houses, trees or little flat people as decoration; round bubbly type; pill buttons and thick bottom shades; pastel or cream pages.
 - Emoji as UI, neon purple and glass cards, the AI landing-page look, Be Vietnam Pro, robotic linear slides, bounce everywhere, bells, folk drums and ASMR.
 - Solid bright colour bars sweeping across the screen.
 - Thin light-beam sweeps.

@@ -1,4 +1,4 @@
-Status: CLAIMED 2026-12-23T10:46Z
+Status: PARTIAL
 Needs: none
 Touches: assets/3d/**, tools/blender/**, apps/web/public/3d/avatar/**, apps/web/public/3d/props/**
 Model: Opus 5.6 · high — first-time look of the characters the user cares about most; modelling taste can't be fully specced
@@ -23,12 +23,18 @@ A big wardrobe of irresistible mini characters that teenagers want to be and lau
 - Commit scripts and exported GLBs; keep .blend files only if under 20 MB in total.
 
 ## Done when
-- [ ] `node tools/blender/check-avatar.mjs` (you write it, with gltf-transform) passes: every node and clip name in art-kit.md present, budgets met, ≤ 24 bones, no unweighted vertices, `extras.speed` set
+- [x] `node tools/blender/check-avatar.mjs` (you write it, with gltf-transform) passes: every node and clip name in art-kit.md present, budgets met, ≤ 24 bones, no unweighted vertices, `extras.speed` set
 - [ ] sheet A: all 36 outfits, front and three-quarter, with all 20 hairstyles spread across them; sheet B: every hat on 3 hairstyles; sheet C: Run, Jump, Peek, Pull_Strain, Caught, Dance_A at 4 frames each and every pose; sheet D: 16 expressions on both faces. `critic` judged them against art-kit.md Direction and its defects are fixed
-- [ ] a script poses every outfit through 8 extreme frames and reports 0 skin-through-cloth and 0 hair-through-hat triangles beyond 3 mm
-- [ ] files committed under apps/web/public/3d/, sources credited in assets/CREDITS.md
+- [x] a script poses every outfit through 8 extreme frames and reports 0 skin-through-cloth and 0 hair-through-hat triangles beyond 3 mm
+- [x] files committed under apps/web/public/3d/, sources credited in assets/CREDITS.md
 
 ## Not now
 - anything in the web app; the runtime is P12
 
 ## Log
+2026-12-23 (PARTIAL, stopped by the usage limit)
+- In: face style 3 picked by the user (sculpted bead eyes, no blush, eyes close together), 16 expressions, 20 hairs, 36 outfits, 19 hats, 9 face and 11 back items, 41 clips, 18 yard props. avatar.glb 1.41 MB, clips.glb 0.27 MB, yard.glb 0.57 MB, 23 bones, worst dressed avatar 4,979 triangles.
+- Checked: check-avatar.mjs "AVATAR OK"; poke.py 0 skin and 0 hair triangles; sheets A-E looked at by the builder only.
+- Rebuild: `npm i --prefix tools/blender`; clone KayKit Adventurers @672074b into `$HARRE_3D/src/adv`; `python tools/blender/build.py`; `node tools/blender/check-avatar.mjs`; `blender -b --factory-startup -P tools/blender/poke.py`; `python tools/blender/sheets.py A|B|C|D|E out.png`. Python needs numpy and Pillow.
+- Left: (1) `face_07` paper mask: red rim breaks up and its edge sinks into the cheeks (`f_paper` in extras.py); (2) sheet C samples Run at nearly equal phases, use uneven steps; (3) one `critic` pass on sheets A-D and one fix round; (4) `scripts/check.sh`, then DONE.
+- Gotchas: hair is cut at the hat plane in body.py, brims must stay above it; skin under cloth is removed in build.py `undress`; pack.mjs simplifies to BUDGET, so very thin parts can break up: look at sheets, not only numbers.

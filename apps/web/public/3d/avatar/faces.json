@@ -1,0 +1,116 @@
+{
+ "expressions": {
+  "neutral": {
+   "eyes": "open",
+   "brows": "soft",
+   "mouth": "soft",
+   "extra": null
+  },
+  "smile": {
+   "eyes": "open",
+   "brows": "up",
+   "mouth": "smile",
+   "extra": null
+  },
+  "laugh": {
+   "eyes": "happy",
+   "brows": "up",
+   "mouth": "laugh",
+   "extra": null
+  },
+  "proud": {
+   "eyes": "closed",
+   "brows": "up",
+   "mouth": "proud",
+   "extra": null
+  },
+  "smug": {
+   "eyes": "half",
+   "brows": "smug",
+   "mouth": "smirk",
+   "extra": null
+  },
+  "wink": {
+   "eyes": "wink",
+   "brows": "up",
+   "mouth": "grin",
+   "extra": null
+  },
+  "surprised": {
+   "eyes": "wide",
+   "brows": "high",
+   "mouth": "wow",
+   "extra": null
+  },
+  "worried": {
+   "eyes": "open",
+   "brows": "sad",
+   "mouth": "wobble",
+   "extra": null
+  },
+  "sad": {
+   "eyes": "sad",
+   "brows": "sad",
+   "mouth": "frown",
+   "extra": null
+  },
+  "cry_happy": {
+   "eyes": "happy",
+   "brows": "sad",
+   "mouth": "laugh",
+   "extra": "tears"
+  },
+  "determined": {
+   "eyes": "angry",
+   "brows": "angry",
+   "mouth": "line",
+   "extra": null
+  },
+  "sleepy": {
+   "eyes": "droopy",
+   "brows": "soft",
+   "mouth": "yawn",
+   "extra": null
+  },
+  "shy": {
+   "eyes": "closed",
+   "brows": "sad",
+   "mouth": "shy",
+   "extra": null
+  },
+  "angry_cute": {
+   "eyes": "angry",
+   "brows": "angry",
+   "mouth": "pout",
+   "extra": null
+  },
+  "kiss": {
+   "eyes": "wink",
+   "brows": "up",
+   "mouth": "kiss",
+   "extra": null
+  },
+  "dizzy": {
+   "eyes": "dizzy",
+   "brows": "sad",
+   "mouth": "dazed",
+   "extra": null
+  }
+ },
+ "blink": "closed",
+ "blinks": [
+  "open",
+  "wide",
+  "half",
+  "droopy",
+  "sad",
+  "angry"
+ ],
+ "femaleSuffix": "_f",
+ "nodes": {
+  "eyes": "eyes_<name>[_f]",
+  "brows": "brows_<name>",
+  "mouth": "mouth_<name>",
+  "extra": "extra_<name>"
+ }
+}

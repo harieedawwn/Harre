@@ -33,3 +33,4 @@
 | "Swoosh 15 Windy" by qubodup | freesound.org/s/60002/, via FSD50K | CC0 1.0 | apps/web/public/sfx |
 | "Cardboard Box with Tape" by Sethroph | freesound.org/s/334214/, via FSD50K | CC0 1.0 | apps/web/public/sfx |
 | FSD50K dataset (index and mirror of the clips above) | Fonseca et al., zenodo.org/records/4060432 | CC BY 4.0 (dataset); each clip CC0 | source of the clips |
+| Avatar skeleton, rest pose and 12 clips (Adventurers pack, commit 672074b) | github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0 (Kay Lousberg) | CC0 1.0 | apps/web/public/3d/avatar; meshes, faces, clothes, the other clips and yard props are our own (tools/blender) |

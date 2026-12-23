@@ -1,0 +1,11 @@
+{
+  "name": "harre-blender-tools",
+  "private": true,
+  "type": "module",
+  "description": "Only for building and checking the 3D files: npm i --prefix tools/blender",
+  "dependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "meshoptimizer": "1.3.0"
+  }
+}

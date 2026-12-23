@@ -12,7 +12,7 @@ Read: docs/DESIGN.md, docs/spec/quiz-format.md, docs/spec/protocol.md
 Harre stops looking like a kindergarten app. The app itself is a calm charcoal gallery; every quiz brings its own colour and backdrop, and opening one floods the screen with it. The 3D avatars are the models. A question worth ×2, ×3 or ×4 is announced by one heavy enamelled card turning over.
 
 ## The look is already decided
-`docs/design/lookbook/index.html` is the locked target, approved by the user, and it is real code: tokens, themes, grounds, home, quiz creator, chooser, lobby, question, board, rare event, laptop player, phones. Port it; don't redesign it. The card is finished: `apps/web/src/host/boost/card.ts` (use as is). Pictures are finished: `/ground/*.webp`, `/3d/cut/*.webp`. Screens the preview doesn't show (menu, settings, dialogs, question form, poll, wall, split, teams, cup, awards, podium) are built from the same tokens and parts.
+`docs/design/lookbook/index.html` is the locked target, approved by the user, and it is real code: tokens, themes, grounds, home, quiz creator, chooser, lobby, question, board, rare event, laptop player, phones. Port it; don't redesign it. The card is finished: `apps/web/src/host/boost/card.ts` (use as is; reworked on 2026-12-23 after the user's feedback, so pull if you read it earlier). Pictures are finished: `/ground/*.webp`, `/3d/cut/*.webp`. Screens the preview doesn't show (menu, settings, dialogs, question form, poll, wall, split, teams, cup, awards, podium) are built from the same tokens and parts.
 
 ## Order: commit and push after each step, so a lost session loses little
 1. Core and worker: the rules below, with tests.
@@ -45,9 +45,9 @@ Harre stops looking like a kindergarten app. The app itself is a calm charcoal g
 - Contrast 4.5:1 for text in all 8 colours × 5 grounds (computed by script on the real pixels), 320 px phones, 4:3 and portrait keep working. Phone JS and first-load budgets hold.
 
 ## Fixed: the card on screen
-- Projector: `createCard` during the screen before, so the first frame is ready; `render(t)` per frame, last 0.2 s fades to the question, `dispose` after. No words, no other decoration. Motion low or reduced: `render(2)` as a still for 1.5 s. No WebGL: the picture `/3d/cut/x2.webp`, `x3`, `x4`.
-- Phone: the same picture on the card's dark ground, no text. While answering, a small ×2 / ×3 / ×4 stays in the header on both screens.
-- Sound: reuse existing sounds of `sound.md`: air on the way in, a solid metal or card contact when it lands (t = 1.42 s). No new sounds.
+- Projector: `createCard` during the screen before, so the first frame is ready; `render(t)` per frame, `dispose` after. The card has no stage of its own: the canvas is transparent over the screen that is already there, blurred and darkened toward the edges by one layer whose opacity follows `pose(t).veil` (`.boostVeil` in the preview; the blur radius never animates). Behind the veil the old screen (board, or the ground on question 1) gives way to the quiz's ground at t = 2.1 s; the question arrives with the normal intro. No words. Motion low or reduced: `render(1.9)` as a still for 1.5 s. No WebGL: the picture `/3d/cut/x2.webp`, `x3`, `x4`.
+- Phone: `.flip` in the preview: two pictures (`xN.webp`, `xN-b.webp`, only the ones this quiz uses, fetched in the lobby), one CSS animation of transform and opacity. No WebGL, no blur, no script per frame. Low motion or pictures not loaded: the still, or a plain ×N. While answering, a small ×2 / ×3 / ×4 stays in the header on both screens.
+- Sound: reuse existing sounds of `sound.md`: air on the way in, a soft solid card contact as the number faces the room (t = 1.2 s), air on the way out (2.3 s). No new sounds.
 
 ## Checks, and how many pictures
 Budget: 8 sheets opened in the whole phase, critic included. Prove by text first (build, overflow sweep, contrast, console), look second. Suggested: 1 after step 2, 1 after step 3, 1 for the card in place, 2 for step 5, 1 critic, 1 after fixes. Don't re-check the card or the grounds themselves.

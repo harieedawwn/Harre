@@ -1,5 +1,6 @@
 /**
- * The ×2 / ×3 / ×4 card: one enamelled metal card flies in back first, turns to the room and shows its number. No words.
+ * The ×2 / ×3 / ×4 card: one enamelled metal card flies in back first, turns to the room and shows its number. No words,
+ * no backdrop of its own: the canvas is transparent and lies over the blurred, darkened screen.
  * Everything is a pure function of time (`pose`), so any frame can be rendered alone: tests, stills for the phone, the flip itself.
  * Loaded lazily, host only. Colours: ×2 blue, ×3 violet, ×4 red.
  */
@@ -7,10 +8,10 @@ import * as THREE from "three";
 
 export type Boost = 2 | 3 | 4;
 export const BOOST_SECS = 3;
-const TINT: Record<Boost, { deep: string; mid: string; lit: string; ground: string; floor: string }> = {
-  2: { deep: "#04163f", mid: "#0b46b8", lit: "#5fb0ff", ground: "#0c2f74", floor: "#030a1c" },
-  3: { deep: "#1c0a3a", mid: "#5a24a8", lit: "#c79bff", ground: "#3d1c78", floor: "#0c0519" },
-  4: { deep: "#38030a", mid: "#b30d20", lit: "#ff8a78", ground: "#7a0d1c", floor: "#180306" },
+const TINT: Record<Boost, { deep: string; mid: string; lit: string; floor: string }> = {
+  2: { deep: "#04163f", mid: "#0b46b8", lit: "#5fb0ff", floor: "#030a1c" },
+  3: { deep: "#1c0a3a", mid: "#5a24a8", lit: "#c79bff", floor: "#0c0519" },
+  4: { deep: "#38030a", mid: "#b30d20", lit: "#ff8a78", floor: "#180306" },
 };
 const W = 2.5, H = 3.5, R = 0.24, D = 0.075, PX = 1024, PY = 1434;
 
@@ -20,12 +21,13 @@ const rr = (g: CanvasRenderingContext2D, inset: number, r: number) => {
   g.roundRect(inset, inset, PX - inset * 2, PY - inset * 2, r);
 };
 /** engine-turned lines, like a watch dial: they only show when light runs over them */
-function guilloche(g: CanvasRenderingContext2D, rays: number, waves: number, depth: number) {
-  const cx = PX / 2, cy = PY / 2;
+function guilloche(g: CanvasRenderingContext2D, rays: number, waves: number, depth: number, front: boolean) {
+  // the front's rays start above the card, so no hub shows beside the number
+  const cx = PX / 2, cy = front ? -160 : PY / 2, far = front ? 1750 : 900;
   for (let k = 0; k < rays; k++) {
     g.beginPath();
     for (let i = 0; i <= 220; i++) {
-      const u = i / 220, rad = 60 + u * 900, a = (k / rays) * Math.PI * 2 + depth * Math.sin(u * waves);
+      const u = i / 220, rad = 60 + u * far, a = (k / rays) * Math.PI * 2 + depth * Math.sin(u * waves);
       const x = cx + Math.cos(a) * rad, y = cy + Math.sin(a) * rad;
       if (i) g.lineTo(x, y);
       else g.moveTo(x, y);
@@ -86,7 +88,7 @@ function faceMaterial(n: Boost, front: boolean): THREE.MeshPhysicalMaterial {
   grad.addColorStop(0, c.mid); grad.addColorStop(1, c.deep);
   g.fillStyle = grad; g.fillRect(0, 0, PX, PY);
   g.strokeStyle = c.lit; g.globalAlpha = 0.16; g.lineWidth = 1.6;
-  guilloche(g, 120, front ? 7 : 11, front ? 0.5 : 0.34); guilloche(g, 120, front ? 7 : 11, front ? -0.5 : -0.34);
+  guilloche(g, 120, front ? 7 : 11, front ? 0.5 : 0.34, front); guilloche(g, 120, front ? 7 : 11, front ? -0.5 : -0.34, front);
   g.globalAlpha = 1; g.fillStyle = g.strokeStyle = "#f3f1ec"; metalParts(g);
   // roughness (g) and metalness (b)
   const orm = canvas(), o = orm.getContext("2d")!;
@@ -96,7 +98,7 @@ function faceMaterial(n: Boost, front: boolean): THREE.MeshPhysicalMaterial {
   const hi = canvas(), q = hi.getContext("2d")!;
   q.fillStyle = "#383838"; q.fillRect(0, 0, PX, PY);
   q.strokeStyle = "#565656"; q.lineWidth = 2.4;
-  guilloche(q, 120, front ? 7 : 11, front ? 0.5 : 0.34); guilloche(q, 120, front ? 7 : 11, front ? -0.5 : -0.34);
+  guilloche(q, 120, front ? 7 : 11, front ? 0.5 : 0.34, front); guilloche(q, 120, front ? 7 : 11, front ? -0.5 : -0.34, front);
   for (const [blur, a] of [[14, 0.5], [7, 0.7], [2.5, 1]] as const) {
     q.filter = `blur(${blur}px)`; q.globalAlpha = a; q.fillStyle = q.strokeStyle = blur > 10 ? "#8a8a8a" : blur > 5 ? "#c4c4c4" : "#ffffff"; metalParts(q);
   }
@@ -152,33 +154,32 @@ function studio(r: THREE.WebGLRenderer, n: Boost): THREE.Texture {
 
 const cl = (x: number) => Math.min(1, Math.max(0, x));
 const seg = (t: number, a: number, b: number) => cl((t - a) / (b - a));
-const outExpo = (x: number) => (x >= 1 ? 1 : 1 - 2 ** (-9 * x));
-const inOut = (x: number) => (x < 0.5 ? 8 * x ** 4 : 1 - (-2 * x + 2) ** 4 / 2);
-const outBack = (x: number, k = 1.4) => 1 + (k + 1) * (x - 1) ** 3 + k * (x - 1) ** 2;
 const mix = (a: number, b: number, x: number) => a + (b - a) * x;
 
-/** seconds → where the card is. The number faces the room from about 1.45 s; higher boosts turn more often. */
-export function pose(n: Boost, t: number) {
-  const come = outExpo(seg(t, 0.05, 0.75)), wind = inOut(seg(t, 0.62, 0.98)), flip = seg(t, 0.92, 1.5), land = outBack(seg(t, 1.36, 1.72), 2.2), go = seg(t, 2.62, BOOST_SECS) ** 3;
-  const turns = (n - 1) * 2 - 1; // half turns: 1, 3, 5, always ending on the front
-  const f = 1 - (1 - flip) ** 2.4;
-  const idle = seg(t, 1.5, 2.1);
+const smooth = (x: number) => x * x * x * (x * (6 * x - 15) + 10);
+
+/**
+ * Seconds → where the card is: one glide in from the right edge, half a turn from back to front, a breath, one glide up and out.
+ * Same for every boost. `veil` 0–1 is how far the screen behind is blurred and darkened (see `.boostVeil` in the preview).
+ */
+export function pose(t: number) {
+  const come = 1 - (1 - seg(t, 0, 1.25)) ** 3.4, turn = smooth(seg(t, 0.08, 1.45)), go = seg(t, 2.15, BOOST_SECS) ** 2.7;
+  const air = smooth(seg(t, 1, 1.8)), a = (t - 1) * 1.5;
   return {
-    x: mix(1.6, 0, come) * (1 - wind * 0.2), y: mix(-5.4, 0, come) - go * 0.3,
-    z: mix(-6, -0.5, come) - wind * 0.5 * (1 - flip) + (flip > 0 ? mix(0, 0.75, land) * seg(t, 1.36, 1.4) : 0) + go * 6.2,
-    ry: Math.PI + mix(-1.5, -0.3, come) - wind * 0.42 * (1 - f) + f * (turns * Math.PI + 0.3) + Math.sin((t - 1.5) * 2.1) * 0.17 * idle * (1 - go),
-    rx: mix(0.9, 0.12, come) * (1 - f) - Math.sin((t - 1.5) * 1.7) * 0.06 * idle, rz: mix(-0.5, -0.09, come) * (1 - f) + go * -0.25,
-    light: seg(t, 0, 0.4) * (0.55 + 0.45 * outExpo(seg(t, 1.3, 1.6))), hit: t > 1.4 ? Math.exp(-(t - 1.4) * 5.5) : 0, out: seg(t, 2.8, BOOST_SECS),
+    x: mix(6.6, 0, come) - go * 0.9, y: mix(-1.5, 0, come) + Math.sin(a) * 0.05 * air + go * 6, z: mix(1.2, 0, come) - go * 1.5,
+    ry: mix(Math.PI * 1.06, 0, turn) + Math.sin(a) * 0.12 * air - go * 0.95, rx: mix(0.16, 0, turn) - Math.sin(a * 0.8) * 0.04 * air + go * 0.4, rz: mix(-0.2, 0, turn) + go * 0.16,
+    veil: smooth(seg(t, 0, 0.55)) * (1 - smooth(seg(t, 2.35, BOOST_SECS))),
   };
 }
+export type Pose = Omit<ReturnType<typeof pose>, "veil">;
 
 export interface BoostCard {
-  render(t: number): void;
+  /** `at` overrides the pose (stills for the phone) */
+  render(t: number, at?: Pose): void;
   resize(): void;
   dispose(): void;
 }
-/** `ground: false` leaves the card on a transparent picture (phone stills) */
-export async function createCard(cv: HTMLCanvasElement, n: Boost, opt: { ground?: boolean } = {}): Promise<BoostCard> {
+export async function createCard(cv: HTMLCanvasElement, n: Boost): Promise<BoostCard> {
   await document.fonts?.load("900 100px Archivo", "×234").catch(() => []);
   const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
   r.toneMapping = THREE.ACESFilmicToneMapping;
@@ -198,15 +199,6 @@ export async function createCard(cv: HTMLCanvasElement, n: Boost, opt: { ground?
   const key = new THREE.DirectionalLight("#ffffff", 1.6);
   key.position.set(-2, 4, 6);
   scene.add(key);
-  // one pool of coloured light on the wall behind; the only background there is
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(60, 34), new THREE.ShaderMaterial({
-    depthWrite: false, toneMapped: false,
-    uniforms: { a: { value: new THREE.Color(TINT[n].ground) }, b: { value: new THREE.Color(TINT[n].floor) }, k: { value: 0 } },
-    vertexShader: "varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-    fragmentShader: "uniform vec3 a,b;uniform float k;varying vec2 p;float h(vec2 q){return fract(sin(dot(q,vec2(12.98,78.23)))*43758.5);}void main(){float d=length(p*vec2(.075,.12));float g=exp(-d*d*1.6)*k;gl_FragColor=vec4(mix(b,a,g),1.);\n#include <colorspace_fragment>\ngl_FragColor.rgb+=(h(gl_FragCoord.xy)-.5)/200.;}",
-  }));
-  wall.position.z = -9;
-  if (opt.ground !== false) scene.add(wall);
   const resize = () => {
     const w = cv.clientWidth || cv.width, h = cv.clientHeight || cv.height;
     r.setPixelRatio(Math.min(2, devicePixelRatio));
@@ -217,14 +209,11 @@ export async function createCard(cv: HTMLCanvasElement, n: Boost, opt: { ground?
   resize();
   return {
     resize,
-    render(t) {
-      const p = pose(n, t);
+    render(t, at) {
+      const p = at ?? pose(t);
       card.position.set(p.x, p.y, p.z);
       card.rotation.set(p.rx, p.ry, p.rz);
-      wall.material.uniforms.k!.value = p.light + p.hit * 0.45;
-      const s = p.hit * 0.035 * (n - 1);
-      cam.position.set(Math.sin(t * 71) * s, Math.cos(t * 83) * s, 8.6);
-      cam.lookAt(0, 0, 0);
+      cam.position.set(0, 0, 8.6);
       r.render(scene, cam);
     },
     dispose() {

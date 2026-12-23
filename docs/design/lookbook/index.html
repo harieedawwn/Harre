@@ -131,7 +131,10 @@ h1,h2,p{margin:0}.x{font-stretch:118%;font-weight:850;letter-spacing:-.025em;lin
 <section class="sc rare gr t q" data-s="rare"><p class="x nm"><span>Gia</span><span>Huy</span></p><span class="av a-rock"></span><h1 class="x hl">Người duy nhất trả lời đúng</h1></section>
 <style>.lap .pd{position:absolute;left:3cqw;right:3cqw;top:8cqw;bottom:6.4cqw;gap:1.1cqw}.lap .pd button{font-size:9cqw;border-radius:var(--r)}.lap .rw{position:absolute;left:3cqw;right:3cqw;font-size:1.7cqw}.lap .rw b{font-size:3.4cqw}</style>
 <section class="sc lap gr t q" data-s="lap"><div class="rw" style="top:2.4cqw"><span>Câu 3 / 12</span><b class="x">14</b></div><div class="pd"><button class="x k0">A</button><button class="x k1">B</button><button class="x k2">C</button><button class="x k3">D</button></div><div class="rw" style="bottom:1.8cqw"><span>Thuỳ Dư</span><span>14 850</span></div></section>
-<canvas id="card" style="position:absolute;inset:0;width:100%;height:100%;visibility:hidden"></canvas>
+<style>
+/* nền phía sau lá bài: màn đang có, mờ sẵn một mức, chỉ đổi opacity nên nhẹ */
+.boostVeil{position:absolute;inset:0;opacity:0;pointer-events:none;backdrop-filter:blur(1.1cqw);background:radial-gradient(75% 85% at 50% 50% in oklch,oklch(.12 .02 260/.42),oklch(.07 .015 260/.94))}
+</style><div class="boostVeil" id="veil"></div><canvas id="card" style="position:absolute;inset:0;width:100%;height:100%;visibility:hidden"></canvas>
 </div></div>
 <style>
 .low{max-width:1320px;margin:0 auto;padding:28px 16px 48px;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:20px;justify-items:center}
@@ -139,13 +142,21 @@ h1,h2,p{margin:0}.x{font-stretch:118%;font-weight:850;letter-spacing:-.025em;lin
 .ph h2{font-size:23px}.ph .in{height:56px;border-radius:7px;background:#fff;color:var(--g0);display:flex;align-items:center;padding:0 16px;font-size:19px;font-weight:700}
 .ph>button{min-height:52px;border-radius:7px;font-weight:800;font-size:17px}
 .pd{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:8px}.pd button{background:var(--k);color:var(--t,#fff);font-size:58px;border-radius:9px;transition:transform .12s}.pd button:active{transform:scale(.97)}
+/* thẻ trên điện thoại: hai tấm ảnh, chỉ transform và opacity, không WebGL, không blur */
+.pv{position:absolute;inset:0;background:radial-gradient(80% 60% at 50% 50% in oklch,oklch(.12 .02 260/.5),oklch(.07 .015 260/.95))}
+#pb{perspective:1100px}.flip{position:absolute;left:16%;right:16%;top:50%;aspect-ratio:2.54/3.54;margin-top:-47%;transform-style:preserve-3d;will-change:transform}.tn{position:absolute;inset:0;transform-style:preserve-3d}
+.flip img{position:absolute;inset:0;width:100%;height:100%;backface-visibility:hidden}.flip .k{transform:rotateY(180deg)}
+.go .pv{animation:pv 3s linear both}.go .flip{animation:fl 3s linear both}.go .tn{animation:tn 3s linear both}
+@keyframes pv{0%,100%{opacity:0}18%,78%{opacity:1}}
+@keyframes fl{0%{transform:translate3d(190%,18%,0) rotateZ(-10deg);animation-timing-function:cubic-bezier(.2,.75,.2,1)}42%{transform:none;animation-timing-function:ease-in-out}72%{transform:translate3d(0,-1.5%,0);animation-timing-function:cubic-bezier(.6,0,.85,.4)}100%{transform:translate3d(-25%,-210%,0) rotateZ(9deg)}}
+@keyframes tn{0%{transform:rotateY(190deg);animation-timing-function:cubic-bezier(.45,.05,.3,1)}50%{transform:none;animation-timing-function:ease-in-out}72%{transform:rotateY(-9deg);animation-timing-function:cubic-bezier(.6,0,.85,.4)}100%{transform:rotateY(-55deg)}}
 .rw{display:flex;justify-content:space-between;font-weight:650;font-size:15px;align-items:baseline}.rw b{font-size:22px}
 </style>
 <div class="low">
  <div class="ph gr t q"><div class="rw"><span>Phòng 482951</span></div><span class="av a-bomber" style="width:84%;left:8%;top:40px"></span><span style="flex:1"></span><h2 class="x" style="position:relative">Tên của bạn</h2><div class="in">Minh Trí</div><button class="b1">Vào chơi</button></div>
  <div class="ph gr t q"><div class="rw"><span>Câu 3 / 12</span><b class="x">14</b></div><div class="pd"><button class="x k0">A</button><button class="x k1">B</button><button class="x k2">C</button><button class="x k3">D</button></div><div class="rw"><span>Thuỳ Dư</span><span>14 850</span></div></div>
  <div class="ph" style="background:var(--grn)"><div class="rw"><span>Câu 3 / 12</span><span>Hạng 1</span></div><span class="av a-gam" style="width:96%;left:2%;top:40px"></span><span style="flex:1"></span><p class="x" style="font-size:54px;line-height:1;position:relative">+1240</p><p style="font-weight:700;font-size:18px;position:relative">Đúng liên tiếp 4 câu</p></div>
- <div class="ph" style="background:#180306;align-items:center;justify-content:center"><img src="/3d/cut/x4.webp" alt="×4" style="width:86%"></div>
+ <div class="ph gr t q" id="pb"><div class="rw"><span>Câu 5 / 12</span></div><div class="pv"></div><div class="flip"><div class="tn"><img class="f" alt="×4" src="/3d/cut/x4.webp"><img class="k" alt="" src="/3d/cut/x4-b.webp"></div></div></div>
 </div>
 <style>.a-aodai{background-image:url(/3d/cut/aodai.webp)}.a-bomber{background-image:url(/3d/cut/bomber.webp)}.a-ninja{background-image:url(/3d/cut/ninja.webp)}.a-hanbok{background-image:url(/3d/cut/hanbok.webp)}.a-rock{background-image:url(/3d/cut/rock.webp)}.a-gam{background-image:url(/3d/cut/gam.webp)}.a-king{background-image:url(/3d/cut/king.webp)}.a-uncle{background-image:url(/3d/cut/uncle.webp)}</style>
 <script src="card.js"></script>
@@ -170,19 +181,22 @@ function theme(){const[, ,h,c]=HU.find(x=>x[0]===H);all('.q').forEach(e=>{e.styl
 for(const id of['hue','sw'])$(id).onclick=e=>{const b=e.target.closest('button');if(b){H=b.dataset.k;theme()}};
 for(const id of['bgs','sg'])$(id).onclick=e=>{const b=e.target.closest('button');if(b){G=b.dataset.k;theme()}};
 const show=s=>all('.sc').forEach(e=>e.classList.toggle('on',e.dataset.s===s));
+const phone=n=>{const b=$('pb'),[f,k]=b.querySelectorAll('img');f.src=`/3d/cut/x${n}.webp`;k.src=`/3d/cut/x${n}-b.webp`;f.alt='×'+n;b.classList.remove('go');void b.offsetWidth;b.classList.add('go');b.onanimationend=e=>e.target.className==='flip'&&setTimeout(()=>b.classList.remove('go'),700)};
 let run=0,cur=null;const cv=$('card');
 async function boost(n,at){
- const me=++run;show('q');cur&&cur.dispose();cur=null;
- const nc=cv.cloneNode();$('card').replaceWith(nc);
- const c=await BoostCard.createCard(nc,n);if(me!==run){c.dispose();return}cur=c;
- nc.style.visibility='visible';nc.style.opacity=1;
- if(at!==undefined){c.render(at);return}
- if(matchMedia('(prefers-reduced-motion:reduce)').matches){c.render(2);setTimeout(()=>{me===run&&(nc.style.visibility='hidden')},1500);return}
- let t0;const f=now=>{if(me!==run)return;t0??=now;const t=(now-t0)/1000;if(t>=BoostCard.BOOST_SECS){nc.style.visibility='hidden';return}c.render(t);nc.style.opacity=1-BoostCard.pose(n,t).out;requestAnimationFrame(f)};requestAnimationFrame(f);
+ const me=++run;show('board');cur&&cur.dispose();cur=null;$('veil').style.opacity=0;
+ const nc=cv.cloneNode();$('card').replaceWith(nc);phone(n);
+ const c=await BoostCard.createCard(nc,n);if(me!==run){c.dispose();return}cur=c;c.render(0);
+ const draw=t=>{c.render(t);$('veil').style.opacity=BoostCard.pose(t).veil;if(t>2.1)show('q')};
+ nc.style.visibility='visible';
+ if(at!==undefined){draw(at);return}
+ const end=()=>{nc.style.visibility='hidden';$('veil').style.opacity=0;show('q')};
+ if(matchMedia('(prefers-reduced-motion:reduce)').matches){draw(1.9);setTimeout(()=>me===run&&end(),1500);return}
+ let t0;const f=now=>{if(me!==run)return;t0??=now;const t=(now-t0)/1000;if(t>=BoostCard.BOOST_SECS)return end();draw(t);requestAnimationFrame(f)};requestAnimationFrame(f);
 }
 window.boostAt=boost;
 addEventListener('resize',()=>cur&&cur.resize());
 $('scr').innerHTML=[['home','Trang chủ'],['edit','Tạo bộ'],['mode','Chế độ'],['lobby','Phòng chờ'],['q','Câu hỏi'],['board','Xếp hạng'],['x2','×2'],['x3','×3'],['x4','×4'],['rare','Sự kiện hiếm'],['lap','Người chơi laptop']].map(([k,n])=>`<button data-k="${k}">${n}</button>`).join('');
-$('scr').onclick=e=>{const b=e.target.closest('button');if(!b)return;press($('scr'),b);const k=b.dataset.k;if(/^x\d/.test(k))return boost(+k[1]);run++;$('card').style.visibility='hidden';show(k)};
+$('scr').onclick=e=>{const b=e.target.closest('button');if(!b)return;press($('scr'),b);const k=b.dataset.k;if(/^x\d/.test(k))return boost(+k[1]);run++;$('card').style.visibility='hidden';$('veil').style.opacity=0;show(k)};
 theme();press($('scr'),$('scr').children[0]);show('home');
 }</script></body></html>

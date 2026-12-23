@@ -83,7 +83,7 @@ Phone (motion 2/5): a tap gives a white 28% ripple from the touch point (.45 s),
 - Transitions between screens share an element (code, number, avatar, card) instead of cutting to a new page.
 
 ## ×2 ×3 ×4 card (3.0 s, before the intro)
-One enamelled metal card, blue, violet or red, flies in back first, winds up, turns (1, 3 or 5 half turns: rarer turns more) and lands on its number at 1.42 s with a small camera kick, floats while light runs over the engraving, then passes the camera into the question. No words, nothing else on stage. `host/boost/card.ts`; every frame is a pure function of time. The card's violet is enamel, not the banned neon.
+One enamelled metal card, blue, violet or red, glides in from the right edge to the centre while it makes half a turn from back to front, floats for a breath, then glides up and out. Never a full turn, no bounce, no shake, no words. It has no stage of its own: the screen that was there blurs and darkens at the edges, then clears. `host/boost/card.ts` on the projector, two pictures and CSS on phones. The violet is enamel, not the banned neon.
 
 ## Bans
 - Flat drawn towns, clouds, houses, trees or little flat people as decoration; round bubbly type; pill buttons and thick bottom shades; pastel or cream pages.

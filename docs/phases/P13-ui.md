@@ -41,3 +41,5 @@ Someone who has used Kahoot opens Harre and knows what to do at once, and the cl
 - Not checked: a real phone, Zalo, Safari, a real projector; how Zalo renders the share image.
 - The e2e fixes were partly in the tests: a room code ending in 4 beside "2 người chơi" read as "42 người chơi"; a reload before the server had the answer.
 - Merged with P14 and P15 while finishing: tug, race and cup run in the new shell, from the chooser. `host/Options.tsx` is gone; speed points and class guess are switches in the room menu.
+
+Báo cáo: Đã làm: toàn bộ giao diện máy chiếu, điện thoại, soạn đề theo một phong cách; chuyển cảnh; icon và ảnh chia sẻ; kéo co, đua, cúp chạy trong khung mới. Đã kiểm tra: quét tự động mọi màn hình ở hai nền và năm cỡ, e2e, chơi chỉ bằng bàn phím, check.sh. Chưa thử: điện thoại thật, Zalo, Safari, máy chiếu thật. Cần làm: thử link trên điện thoại qua Zalo, thử máy chiếu; giao diện máy chiếu kéo co và cúp còn nhỏ trên điện thoại dựng đứng (P16). Tiếp theo: P12 đang chạy, rồi P16.

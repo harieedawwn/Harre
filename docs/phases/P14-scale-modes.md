@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-23T10:47Z
 Needs: none
 Touches: worker/src/**, worker/test/game.test.ts, worker/test/load.test.ts, worker/test/modes3.test.ts, packages/core/src/avatar.ts, packages/core/src/modes/classic/**, packages/core/src/modes/team/**, packages/core/src/modes/tug/**, packages/core/src/modes/race/**, packages/core/src/modes/cup/**, apps/web/src/net/**, apps/web/src/host/tug/**, apps/web/src/host/race/**, apps/web/src/host/cup/**, apps/web/src/play/tug/**, apps/web/src/play/race/**, apps/web/src/play/cup/**, apps/web/e2e/modes3.spec.ts, tools/load.mjs
 Model: Opus 5.6 · medium — realtime server behaviour under load and new state machines crossing core, worker and client

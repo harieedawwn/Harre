@@ -174,6 +174,8 @@ export const PlayerView = z.object({
   total: z.number(),
   question: PublicQuestion.nullable(),
   boost: Boost.nullable(),
+  /** which cards this quiz uses at all, so a phone can fetch their pictures in the lobby */
+  boosts: z.array(BoostX),
   openAt: z.number(),
   closesAt: z.number(),
   /** this player already answered the current question (locked screen) */

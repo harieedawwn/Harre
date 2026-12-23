@@ -44,8 +44,8 @@ function quizCues(p: Quiz, n: Quiz, k: number): Cue[] {
   if (p.phase === n.phase && p.question?.qid === n.question?.qid) return [];
   const info = n.question?.type === "info";
   switch (n.phase) {
-    case "boost": // air while the card flies in, a solid contact when it lands on its number (host/boost/card.ts)
-      return k ? [{ id: "q.open", delay: 0.15 }, { id: "q.reveal", delay: 1.42 }] : [{ id: "q.reveal" }];
+    case "boost": // air as the card swings in, a soft contact, a tick per word of the title, air as it is thrown out (ui/boost.module.css)
+      return k ? [{ id: "q.open" }, { id: "lobby.land", delay: 0.8 }, ...[1.02, 1.12, 1.22].map((delay): Cue => ({ id: "ui.press", delay })), { id: "q.open", delay: 2.35 }] : [{ id: "lobby.land" }];
     case "intro":
       if (info) return [{ id: "q.number", delay: 0.4 * k }];
       return k ? [{ id: "q.number", delay: 0.4 * k }, { id: "q.open", delay: 1.9 * k }] : [{ id: "q.open" }]; // q.open peaks 0.47 s in, when the colours are half way

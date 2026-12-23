@@ -74,7 +74,7 @@ export const HOST: Record<string, () => object> = {
 const me = { id: people(1)[0]!.id, name: people(1)[0]!.name };
 const you = (x: object = {}) => ({ qid: "q3", correct: true, points: 1240, total: 8430, rank: 12, streak: 4, ...x });
 const pq = (type: string, n = 4) => ({ ...q(type, n), prompt: "", choices: q(type, n).choices.map((c) => ({ ...c, text: "" })) });
-const playBase = (phase: string, x: object = {}) => ({ role: "play", phase, title: TITLE, theme: theme(), boost: null, pack: null, qi: 2, total: 12, question: null, openAt: Date.now() - 500, closesAt: Date.now() + 14000, answered: false, eligible: true, me, you: null, ...x });
+const playBase = (phase: string, x: object = {}) => ({ role: "play", phase, title: TITLE, theme: theme(), boost: null, boosts: [], pack: null, qi: 2, total: 12, question: null, openAt: Date.now() - 500, closesAt: Date.now() + 14000, answered: false, eligible: true, me, you: null, ...x });
 const tugP = { mode: "tug", cfg: { count: 2, device: "person", allowSecond: false }, taken: [], pos: 24, move: 6, winner: null };
 const cupP = { mode: "cup", stage: "round", size: 8, status: "in", rival: { name: people(2)[1]!.name, seed: 2 }, backing: null, options: [], fanPoints: 0 };
 const pt = (mode: string, phase: string, x: object) => ({ role: "play", mode, phase, round: 1, me, ...x });

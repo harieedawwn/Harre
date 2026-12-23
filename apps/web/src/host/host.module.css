@@ -171,6 +171,7 @@
 [data-portrait] .up{display:none}
 [data-portrait] .moment{font-size:28px}
 [data-portrait] .sceneTitle{left:28px;font-size:46px}
+[data-portrait] .podium[data-tie] .plate{padding:6px 4px 8px}[data-portrait] .podium[data-tie] .pname{font-size:17px}
 [data-portrait] .podium{width:calc(100% - 32px);gap:8px}
 [data-portrait] .podium .pfigure{height:calc(min(var(--H)*.36,360px));width:100%;object-fit:cover;margin:0 0 -60px}
 [data-portrait] .pname,[data-portrait] .col[data-place="1"] .pname{font-size:26px}

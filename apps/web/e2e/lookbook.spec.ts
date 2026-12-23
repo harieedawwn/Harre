@@ -25,11 +25,13 @@ test("a laptop player joins by the invite link and plays a ×2 and a ×4 questio
   let total = 0;
   for (const [i, x] of [2, 0, 4].entries()) {
     if (x) {
-      await expect(host.getByTestId("boost")).toBeVisible();
-      const card = p.getByTestId("boost");
-      await expect(card.getByRole("img", { name: `×${x}` })).toBeVisible();
-      expect((await card.innerText()).trim()).toBe("");
-      await expect(card).toHaveCount(0, { timeout: 5000 }); // three seconds, then the question by itself
+      await Promise.all([host, p].map(async (page) => {
+        await expect(page.getByTestId("boost")).toHaveAttribute("data-x", String(x));
+        await expect(page.getByTestId("boost")).toContainText(vi[x === 2 ? "boost.2" : "boost.4"].replaceAll(" ", ""));
+        // mark the light: it must stay the very same element until the board
+        await page.getByTestId("aura").evaluate((e, n) => { (window as unknown as { aura: Element[] }).aura = [e, e.firstElementChild!]; e.setAttribute("data-mark", String(n)); }, x);
+      }));
+      await expect(p.getByTestId("boost")).toHaveCount(0, { timeout: 5000 }); // three seconds, then the question by itself
     }
     await expect(p.locator("[data-pad]:enabled")).toHaveCount(4, { timeout: 8000 });
     await expect(p.getByTestId("boost")).toHaveCount(0);
@@ -39,11 +41,16 @@ test("a laptop player joins by the invite link and plays a ×2 and a ×4 questio
     expect(pads.width).toBeGreaterThan(560); // no phone-shaped column
     await p.keyboard.press(i ? "a" : "1");
     await expect(p.locator("[data-pad][data-me]")).toHaveCount(1);
+    if (x) {
+      await expect(host.locator("[data-win]")).toBeVisible();
+      for (const page of [host, p]) expect(await page.evaluate(() => { const a = (window as unknown as { aura: Element[] }).aura; return a.every((e) => e.isConnected) && document.querySelector("[data-testid=aura]") === a[0] && getComputedStyle(a[1]!).opacity; })).toBe("1");
+    } else await expect(host.getByTestId("aura")).toHaveCount(0);
     await expect(async () => {
       const next = host.getByRole("button", { name: vi["q.hostNext"] });
       if (await next.isVisible()) await next.click({ timeout: 500 }).catch(() => {});
       await expect(p.getByTestId("result")).toBeVisible({ timeout: 300 });
     }).toPass({ timeout: 15_000 });
+    for (const page of [host, p]) await expect(page.getByTestId("aura")).toHaveCount(0, { timeout: 2000 }); // gone with the board
     const got = Number((await p.getByTestId("result").getByText(/^\+\d+$/).innerText()).slice(1));
     expect(got).toBeGreaterThan(500 * (x || 1));
     expect(got).toBeLessThanOrEqual(1000 * (x || 1) + 500);
@@ -52,23 +59,23 @@ test("a laptop player joins by the invite link and plays a ×2 and a ×4 questio
     await expect(async () => {
       const next = host.getByRole("button", { name: vi["q.hostNext"] });
       if (await next.isVisible()) await next.click({ timeout: 500 }).catch(() => {});
-      await expect(p.getByTestId("result")).toHaveCount(0, { timeout: 300 });
+      // under a card the screen before is still there: the card itself says that the game moved on
+      await expect(p.getByTestId("result")).toHaveCount(0, { timeout: 300 }).catch(async (e) => { if (!(await p.getByTestId("boost").count())) throw e; });
     }).toPass({ timeout: 10_000 });
   }
   await expect(host.getByText(vi["podium.title"])).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test("with motion off the card is a still picture and the question comes sooner", async ({ browser }) => {
+test("with motion off the card is a still picture with its title", async ({ browser }) => {
   const room = await createRoom({ quiz: QUIZ, settings: { introMs: 1200 } });
   const host = await hostPage(browser, room, { motion: "off" });
   const bot = new Bot(room.code, "Bạn 1", "silent", 0);
   await bot.connect();
   await host.getByRole("button", { name: vi["lobby.hostStart"] }).click();
-  await expect(host.getByTestId("boost")).toBeVisible();
-  const at = Date.now();
+  await expect(host.getByTestId("boost").locator("canvas,img")).toBeVisible();
+  await expect(host.getByTestId("boost").getByText("Nhân")).toHaveCSS("opacity", "1");
   await expect(host.getByTestId("boost")).toHaveCount(0);
-  expect(Date.now() - at).toBeLessThan(2600);
   bot.close();
 });
 

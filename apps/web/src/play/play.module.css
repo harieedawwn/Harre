@@ -47,12 +47,8 @@ textarea.input{resize:none}
 .wash{position:absolute;inset:0;z-index:-1;background:var(--win-solid)}
 .pts{margin:0;font:800 54px/1.1 var(--font-display);letter-spacing:-.025em;font-variant-numeric:tabular-nums}
 .streak{margin:0;font-weight:700;font-size:18px}
-/* the step before a ×2, ×3 or ×4 question: the card's picture on the dark it stands on */
-.boost{position:absolute;inset:0;z-index:2;display:grid;place-items:center;background:#030a1c}
-.boost[data-x="3"]{background:#0c0519}.boost[data-x="4"]{background:#180306}
-.boost img{width:auto;height:auto;max-width:min(86%,520px);max-height:78%;animation:card .35s var(--ease-out) both}
-@keyframes card{from{opacity:0;transform:translateY(40px) scale(.94)}}
-:global(:root[data-motion=off]) .boost img{animation:none}
+/* the ×2 ×3 ×4 moment and its light: over the whole window, never in the way of a tap */
+.over{position:absolute;inset:0;z-index:2;pointer-events:none}
 /* right end: the speaker button of sound/PhoneSound */
 .me{flex:none;margin-right:38px;display:flex;align-items:center;gap:10px;min-height:32px;font-size:16px;font-weight:700;transition:background-color .2s,color .2s}
 .me>span:nth-of-type(1){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -80,5 +76,4 @@ textarea.input{resize:none}
  .me{font-size:clamp(18px,1.7vw,28px);min-height:44px}
  .pads{gap:clamp(12px,1.1vw,20px)}
  .big{font-size:32px}.pts{font-size:84px}.streak,.sub{font-size:24px}
- .boost{gap:0}
 }

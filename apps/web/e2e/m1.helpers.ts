@@ -129,7 +129,7 @@ export async function clickNextUntil(host: Page, done: () => Promise<boolean>, m
     if (await done()) return;
     if (each) await each();
     const next = host.getByRole("button", { name: vi["q.hostNext"] });
-    if (await next.isVisible()) await next.click().catch(() => {});
+    if (await next.isVisible()) await next.click({ timeout: 500 }).catch(() => {}); // a press during the blur between questions must not wait through the whole next question
     await host.waitForTimeout(120);
   }
   throw new Error("timeout waiting for game state");

@@ -1,4 +1,4 @@
-Status: CLAIMED 2026-12-23T16:54Z
+Status: DONE
 Needs: P11, P12, P13, P14, P15
 Touches: apps/web/src/**, apps/web/public/**, apps/web/e2e/**, packages/core/src/**, worker/src/**, tools/**, docs/**
 Model: Opus 5.6 · medium — whole-app restyle from a locked, working preview, plus small and exact game rules
@@ -58,14 +58,24 @@ Built and looked at: `host/boost/Boost.tsx` (projector: card, blur and dark, tit
 Budget: 8 sheets opened in the whole phase, critic included. Prove by text first (build, overflow sweep, contrast, console), look second. Suggested: 1 after step 2, 1 after step 3, 1 for the card in place, 2 for step 5, 1 critic, 1 after fixes. Don't re-check the card or the grounds themselves.
 
 ## Done when
-- [ ] `Aura` is one and the same DOM node from boost to reveal and gone on the board (e2e), on projector and player
-- [ ] core tests: ×3 and ×4 score, boost timing, skip, reload, no leak during boost, race and tug rule, hidden board for 3, 4, 5 and a short quiz, no rank sent to phones while hidden, theme round trip through save, zip and share
-- [ ] e2e: a classic game with one ×2 and one ×4 question; joining by invite link lands on the name; a 1366×768 player answers with the keyboard; `/` on wide and narrow screens
-- [ ] sweep spec: 0 overflow in both themes at 1920×1080, 1366×768, 1024×768, 820×1180, 360×640, 320×568; contrast script passes for all themes; budgets pass
-- [ ] `grep -rn "Unbounded\|Lexend\|--grass\|--sky\|--wall" apps/web/src` finds nothing (the picker's maps excepted)
-- [ ] `critic` compares one sheet with a sheet of the preview, defects fixed; DESIGN.md describes the result in place, the old town is gone from it
+- [x] `Aura` is one and the same DOM node from boost to reveal and gone on the board (e2e), on projector and player
+- [x] core tests: ×3 and ×4 score, boost timing, skip, reload, no leak during boost, race and tug rule, hidden board for 3, 4, 5 and a short quiz, no rank sent to phones while hidden, theme round trip through save, zip and share
+- [x] e2e: a classic game with one ×2 and one ×4 question; joining by invite link lands on the name; a 1366×768 player answers with the keyboard; `/` on wide and narrow screens
+- [x] sweep spec: 0 overflow in both themes at 1920×1080, 1366×768, 1024×768, 820×1180, 360×640, 320×568; contrast script passes for all themes; budgets pass
+- [x] `grep -rn "Unbounded\|Lexend\|--grass\|--sky\|--wall" apps/web/src` finds nothing (the picker's maps excepted)
+- [x] `critic` compares one sheet with a sheet of the preview, defects fixed; DESIGN.md describes the result in place, the old town is gone from it
 
 ## Not now
 - 3D scenes in lobby and podium, wardrobe, big rare moments, ending film, uploading own backgrounds, new modes, new sounds
 
 ## Log
+- Result: tokens, home, creator, chooser, lobby, question, board, podium, awards, class tools and player pages are ported from the preview. The flat `Figure` people are gone; every player gets one of the avatar cuts by id until P17.
+- The light theme covers question, reveal, explain and board only. `light-dark()` is turned into variables by the build, and those follow `color-scheme` on the same element only: a rule that sets the ramp must also match `.lite` and `.lite .gr`. `tools/contrast.mjs` checks that the switch really switches.
+- ×N moment: `ui/BoostLayer.tsx` is the one layer over both screens (card from the finished parts, `Aura` for the whole question). Under it the projector keeps the screen before until 2.1 s, then shows the bare ground; a player keeps the screen before. Player views carry `boosts` in the lobby, so the pictures are fetched early.
+- Race, tug and cup ignore `hideBoardLast`; the hidden part is at most half of the questions.
+- Timer track and pools of colour in the corners are gone. Home: Space or → plays the first quiz. A new quiz gets a random colour.
+- After a build, `wrangler dev` loses its assets (404): restart it. Never build while Playwright runs.
+- Tests that click "next" until the result is gone must also stop at the card: the screen before stays under it.
+- A click on the bar during the blur between two questions (under 1 s) does not land, because the browser does not hit-test a page in transition; Space and → work. Test helpers click with a short timeout for this reason.
+- Sheets opened: 6 of 8.
+- Left for P17: tug and cup boards still sit in the fixed frame (INBOX). `slop_scan` still lists gradients without `oklch` in masks and the ground.

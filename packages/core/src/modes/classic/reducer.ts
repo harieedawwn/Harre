@@ -633,6 +633,7 @@ function playerView(s: S, playerId: string): PlayerView | null {
     total: s.quiz.questions.length,
     question: live && qq ? phoneQuestion(qq) : null,
     boost: boost(s),
+    boosts: s.phase === "lobby" ? ([2, 3, 4] as const).filter((x) => s.quiz.questions.some((qq) => boostOf(qq) === x)) : [],
     openAt: s.openAt,
     closesAt: s.closesAt,
     // answers stay in the state until the next intro, so a phone that answered still knows it at reveal/explain

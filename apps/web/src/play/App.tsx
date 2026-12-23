@@ -7,6 +7,8 @@ import { Pad } from "../ui/base";
 import { Avatar, type Look } from "../ui/Avatar";
 import { Icon } from "../ui/Icon";
 import { timesOf, useTheme } from "../ui/theme";
+import { BoostLayer } from "../ui/BoostLayer";
+import { PlayBoost } from "../ui/BoostParts";
 import { usePadKeys } from "./keys";
 import { PickerPlay } from "./picker/Picker";
 import { PollPlay } from "./poll/Poll";
@@ -121,6 +123,11 @@ export function App() {
 
   useTheme(stage === "game" && view && "theme" in view ? view.theme : null);
   usePadKeys();
+  // the screen before stays under the card
+  const before = useRef<AnyPlayerView | null>(null);
+  useEffect(() => { if (view && view.phase !== "boost") before.current = view; }, [view]);
+  const boosts = view && "boosts" in view ? view.boosts.join("") : "";
+  useEffect(() => { for (const x of boosts) for (const side of ["", "-b"]) new Image().src = `/3d/cut/x${x}${side}.webp`; }, [boosts]);
 
   if (stage === "code")
     return (
@@ -174,6 +181,8 @@ export function App() {
       </Shell>
     );
   if (!view) return null;
+  const now = () => conn.current?.now() ?? Date.now();
+  const under = view.phase === "boost" ? (before.current ?? view) : view;
   return (
     <>
     <Suspense fallback={null}><PhoneSound view={view} you={you} /></Suspense>
@@ -185,8 +194,9 @@ export function App() {
       ) : "mode" in view && (view.mode === "team" || view.mode === "tug") && view.team === null && (view.phase === "lobby" || view.cfg.device === "team") ? (
         <TeamPick view={view} send={(m) => conn.current?.send(m)} taken={taken} />
       ) : (
-        <Game key={game} view={view as PlayerView} team={"mode" in view && view.mode === "team" ? (view as TeamPlayerView).team : undefined} you={you} conn={conn} rej={rej} />
+        <Game key={game} view={under as PlayerView} team={"mode" in view && view.mode === "team" ? (view as TeamPlayerView).team : undefined} you={you} conn={conn} rej={rej} />
       )}
+      {"boost" in view && <div className={s.over}><BoostLayer view={view} now={now} card={(x, at) => <PlayBoost x={x} at={at} quiet={quiet()} />} /></div>}
     </Shell>
     </>
   );
@@ -217,6 +227,8 @@ function Shell({ children, down, me, score, inApp: showHint, front, room }: { ch
     </main>
   );
 }
+
+const quiet = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** pinpoint only: one image through the worker, never the media pack ("images/x.webp" → <pack>/x.webp) */
 const pinSrc = (pack: string | null, media: string | null) => (pack && media?.startsWith("images/") ? `${pack}/${media.slice(7)}` : null);
@@ -290,8 +302,6 @@ function Game({ view, team, you, conn, rej }: { view: PlayerView; team?: number 
   const ids = mine && mine.qid === q?.qid ? mine.ids : echo == null ? [] : Array.isArray(echo) ? echo : [echo];
 
   const send = (m: object) => conn.current?.send(m);
-  if (view.boost)
-    return <div className={s.boost} data-x={view.boost.x} data-testid="boost"><img src={`/3d/cut/x${view.boost.x}.webp`} alt={`×${view.boost.x}`} width="455" height="640" /></div>;
   const special = modeScreen(view, send);
   if (special) return <>{bar}{special}</>;
   if (view.phase === "lobby")

@@ -17,7 +17,6 @@ export function playIntro(gsap: Gsap, o: { stage: HTMLElement; root: HTMLElement
   const qa = (sel: string) => [...root.querySelectorAll<HTMLElement>(sel)];
   const cn = q("[data-cn]")!, g = q("[data-gnum]")!, words = qa("[data-wi]"), tiles = qa("[data-tile]");
   const fills = tiles.map((t) => t.querySelector<HTMLElement>("[data-fill]")!);
-  const hdParts = qa("[data-hd]");
   const outline = g.firstElementChild as HTMLElement, solid = g.lastElementChild as HTMLElement;
   const W = stage.offsetWidth, H = stage.offsetHeight, big = Math.min(1, W / 1100); // canvas size differs per screen (Stage fluid)
   const sc = stage.getBoundingClientRect().width / W;
@@ -37,8 +36,8 @@ export function playIntro(gsap: Gsap, o: { stage: HTMLElement; root: HTMLElement
     .to(g, { x: tx, y: ty, scale: parseFloat(getComputedStyle(cn).fontSize) / 420, duration: 0.8 * K, ease: "expo.inOut" }, 1.25 * K)
     .set(cn, { autoAlpha: 1 }, 2.05 * K).set(g, { autoAlpha: 0 }, 2.05 * K);
   const E = 1.35 * K;
-  tl.from(hdParts, { autoAlpha: 0, y: -14, duration: 0.5 * K, ease: "power3.out", stagger: 0.04 * K }, E + 0.55 * K)
-    .from(words, { autoAlpha: 0, filter: "blur(12px)", y: 18, duration: 0.7 * K, ease: "power3.out", stagger: { amount: Math.min(0.035 * words.length, 0.6) * K } }, E + 0.05 * K)
+  // ground and header come with the transition between the screens
+  tl.from(words, { autoAlpha: 0, filter: "blur(12px)", y: 18, duration: 0.7 * K, ease: "power3.out", stagger: { amount: Math.min(0.035 * words.length, 0.6) * K } }, E + 0.05 * K)
     .from(tiles, { autoAlpha: 0, scale: 0.96, duration: 0.45 * K, ease: "power3.out", stagger: 0.06 * K, clearProps: "opacity,visibility,transform,scale,transition" }, E + 0.3 * K)
     .fromTo(fills, { clipPath: `circle(0% at ${ORG})` }, { clipPath: `circle(160% at ${ORG})`, duration: 0.95 * K, ease: "expo.inOut", clearProps: "clipPath" }, E + 0.55 * K)
     .add(() => tiles.forEach((t) => t.setAttribute("data-lit", "")), E + 0.97 * K);

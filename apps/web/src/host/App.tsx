@@ -3,6 +3,7 @@ import type { AnyHostView, CupHostView, HostView, RaceHostView, TeamHostView, Tu
 import { Conn } from "../net/socket";
 import { t, type TextKey } from "../text/t";
 import { Icon } from "../ui/Icon";
+import { BoostLayer } from "../ui/BoostLayer";
 import { Boost } from "./boost/Boost";
 import { chunk } from "./chunk";
 import { Chooser, Home, QuizPicker, sampleItem } from "./home/Home";
@@ -43,6 +44,26 @@ type Page = { p: "home" } | { p: "mode"; quiz: LibraryItem } | { p: "quiz" };
 /** Screens that differ by this key are joined by a shared-element transition; inside one key the screen animates itself. */
 const sceneOf = (v: AnyHostView | null) => (!v ? "" : v.phase === "intro" || v.phase === "open" || v.phase === "closed" || v.phase === "reveal" ? `${viewMode(v)}:play` : `${viewMode(v)}:${v.phase}`);
 
+/** one question gives way to the next: the picture goes out of focus and comes back */
+const toNext = (a: AnyHostView, b: AnyHostView) => b.phase === "intro" && a.phase !== "lobby" && "qi" in a && "qi" in b && (a.phase === "boost" || a.qi !== b.qi);
+/** the ground replaces the old screen while the card holds it out of focus */
+const SWAP_S = 2.1;
+/** What lies under the card: the screen before it, then the bare ground. */
+function useUnder(v: QuizView | null, now: () => number): QuizView | null {
+  const before = useRef<QuizView | null>(null);
+  const [swapped, setSwapped] = useState(0);
+  const at = v?.boost?.at ?? 0;
+  useEffect(() => {
+    if (!at) return;
+    const id = setTimeout(() => setSwapped(at), Math.max(0, SWAP_S * 1000 - (now() - at)));
+    return () => clearTimeout(id);
+  }, [at, now]);
+  useEffect(() => { if (v?.nextBoost) void import("./boost/card"); }, [v?.nextBoost]);
+  useEffect(() => { if (v && v.phase !== "boost") before.current = v; }, [v]);
+  const b = before.current;
+  return at && swapped !== at && b && b.code === v!.code && b.phase !== "lobby" ? b : v;
+}
+
 export function App() {
   const [prefs, setPrefs] = usePrefs();
   const [view, setView] = useState<AnyHostView | null>(null);
@@ -63,7 +84,9 @@ export function App() {
     latest.current = v;
     const put = () => { setView(latest.current); if (latest.current?.phase === "lobby") setPage({ p: "home" }); };
     // the picker runs its own scene; everything else morphs between screens
-    if (sceneOf(prev) !== sceneOf(v) && !(v && prev && viewMode(v) === "picker")) vt(put);
+    if (prev && v && toNext(prev, v)) vt(put, "blur");
+    else if (v?.phase === "boost" && prev && prev.phase !== "lobby") put(); // the card arrives over the screen that is there
+    else if (sceneOf(prev) !== sceneOf(v) && !(v && prev && viewMode(v) === "picker")) vt(put);
     else put();
   }, []);
 
@@ -141,6 +164,7 @@ export function App() {
   };
   const playing = itemOf(readRoom()?.quizId ?? "");
   const over = view && (view.phase === "podium" || view.phase === "awards" || view.phase === "ended");
+  const under = useUnder(view && "boost" in view ? (view as QuizView) : null, now);
   const inRoom = view && !(over && page.p !== "home");
   useTheme(inRoom ? ("theme" in view ? view.theme : null) : page.p === "mode" ? page.quiz.theme : null);
 
@@ -151,9 +175,9 @@ export function App() {
       <Suspense fallback={null}><Screen v={view} cmd={cmd} now={now} onNew={leave} /></Suspense>
     ) : (
       <>
-        <Game view={view as QuizView} prog={prog} cmd={cmd} now={now} busy={busy} scale={prefs.textScale} onAgain={() => next(viewMode(view))}
+        <Game view={under!} prog={prog} cmd={cmd} now={now} busy={busy} scale={prefs.textScale} onAgain={() => next(viewMode(view))}
           onMode={() => vt(() => setPage({ p: "mode", quiz: playing }))} onQuiz={() => vt(() => setPage({ p: "quiz" }))} />
-        <Boost step={(view as QuizView).boost} next={(view as QuizView).nextBoost} now={now} onDone={() => cmd({ t: "next" })} />
+        <BoostLayer view={view as QuizView} now={now} card={(x, at) => <Boost x={x} at={at} />} />
       </>
     );
     if (view.phase !== "lobby") strip = <><b style={{ viewTransitionName: "code" }} aria-label={`${t("join.codeLabel")} ${view.code}`}>{view.code}</b><span data-wide>{location.host}</span>{view.locked && <Icon n="lock" />}</>;

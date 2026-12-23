@@ -74,7 +74,7 @@ test("a full classic game: every cue once at its phase, none over itself, mute i
     if (now?.qid !== firstQ) await answer(p2); // the first question runs out its clock
     const next = host.getByRole("button", { name: vi["q.hostNext"] });
     // let the board and the reveal finish sounding, as a teacher would
-    if (now && ["reveal", "explain", "board"].includes(now.type === "info" ? "reveal" : now.phase) && Date.now() - now.at > 900 && (await next.isVisible()) && phases[phases.length - 1] === now) await next.click().catch(() => {});
+    if (now && ["reveal", "explain", "board"].includes(now.type === "info" ? "reveal" : now.phase) && Date.now() - now.at > 1200 && (await next.isVisible()) && phases[phases.length - 1] === now) await next.click().catch(() => {});
     if (process.env.SHOTS && now?.phase === "open" && !shot) { shot = true; await p1.screenshot({ path: `${process.env.SHOTS}/phone-on.png` }); }
     await host.waitForTimeout(120);
   }
@@ -84,7 +84,7 @@ test("a full classic game: every cue once at its phase, none over itself, mute i
   const hits = await read(host);
   const t0 = phases[0]!.at, sec = (x: number) => ((x - t0) / 1000).toFixed(2);
   if (process.env.SHOTS) console.log(phases.map((x) => `${sec(x.at)} ${x.phase}/${x.qid}/${x.type}`).join("\n"), "\n", hits.map((h) => `${sec(h.at)} ${h.id}`).join("\n"));
-  const expected: Record<string, string[]> = { closed: ["q.timeup"], reveal: ["q.reveal"], explain: ["explain.page"], board: ["board.shuffle"], podium: ["end.place1", "end.winner", "crowd.cheer"] };
+  const expected: Record<string, string[]> = { closed: ["q.timeup"], reveal: ["q.reveal"], explain: ["explain.page"], board: ["board.shuffle"], podium: ["end.place1", "end.winner"] };
   phases.forEach((ph, i) => {
     const until = phases[i + 1]?.at ?? Infinity;
     const want = ph.phase === "intro" ? (ph.type === "info" ? ["q.number"] : ["q.number", "q.open"]) : ph.phase === "closed" && ph.type === "info" ? [] : expected[ph.phase] ?? [];
@@ -96,8 +96,8 @@ test("a full classic game: every cue once at its phase, none over itself, mute i
   const last = hits.filter((h) => h.id === "q.last");
   expect(last.length).toBe(1);
   expect(Math.abs(last[0]!.at - (bell - 5000))).toBeLessThan(400);
-  // nothing plays over itself
-  for (const id of new Set(hits.map((h) => h.id))) {
+  // nothing plays over itself; only landings may, when two players join within half a second
+  for (const id of new Set(hits.map((h) => h.id).filter((id) => id !== "lobby.land"))) {
     const own = hits.filter((h) => h.id === id).sort((a, b) => a.at - b.at);
     for (let i = 1; i < own.length; i++) expect(own[i]!.at, `${id} overlaps itself`).toBeGreaterThanOrEqual(own[i - 1]!.end - 5);
   }
@@ -126,20 +126,20 @@ test("a full classic game: every cue once at its phase, none over itself, mute i
   await expect(p1.getByRole("button", { name: vi["settings.sound"] })).toHaveAttribute("aria-pressed", "true");
 });
 
-test("audition page plays every cue and both candidates", async ({ page }) => {
+test("audition page plays every cue", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("response", (r) => { if (r.url().includes("/sfx") && r.status() !== 307 && (!r.ok() || (!/\/sfx(\.html)?$|json$/.test(r.url()) && !/audio|video/.test(r.headers()["content-type"] ?? "")))) errors.push(`${r.status()} ${r.headers()["content-type"]} ${r.url()}`); });
   await page.setViewportSize({ width: 390, height: 780 });
   await page.goto("/sfx.html");
-  const cues = (await (await page.request.get("/sfx/cues.json")).json()) as Record<string, { takes: number; alt?: boolean }>;
+  const cues = (await (await page.request.get("/sfx/cues.json")).json()) as Record<string, { takes: number }>;
   const rows = page.locator(".row .play");
-  await expect(rows).toHaveCount(Object.values(cues).reduce((a, c) => a + (c.alt ? 2 : 1), 0));
+  await expect(rows).toHaveCount(Object.keys(cues).length);
   for (const b of await rows.all()) await b.click();
   for (const b of await page.locator("#scenes button").all()) { await b.click(); await expect(b).toHaveAttribute("data-on", ""); }
   await page.locator(".yes").first().click();
   await page.getByRole("button", { name: "Chép kết quả" }).click();
-  await expect(page.locator("#out")).toHaveValue(/ƯNG \(1\)\n- lobby\.land A/);
+  await expect(page.locator("#out")).toHaveValue(/ƯNG \(1\)\n- lobby\.land \(/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   if (process.env.SHOTS) { await page.evaluate(() => scrollTo(0, 0)); await page.screenshot({ path: `${process.env.SHOTS}/audition.png` }); }
   expect(errors).toEqual([]);

@@ -22,6 +22,11 @@ export const CASES = ({ HOST, people, pupils, crowd, W, N, P }) => {
   { name: "race-mid", kind: "race", at: [0.4, 1.4, 4], view: () => race(45, 62), lim: { out: 45, face: 4 } },
   { name: "race-end", kind: "race", at: [2.4, 7], view: () => race(45, 97), lim: { out: 45, face: 4 } },
   { name: "race-4", kind: "race", at: [4], view: () => race(4, 60), size: N },
+  ...["solo", "streak", "jump", "lastUp", "close", "noneRight", "allRight"].flatMap((id, i) => {
+    const view = () => { const v = HOST[`rare_${id}`](), all = pupils(45), m = v.moment; const q = (x) => all.find((p) => p.id === x)?.name;
+      return { ...v, players: all, moment: { ...m, ...(m.playerId ? { name: q(m.playerId) } : {}), ...(m.rivalId ? { rival: q(m.rivalId) } : {}) } }; };
+    return [{ name: `rare-${id}`, kind: "moment", at: [2.2], hold: true, view, lim: { out: 2, gap: -0.05 } }, { name: `rare-${id}`, kind: "moment", at: [2.2], hold: true, view, size: N, theme: "light", lim: { out: 2 } }];
+  }),
   { name: "tug-small", kind: "tug", at: [4], view: () => split(HOST.tugBoard(), 8), size: N, lim: { gap: -0.1 } },
   { name: "tug-tall", kind: "tug", at: [4], view: () => split(HOST.tugBoard(), 20), size: P, lim: { gap: -0.1 } },
 ];

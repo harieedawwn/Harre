@@ -48,7 +48,11 @@ export const HOST: Record<string, () => object> = {
   explain: () => hostBase("explain", 45, { question: q("choice"), explain: { text: `${CH.join(". ")}. ${PROMPT} ${CH.join(". ")}.`, image: null } }),
   board: () => hostBase("board", 45, { board }),
   boardMoment: () => hostBase("board", 45, { board, moment: { id: "leadChange", name: people(1)[0]!.name } }),
-  boardHidden: () => hostBase("board", 45, { board: { hidden: true, top: [], climbers: [] }, moment: { id: "noneRight" } }),
+  ...Object.fromEntries((["solo", "streak", "jump", "lastUp", "close", "noneRight", "allRight"] as const).map((id, i) => {
+    const [a, b] = [people(45)[i * 3]!, people(45)[i * 3 + 1]!], named = id !== "noneRight" && id !== "allRight";
+    return [`rare_${id}`, () => hostBase("board", 45, { qi: 2 + i, board, moment: { id, rare: true, ...(named ? { playerId: a.id, name: a.name, n: { streak: 8, jump: 3, lastUp: 14, close: 30 }[id as "jump"] } : {}), ...(id === "close" ? { rivalId: b.id, rival: b.name } : {}) } })];
+  })),
+  boardHidden: () => hostBase("board", 45, { board: { hidden: true, top: [], climbers: [] } }),
   podium: () => hostBase("podium", 45, { podium }),
   podiumTie: () => hostBase("podium", 45, { podium: rows(5).map((r, i) => ({ ...r, rank: [1, 1, 3, 3, 3][i] })) }),
   awards: () => hostBase("awards", 45, { podium, awards }),

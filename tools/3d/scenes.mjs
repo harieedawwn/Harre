@@ -6,45 +6,24 @@
  *   node tools/3d/scenes.mjs [name filter] [--shots <folder>]
  */
 import { join } from "node:path";
-import { browse, serve } from "./page.mjs";
+import { browser as launch, cases, openCase } from "./scenes-open.mjs";
 
-process.env.BASE_URL = new URL(await serve()).origin;
-process.env.HOST_PAGE = "/host.html";
-const { HOST, context, open, people } = await import("../../apps/web/e2e/states.ts");
 const args = process.argv.slice(2);
 const si = args.indexOf("--shots");
 const shots = si >= 0 ? args.splice(si, 2)[1] : null;
 const only = args[0] ?? "";
-const W = [1600, 900], N = [1024, 768], P = [820, 1180];
-/** a real class list: family name, middle, given name; two pairs share the last word */
-const GIVEN = "Bảo An,Quỳnh Anh,Minh Châu,Đức Duy,Thuỳ Dương,Tiến Đạt,Hương Giang,Gia Hân,Trung Hiếu,Khánh Hoà,Gia Huy,Quốc Khánh,Đăng Khoa,Tuấn Kiệt,Thanh Lam,Khánh Linh,Phương Linh,Hoàng Long,Xuân Mai,Nhật Minh,Trà My,Hoài Nam,Kim Ngân,Bảo Ngọc,Thảo Nguyên,Yến Nhi,Tâm Như,Tấn Phát,Hồng Phúc,Minh Quân,Diễm Quỳnh,Thái Sơn,Anh Tài,Phương Thảo,Thu Thảo,Minh Thư,Cẩm Tiên,Quang Trí,Bảo Trân,Thanh Trúc,Anh Tuấn,Phương Uyên,Quang Vinh,Tường Vy,Như Ý".split(",");
-const FAMILY = "Nguyễn,Trần,Lê,Phạm,Huỳnh,Võ,Đặng,Bùi".split(",");
-const pupils = (n) => people(n).map((p, i) => ({ ...p, name: `${FAMILY[i % 8]} ${GIVEN[i % 45]}` }));
-const crowd = (n) => () => ({ ...HOST.lobby(), players: pupils(n) });
-const { CASES } = await import("./scenes-cases.mjs");
-const list = CASES({ HOST, people, pupils, crowd, W, N, P }).filter((c) => c.name.includes(only));
-const browser = await browse();
+const list = cases.filter((c) => c.name.includes(only));
+const browser = await launch();
 let bad = 0;
 async function one(c) {
-  const [w, h] = c.size ?? W;
-  const ctx = await context(browser, { width: w, height: h, motion: c.motion ?? "high", theme: c.theme ?? "dark" }, true);
+  let close = () => {};
   try {
-    const { page, push } = await open(ctx, "host", c.from ?? c.view, "?gl");
+    const o = await openCase(browser, c), { page, width: w, height: h } = o;
+    close = o.close;
     page.on("pageerror", (e) => { bad++; console.log("FAIL", c.name, String(e.stack ?? e).slice(0, 400)); });
-    if (c.from) {
-      await page.waitForTimeout(c.settle ?? 900);
-      push(c.view());
-    }
-    await page.waitForFunction((k) => window.live?.kind === k, c.kind, { timeout: 60_000 });
-    await page.evaluate(() => window.live.stage.run(false));
-    await page.waitForTimeout(c.dom ?? 500);
     let t = 0;
     for (const at of c.at) {
-      await page.evaluate((dt) => {
-        const l = window.live, st = l.stage;
-        for (let i = 0, n = Math.round(dt * 30); i < n; i++) st.time += 1 / 30, st.hooks.forEach((f) => f(1 / 30, st.time)), st.director.update(1 / 30);
-        st.step(0); // draw once
-      }, at - t);
+      await page.evaluate((dt) => window.liveStep(dt), at - t);
       await page.evaluate(() => document.querySelectorAll("[data-live] [class*=tag]").forEach((e) => (e.style.transition = "none"))); // names fade in real time
       const r = await page.evaluate(() => {
         const l = window.live, st = l.stage;
@@ -71,13 +50,16 @@ async function one(c) {
       ].filter(Boolean);
       if (err.length) bad++;
       console.log(`${err.length ? "FAIL" : "ok  "} ${c.name} ${w}x${h} t=${at}: ${r.men.length} people ${Math.round(Math.min(...px))}-${Math.round(Math.max(...px))} px, closest ${(gap * 100).toFixed(0)} cm, names ${r.tags.length ? `${((q) => `${q[0].toFixed(0)}/${q[q.length >> 1].toFixed(0)}`)(r.tags.map((x) => x.f).sort((a, b) => a - b))} px "${r.tags.map((x) => x.t).sort((a, b) => b.length - a.length)[0]}"` : "-"}, ${(r.c.triangles / 1000).toFixed(0)}k tris, ${r.c.calls} calls ${err.join("; ")}`);
+      await page.evaluate(() => document.getAnimations().forEach((a) => { try { a.finish(); } catch {} }));
+      const say = await page.evaluate(() => { const r = document.querySelector("[data-testid=rare]"); if (!r) return ""; const l = r.querySelector("h1"), b = l.getBoundingClientRect(), n = [...r.querySelectorAll("[data-big]")].map((e) => parseInt(getComputedStyle(e).fontSize)); return `  "${l.textContent}" ${getComputedStyle(l).opacity === "1" ? "" : "HIDDEN "}${Math.round(b.top)}-${Math.round(b.bottom)}, name ${n} px, feet ${window.live.scene.people().map((a) => { const p = a.root.position, v = window.live.ctx.vec(p.x, p.y, p.z).project(window.live.stage.camera); return Math.round((0.5 - v.y / 2) * window.live.stage.size.h); }).slice(0, 5)}`; });
+      if (say) console.log(say);
       if (shots) await page.screenshot({ path: join(shots, `${c.name}-${w}x${h}-${at}.png`) });
     }
   } catch (e) {
     bad++;
     console.log("FAIL", c.name, String(e).slice(0, 300));
   } finally {
-    await ctx.close();
+    await close();
   }
 }
 const queue = [...list];

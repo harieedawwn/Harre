@@ -59,3 +59,9 @@
 .sup li{display:flex;gap:12px;align-items:baseline;padding:10px 20px;border-radius:var(--r-ctl);background:var(--surf);box-shadow:inset 0 0 0 2px var(--line);font:600 26px/1.3 var(--font-body);white-space:nowrap}
 .sup .fan{flex:none;align-self:center;width:38px;height:38px;margin:-4px 0 -4px -8px}
 .sup b{font:800 24px var(--font-display);font-variant-numeric:tabular-nums}
+
+/* a new round: its pairs turn over one after another (cup.flip, 0.12 s apart); the champion rises into place */
+:is(:global(:root[data-motion=high]),:global(:root[data-motion=medium])) [data-new] .match{animation:flip calc(.42s*var(--k)) calc(.12s*var(--i,0)) var(--ease-out) both}
+:is(:global(:root[data-motion=high]),:global(:root[data-motion=medium])) .champ{animation:rise calc(.5s*var(--k)) var(--ease-out) both}
+@keyframes flip{from{opacity:0;transform:perspective(600px) rotateX(-80deg)}to{opacity:1;transform:none}}
+@keyframes rise{from{opacity:0;transform:translateY(48px)}to{opacity:1;transform:none}}

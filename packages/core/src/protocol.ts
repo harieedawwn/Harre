@@ -99,10 +99,15 @@ export type You = z.infer<typeof You>;
 
 /** At most one per board, most surprising first (docs/spec/modes.md "Moments and awards"). */
 export const Moment = z.object({
-  id: z.enum(["solo", "noneRight", "allRight", "leadChange", "streak", "fastest"]),
+  id: z.enum(["close", "lastUp", "jump", "solo", "noneRight", "allRight", "streak", "leadChange", "fastest"]),
+  /** fills the screen before the board; the others are one line on it */
+  rare: z.boolean().optional(),
   playerId: z.string().optional(),
   name: z.string().optional(),
-  /** streak: length; fastest: ms */
+  /** close: the second person */
+  rivalId: z.string().optional(),
+  rival: z.string().optional(),
+  /** streak: length; fastest: ms; close: points apart; jump: new place; lastUp: places climbed */
   n: z.number().optional(),
 });
 export type Moment = z.infer<typeof Moment>;

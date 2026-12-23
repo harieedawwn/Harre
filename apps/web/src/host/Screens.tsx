@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import type { HostView } from "@harre/core";
+import type { HostView, Moment } from "@harre/core";
 import { t, type TextKey } from "../text/t";
 import { Avatar } from "../ui/Avatar";
 import { Rich } from "../ui/Rich";
@@ -102,11 +102,9 @@ export function Explain({ v }: { v: HostView }) {
 }
 
 /** What just happened in the class (HostView.moment, modes.md#Moments). At most one per board. */
-export interface Moment { id: string; name?: string; n?: number }
-export const momentOf = (v: object): Moment | null => {
-  const m = (v as { moment?: Moment | null }).moment;
-  return m && ["solo", "noneRight", "allRight", "leadChange", "streak", "fastest"].includes(m.id) ? m : null;
-};
+const LINES = ["leadChange", "streak", "fastest"];
+/** the line on the board; a rare moment had the whole screen before it (rare/Rare.tsx) */
+export const momentOf = (v: Pick<HostView, "moment">): Moment | null => (v.moment && !v.moment.rare && LINES.includes(v.moment.id) ? v.moment : null);
 export function MomentLine({ m, id }: { m: Moment; id: string }) {
   return (
     <p className={s.moment} data-moment={m.id}>

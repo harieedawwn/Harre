@@ -50,30 +50,79 @@ class Room {
 const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 
 describe("moments", () => {
-  it("one per board, most surprising first, never the same kind twice in a row", () => {
+  it("a rare one per question, never on two questions in a row, never the same kind twice", () => {
     const r = new Room(9, 9);
-    expect(r.ask([1], range(2, 9)).moment).toEqual({ id: "solo", playerId: "p1", name: "P1" });
-    expect(r.ask([1], range(2, 9)).moment).toBeNull(); // solo again: skipped, nothing else happened
-    expect(r.ask([], range(1, 9)).moment).toEqual({ id: "noneRight" });
-    expect(r.ask(range(1, 9)).moment).toEqual({ id: "allRight" });
-    expect(r.ask([2, 3], [1]).moment).toMatchObject({ id: "fastest", name: "P2", n: 1000 });
+    expect(r.ask([1], range(2, 9)).moment).toEqual({ id: "solo", rare: true, playerId: "p1", name: "P1" });
+    expect(r.ask([1], range(2, 9)).moment).toBeNull(); // solo again, and right after a rare one
+    expect(r.ask([], range(1, 9)).moment).toEqual({ id: "noneRight", rare: true });
+    expect(r.ask(range(1, 9)).moment).toMatchObject({ id: "fastest" }); // everybody right, but the last question had its moment
+    expect(r.ask(range(1, 9)).moment).toEqual({ id: "allRight", rare: true });
     r.host({ t: "next" });
     expect((classic.hostView(r.s) as HostView).moment).toBeNull();
   });
   it("leadChange names the new sole leader; a hidden board never does", () => {
-    for (const hide of [false, true]) {
-      const r = new Room(3, 2, { hideBoardLast: hide ? 3 : 0 });
-      r.ask([1, 2, 3]);
-      const m = r.ask([2, 3], [1]).moment;
-      if (hide) expect(m?.id).not.toBe("leadChange");
-      else expect(m).toEqual({ id: "leadChange", playerId: "p2", name: "P2" });
+    const r = new Room(3, 4);
+    r.ask([1, 2, 3]);
+    expect(r.ask([2, 3], [1]).moment).toEqual({ id: "leadChange", playerId: "p2", name: "P2" });
+    const h = new Room(3, 4, { hideBoardLast: 4 });
+    h.ask([1, 2, 3]);
+    h.ask([1, 2, 3]);
+    const v = h.ask([2, 3], [1]);
+    expect(v.board!.hidden).toBe(true);
+    expect(v.moment?.id).not.toBe("leadChange");
+  });
+  it("streak: a line at 3 and 4, rare at 5, 8, 12", () => {
+    const r = new Room(2, 12);
+    const got = range(1, 12).map(() => r.ask([1], [2]).moment);
+    expect(got.map((m) => (m?.id === "streak" ? m.n! : 0))).toEqual([0, 0, 3, 0, 5, 0, 0, 8, 0, 0, 0, 12]);
+    expect(got.filter((m) => m?.rare).map((m) => m!.n)).toEqual([5, 8, 12]);
+  });
+
+  /** a board with these scores and places before the question, then one more question */
+  const stage = (o: { players: number; questions?: number; scores: (i: number) => number; hide?: boolean }) => {
+    const r = new Room(o.players, o.questions ?? 6, { hideBoardLast: o.hide ? 5 : 0 });
+    r.ask([]);
+    r.s.players.forEach((p, i) => (p.score = o.scores(i)));
+    [...r.s.players].sort((a, b) => b.score - a.score).forEach((p, i) => (p.boardRank = i + 1));
+    r.s.lastMoment = null;
+    r.s.lastRare = false;
+    return r;
+  };
+  it("jump: from outside the top 10 into the top 3; from place 10 it is not one", () => {
+    const r = stage({ players: 13, scores: (i) => 5000 - i * 20 });
+    expect(r.ask([12], range(1, 11)).moment).toEqual({ id: "jump", rare: true, playerId: "p12", name: "P12", n: 1 });
+    const q = stage({ players: 13, scores: (i) => 5000 - i * 20 });
+    expect(q.ask([10], range(1, 9)).moment?.id).toBe("solo");
+  });
+  it("lastUp: the last place climbs ten or more, and beats jump and solo", () => {
+    const r = stage({ players: 13, scores: (i) => 5000 - i * 20 });
+    expect(r.ask([13], range(1, 12)).moment).toEqual({ id: "lastUp", rare: true, playerId: "p13", name: "P13", n: 12 });
+  });
+  it("close: under 50 points at the last board only, and it beats everything", () => {
+    const at = (questions: number) => {
+      const r = stage({ players: 13, questions, scores: (i) => (i === 0 ? 9000 : i === 1 ? 8970 : 100 - i) });
+      return r.ask([], range(1, 13)).moment;
+    };
+    expect(at(2)).toEqual({ id: "close", rare: true, playerId: "p1", name: "P1", rivalId: "p2", rival: "P2", n: 30 });
+    expect(at(6)).toEqual({ id: "noneRight", rare: true });
+  });
+  it("nothing about places while the board is hidden", () => {
+    for (const [scores, right] of [[(i: number) => 5000 - i * 20, 13], [(i: number) => (i === 0 ? 9000 : i === 1 ? 8970 : 100 - i), 0]] as const) {
+      const r = stage({ players: 13, questions: 6, scores, hide: true });
+      let seen = 0;
+      for (let k = 0; k < 5; k++) {
+        const v = r.ask(right ? [right] : [], range(1, 13).filter((i) => i !== right));
+        if (!v.board!.hidden) continue;
+        seen++;
+        expect(["close", "lastUp", "jump", "leadChange"]).not.toContain(v.moment?.id);
+      }
+      expect(seen).toBeGreaterThan(0);
     }
   });
-  it("streak at 5", () => {
-    const r = new Room(2, 5);
-    let m;
-    for (let i = 0; i < 5; i++) m = r.ask([1], [2]).moment;
-    expect(m).toEqual({ id: "streak", playerId: "p1", name: "P1", n: 5 });
+  it("modes with their own ranking keep quiet about places", () => {
+    const r = stage({ players: 13, scores: (i) => 5000 - i * 20 });
+    (r.s as { mode: string }).mode = "race";
+    expect(r.ask([13], range(1, 12)).moment?.id).toBe("solo");
   });
 });
 

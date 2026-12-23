@@ -7,11 +7,12 @@ import { Tags } from "../../three/tags";
 import type { CueId, PlayOpts } from "../../sound";
 import { Crowd, type CrowdState } from "./crowd";
 import { Props } from "./field";
+import { MomentScene, type MomentState } from "./moment";
 import { PodiumPeople, type PodiumState } from "./podium";
 import { Race, type RaceScene } from "./race";
 import { Tug, type TugScene } from "./tug";
 
-export interface SceneState { crowd: CrowdState; podium: PodiumState; tug: TugScene; race: RaceScene }
+export interface SceneState { crowd: CrowdState; podium: PodiumState; tug: TugScene; race: RaceScene; moment: MomentState }
 export type SceneKind = keyof SceneState;
 export interface Runner<K extends SceneKind> { set(s: SceneState[K]): void; dispose(): void }
 export interface Env {
@@ -56,6 +57,7 @@ export interface Scene<S> {
 const SCENES: { [K in SceneKind]: { make: (c: Ctx) => Scene<SceneState[K]>; field?: { x: number; z: number; size: number } } } = {
   crowd: { make: (c) => new Crowd(c) },
   podium: { make: (c) => new PodiumPeople(c) },
+  moment: { make: (c) => new MomentScene(c) },
   tug: { make: (c) => new Tug(c), field: { x: 0, z: -3, size: 17 } },
   race: { make: (c) => new Race(c), field: { x: 0, z: -3, size: 17 } },
 };

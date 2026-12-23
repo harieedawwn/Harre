@@ -101,6 +101,8 @@ export interface ClassicState {
   guesses: Record<string, number>;
   moment: HostView["moment"];
   lastMoment: string | null;
+  /** the previous board had a rare one: the next question gets none */
+  lastRare: boolean;
   /** sole leader at the previous board */
   leader: string | null;
   /** question the fewest got right: how many, and the quickest of them */
@@ -326,8 +328,9 @@ function enterBoard(s: S, now: number, out: Out[]) {
   const lead = ranked[0] && ranked[0].p.score > 0 && ranked[1]?.rank !== 1 ? ranked[0].p : null;
   // modes with their own ranking, and a hidden board, must not announce the score leader
   const showLead = !hidden && ((s.mode as string) === "classic" || (s.mode as string) === "team");
-  s.moment = pickMoment(s, showLead && lead && s.leader && lead.id !== s.leader ? lead : null);
+  s.moment = pickMoment(s, { ranks: !hidden && (s.mode as string) === "classic", lead: showLead && lead && s.leader && lead.id !== s.leader ? lead : null });
   s.lastMoment = s.moment?.id ?? null;
+  s.lastRare = !!s.moment?.rare;
   if (lead) s.leader = lead.id;
   for (const { p, rank } of ranked) {
     p.boardRank = rank;
@@ -493,6 +496,7 @@ function wake(s: S, ev: Extract<RoomEvent, { e: "wake" }>, now: number) {
   s.guesses ??= {};
   s.moment ??= null;
   s.lastMoment ??= null;
+  s.lastRare ??= false;
   s.leader ??= null;
   s.hardest ??= null;
   s.finish ??= false;
@@ -750,6 +754,7 @@ function init(p: InitParams): S {
     guesses: {},
     moment: null,
     lastMoment: null,
+    lastRare: false,
     leader: null,
     hardest: null,
     finish: false,

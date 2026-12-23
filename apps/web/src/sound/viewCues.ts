@@ -1,9 +1,10 @@
 /** Phase changes → cues: compares the previous view with the next one. No audio here, so it can be tested alone. */
-import type { AnyHostView, HostView, TeamHostView, You, AnyPlayerView } from "@harre/core";
+import type { AnyHostView, CupHostView, HostView, RaceHostView, TeamHostView, TugHostView, You, AnyPlayerView } from "@harre/core";
 import type { CueId, PlayOpts } from "./engine";
 
 export type Cue = PlayOpts & { id: CueId };
-type Quiz = HostView | TeamHostView;
+type Quiz = HostView | TeamHostView | TugHostView | RaceHostView | CupHostView;
+const QUIZ = new Set(["team", "tug", "race", "cup"]);
 /** seconds of hitstop before the reveal animation (HIT in host/Question.tsx) */
 const HITSTOP = 0.09;
 
@@ -26,7 +27,7 @@ const several = (id: CueId, n: number, max: number, gap: number): Cue[] => Array
 /** @param k motion factor of the host animations: 1 high, 0.85 medium, 0 low/off (everything appears at once) */
 export function hostCues(p: AnyHostView | null, n: AnyHostView, k: number): Cue[] {
   if (!p || p.code !== n.code || ("mode" in p ? p.mode : "") !== ("mode" in n ? n.mode : "")) return []; // first view, reload, new room: nothing happened
-  if ("mode" in n && n.mode !== "team") {
+  if ("mode" in n && !QUIZ.has(n.mode)) {
     const out: Cue[] = n.phase === "lobby" ? landings(p, n) : [];
     if (n.mode === "poll" && n.phase === "open" && p.phase === "open") out.push(...several("poll.vote", n.voted - (p as typeof n).voted, 3, 0.09));
     if (n.mode === "wall") {
@@ -59,8 +60,10 @@ function quizCues(p: Quiz, n: Quiz, k: number): Cue[] {
     case "explain":
       return [{ id: "explain.page" }];
     case "board":
-      return board(n);
+      return n.moment?.rare ? rare(n) : boardCues(n, k);
     case "podium": {
+      if ("winner" in n) return n.winner === "draw" || n.winner === null ? [] : [{ id: "tug.strain" }, { id: "tug.tumble", delay: 1.2 * k, pan: n.winner ? -0.4 : 0.4 }, { id: "end.winner", delay: 1.5 * k }];
+      if ("rounds" in n && n.rounds.length) return [{ id: "cup.win", delay: 0.2 * k }];
       const has = (r: number) => (n.podium ?? []).some((x) => Math.min(x.rank, 3) === r);
       if (!k) return [{ id: "end.winner" }];
       return [
@@ -77,12 +80,20 @@ function quizCues(p: Quiz, n: Quiz, k: number): Cue[] {
   }
 }
 
-/** the other moments (streak, solo, allRight, fastest) are silent on purpose */
-const MOMENT: Record<string, CueId> = { leadChange: "board.lead", noneRight: "moment.none" };
-function board(n: Quiz): Cue[] {
+/** Rare moments have the screen to themselves; the cues of the board wait until it is there (Game in host/App.tsx). */
+const rare = (n: Quiz): Cue[] => (n.moment!.id === "allRight" ? [{ id: "ui.press", delay: 1.15 }] : [{ id: n.moment!.id === "noneRight" ? "moment.none" : "board.lead", delay: 0.3 }]);
+
+/** Times are those of the flat screens (host/settle.ts: 0.35 s, then the move); a 3D scene owns its cues and plays them on contact. */
+export function boardCues(n: Quiz, k: number): Cue[] {
+  const go = k ? 0.35 : 0;
+  if ("winner" in n) return n.move ? [{ id: "tug.strain", delay: go }, { id: "tug.creak", delay: go + 0.8 * k, pan: Math.sign(n.move) * 0.3 }] : [];
+  if ("runners" in n) {
+    const all = n.runners.some((r) => r.pos > r.from);
+    return [...(all ? [{ id: "race.run" as const, delay: go }] : []), ...(n.runners.some((r) => r.done && r.from < 100) ? [{ id: "race.finish" as const, delay: go + 1.1 * k }] : [])];
+  }
+  if ("rounds" in n && n.stage !== "qual") return n.stage === "round" && n.asked > 0 ? [] : several("cup.flip", n.rounds[n.rounds.length - 1]?.matches.length ?? 0, 3, 0.12);
   if (n.board?.hidden) return [];
-  const id = n.moment && MOMENT[n.moment.id];
-  return [{ id: "board.shuffle" }, ...(id ? [{ id, delay: 1.2 }] : [])];
+  return [{ id: "board.shuffle" }, ...(n.moment?.id === "leadChange" ? [{ id: "board.lead" as const, delay: 1.2 }] : [])];
 }
 
 /** Phone: only the own result, never a "wrong" sound. */

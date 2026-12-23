@@ -12,6 +12,7 @@ import { library, markPlayed, type LibraryItem } from "./home/library";
 import { MODES, modeOf, viewMode, type ModeId } from "./modes";
 import { loadGsap } from "./motion";
 import { Question } from "./Question";
+import { Rare } from "./rare/Rare";
 import { Board, Explain, Invite, Lobby, Podium } from "./Screens";
 import { usePrefs } from "./settings";
 import { Prefs, RoomMenu } from "./shell/Menu";
@@ -20,7 +21,7 @@ import { vt } from "./shell/vt";
 import { Stage } from "../ui/base";
 import { useTheme } from "../ui/theme";
 import { Codes } from "../ui/Avatar";
-import { useViewSounds } from "../sound";
+import { playBoardCues, useViewSounds } from "../sound";
 import s from "./host.module.css";
 
 const KEY = "harre.host.room";
@@ -242,6 +243,13 @@ function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz }:
   useEffect(() => {
     if (v.phase === "lobby") { void import("../net/math"); void loadGsap(); warm3D(viewMode(v)); if ("mode" in v) void EXTRA[v.mode]?.load(); } // prefetch while players join
   }, [v.phase]);
+  // a rare moment has the screen first; Space or a few seconds lead on to the board
+  const rare = v.phase === "board" && v.moment?.rare ? `${v.code}:${v.qi}` : "";
+  const [told, setTold] = useState("");
+  const toBoard = useCallback(() => void vt(() => {
+    setTold(rare);
+    playBoardCues(v);
+  }), [rare, v]);
   const msLeft = Math.max(0, v.closesAt - now());
   const next = <Ctl primary={{ label: t("q.hostNext"), onClick: () => cmd({ t: "next" }) }} />;
   if (v.phase === "lobby")
@@ -260,6 +268,8 @@ function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz }:
     );
   if (v.phase === "boost") return <><Stage fluid>{null}</Stage>{next}</>;
   if (v.phase === "explain") return <><Explain v={v} />{next}</>;
+  if (rare && told !== rare)
+    return <><Rare key={rare} v={v} m={v.moment!} onDone={toBoard} /><Ctl primary={{ label: t("q.hostNext"), onClick: toBoard }} /></>;
   if (v.phase === "board") return <>{screen}{next}</>;
   return (
     <>

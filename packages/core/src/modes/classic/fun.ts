@@ -1,26 +1,54 @@
 /** Moments at the board and awards after the podium (docs/spec/modes.md). Pure readers of the classic state. */
 import type { AwardId, HostView, Moment } from "../../protocol.js";
-import { ranking, type ClassicState, type Player } from "./reducer.js";
+import { ranking, scored, type ClassicState, type Player } from "./reducer.js";
 
 type S = ClassicState;
-const STREAK_MARKS = new Set([5, 8, 12]);
+/** a streak is a rare moment at 5, 8, 12, 16 … */
+const mark = (n: number) => n === 5 || (n >= 8 && n % 4 === 0);
 export const MAX_AWARDS = 6;
 
-/** Most surprising first; the kind shown on the previous board is skipped. `lead` = new sole leader, if the lead changed. */
-export function pickMoment(s: S, lead: Player | null): Moment | null {
+/** What the scores did on this question; `ranks` = the mode is won by these scores and the board is open, so places may be told. */
+export interface Turn {
+  ranks: boolean;
+  /** new sole leader, if the lead changed and may be told */
+  lead: Player | null;
+}
+/**
+ * Rarest first. Rare ones fill the screen before the board: at most one per question and never on two questions in a row;
+ * common ones are a line on the board. The kind of the previous board is skipped. Reads `boardRank` = places before this question.
+ */
+export function pickMoment(s: S, turn: Turn): Moment | null {
   const got = Object.entries(s.answers);
   const right = got.filter(([, a]) => a.correct).sort((a, b) => a[1].elapsed - b[1].elapsed);
   const who = (id: string) => s.players.find((p) => p.id === id);
-  const all: Moment[] = [];
+  const rare: Moment[] = [];
+  const common: Moment[] = [];
   const first = right[0] && who(right[0][0]);
-  if (right.length === 1 && got.length >= 8 && first) all.push({ id: "solo", playerId: first.id, name: first.name });
-  if (got.length > 0 && right.length === 0) all.push({ id: "noneRight" });
-  if (got.length >= 8 && right.length === got.length) all.push({ id: "allRight" });
-  if (lead) all.push({ id: "leadChange", playerId: lead.id, name: lead.name });
-  const hot = right.map(([id]) => who(id)).filter((p): p is Player => !!p && STREAK_MARKS.has(p.streak)).sort((a, b) => b.streak - a.streak)[0];
-  if (hot) all.push({ id: "streak", playerId: hot.id, name: hot.name, n: hot.streak });
-  if (right.length >= 2 && first) all.push({ id: "fastest", playerId: first.id, name: first.name, n: Math.round(right[0]![1].elapsed) });
-  return all.find((m) => m.id !== s.lastMoment) ?? null;
+  if (turn.ranks) {
+    const now = ranking(s.players);
+    const [a, b] = now;
+    if (a && b && !s.quiz.questions.slice(s.qi + 1).some(scored) && b.p.score > 0 && a.p.score > b.p.score && a.p.score - b.p.score < 50)
+      rare.push({ id: "close", playerId: a.p.id, name: a.p.name, rivalId: b.p.id, rival: b.p.name, n: a.p.score - b.p.score });
+    const up = now.filter(({ p, rank }) => p.boardRank > rank).sort((x, y) => y.p.boardRank - y.rank - (x.p.boardRank - x.rank));
+    const last = Math.max(0, ...s.players.map((p) => p.boardRank));
+    const rise = up.find(({ p, rank }) => p.boardRank === last && last - rank >= 10);
+    if (rise) rare.push({ id: "lastUp", playerId: rise.p.id, name: rise.p.name, n: last - rise.rank });
+    const jump = up.find(({ p, rank }) => p.boardRank > 10 && rank <= 3);
+    if (jump) rare.push({ id: "jump", playerId: jump.p.id, name: jump.p.name, n: jump.rank });
+  }
+  if (right.length === 1 && got.length >= 8 && first) rare.push({ id: "solo", playerId: first.id, name: first.name });
+  if (got.length > 0 && right.length === 0) rare.push({ id: "noneRight" });
+  if (got.length >= 8 && right.length === got.length) rare.push({ id: "allRight" });
+  const hot = right.flatMap(([id]) => who(id) ?? []).sort((a, b) => b.streak - a.streak);
+  const long = hot.find((p) => mark(p.streak));
+  if (long) rare.push({ id: "streak", playerId: long.id, name: long.name, n: long.streak });
+  if (turn.lead) common.push({ id: "leadChange", playerId: turn.lead.id, name: turn.lead.name });
+  const warm = hot.find((p) => p.streak === 3 || p.streak === 4);
+  if (warm) common.push({ id: "streak", playerId: warm.id, name: warm.name, n: warm.streak });
+  if (right.length >= 2 && first) common.push({ id: "fastest", playerId: first.id, name: first.name, n: Math.round(right[0]![1].elapsed) });
+  const fresh = (m: Moment) => m.id !== s.lastMoment;
+  const big = s.lastRare ? undefined : rare.find(fresh);
+  return big ? { ...big, rare: true } : (common.find(fresh) ?? null);
 }
 
 /** Higher v is better; `value` is what the screen may show. */

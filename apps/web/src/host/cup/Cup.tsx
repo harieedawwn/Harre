@@ -61,9 +61,9 @@ function Bracket({ cols, asked, over }: { cols: BracketCol[]; asked: number; ove
       {outer.map((c, i) => {
         const half = c.matches.length / 2;
         return (
-          <div key={c.size} className={s.col} data-live={c.live || undefined} data-last={i === n - 1 || undefined} style={{ flexGrow: grow(c, i) }}>
+          <div key={c.size} className={s.col} data-live={c.live || undefined} data-new={(c.live && !asked) || undefined} data-last={i === n - 1 || undefined} style={{ flexGrow: grow(c, i) }}>
             {c.matches.slice(right ? half : 0, right ? undefined : half).map((m, k) => (
-              <div key={k} className={s.cell}><Match m={m} pts={!!m?.winner || (c.live && asked > 0)} fans={c.live && c.size <= 8} /></div>
+              <div key={k} className={s.cell} style={{ "--i": Math.min(k, 5) } as CSSProperties}><Match m={m} pts={!!m?.winner || (c.live && asked > 0)} fans={c.live && c.size <= 8} /></div>
             ))}
           </div>
         );
@@ -73,7 +73,7 @@ function Bracket({ cols, asked, over }: { cols: BracketCol[]; asked: number; ove
   return (
     <div className={s.bracket} data-cols={n} data-testid="bracket" data-no-clip style={{ "--n": n } as CSSProperties}>
       {n > 0 && wing(false)}
-      <div className={s.center} data-live={final.live || undefined}>
+      <div className={s.center} data-live={final.live || undefined} data-new={(final.live && !asked) || undefined}>
         {!over && <h2>{t("cup.final")}</h2>}
         <Match m={final.matches[0] ?? null} pts={over || (final.live && asked > 0)} fans={final.live} />
       </div>

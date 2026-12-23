@@ -1,17 +1,23 @@
 import { useEffect, useRef } from "react";
 import type { AnyHostView } from "@harre/core";
-import { sfx, type Group, type Stop } from "./engine";
-import { isOwned } from "../host/live/own";
-import { hostCues } from "./viewCues";
+import { sfx, type CueId, type Group, type Stop } from "./engine";
+import { isOwned, takeover } from "../host/live/own";
+import { boardCues, hostCues, type Cue } from "./viewCues";
 
 const GROUPS: Record<string, Group[]> = { classic: ["quiz", "end"], team: ["quiz", "end"], picker: ["quiz", "picker"], poll: ["quiz", "tools"], wall: ["quiz", "tools"], split: ["quiz", "tools"], tug: ["quiz", "end", "modes"], race: ["quiz", "end", "modes"], cup: ["quiz", "end", "modes"] };
 const motion = () => ({ high: 1, medium: 0.85 })[document.documentElement.dataset.motion as "high"] ?? (document.documentElement.dataset.motion ? 0 : 1);
 const LAST = 5; // seconds
 
+let pending: { id: CueId; stop: Stop; later: boolean }[] = [];
+function run(cues: Cue[]) {
+  for (const { id, ...o } of cues) if (!isOwned(id)) pending.push({ id, stop: sfx.play(id, o), later: !!o.delay }); // else the 3D scene on this screen plays it when it happens
+}
+/** the board comes later than its view when a rare moment had the screen first */
+export const playBoardCues = (v: Parameters<typeof boardCues>[0]) => run(boardCues(v, motion()));
+
 /** Projector: plays the right cues when the room's view changes. One line in host/App.tsx. */
 export function useViewSounds(view: AnyHostView | null, now: () => number): void {
   const prev = useRef<AnyHostView | null>(null);
-  const pending = useRef<Stop[]>([]);
   const clock = useRef(now);
   clock.current = now;
 
@@ -33,13 +39,14 @@ export function useViewSounds(view: AnyHostView | null, now: () => number): void
     const p = prev.current;
     prev.current = view;
     if (!view) return;
-    if (p && p.phase !== view.phase && view.phase !== "open") { pending.current.forEach((stop) => stop()); pending.current = []; } // the show moved on
-    for (const { id, ...o } of hostCues(p, view, motion())) {
-      if (isOwned(id)) continue; // the 3D scene on this screen plays it when it happens
-      const stop = sfx.play(id, o);
-      if (o.delay) pending.current.push(stop);
-    }
+    if (p && p.phase !== view.phase && view.phase !== "open") { pending.forEach((x) => x.later && x.stop()); pending = []; } // the show moved on
+    run(hostCues(p, view, motion()));
   }, [view]);
+  useEffect(() => {
+    const f = () => { pending = pending.filter((x) => !isOwned(x.id) || (x.stop(), false)); };
+    takeover.add(f);
+    return () => void takeover.delete(f);
+  }, []);
 
   // the last five seconds: one sound that ends exactly at the bell, cut short when the question closes early
   const q = view && "question" in view && view.phase === "open" && view.question && view.question.type !== "info" && view.question.timeMs > (LAST + 2) * 1000 ? view : null;

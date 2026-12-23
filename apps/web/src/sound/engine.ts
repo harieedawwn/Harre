@@ -179,6 +179,7 @@ function play(id: CueId, o: PlayOpts = {}): Stop {
     if (v.at > now) { // not heard yet
       const i = log.indexOf(entry);
       if (i >= 0) log.splice(i, 1);
+      lastAt.delete(id);
       v.end = 0;
       src.stop();
       return;

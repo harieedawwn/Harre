@@ -419,5 +419,13 @@
   "moment.noneRight": "Chưa ai đúng câu này",
   "moment.fastest": "{name} trả lời nhanh nhất",
   "moment.leadChange": "{name} lên dẫn đầu",
-  "moment.streak": "{name} đúng liên tiếp {n} câu"
+  "moment.streak": "{name} đúng liên tiếp {n} câu",
+  "rare.solo": "Người duy nhất trả lời đúng",
+  "rare.streak": "{n} câu đúng liên tiếp",
+  "rare.jump": "Từ ngoài top 10 lên hạng {n}",
+  "rare.lastUp": "Từ cuối bảng vượt lên {n} bậc",
+  "rare.close": "Chỉ cách nhau {n} điểm",
+  "rare.noneRight": "Câu này khó thật",
+  "rare.noneRightSub": "Chưa ai trả lời đúng",
+  "rare.allRight": "Cả lớp đều đúng"
 }

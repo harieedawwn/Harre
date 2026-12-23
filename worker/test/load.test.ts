@@ -61,6 +61,7 @@ describe("load and lost connections", () => {
     for (let qi = 0; qi < 20; qi++) {
       await host.waitPhase("open", qi);
       const qid = `q${qi + 1}`;
+      await tick(150); // a fast machine would otherwise send more than 10 answers a second per phone, and the room drops those
       await ps[0]!.waitPhase("open", qi);
       for (const part of [ps.slice(0, 10), ps.slice(10, 20), ps.slice(20, 30), ps.slice(30)]) {
         await age();

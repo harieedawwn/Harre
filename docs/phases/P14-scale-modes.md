@@ -53,6 +53,8 @@ Gotchas
 - For P13: `host/Options.tsx` (speed, guess) sits in the lobbies; `HostView.moment` and `myAnswer` are sent but not shown yet.
 
 Assumed: awards may go to a runner-up from the top 3 so different people win; streak bonus counts in cup rounds; new rooms are capped at 400 a day; race and cup ignore "hide the board".
+- Tests that play fast must stay under 10 messages a second per socket: the room drops the rest silently (first deploy of P14 failed on that in CI, in the test only).
+
 Not tested: Cloudflare really refusing writes at the daily limit; a real phone or Zalo; the live site under load.
 
 Báo cáo: Đã làm: chịu tải (phần 1), Kéo co, Đường đua, Tournament, đoán lớp, chuyển ván cùng phòng; ba chế độ mở được từ trang chủ. Đã kiểm tra: check.sh, e2e modes3/team/game/m1/picker/poll-wall, tải 50 × 42 và 1 × 200 không lỗi. Chưa thử: điện thoại thật và Zalo, hết hạn mức thật của Cloudflare, tải trên trang thật.

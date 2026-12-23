@@ -158,13 +158,13 @@ def base(short=None, legs=None): return neck() + hands() + (arm_skin(short) if s
 
 # ==== 0-5 school and street
 def o0(): return top(.565) + collar() + front('white', 6, .575, 1.12, LIFT, .008, m=2) + buttons((1.02, .90, .78, .66)) + pocket(34, .92, .050, .054, 'white', .036, 'cream') + sleeve(.43, cuff='white') + pants(.17, 'navy') + belt(.560, 'ink', 'steel', .05, .020) + shoes('ink', 'white', tongue='grey') + base(.36)
-def o1(): return top(.58) + collar(gap=20) + scarf() + sleeve(.41, puff=.02, cuff='white') + skirt(.33, .64, 'navy', .085, 10) + shoes('red', 'white', 'white', sock='white') + base(.34, (.18, .42))
+def o1(): return top(.575) + band(.590, .045, 'white', .020, .024) + collar(gap=20) + scarf() + sleeve(.41, puff=.02, cuff='white') + skirt(.33, .61, 'navy', .085, 10, e=1.3) + shoes('red', 'white', 'white', sock='white') + base(.34, (.18, .42))
 def o2(): return top(.52, 'blue') + stand('white') + zip_(.54, 1.16, 'white') + ribbon([(-62, 1.09), (-30, .98), (0, .93), (30, .98), (62, 1.09)], .026, 'white', LIFT, .010) + sleeve(.68, 'blue', cuff='white', stripe='white') + band(.545, .05, 'white') + pants(.17, 'blue', stripe='white', cuff='white', r1=.112) + shoes('white', 'red', tongue='red') + base()
 def o3():
     m = top(.52, 'orange', .036) + hood('orange', '#d9742c') + band(.545, .06, '#d9742c', .030) + sleeve(.68, 'orange', .130, .134, cuff='#d9742c') + decal(P('mountain'), 0, .93, 27, .20, .036, bg='orange'); m += blob(TOP.at(0, .69, .036), (.135, .068, .026), 'orange', w_torso, 2, 3, crease=60, skip=(1,))
     for s in (1, -1): m += tube([TOP.at(s * 16, 1.13, .05), TOP.at(s * 18, 1.03, .052), TOP.at(s * 17, .95, .056)], .009, None, (0, 0, 1), 5, 'white', w_torso)
     return m + pants(.18, '#4a4f68', cuff='#3a3e55', r1=.112) + shoes('white', 'white', 'orange') + base()
-def o4(): return front('white', 34) + jacket('navy', .52, 15, .024, .030) + stand('red', gap=20) + band(.545, .06, 'red', .034) + sleeve(.68, 'white', .130, .134, cuff='red') + decal(P('letter'), 36, .92, 13, .12, .054, bg='navy') + buttons((1.05, .93, .81, .69), 'yellow', .056, .017, 17) + pants(.17, '#5a7fb5', cuff='#8fb0dc') + shoes('red', 'white', 'white') + base()
+def o4(): return front('white', 34) + jacket('navy', .52, 15, .024, .030) + stand('red', gap=20) + band(.540, .07, 'red', .046, .022) + sleeve(.68, 'white', .130, .134, cuff='red') + decal(P('letter'), 36, .92, 13, .12, .054, bg='navy') + buttons((1.05, .93, .81, .69), 'yellow', .056, .017, 17) + pants(.17, '#5a7fb5', cuff='#8fb0dc') + shoes('red', 'white', 'white') + base()
 def o5():
     m = top(.54, P('stripe_red'), rep=(1, 4), rim='white') + ribbon([(-60, 1.165), (0, 1.13), (60, 1.165)], .016, 'red', LIFT, .010, 5) + sleeve(.42, 'white', cuff='red') + front('#4b77b8', 40, .56, .96, LIFT, .016) + sheet(TOP, N, 1, lambda s, t: (s * 360, .50 + .16 * t), LIFT, .016, '#4b77b8', None, w_torso, close=True, lip=(0, 0, 0, 1))
     for s in (1, -1): m += ribbon([(s * 30, .94), (s * 36, 1.10), (s * 70, 1.17), (s * 130, 1.10), (s * 160, .82), (s * 164, .66)], .024, '#4b77b8', LIFT, .014, 9) + blob(TOP.at(s * 31, .925, LIFT + .024), (.022, .022, .012), 'yellow', w_torso, 1, 2)
@@ -172,18 +172,28 @@ def o5():
 
 
 # ==== 6-17 Vietnamese
-def ao_dai(col, trousers, rim=None, long_=True, rep=(1, 1), collar_='', lo=.20):
-    m = top(.60, col, .024, rim=rim, rep=rep) + stand(collar_ or (col if isinstance(col, str) else rim), .058, 4) + sleeve(.69, col, .112, .110, rep=rep)
-    for u in ((-72, 72), (108, 252)): m += sheet(_flare(lo, .64, .055, 0, 0, 1.5), 8, 5, lambda s, t, u=u: (u[0] + s * (u[1] - u[0]), lo + (.64 - lo) * t), 0, lambda s, t: .024 - .005 * t, col, rim, w_skirt(.64, lo, .72, split=.30, knee=.35 if lo < .25 else 0), lip=(1, 1, 1, 0), rep=(rep[0] * .4 if rep[0] > 1 else 1, 1))
-    return m + ribbon([(2, 1.16), (24, 1.10), (54, 1.03), (80, .92), (88, .76)], .007, rim or 'cream', .024, .007, 7, n=4) + pants(.12, trousers, .124, .146) + base()
-def o6(): return ao_dai('white', 'white', '#d8cdb4') + sum((flower3(_flare(.20, .64, .055, 0, 0, 1.5).at(u, y, .024), TOP.normal(u, .6), q, '#9cc3e6', w=w_skirt(.64, .20, .72, split=.30)) for u, y, q in ((-22, .40, .044), (-34, .50, .032), (-8, .30, .036))), 0) + buttons((1.13,), 'gold', .036, .013, 14) + clogs('wood', 'white')
-def o7(): return ao_dai(P('brocade_red'), 'white', 'gold', rep=(4, 2), collar_='crimson', lo=.26) + buttons((1.12, 1.045), 'gold', .036, .015, 22) + shoes('ink', 'ink')
-def o8(): return ao_dai('mint', '#fbf7ef', '#4fa58a', lo=.40) + sum((flower3(TOP.at(u, y, .030), TOP.normal(u, y), r, 'pink') for u, y, r in ((-28, .98, .045), (-8, .86, .036), (-34, .76, .040), (30, .66, .038))), 0) + shoes('pink', 'white')
+def gown(lo, hi, fl, pinch=0., e=1.5):
+    """the torso running on into a flared skirt without a waist seam"""
+    F_ = _flare(lo, hi, fl, 0, 0, e)
+    def f(u, v):
+        u, v = np.broadcast_arrays(A(u), A(v)); p = np.where((v > hi)[..., None], TOP.f(u, v), F_.f(u, np.minimum(v, hi))); r = np.radians(u); return p - np.stack([np.sin(r), 0 * r, np.cos(r)], -1) * (pinch * np.exp(-((v - .73) / .085) ** 2))[..., None]
+    return Surf(f)
+
+
+def ao_dai(col, trousers, rim=None, long_=True, rep=(1, 1), collar_='', lo=.14):
+    """front and back are one panel each from the neck to the hem, slit at the sides from the waist down over wide trousers"""
+    G = gown(lo, .64, .055, .026); W = w_skirt(.64, lo, .72, split=.30, knee=.35 if lo < .25 else 0); r = rep[0] > 1; T_ = np.linspace(0, 1, 11); m = stand(collar_ or (col if isinstance(col, str) else rim), .058, 4) + sleeve(.69, col, .112, .110, rep=rep)
+    for u in ((-72, 72), (108, 252)): m += sheet(G, 8, T_, lambda s, t, u=u: (u[0] + s * (u[1] - u[0]), lo + (1.165 - lo) * t), 0, .024, col, rim, W, lip=(1, 1, 1, 1), rep=(1.6, 10 / 3) if r else (1, 1))
+    for u in (68, 248): m += sheet(G, 2, 5, lambda s, t, u=u: (u + s * 44, .615 + .55 * t), -.004, .022, col, rim, w_torso, lip=(0, 0, 1, 1), rep=(.4, 5 / 3) if r else (1, 1))
+    return m + ribbon([(2, 1.16), (24, 1.10), (54, 1.03), (80, .92), (88, .76)], .007, rim or 'cream', .024, .007, 7, n=4) + pants(.12, trousers, .124, .156) + base()
+def o6(): return ao_dai('white', '#dbe5f0', '#d8cdb4') + sum((flower3(_flare(.14, .64, .055, 0, 0, 1.5).at(u, y, .025), TOP.normal(u, .6), q, '#9cc3e6', w=w_skirt(.64, .20, .72, split=.30)) for u, y, q in ((-22, .40, .044), (-34, .50, .032), (-8, .30, .036))), 0) + buttons((1.13,), 'gold', .036, .013, 14) + clogs('wood', 'white')
+def o7(): return ao_dai(P('brocade_red'), 'white', 'gold', rep=(4, 2), collar_='crimson', lo=.20) + buttons((1.12, 1.045), 'gold', .036, .015, 22) + shoes('ink', 'ink')
+def o8(): return ao_dai('mint', '#fbf7ef', '#4fa58a', lo=.36) + sum((flower3(TOP.at(u, y, .030), TOP.normal(u, y), r, 'pink') for u, y, r in ((-28, .98, .045), (-8, .86, .036), (-34, .76, .040), (30, .66, .038))), 0) + shoes('pink', 'white')
 def flower3(p, n, r, col, mid='yellow', w=w_torso, k=20):
     a = np.linspace(0, 2 * np.pi, k, endpoint=False); q = r * (1 + .30 * np.cos(5 * a)); return plate(np.stack([np.cos(a) * q, np.sin(a) * q], 1), p, n, th=.012, col=col, w=w) + blob(p + A(n) * .012, (r * .3, r * .3, r * .22), mid, w, 1, 2)
 def o9(): return top(.50, '#5b4a78', .028) + vneck_skin(1.02, 20) + ribbon([(-46, 1.165), (-20, 1.10), (0, 1.0), (0, .52)], .012, '#77649a', LIFT, .010, 8) + ribbon([(46, 1.165), (20, 1.10), (0, 1.0)], .012, '#77649a', LIFT, .010, 5) + buttons((.93, .82, .71, .60), 'white', .042, .015) + pocket(36, .64, .062, .062, '#6a588c') + pocket(-36, .64, .062, .062, '#6a588c') + ran_scarf() + sleeve(.62, '#5b4a78', .120, .134) + pants(.12, 'ink', .126, .148) + sandals('ink', 'brown') + base(.56)
 def o10():
-    m = top(.60, 'white', .018) + vneck_skin(1.02, 24) + sheet(TOP, 4, 3, lambda s, t: ((s - .5) * 2 * (26 + 18 * (1 - t)), .66 + .36 * t), LIFT, .008, 'pink', None, w_torso) + jacket('#7a4b35', .60, 34, .022, .020, 'orange', taper=8) + sleeve(.66, '#7a4b35', .112, .130) + band(.655, .075, 'green', .032, .016) + skirt(.14, .64, 'ink', .10, th=.016, n=16, m=4)
+    m = top(.60, 'white', .018) + vneck_skin(1.02, 24) + sheet(TOP, 4, 3, lambda s, t: ((s - .5) * 2 * (26 + 18 * (1 - t)), .66 + .36 * t), LIFT, .008, 'pink', None, w_torso) + jacket('#7a4b35', .60, 34, .032, .020, 'orange', taper=8) + sleeve(.66, '#7a4b35', .112, .130) + band(.655, .075, 'green', .042, .016) + skirt(.14, .64, 'ink', .10, th=.016, n=16, m=4)
     for u in ((26, 78), (282, 334), (116, 244)): m += skirt(.22, .64, '#7a4b35', .115, 0, .016, .8, 'orange', 6, u=u, off=.022, m=4)
     for s in (1, -1): m += tube([TOP.at(s * 6, .64, .06), TOP.at(s * 10, .52, .085) , TOP.at(s * 13, .38, .12)], [.016, .028, .036], .010, (0, 0, 1), 6, ('green', 'yellow')[s > 0], w_skirt(.64, .22, .8), 3)
     return m + sandals('ink', 'wood') + base()
@@ -212,7 +222,7 @@ def o17():
 
 # ==== 18-24 the world
 def o18():
-    m = top(.86, '#f7c9d4', .030, m=4) + cross_collar('white', .026, lo=.90) + sleeve(.68, '#f7c9d4', .118, .158, cuff='white', cw=.04) + sheet(_flare(.12, .92, .20, 0, .014), 24, 5, lambda s, t: (s * 360, .12 + .80 * t), 0, .020, 'crimson', 'gold', w_skirt(.80, .15, .75, knee=.35), close=True, lip=(0, 0, 1, 1))
+    m = top(.86, '#f7c9d4', .030, m=4) + band(.875, .045, '#f7c9d4', .024, .026) + cross_collar('white', .026, lo=.90) + sleeve(.68, '#f7c9d4', .118, .158, cuff='white', cw=.04) + sheet(_flare(.12, .90, .20, 0, .014, 1.15), 24, 5, lambda s, t: (s * 360, .12 + .78 * t), 0, .018, 'crimson', 'gold', w_skirt(.80, .15, .75, knee=.35), close=True, lip=(0, 0, 1, 1))
     m += blob(TOP.at(14, .90, .055), (.026, .022, .018), 'crimson', w_torso, 1, 2.5)
     for a, l in ((8, .34), (17, .26)): m += tube([TOP.at(14, .90, .055), TOP.at(a + 2, .90 - l * .5, .070), TOP.at(a + 1, .90 - l, .105)], [.014, .022, .028], .008, (0, 0, 1), 5, 'crimson', w_torso, 3)
     return m + shoes('white', 'pink') + base()
@@ -220,7 +230,7 @@ def robe(col, rep=(1, 1), rim=None, lo=.14, rs=.128, r2=.165, fl=.035, collar_='
 def o19(): return robe(P('waves'), (4, 2), 'navy') + band(.70, .125, 'red', .030, .020) + band(.70, .030, 'yellow', .050, .010) + blob(TOP.at(180, .72, .075), (.115, .080, .045), 'red', w_torso, 2, 3) + ribbon([(4, .60), (6, .16)], .010, 'white', .034, .008, 5, w_skirt(.64, .14, .8), sf=_flare(.14, .64, .035, 0, 0)) + clogs('wood', 'red')
 def frogs(ys, col='gold', off=.034): return sum((ribbon([(-13, y), (0, y), (13, y)], .009, col, off, .010, 5, n=5) + blob(TOP.at(0, y, off + .014), (.017, .017, .014), col, w_torso, 1, 2) for y in ys), 0)
 def o20(): return top(.48, P('brocade_blue'), rep=(4, 2), rim='gold') + stand('gold', .055, 6) + frogs((1.08, .95, .82, .69)) + sleeve(.68, '#2b5f9e', .124, .136, cuff='white', cw=.06) + pants(.15, 'ink', .126, .134) + shoes('ink', 'white') + base()
-def o21(): return top(.62, 'teal') + skirt(.28, .66, 'teal', .045, th=.026, n=18, amount=.8, rim='gold', m=4) + stand('gold', .045, 8) + decal(P('kurta'), 0, .94, 9, .36, LIFT, bg='gold') + sleeve(.68, 'teal', .122, .132, cuff='gold', cw=.035) + pants(.13, 'cream', .122, .112) + ribbon([(-60, 1.17), (-40, 1.0), (-34, .80), (-30, .62)], [.050, .056, .060], 'orange', .034, .014, 7) + ribbon([(-60, 1.17), (-110, 1.14), (-150, 1.0), (-160, .78)], [.050, .056, .060], 'orange', .034, .014, 7) + sandals('brown', 'tan', 'cross') + base()
+def o21(): return sheet(gown(.28, .66, .045), 20, 8, lambda s, t: (s * 360, .28 + .885 * t), 0, LIFT, 'teal', None, w_skirt(.66, .28, .8), close=True, lip=(0, 0, 1, 1)) + band(.295, .035, 'gold', .026, .010, w=w_skirt(.66, .28, .8), sf=gown(.28, .66, .045)) + stand('gold', .045, 8) + decal(P('kurta'), 0, .94, 9, .36, LIFT, bg='gold') + sleeve(.68, 'teal', .122, .132, cuff='gold', cw=.035) + pants(.13, 'cream', .122, .112) + ribbon([(-60, 1.17), (-40, 1.0), (-34, .80), (-30, .62)], [.050, .056, .060], 'orange', .034, .014, 7) + ribbon([(-60, 1.17), (-110, 1.14), (-150, 1.0), (-160, .78)], [.050, .056, .060], 'orange', .034, .014, 7) + sandals('brown', 'tan', 'cross') + base()
 def o22():
     m = front(P('plaid'), 40, .54, 1.16, 0, .028, (2, 2)) + jacket('#a86f43', .60, 30, .022, .026, '#8a5630', taper=10) + collar('#c0392f', .075, 14) + sleeve(.68, '#c4433f', .122, .128, cuff='#a86f43', cw=.06) + blob((0, 1.08, .215), (.085, .055, .040), 'yellow', 'chest', 2, 2.4, crease=180) + belt(.555, 'brown', 'gold', .055, .030) + pants(.22, '#4f74ad', .128, .124) + star3(TOP.at(44, .93, .050), TOP.normal(44, .93), .045, 'gold')
     for i in range(7): u = 34 + i * 48.7; m += tube([TOP.at(u, .61, .045), TOP.at(u, .54, .050)], [.013, .005], .006, (0, 0, 1), 4, '#8a5630', w_torso, 3)
@@ -275,7 +285,10 @@ def o33():
     for y in (.62, .76, .90): m += ribbon([(-24, y), (0, y - .012), (24, y)], .010, '#b4d98a', .058, .008, 5, n=4)
     for s in (1, -1): m += blob((s * .085, 1.215, -.235), (.038, .044, .036), 'white', 'chest', 2, 2, crease=180) + blob((s * .088, 1.225, -.268), .018, 'ink', 'chest', 1, 2)
     return m
-def o34(): return onesie('white', 'white', 'ink') + hands('ink') + sheet(TOP, N, 2, lambda s, t: (s * 360, .96 + .225 * t), .048, .016, 'ink', None, w_torso, close=True, lip=(0, 0, 1, 1)) + blob((.115, 1.235, -.235), (.058, .054, .034), 'ink', 'chest', 2, 2, crease=180).both() + blob((0, .52, -.32), .060, 'white', 'hips', 2, 2, crease=180) + zip_(.52, .94, 'grey', .060)
+def o34():
+    """panda: black suit, big round white belly, white hood whose black ears stand up beside the neck"""
+    belly = lambda s, t: ((s - .5) * 108 * np.sqrt(np.clip(1 - (2 * t - 1) ** 2, 0, 1) + .004), .475 + .53 * t); m = top(.42, 'ink', .050, m=6, hi=1.17) + sheet(TOP, 8, 8, belly, .044, .020, 'white', None, w_torso, crease=180) + sleeve(.70, 'ink', .136, .132) + pants(.17, 'ink', .144, .134) + hood('white', 'white', .085) + shoes('ink', 'ink') + neck() + hands('ink')
+    return m + blob((.262, 1.205, -.085), (.082, .080, .050), 'ink', 'chest', 2, 2, crease=180).both() + blob((0, .52, -.32), .070, 'white', 'hips', 2, 2, crease=180)
 def o35():
     m = top(.58, 'cream') + band(.60, .07, 'gold', LIFT) + buttons((.96, .84, .72), 'gold', .040, .019) + jacket(P('brocade_red'), .56, 26, .030, .030, 'gold', rep=(4, 2), taper=6) + skirt(.10, .62, 'crimson', .15, th=.026, n=18, u=(30, 330), off=.034, m=5, amount=.45, rim='gold') + sleeve(.66, 'crimson', .130, .158, cuff='white', cw=.05)
     m += sheet(Surf(lambda u, v: np.stack([np.sin(np.radians(u)) * (.135 + v * .85), 1.195 - v * .60, np.cos(np.radians(u)) * (.142 + v * .70)], -1)), 18, 3, lambda s, t: (14 + s * 332, t * .185), .030, .026, P('ermine'), 'white', w_torso, rep=(6, 1)); m += tube([TOP.at(-24, 1.07, .10), TOP.at(0, 1.03, .115), TOP.at(24, 1.07, .10)], .012, None, (0, 0, 1), 5, 'gold', w_torso) + blob(TOP.at(0, .985, .105), (.036, .042, .016), 'blue', w_torso, 1, 2.4)

@@ -8,7 +8,7 @@ from kit import *
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); SCALE = .53      # kit units -> metres
 # triangles each part may use; worst case of a dressed avatar = 5000 (checked over all combinations by check-avatar.mjs)
-BUDGET = dict(body=700, eyes=300, brows=96, mouth=160, extra=80, hair=1090, hat=540, outfit=1660, face=400, back=420)
+BUDGET = dict(body=700, eyes=300, brows=96, mouth=160, extra=80, hair=1090, hat=600, outfit=1660, face=400, back=420)
 
 
 def hits(O, D, P, far):

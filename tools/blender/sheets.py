@@ -25,9 +25,9 @@ if which == 'B':
     go(10, 1.66, 6, 2.45, 1.12 - 2.5 * 2.45)
 if which == 'C':
     B = clips.bake(look.rig()); it = []; F = dict(Pose_Silly='wink', Pose_Shy='shy', Pose_Cool='smug', Pose_Proud='proud', Cry_Happy='cry_happy', Caught='surprised', Pull_Strain='determined', Pose_Heart='kiss', Victory_Jump='laugh', Pose_Hero='determined', Good_Sport='worried')
-    for n in ('Run', 'Hop', 'Peek', 'Pull_Strain', 'Caught', 'Dance_A'): T = len(B[n]['times']); q = dict(Dance_A=.5, Hop=1).get(n, 1); it += [(n, int(T * (k + .5) / 4 * q)) for k in range(4)]
+    for n in ('Run', 'Hop', 'Peek', 'Pull_Strain', 'Caught', 'Dance_A'): T = len(B[n]['times']); q = dict(Run=(.0, .13, .27, .40), Dance_A=(.04, .13, .29, .42)).get(n, (.12, .37, .62, .87)); it += [(n, int(T * k)) for k in q]
     it += [(n, int(len(B[n]['times']) * (.30 if n == 'Victory_Jump' else .85))) for n in clips.NAMES[28:]]
-    for k, (n, i) in enumerate(it): r, c = divmod(k, 12); g = (k // 4 if k < 24 else k) % 2; s.avatar(wd.dress((1, 16)[g], (2, 11)[g]), ((c - 5.5) * 1.75, -r * 2.62, 0), 30, F.get(n, 'smile'), bool(g), 1, 0, pose=(B[n]['t'][i:i + 1], B[n]['q'][i:i + 1]))
+    for k, (n, i) in enumerate(it): r, c = divmod(k, 12); g = (k // 4 if k < 24 else k) % 2; s.avatar(wd.dress((1, 16)[g], (2, 11)[g]), ((c - 5.5) * 1.75, -r * 2.62, 0), 62 if n == 'Run' else 30, F.get(n, 'smile'), bool(g), 1, 0, pose=(B[n]['t'][i:i + 1], B[n]['q'][i:i + 1]))
     go(12, 1.75, 4, 2.62, 1.15 - 1.5 * 2.62)
 if which == 'D':
     for k, e in enumerate(EX):

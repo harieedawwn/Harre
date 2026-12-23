@@ -49,24 +49,33 @@ def f_goggles():
     for s in (1, -1): m += tube(spline([F(s * .33, EY, .042), body.HEADS_SURF.at(s * 66, -3, .022), body.HEADS_SURF.at(s * 88, 2, .016)], 6), .010, .036, (0, 1, 0), 6, 'ink', 'head', 3)
     return m
 def f_paper():
-    """the smiling paper mask of Mid-Autumn night"""
-    m = shell_face(.350, -.365, .150, .070, '#fbd3bd', 'red', 10, 6, 2.4, .060, 2); off = .142; q = np.linspace(0, np.pi, 5)
-    for s in (1, -1): m += tube(F(s * np.linspace(.09, .25, 5), -.055 + .050 * np.sin(q), off), .016, .014, (0, 0, 1), 4, 'ink', 'head') + tube(F(s * np.linspace(.08, .26, 5), .045 + .040 * np.sin(q), off - .010), [.012, .022, .024, .018, .009], .014, (0, 0, 1), 4, 'ink', 'head')
-    t = np.linspace(-1, 1, 7); return m + blob(F(0, -.135, off - .010), (.052, .040, .040), '#f2a592', 'head', 1, 2, crease=180) + grid(np.stack([F(t * .150 * k, -.215 - .105 * v * np.sqrt(1 - t * t), off + .002) for v, k in ((0, 1), (1, .96))]), 'crimson', 'head', out=[0, 0, 1], crease=180) + tube(F(t * .150, np.full(7, -.218), off + .004), .013, .010, (0, 0, 1), 4, 'white', 'head')
+    """the smiling paper mask of Mid-Autumn night: one shell with its red rim, everything on it follows the same surface"""
+    RX, RY, YC = .345, .262, -.105; h = lambda x, y: .058 + .066 * np.sqrt(np.clip(1 - (x / RX) ** 2 - ((y - YC) / RY) ** 2, 0, 1)); on = lambda x, y, d: F(x, y, h(x, y) + d); n = 18
+    a = np.linspace(0, 2 * np.pi, n, endpoint=False); X, Y = sq(RX, RY, 2.3)(a); ring = lambda k, d: F(X * k, YC + Y * k, h(X * k, Y * k + YC) + d); P_ = np.stack([ring(1e-3, 0), ring(.5, 0), ring(.80, 0), ring(.94, 0), ring(.955, .016), ring(1.05, .010), ring(1.06, -.022)])
+    m = grid(P_, '#fff0d6', 'head', True, None, [0, 0, 1], 60, lambda j, i: 'red' if j > 2 else '#fff0d6'); q = np.linspace(0, np.pi, 5); w = lambda k: A([.004, .9 * k, k, .9 * k, .004]); arc = lambda x, y, k: tube(on(x, y, .004), w(k), w(k) * .6, (0, 0, 1), 3, 'ink', 'head', 2, (0, 0), 0, 180)
+    for s in (1, -1): m += arc(s * np.linspace(.08, .235, 5), -.065 + .050 * np.sin(q), .018) + arc(s * np.linspace(.07, .235, 5), .030 + .030 * np.sin(q), .022)
+    t = np.linspace(-1, 1, 7); return m + blob(on(0, -.140, -.034), (.044, .036, .034), 'orange', 'head', 1, 2, crease=180) + grid(np.stack([on(t * .135 * k, -.205 - .090 * v * np.sqrt(1 - t * t), .010) for v, k in ((0, 1), (.5, .99), (1, .96))]), 'crimson', 'head', out=[0, 0, 1], crease=180) + blob(on(0, .088, .002), (.022, .022, .010), 'red', 'head', 1, 2, crease=180)
+
 
 def f_plaster():
-    c = F(.275, -.215, .008); n = F.n(c); X = norm(np.cross([0, 1, 0], n)); R = np.stack([X, np.cross(n, X), n], 1) @ rotm(0, 0, 24); return blob(c, (.072, .027, .010), 'tan', 'head', 2, 3.4, R, crease=60) + blob(c + n * .006, (.026, .025, .009), '#f0d2ae', 'head', 1, 4, R, crease=60)
+    """a blue plaster with a white pad, wrapped onto the front of the cheek"""
+    a = np.linspace(-1, 1, 9); b = np.linspace(-1, 1, 5)[:, None]; co, si = np.cos(.42), np.sin(.42)
+    def on(rx, ry, p, h, flat): x = a * rx; y = b * ry * np.clip(1 - np.abs(a) ** p, .02, 1) ** (1 / p); return F(.275 + x * co - y * si, -.205 + x * si + y * co, h * np.clip(1 - np.maximum(np.abs(a), np.abs(b)) ** flat, 0, 1) - .002)
+    return grid(on(.098, .042, 4, .016, 6), '#7cc4e8', 'head', out=[.5, 0, 1], crease=180) + grid(on(.036, .032, 8, .024, 8), 'white', 'head', out=[.5, 0, 1], crease=180)
 def f_moustache(): return sum((tube(spline([F(0, -.180, .018), F(s * .055, -.188, .022), F(s * .115, -.180, .016), F(s * .150, -.145, .014)], 7), A([.020, .027, .029, .025, .018, .011, .004]), .014, (0, 0, 1), 6, 'HAIR#8d8488', 'head', 2, (1, 1), 0, 180) for s in (1, -1)), 0)
 
 
 # ---- back
 C3 = lambda p, r, col, k=3.4, n=3, w='chest', **q: blob(p, r, col, w, n, k, crease=q.pop('crease', 60), **q)
-def straps(col, w=.022, u=30, off=.052, lo=.80): return sum((ribbon([(s * (180 - 26), 1.06), (s * 120, 1.165), (s * 66, 1.165), (s * u, 1.04), (s * (u + 6), .92), (s * 70, lo - .02), (s * 120, lo - .04)], w, col, off, .012, 8, n=4) for s in (1, -1)), 0)
+def strap(pts, w, col, off=.050, m=10): q = spline(A(pts), m); return tube(TOP.at(q[:, 0], q[:, 1], off), w, .012, TOP.normal(q[:, 0], q[:, 1]), 4, col, w_torso, 3.4, (0, 0))
+def straps(col, w=.036, lo=.80):
+    """flat bands over the shoulders and back under the arms, both ends hidden behind the load"""
+    return sum((strap([(s * 156, 1.02), (s * 128, 1.155), (s * 82, 1.172), (s * 50, 1.10), (s * 38, .98), (s * 48, .87), (s * 82, lo), (s * 128, lo - .02), (s * 170, lo)], w, col) for s in (1, -1)), 0)
 Z = -.285
 def b_school(): return C3((0, .86, Z - .105), (.225, .255, .115), 'blue') + C3((0, .74, Z - .215), (.165, .110, .040), '#5f97e0') + C3((0, 1.02, Z - .115), (.215, .075, .118), '#2f62b8') + C3((0, .815, Z - .254), (.035, .020, .010), 'yellow', n=1) + tube([(-.05, 1.10, Z - .07), (-.03, 1.16, Z - .08), (.03, 1.16, Z - .08), (.05, 1.10, Z - .07)], .012, col='#2f62b8', w='chest', n=5) + C3((.235, .76, Z - .10), (.040, .105, .060), 'white', n=2) + straps('#2f62b8')
-def b_mini(): return C3((0, .92, Z - .070), (.150, .155, .075), 'pink', 2.8) + C3((0, .86, Z - .145), (.095, .060, .020), '#f8c9d4', 2.8, 2) + sum((blob((s * .095, 1.075, Z - .060), (.050, .058, .030), 'pink', 'chest', 2, 2, crease=180) for s in (1, -1)), 0) + straps('#e58ca0', .016)
+def b_mini(): return C3((0, .92, Z - .070), (.150, .155, .075), 'pink', 2.8) + C3((0, .86, Z - .145), (.095, .060, .020), '#f8c9d4', 2.8, 2) + sum((blob((s * .095, 1.075, Z - .060), (.050, .058, .030), 'pink', 'chest', 2, 2, crease=180) for s in (1, -1)), 0) + straps('#e58ca0', .032)
 def b_tote():
-    m = C3((-.345, .52, -.02), (.040, .150, .150), 'cream', 4, 2, 'hips') + flower3(A([-.388, .53, -.02]), (-1, 0, 0), .075, 'orange', w='hips'); return m + ribbon([(-88, .66), (-80, .84), (-50, 1.04), (0, 1.06), (40, 1.155), (100, 1.165), (150, 1.07), (200, .86), (262, .66)], .016, 'cream', .056, .010, 13, n=5)
+    m = C3((-.345, .52, -.02), (.040, .150, .150), 'cream', 4, 2, 'hips') + flower3(A([-.388, .53, -.02]), (-1, 0, 0), .075, 'orange', w='hips'); return m + ribbon([(-88, .66), (-80, .84), (-50, 1.04), (0, 1.06), (40, 1.155), (100, 1.165), (150, 1.07), (200, .86), (262, .66)], .028, 'cream', .056, .010, 13, n=5)
 def hand(m): return m.weigh(rigid('handslot.l'))
 HX, HY_ = .883, 1.030
 def b_lantern():
@@ -79,18 +88,18 @@ def b_lantern():
 def b_kite():
     c = A([.02, .98, Z - .06]); p = [(0, .42), (.30, .06), (0, -.40), (-.30, .06)]; m = 0; q = [A([x, y + c[1], c[2]]) for x, y in p]; o = c + [0, .06, -.045]
     for i, col in enumerate(('red', 'yellow', 'blue', 'green')): a, b = q[i], q[(i + 1) % 4]; m = m + grid(np.stack([[o, o], [a, b]]), col, 'chest', out=[0, 0, -1], crease=10) + grid(np.stack([[o + [0, 0, .012], o + [0, 0, .012]], [a + [0, 0, .008], b + [0, 0, .008]]]), col, 'chest', out=[0, 0, 1], crease=10) + tube([a, b], .011, col='wood', n=4, w='chest')
-    t = spline([q[2], q[2] + [.05, -.12, -.04], q[2] + [-.03, -.24, -.08], q[2] + [.06, -.34, -.13]], 9); m += tube(t, .007, col='white', n=4, w='chest'); return m + sum((blob(t[i], (.050, .020, .014), c2, 'chest', 1, 3) for i, c2 in ((2, 'yellow'), (5, 'red'), (8, 'blue'))), 0) + straps('wood', .010, lo=.86)
+    t = spline([q[2], q[2] + [.05, -.12, -.04], q[2] + [-.03, -.24, -.08], q[2] + [.06, -.34, -.13]], 9); m += tube(t, .007, col='white', n=4, w='chest'); return m + sum((blob(t[i], (.050, .020, .014), c2, 'chest', 1, 3) for i, c2 in ((2, 'yellow'), (5, 'red'), (8, 'blue'))), 0) + straps('wood', .026)
 def b_gui():
     f = rings([(.60, .150, .115), (.80, .185, .150), (1.06, .240, .195)], 2.6); f2 = Surf(lambda u, v: f.f(u, v) + [0, 0, Z - .165]); m = sheet(f2, 16, 5, lambda s, t: (s * 360, .60 + .46 * t), 0, .012, 'tan', 'brown', 'chest', close=True, lip=(0, 0, 1, 1), crease=60, colf=lambda j, i: ('tan', '#bb8a58')[(i // 1 + j) % 2])
     m += blob((0, 1.035, Z - .165), (.215, .05, .17), 'green', 'chest', 2, 2, crease=180)
     for x, z, c in ((-.09, -.04, 'orange'), (.08, .02, 'yellow'), (0, -.09, 'red'), (.02, .07, 'orange')): m += blob((x, 1.085, Z - .165 + z), .062, c, 'chest', 1, 2, crease=180)
-    return m + straps('brown', .018)
+    return m + straps('brown', .034)
 def b_guitar():
     def g(p): k = .74 + .26 * np.cos((p[..., 1] - .18) * 4.6) * np.sign(1); return p * np.stack([np.where(p[..., 1] > .1, .78 * np.ones_like(k), 1.) * (1 - .20 * np.exp(-((p[..., 1] - .12) / .22) ** 2)), np.ones_like(k), np.ones_like(k)], -1)
     R = rotm(0, 0, -34); c = A([.02, .80, Z - .070]); at = lambda x, y, z=0: c + R @ A([x, y, z]); m = blob(c, (.205, .270, .052), '#d98a3d', 'chest', 3, 2.4, R, g, crease=60) + blob(at(0, .03, -.046), (.066, .066, .012), 'ink', 'chest', 2, 2, R) + blob(at(0, -.14, -.052), (.075, .018, .014), 'brown', 'chest', 1, 3, R)
     m += tube([at(0, .16, -.020), at(0, .56, -.020)], .034, .022, (0, 0, 1), 6, 'brown', 'chest', 3) + blob(at(0, .62, -.020), (.050, .080, .022), '#5f3a22', 'chest', 1, 3.4, R) + sum((blob(at(s * .062, .59 + .05 * i, -.02), .016, 'steel', 'chest', 1) for s in (1, -1) for i in (0, 1)), 0)
     for x in (-.014, 0, .014): m += tube([at(x, -.14, -.068), at(x, .56, -.046)], .0032, col='white', n=3, w='chest', caps=(0, 0))
-    return m + ribbon([(200, .72), (262, .84), (310, 1.02), (330, 1.12), (0, 1.12), (44, 1.165), (100, 1.165), (150, 1.05)], .018, '#5f3a22', .056, .010, 13, n=5)
+    return m + strap([(158, 1.06), (122, 1.16), (76, 1.172), (40, 1.09), (8, .98), (-28, .87), (-66, .77), (-112, .70), (-160, .70)], .034, '#5f3a22', .052, 13)
 def b_cape():
     f = Surf(lambda u, v: _cape(u, v)); W = w_skirt(.95, .20, .34, split=.3)
     def w(p): a = sstep(1.05, .55, p[:, 1])[:, None]; return rigid('chest')(p) * (1 - a) + W(p) * a
@@ -108,7 +117,7 @@ def b_wings():
     m = 0
     for s in (1, -1):
         for a, l, w in ((42, .60, .110), (14, .54, .105), (-16, .42, .090), (-46, .28, .070)): d = A([s * np.cos(np.radians(a)), np.sin(np.radians(a)), -.28]); b = A([s * .06, .98, Z - .01]); m = m + tube([b, b + d * l * .5, b + d * l], [w * .55, w, w * .55], .030, (0, 0, 1), 7, 'white', 'chest', 2.2, (1, 1), 0, 180)
-    return m + straps('cream', .012)
+    return m + straps('cream', .026)
 
 
 FACE = [None, f_round, f_square, f_sun, f_heart, f_mask, f_goggles, f_paper, f_plaster, f_moustache]

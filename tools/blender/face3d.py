@@ -28,11 +28,14 @@ def _normal(d):
 def head(n=7):
     """front face twice as dense as the rest; its border points sit on the coarse edges, so the skin stays closed"""
     out = 0
-    for i in (0, 1, 2, 3, 5):      # no top: hair or a hood always covers it
+    for i in (0, 1, 2, 3, 5):      # the top is the scalp cap below
         d = cube_sphere(2 * n if i == 0 else n)[i]; P = sculpt(d)
         if i == 0:
             for sl in ((0, slice(None)), (-1, slice(None)), (slice(None), 0), (slice(None), -1)): e = P[sl].copy(); e[1::2] = (e[:-2:2] + e[2::2]) / 2; P[sl] = e
         m = grid(P, 'SKIN', 'head', out=d, crease=180); q = m.P.reshape(-1, 3); m.N = _normal(_dir_of(q)).reshape(m.N.shape); m.N *= np.sign((m.N * norm(m.P - [0, body.HEAD['y'], 0])).sum(-1, keepdims=True)); out = out + m
+    q = out.P - [0, body.HEAD['y'], 0]; d = norm(q); el, az = np.degrees(np.arcsin(d[..., 1])), np.abs(np.degrees(np.arctan2(d[..., 0], d[..., 2]))); k = ((el > 38) | ((az > 110) & (el > 4))).all(1); hc = paint('HAIR')
+    out.UV[k] = hc[1]; out.C[k] = hc[2]      # the scalp wears the hair colour: a gap between clumps never shows skin
+    out += sheet(body.HEADS_SURF, 12, 3, lambda s, t: (s * 360, 34 + 55.9 * t), -.040, 0, 'HAIR', None, 'head', close=True, lip=(0, 0, 0, 0), crease=180)
     c = body.HEADS_SURF.at(91, -7); R = rotm(0, 18, -6); return out + blob(c + [-.012, 0, 0], (.052, .092, .070), 'SKIN', 'head', 2, 2.1, R, crease=180, skip=(3,)).both()
 
 

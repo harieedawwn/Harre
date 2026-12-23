@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-23T10:47Z
 Needs: none
 Touches: apps/web/src/sound/**, apps/web/public/sfx/**, tools/sfx/**, docs/spec/sound.md
 Model: Opus 5.6 · medium — sound taste and design judgement, with measurable checks

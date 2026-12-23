@@ -79,3 +79,8 @@ Budget: 8 sheets opened in the whole phase, critic included. Prove by text first
 - A click on the bar during the blur between two questions (under 1 s) does not land, because the browser does not hit-test a page in transition; Space and → work. Test helpers click with a short timeout for this reason.
 - Sheets opened: 6 of 8.
 - Left for P17: tug and cup boards still sit in the fixed frame (INBOX). `slop_scan` still lists gradients without `oklch` in masks and the ground.
+
+### Báo cáo
+- Đã làm: giao diện Lookbook cho trang chủ, soạn bài, phòng chờ, câu hỏi, bảng, bục, công cụ lớp và máy người chơi; màu và nền theo từng bộ câu hỏi; khoảnh khắc ×2 ×3 ×4 lắp từ phần làm sẵn, viền sáng giữ suốt câu.
+- Đã kiểm tra: 191 test core + worker; mọi test e2e trừ webkit; quét 56/56; tương phản 624 cặp, thấp nhất 5.20; 6/8 sheet.
+- Chưa thử được: iPhone/Safari, máy chiếu và điện thoại thật; độ mượt của thẻ 3D (máy ở đây dựng 3D bằng CPU).

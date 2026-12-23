@@ -3,10 +3,10 @@
 ## Direction: collectible vinyl toys in a bright toy town
 The concept images made earlier were rejected by the user ("hơi xấu, đừng bắt chước"): too generic, realistic little-kid renders. Don't imitate them. What we make instead:
 - **Figures you'd want on a shelf.** Smooth, slightly squashed big head (38–42% of the height with hair), tiny sturdy body, mitten hands, big shoes. Few, bold, confident shapes. Every silhouette is recognisable in black.
-- **Modelled head, drawn face.** The face is crisp 2D art on a smooth head: tall oval eyes with one highlight, separate brows, a small mouth, a hint of blush. Eyes, brows and mouth are cells of a face atlas, swapped at runtime. This is what makes them cute, expressive and never uncanny. No modelled lips, nostrils, teeth or eyelids; a tiny nose bump at most.
+- **Sculpted face, nothing drawn on** (style picked by the user on 2026-12-23, reference `assets/3d/look/face-16.webp`; the flat vector face was rejected as "looks made by code"). Small, wide-set, glossy bead eyes with one highlight, chunky brows in the hair colour, a soft button nose, a small real mouth with depth, tongue and teeth. Eyelids come down only for moods. **No blush, no flat 2D face art.** Eyes, brows and mouth are small meshes swapped at runtime.
 - **Hair as sculpture:** 3–7 thick clumps with a clear flow, a clean parting, a bevel that catches light. Never a helmet, never thin strands or cards.
 - **Clothes exaggerated like doll clothes:** thick hems, chunky collars, oversized pockets, buttons and soles; prints are flat graphic shapes.
-- **Shading:** clean matte colour, a soft two-step light ramp, a gentle rim light so figures pop from the map, coloured (not grey) shadows. No outlines, no noise, no plastic gloss.
+- **Shading:** soft vinyl under studio light: smooth shading (roughness about .5, low specular), a warm key, a warm fill and a cool back light, bright ambient, coloured (not grey) soft shadows. The sculpted face needs smooth light: no hard toon steps, no outlines, no noise.
 KayKit gives the skeleton and the professional clips (docs/ref/kaykit-base.jpg shows its construction). Its bodies, faces and costumes are not our style. If a rule here stands in the way of something clearly more beautiful, do the beautiful thing and update this file; only names, units and budgets are fixed.
 Projectors wash out dark pictures: scenes stay bright and high-contrast. Suspense comes from camera, staging and timing.
 
@@ -29,7 +29,7 @@ Metres, Y up, characters face +Z in the GLB, origin at the feet, 1 avatar ≈ 1.
 `packages/core/src/avatar.ts`: 8 base-36 characters `body skin hair hairColor outfit hat face back`, e.g. `10372041`.
 | Slot | Values |
 |---|---|
-| body | 2: boy, girl (face set and lashes; same proportions, so everything fits both) |
+| body | 2: boy, girl (lashes; same proportions, so everything fits both) |
 | skin | 5 natural tones |
 | hair | 20: side part, two-block, curly, undercut, messy short, buzz cut, mohawk-lite, long fringe, bowl cut, short perm; bob, ponytail, twin tails, long straight, bun, two buns, braid, wavy long, short pixie, half-up with ribbon |
 | hairColor | 8: black, dark brown, chestnut, honey, ash grey, wine red, navy, pastel pink |
@@ -48,13 +48,14 @@ National and traditional clothes are drawn with affection and accuracy in cut an
 The server picks a random valid code on join: 70% everyday and Vietnamese sets that match, 30% wild. Unknown characters clamp to 0. Codes are cosmetic and public.
 
 ## Expressions and personality
-Expressions (face atlas): `neutral smile laugh proud smug wink surprised worried sad cry_happy determined sleepy shy angry_cute kiss dizzy` + blink for each. A clip can carry expression cues; the runtime can override.
+Expressions (part swaps, see `faces.json`): `neutral smile laugh proud smug wink surprised worried sad cry_happy determined sleepy shy angry_cute kiss dizzy` + blink (swap the eyes to `closed` for about 0.12 s). A clip can carry expression cues; the runtime can override.
 Personality, derived from the player id: `confident shy silly cool sweet dramatic sleepy`. It picks idle habits, poses, expression mix, pace and reaction to the same event, so neighbours never do the same thing.
 
 ## Files (names are the contract; `.glb`, meshopt-compressed, WebP textures ≤ 1024²)
 `apps/web/public/3d/avatar/`
 - `avatar.glb` ≤ 2.5 MB: one skeleton `Rig` with deform bones only (KayKit names and rest pose kept, so its clips play without retargeting) and skinned meshes `body_0 body_1 hair_00… outfit_00… hat_01… face_01… back_01…`. Shared material and atlas. Vertex colour R marks skin and G marks hair for tinting. `hair_XX_top` (child node) is hidden by hats that need it. Skin covered by clothes is removed (a mask per outfit), so nothing pokes through.
-- `faces.webp`: the face atlas, with `faces.json` naming its cells.
+- Face parts, also in `avatar.glb`, skinned to the head: `eyes_<name>` and `eyes_<name>_f` (girl), `brows_<name>`, `mouth_<name>`, `extra_tears`. `faces.json`: `expressions.<name> = {eyes, brows, mouth, extra}`, `blinks` = the eye sets that may blink. Show one of each; swapping a face is swapping geometry, no textures.
+- Colour: `COLOR_0` is a mask, never multiply it in: `colour = atlas * mix(1, skin, R) * mix(1, hair, G)`.
 - `clips.glb` ≤ 1 MB, in place, `extras.speed` on Walk, Run, Run_Fast = ground speed in m/s where feet don't slide:
   `Idle Idle_Look Idle_Stretch Idle_Phone Walk Walk_Bouncy Run Run_Fast Run_Silly Jump_Start Jump_Air Jump_Land Hop Cheer Wave Clap Sit_Floor Crouch_Idle Peek Cover_Eyes Startled Caught Pull_Idle Pull_Strain Fall_Over Dance_A Dance_B Dance_C`
   and poses (0.5–1.5 s into a held, breathing pose): `Pose_Hero Pose_Peace Pose_Shy Pose_Cool Pose_Silly Pose_Proud Pose_Bow Pose_Selfie Pose_Heart Pose_Trophy Victory_Jump Cry_Happy Good_Sport`.

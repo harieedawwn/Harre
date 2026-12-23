@@ -47,7 +47,7 @@ Budget: 10 sheets opened in the whole phase, critic included. Place cameras and 
 - Máy chỉ vẽ 3D bằng CPU tự dùng bản phẳng.
 
 **Đã kiểm tra**
-- Core 157 bài, worker, e2e mọi chế độ, sweep 7 cỡ màn hình hai nền; `scenes.mjs` 52 khung: tối đa 238k tam giác, 99 lần vẽ, không ai chồng nhau.
+- Core 157 bài, worker, e2e mọi chế độ, sweep 9 cỡ màn hình hai nền; `scenes.mjs` 52 khung: tối đa 238k tam giác, 99 lần vẽ, không ai chồng nhau.
 - `memory3d.spec.ts`: mở mỗi chế độ một lần, rồi 5 ván: 12.7 → 13.3 MB (+5%), 23 → 24 geometry, 14 texture, một WebGL context.
 - `flicker.mjs` đạt ở mọi cảnh mới; `sprites-check.mjs` 12/12 (ô so màu 24 → 60 px vì một mảnh quai nhỏ ở mã 0280g031).
 - Dung lượng nén: điện thoại JS 86.7/90 KB, CSS 8.8/25; máy chiếu JS 160/250; 3D 195/260; `/3d` 5.32/8 MB.

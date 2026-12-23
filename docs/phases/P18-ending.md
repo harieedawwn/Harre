@@ -13,7 +13,7 @@ The last question is over and the room goes quiet: a 14–20 s film stars the pu
 
 ## Fixed
 - For every quiz mode; skippable at any moment. Suggested shape, improve it freely: the class walks in → third, second and first are called one by one, each entrance in their own personality → a held breath → the winner's close-up with a real change of expression → hero shot with trophy → wide group photo where everyone strikes a pose → settles into the results screen.
-- Different camera angles and lengths, eye-level and low angles, slow push-ins, focus on faces; no orbiting drone shot. The set is the one-hue studio of the Lookbook, like a fashion shoot, or the yard at golden hour where the mode took place there.
+- Different camera angles and lengths, eye-level and low angles, slow push-ins, focus on faces; no orbiting drone shot. The set is the quiz's own colour and ground, like a fashion shoot, or the yard at golden hour where the mode took place there.
 - At least 4 variations chosen by what happened (close finish, comeback, runaway win, team win).
 - Poses look natural: varied timing, weight on one leg, heads tilted, eyes toward the camera or a friend, no clones, no clipping between neighbours. Personality decides who is proud, shy, teary or silly. Nobody is mocked for losing.
 - Sounds from P15 land on the contact frame. Motion levels, both themes, 4:3 and 16:9, no-WebGL fallback (cut-outs on the podium).

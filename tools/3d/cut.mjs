@@ -23,8 +23,9 @@ const p = await b.newPage();
 p.on("pageerror", (e) => console.log(e.message));
 await p.goto("http://127.0.0.1:5199/src/three/dev/cut.html");
 await p.waitForFunction("window.ready", null, { timeout: 60000 });
-for (const a of CAST.filter((c) => !only.length || only.includes(c[0]))) {
-  const png = `${OUT}${a[0]}.png`;
+const jobs = CAST.flatMap((c) => [[c[0], c], [`${c[0]}-bust`, [c[0], c[1], "Idle", 0.6, c[4], c[5] * 0.6, true]]]);
+for (const [name, a] of jobs.filter(([, c]) => !only.length || only.includes(c[0]))) {
+  const png = `${OUT}${name}.png`;
   writeFileSync(png, Buffer.from((await p.evaluate((x) => window.shot(...x), a)).split(",")[1], "base64"));
   execFileSync("python3", ["-c", "import sys;from PIL import Image;Image.open(sys.argv[1]).save(sys.argv[2],quality=84,method=6)", png, png.replace(".png", ".webp")]);
   unlinkSync(png);

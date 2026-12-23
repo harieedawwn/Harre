@@ -1,15 +1,14 @@
-# DESIGN (locked target: docs/design/lookbook.html; 3D: docs/spec/art-kit.md)
+# DESIGN (locked target: docs/design/lookbook/index.html; 3D: docs/spec/art-kit.md)
 
 ## Concept
-"Lookbook": a fashion shoot in class. One deep hue fills the screen like a studio backdrop, the pupils' 3D avatars are the models, type is wide and heavy, controls are square-shouldered and plain. Kahoot's energy without the kindergarten. The signature moments are colour spreading into the answers and the ×2 / ×3 entrance.
+"Lookbook": a fashion shoot in class. The app is a dark, quiet gallery; each quiz is a colour. Opening a quiz floods the screen with its hue and backdrop, the pupils' 3D avatars are the models, type is wide and heavy, controls are square-shouldered and plain. Kahoot's energy without the kindergarten. Signature moments: colour spreading into the answers, the ×2 / ×3 / ×4 card, the rare moments.
 | Surface | How loud |
 |---|---|
+| Home, creator, settings, class tools | charcoal; the only colour is the quizzes' own covers |
+| Chooser, lobby, podium | the quiz's ground, large avatars, huge type |
 | Question, reveal, board, explain | the ground darkened, colour only in the four answers. No 3D behind text |
-| Home, mode chooser, lobby, podium | the studio: one-hue ground, large avatars, huge type |
 | Picker, tug, race | the 3D yard is the screen; text sits on solid steps of the hue |
-| Editor, settings | same tokens, dense and quiet |
-| Phone | the same hue, one thing per screen, no 3D engine; avatars as pre-rendered pictures |
-Beyond the hue, colour comes from three places only: the four answers, team colours, and what the avatars wear.
+| Player (phone, tablet, laptop) | the quiz's hue, one thing per screen, no 3D engine; the pads take all the space there is |
 
 ## Fonts
 - **Archivo** for everything (OFL, Vietnamese verified). Display, numbers, letters: wdth 118, wght 850, letter-spacing -0.025em, line-height ≥ 1.12. Text: wdth 100, wght 400–700. No round or bubbly face anywhere.
@@ -17,9 +16,10 @@ Beyond the hue, colour comes from three places only: the four answers, team colo
   `.katex{font:inherit;letter-spacing:0;white-space:nowrap} .katex .mathrm,.katex .textrm{font-family:inherit;font-weight:inherit}`
 - Changing numbers use `font-variant-numeric: tabular-nums`.
 
-## Palette (OKLCH; values in the preview's :root)
-- One ramp `--g0…--g5` built from `--h` and `--c`: g0 darkest ground and dark ink, g1 quiet controls, g2 page, g3 surfaces and bars, g4 selected, g5 light tint. White is the primary button, the leader's row and the text. Default hue: ink blue 258 / .105.
-- Ground picture: `/ground/{host,phone}.webp`, light and dark of that one hue, made by `tools/ground.py` from any image. Calm, abstract, never a scene.
+## Palette (OKLCH; exact values in the preview's :root)
+- One ramp `--g0…--g5` built from `--h` and `--c`, re-declared by the class `t`, so any part of a page can carry another quiz's colour. g0 darkest ground and dark ink, g1 quiet controls, g2 page, g3 surfaces and bars, g4 selected, g5 light tint. White is the primary button, the leader's row and the text.
+- App: 262 / .014 (charcoal). Quizzes: ink 258/.105, sea 222/.08, emerald 172/.072, moss 132/.07, bronze 62/.075, brick 34/.095, wine 8/.105, plum 318/.09.
+- **Grounds** `silk blocks class hill track`: grey pictures in `/ground/`, painted by the class `gr` (screen with g0, multiply with the hue). Made by `tools/ground.py`: silk and blocks from code, the other three from the user's Gemini pictures. Behind text they get the `dim` layer.
 - Answers: A red (hue 25), B blue (262), C amber (78), D green (156), deeper than before; dark text on amber, white on the others, 4.5:1 at any size. Teams add teal (205) and orange (45–50).
 - Deep is the default. The light theme is a switch for weak projectors: question, reveal, board and explain on a near-white sheet of the hue with dark ink.
 - A score bar ends before the score column; only the leader's fills the row. A line never starts with a dash (`nb()` in `host/Words`). Posts waiting for approval are a number on the stage; their text shows only when the teacher opens the list.
@@ -82,8 +82,8 @@ Phone (motion 2/5): a tap gives a white 28% ripple from the touch point (.45 s),
 - Library cards show cover, title, number of questions, last played. Empty library: one button to make a quiz, one to import.
 - Transitions between screens share an element (code, number, avatar, card) instead of cutting to a new page.
 
-## ×2 / ×3 entrance (3.0 s, before the intro)
-Curtain in the hue (.42 s expo.inOut) → one "1000" card drops (.28) → it splits into two or three (.82, back.out 1.5) → dark band opens (1.02) and the letters of "Nhân Đôi Điểm" / "Nhân Ba Điểm" rise (1.08) → the ×2 / ×3 block stamps (1.12) → slow drift → cards fly off, curtain opens on the question (2.55–3.1). The one full-stage colour moment allowed besides the page itself. Timeline: `boost()` in the preview.
+## ×2 ×3 ×4 card (3.0 s, before the intro)
+One enamelled metal card, blue, violet or red, flies in back first, winds up, turns (1, 3 or 5 half turns: rarer turns more) and lands on its number at 1.42 s with a small camera kick, floats while light runs over the engraving, then passes the camera into the question. No words, nothing else on stage. `host/boost/card.ts`; every frame is a pure function of time. The card's violet is enamel, not the banned neon.
 
 ## Bans
 - Flat drawn towns, clouds, houses, trees or little flat people as decoration; round bubbly type; pill buttons and thick bottom shades; pastel or cream pages.

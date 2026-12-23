@@ -4,10 +4,10 @@ import { AvatarFactory, type Expression } from "../avatars";
 import { lights } from "../look";
 
 const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-r.setSize(840, 1200, false);
 r.setClearColor(0, 0);
 const f = await AvatarFactory.load();
-const shot = (id: string, code: string, clip: string, t: number, ex: Expression, h: number) => {
+const shot = (id: string, code: string, clip: string, t: number, ex: Expression, h: number, bust = false) => {
+  r.setSize(bust ? 480 : 840, bust ? 480 : 1200, false);
   const s = new THREE.Scene();
   const { sun, fill } = lights(4, 0, 0);
   sun.castShadow = false;
@@ -17,9 +17,10 @@ const shot = (id: string, code: string, clip: string, t: number, ex: Expression,
   a.play(clip);
   a.setExpr(ex);
   for (let i = 0; i < t * 30; i++) a.update(1 / 30);
-  const c = new THREE.PerspectiveCamera(22, 0.7, 0.1, 50);
-  c.position.set(0, 0.95, 4.9);
-  c.lookAt(0, 0.68, 0);
+  const c = new THREE.PerspectiveCamera(22, bust ? 1 : 0.7, 0.1, 50);
+  // bust = hair to waist, always with some chest in the picture: rows and lists use this one
+  c.position.set(0, bust ? 0.92 : 0.95, bust ? 2.75 : 4.9);
+  c.lookAt(0, bust ? 0.8 : 0.68, 0);
   r.render(s, c);
   const url = r.domElement.toDataURL("image/png");
   a.dispose();

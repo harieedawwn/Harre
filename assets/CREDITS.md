@@ -25,3 +25,6 @@
 | "running in grass" by ETM654 | freesound.org/s/411148/, via FSD50K | CC0 1.0 | apps/web/public/sfx |
 | FSD50K dataset (index and mirror of the clips above) | Fonseca et al., zenodo.org/records/4060432 | CC BY 4.0 (dataset); each clip CC0 | source of the clips |
 | Avatar skeleton, rest pose and 12 clips (Adventurers pack, commit 672074b) | github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0 (Kay Lousberg) | CC0 1.0 | apps/web/public/3d/avatar; meshes, faces, clothes, the other clips and yard props are our own (tools/blender) |
+
+- `apps/web/public/ground/{class,hill,track}*.webp`: made by the user with Gemini (2026-12-23), turned grey and resized by `tools/ground.py`. `silk` and `blocks` are drawn by the same script.
+- `apps/web/public/3d/cut/*.webp`: renders of our own avatars and boost card.

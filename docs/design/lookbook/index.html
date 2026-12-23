@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Harre Lookbook</title>
+<meta name="claude:search" content="Interactive design preview for the Harre classroom quiz app: a charcoal app with one coloured theme per quiz, five painted grounds, 3D avatars, quiz creator with colour and ground tiles, lobby, answers, leaderboard, rare event moment, laptop player and flipping 3D metal cards for double, triple and quadruple points.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap">
+<style>
+:root{color-scheme:dark;--h:262;--c:.014;--gd:url(/ground/silk.webp);--r:.7cqw;--red:oklch(.54 .2 25);--blue:oklch(.52 .19 262);--amb:oklch(.8 .155 78);--grn:oklch(.52 .125 156)}
+:root,.t{--g0:oklch(.17 calc(var(--c)*.5) var(--h));--g1:oklch(.24 calc(var(--c)*.7) var(--h));--g2:oklch(.33 calc(var(--c)*.95) var(--h));--g3:oklch(.45 var(--c) var(--h));--g4:oklch(.66 calc(var(--c)*.9) var(--h));--g5:oklch(.92 calc(var(--c)*.3) var(--h));--gl:oklch(.45 var(--c) var(--h))}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--g0);color:#fff;font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation;padding:0}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+h1,h2,p{margin:0}.x{font-stretch:118%;font-weight:850;letter-spacing:-.025em;line-height:1.12}
+/* nền: ảnh xám + màu của bộ câu hỏi */
+.gr{background:linear-gradient(var(--g0),var(--g0)),var(--gd) center/cover,var(--gl);background-blend-mode:screen,multiply,normal}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.ctl{max-width:1320px;margin:0 auto;padding:16px 16px 12px;display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+.seg button{min-height:44px;padding:0 13px;border-radius:6px;background:var(--g1);font-weight:650;font-size:15px}
+.seg button[aria-pressed=true]{background:#fff;color:var(--g0)}
+.dot button{width:44px;padding:0;background:oklch(.45 var(--c) var(--h));border:3px solid var(--g0)}.dot button[aria-pressed=true]{background:oklch(.45 var(--c) var(--h));box-shadow:0 0 0 2px #fff}
+.wrap{max-width:1320px;margin:0 auto;padding:0 16px}
+.st{position:relative;aspect-ratio:16/9;container-type:size;overflow:hidden;border-radius:8px;font-size:1.5cqw;line-height:1.35;background:var(--g1)}
+.sc{position:absolute;inset:0;display:none}.sc.on{display:block}
+.b{min-height:4.6cqw;padding:0 2.2cqw!important;border-radius:var(--r);font-weight:800;font-size:1.55cqw;transition:transform .14s cubic-bezier(.23,1,.32,1),background-color .15s}
+.b1{background:#fff;color:var(--g0)}.b2{background:var(--g1)}.b:active{transform:scale(.97)}
+@media(hover:hover){.b1:hover{background:var(--g5)}.b2:hover{background:var(--g0)}}
+.av{position:absolute;background-size:100% 100%;aspect-ratio:7/10}
+.dim{position:absolute;inset:0;background:color-mix(in oklch,var(--g0) 74%,transparent)}
+.mt{position:absolute;left:4cqw;top:3cqw;font-size:3.4cqw}
+</style>
+<div class="ctl"><div class="seg" id="scr"></div><div class="seg dot" id="hue"></div><div class="seg" id="bgs"></div></div>
+<div class="wrap"><div class="st" id="st">
+<style>
+.home{background:var(--g0)}
+.top{position:absolute;left:4cqw;right:4cqw;top:2.2cqw;display:flex;align-items:center;gap:.8cqw}
+.brand{font-size:2.6cqw;margin-right:auto}
+.jc{display:flex;background:var(--g1);border-radius:var(--r);height:4.6cqw;align-items:center;padding-left:1.6cqw;font-weight:650;color:var(--g5);gap:1.6cqw}.jc .b{min-height:3.6cqw;margin-right:.5cqw;background:var(--g3);font-size:1.4cqw;color:#fff}
+.shelf{position:absolute;left:4cqw;right:4cqw;top:8.6cqw;height:29cqw;display:grid;grid-template-columns:2.05fr 1fr 1fr;grid-template-rows:1fr 1fr;gap:.9cqw}
+.cv{position:relative;overflow:hidden;border-radius:calc(var(--r)*1.4);text-align:left}
+.cv h2{position:absolute;left:1.6cqw;top:1.5cqw;width:62%;font-size:1.85cqw}.cv p{position:absolute;left:1.6cqw;bottom:1.2cqw;font-size:1.25cqw;font-weight:600}
+.cv .av{right:-1.4cqw;top:.6cqw;height:20cqw;transition:transform .35s cubic-bezier(.23,1,.32,1)}
+@media(hover:hover){.cv:hover .av{transform:scale(1.05)}}
+.cv.m{grid-row:1/3}.cv.m h2{font-size:3.7cqw;left:2.6cqw;top:2.6cqw;width:52%}.cv.m p{left:2.6cqw;bottom:8.4cqw;font-size:1.5cqw}.cv.m .act{position:absolute;left:2.6cqw;bottom:2.4cqw;display:flex;gap:.7cqw}
+.tools{position:absolute;left:4cqw;right:4cqw;bottom:3cqw;height:13cqw;display:grid;grid-template-columns:repeat(4,1fr);gap:.9cqw}
+.tools button{position:relative;overflow:hidden;background:var(--g1);border-radius:calc(var(--r)*1.4);text-align:left}
+.tools span.x{position:absolute;left:1.6cqw;top:1.5cqw;font-size:1.75cqw}.tools .av{right:-1.2cqw;top:1cqw;height:20cqw}
+</style>
+<section class="sc home t" style="--h:262;--c:.014" data-s="home">
+ <div class="top"><span class="x brand">Harre</span><div class="jc">Mã phòng<button class="b">Vào</button></div><button class="b b1">Tạo bộ câu hỏi</button></div>
+ <div class="shelf">
+  <div class="cv m gr t q"><span class="av a-rock" style="height:28cqw;right:9.5cqw;top:6.6cqw"></span><span class="av a-aodai" style="height:35cqw;right:-1.4cqw;top:.4cqw"></span><h2 class="x">Khởi nghĩa Lam Sơn</h2><p>12 câu, chơi hôm qua</p><div class="act"><button class="b b1">Chơi</button><button class="b b2">Sửa</button></div></div>
+  <button class="cv gr t" style="--h:172;--c:.072;--gd:url(/ground/hill.webp)"><span class="av a-gam"></span><h2 class="x">Hệ sinh thái rừng</h2><p>20 câu</p></button>
+  <button class="cv gr t" style="--h:8;--c:.105;--gd:url(/ground/blocks.webp)"><span class="av a-king"></span><h2 class="x">Phân số</h2><p>15 câu</p></button>
+  <button class="cv gr t" style="--h:62;--c:.075;--gd:url(/ground/track.webp)"><span class="av a-ninja"></span><h2 class="x">Đố vui thể thao</h2><p>10 câu</p></button>
+  <button class="cv gr t" style="--h:318;--c:.09;--gd:url(/ground/class.webp)"><span class="av a-hanbok"></span><h2 class="x">Unit 5 Vocabulary</h2><p>24 câu</p></button>
+ </div>
+ <div class="tools"><button><span class="av a-bomber"></span><span class="x">Trốn tìm</span></button><button><span class="av a-uncle"></span><span class="x">Bình chọn</span></button><button><span class="av a-gam"></span><span class="x">Tường ý kiến</span></button><button><span class="av a-rock"></span><span class="x">Chia nhóm</span></button></div>
+</section>
+<style>
+.ed{background:var(--g0)}
+.fld{position:absolute;left:4cqw;top:2.2cqw;width:56cqw;height:4.6cqw;border-radius:var(--r);background:var(--g1);display:flex;align-items:center;padding:0 1.6cqw;font-weight:750;font-size:1.9cqw}
+.live{position:absolute;left:4cqw;top:8.4cqw;width:56cqw;height:31.5cqw;border-radius:calc(var(--r)*1.4);overflow:hidden}
+.live h2{position:absolute;left:2.4cqw;right:2.4cqw;top:3.4cqw;font-size:2.7cqw}.live .ans{left:2.4cqw;right:2.4cqw;top:14cqw;bottom:2.4cqw;gap:.8cqw}.live .ans div{font-size:1.5cqw}.live .ans b{width:4.6cqw;font-size:2.4cqw;margin-right:1.2cqw}
+.pan{position:absolute;right:4cqw;top:8.4cqw;width:33.6cqw}.pan h2{font-size:1.5cqw;font-weight:750;margin:0 0 .8cqw}
+.sw{display:grid;grid-template-columns:repeat(4,1fr);gap:.7cqw;margin-bottom:2.2cqw}.sw.g{grid-template-columns:repeat(5,1fr)}
+.sw button{aspect-ratio:16/13;border-radius:var(--r);position:relative}
+.sw button[aria-pressed=true]{box-shadow:0 0 0 .22cqw var(--g0),0 0 0 .5cqw #fff}
+.pt{position:absolute;left:4cqw;bottom:3.4cqw;width:56cqw;display:flex;gap:.7cqw;align-items:center}
+.pt button{flex:1;height:8cqw;border-radius:var(--r);background:var(--g1);font-size:1.5cqw;font-weight:750;display:flex;align-items:center;justify-content:center;gap:1cqw}
+.pt button[aria-pressed=true]{box-shadow:inset 0 0 0 .3cqw #fff}.pt img{height:6.6cqw}
+</style>
+<section class="sc ed t" style="--h:262;--c:.014" data-s="edit">
+ <div class="fld">Khởi nghĩa Lam Sơn</div><div class="top" style="left:auto"><button class="b b2">Xem thử</button><button class="b b1">Lưu</button></div>
+ <div class="live gr t q"><div class="dim"></div><h2 class="x">Ai là người lãnh đạo khởi nghĩa Lam Sơn?</h2><div class="ans"><div class="k0"><b class="x">A</b><span>Lê Lợi</span></div><div class="k1"><b class="x">B</b><span>Nguyễn Huệ</span></div><div class="k2"><b class="x">C</b><span>Trần Hưng Đạo</span></div><div class="k3"><b class="x">D</b><span>Lý Thường Kiệt</span></div></div></div>
+ <div class="pan"><h2>Màu</h2><div class="sw" id="sw"></div><h2>Nền</h2><div class="sw g t q" id="sg"></div></div>
+ <div class="pt" id="pt"><button aria-pressed="false">Thường</button><button aria-pressed="true"><img src="/3d/cut/x2.webp" alt="×2"></button><button aria-pressed="false"><img src="/3d/cut/x3.webp" alt="×3"></button><button aria-pressed="false"><img src="/3d/cut/x4.webp" alt="×4"></button><button aria-pressed="false">Không tính</button></div>
+</section>
+<style>
+.posters{position:absolute;left:4cqw;right:4cqw;top:10cqw;bottom:9cqw;display:grid;grid-template-columns:repeat(5,1fr);gap:1cqw}
+.posters button{position:relative;overflow:hidden;border-radius:var(--r);background:var(--g3);text-align:left;transition:background-color .2s}
+.posters b{position:absolute;left:0;right:0;bottom:0;padding:7cqw 1.3cqw 1.2cqw;font-size:2.15cqw;background:linear-gradient(in oklch,transparent,var(--g0) 82%)}
+.posters .av{left:50%;translate:-50% 0;top:-3.4cqw;height:36cqw;transition:transform .35s cubic-bezier(.23,1,.32,1)}
+.posters button[aria-pressed=true]{background:var(--g4);box-shadow:0 0 0 .45cqw #fff}.posters button[aria-pressed=true] .av{transform:scale(1.06)}
+.posters button[aria-pressed=true] b{background:#fff;color:var(--g0);padding-top:1.1cqw}
+.br{position:absolute;right:4cqw;bottom:2.4cqw;display:flex;gap:.8cqw}
+</style>
+<section class="sc gr t q" data-s="mode"><h1 class="x mt">Chọn chế độ</h1><div class="posters" id="pos"></div><div class="br"><button class="b b2">Quay lại</button><button class="b b1">Tạo phòng</button></div></section>
+<style>
+.join{position:absolute;left:4cqw;top:3cqw;font-size:2cqw;font-weight:600}
+.code{position:absolute;left:3.5cqw;top:5cqw;font-size:12.5cqw;font-variant-numeric:tabular-nums;line-height:1.05}
+.qr{position:absolute;right:4cqw;top:3.4cqw;width:16cqw;height:16cqw;background:#fff;border-radius:var(--r);padding:1.1cqw}.qr canvas{width:100%;height:100%;image-rendering:pixelated;display:block}
+.line{position:absolute;left:1cqw;right:1cqw;bottom:9.4cqw;height:27cqw;display:flex}
+.line div{flex:1;position:relative}.line .av{left:50%;translate:-50% 0;height:30cqw;bottom:-3.2cqw}
+.line p{position:absolute;left:0;right:0;bottom:-2.6cqw;text-align:center;font-weight:750;font-size:1.5cqw;white-space:nowrap}
+.cnt{position:absolute;left:4cqw;bottom:1.9cqw;font-size:2.2cqw}
+.low3{position:absolute;inset:auto 0 0;height:22cqw;background:linear-gradient(in oklch,transparent,var(--g0))}
+</style>
+<section class="sc gr t q" data-s="lobby"><div class="low3"></div><p class="join">Vào harre.app, nhập mã</p><p class="x code">482 951</p><div class="qr"><canvas id="qr" width="25" height="25"></canvas></div><div class="line" id="line"></div><p class="x cnt">8 bạn đã vào</p><div class="br" style="bottom:1.2cqw"><button class="b b2">Chép link mời</button><button class="b b1" style="padding-inline:4cqw!important">Bắt đầu</button></div></section>
+<style>
+.hd{position:absolute;left:4cqw;right:4cqw;top:2.6cqw;display:flex;justify-content:space-between;align-items:center;font-weight:650;font-size:1.7cqw}
+.hd b{font-size:4cqw;font-variant-numeric:tabular-nums}
+.qh{position:absolute;left:4cqw;right:4cqw;top:8cqw;height:17cqw;display:flex;align-items:center;font-size:3.7cqw;text-wrap:balance}
+.ans{position:absolute;left:4cqw;right:4cqw;top:27cqw;bottom:3.4cqw;display:grid;grid-template-columns:1fr 1fr;gap:1.1cqw}
+.ans div{display:flex;align-items:center;border-radius:var(--r);overflow:hidden;font-weight:700;font-size:2.05cqw;line-height:1.3;background:var(--k);color:var(--t,#fff)}
+.ans b{align-self:stretch;width:7.4cqw;flex:none;display:grid;place-items:center;font-size:4cqw;background:oklch(0 0 0/.2);margin-right:1.8cqw}
+.ans span{padding-right:1.6cqw}
+.k0{--k:var(--red)}.k1{--k:var(--blue)}.k2{--k:var(--amb);--t:oklch(.2 .04 70)}.k3{--k:var(--grn)}
+</style>
+<section class="sc gr t q" data-s="q"><div class="dim"></div><div class="hd"><span>Câu 3 / 12</span><span>31 / 45 đã trả lời</span><b class="x">13</b></div>
+<h1 class="x qh">Nguyên nhân nào quan trọng nhất dẫn đến thắng lợi của khởi nghĩa Lam Sơn?</h1>
+<div class="ans"><div class="k0"><b class="x">A</b><span>Tinh thần yêu nước, đoàn kết của toàn dân và đường lối đúng đắn</span></div><div class="k1"><b class="x">B</b><span>Quân Minh thiếu lương thực và không quen khí hậu</span></div><div class="k2"><b class="x">C</b><span>Sự giúp đỡ của các nước láng giềng</span></div><div class="k3"><b class="x">D</b><span>Địa hình rừng núi hiểm trở</span></div></div></section>
+<style>
+.bd{position:absolute;left:4cqw;right:4cqw;top:10cqw;bottom:2.4cqw;display:grid;gap:.7cqw}
+.bd div{position:relative;overflow:hidden;border-radius:var(--r);background:var(--g1);display:flex;align-items:center;gap:1.4cqw;padding:0 2cqw;font-weight:700;font-size:2.1cqw}
+.bd i{position:absolute;inset:0;width:var(--w);background:var(--g3)}.bd div>*:not(i){position:relative}
+.bd b{width:3cqw;font-size:2.7cqw}.bd em{font-style:normal;margin-left:auto;font-size:2.5cqw;font-variant-numeric:tabular-nums}
+.bd .bu{width:6.4cqw;height:100%;background-size:auto 128%;background-position:50% 0;background-repeat:no-repeat}
+.bd div:first-child{color:var(--g0);background:#fff}.bd div:first-child i{display:none}
+</style>
+<section class="sc gr t q" data-s="board"><div class="dim" style="opacity:.6"></div><h1 class="x mt">Bảng xếp hạng</h1><div class="br" style="top:2.6cqw;bottom:auto"><button class="b b1">Tiếp theo</button></div><div class="bd" id="bd"></div></section>
+<style>
+.rare{overflow:hidden}.rare .nm{position:absolute;left:3.4cqw;top:5cqw;font-size:21cqw;line-height:.86;letter-spacing:-.05em;color:var(--g4);white-space:nowrap}
+.rare .av{height:66cqw;right:3cqw;top:1cqw}.rare .hl{position:absolute;left:4cqw;bottom:4.4cqw;width:46cqw;font-size:4.6cqw}
+.rare.on .nm span{display:block;animation:nm .8s cubic-bezier(.16,1,.3,1) both}.rare.on .nm span+span{animation-delay:.09s}
+.rare.on .av{animation:up .75s .2s cubic-bezier(.16,1,.3,1) both}.rare.on .hl{animation:hl .5s .62s cubic-bezier(.16,1,.3,1) both}
+@keyframes nm{from{transform:translateX(-60cqw)}}@keyframes up{from{transform:translateY(60cqw) rotate(5deg)}}@keyframes hl{from{opacity:0;transform:translateY(3cqw)}}
+</style>
+<section class="sc rare gr t q" data-s="rare"><p class="x nm"><span>Gia</span><span>Huy</span></p><span class="av a-rock"></span><h1 class="x hl">Người duy nhất trả lời đúng</h1></section>
+<style>.lap .pd{position:absolute;left:3cqw;right:3cqw;top:8cqw;bottom:6.4cqw;gap:1.1cqw}.lap .pd button{font-size:9cqw;border-radius:var(--r)}.lap .rw{position:absolute;left:3cqw;right:3cqw;font-size:1.7cqw}.lap .rw b{font-size:3.4cqw}</style>
+<section class="sc lap gr t q" data-s="lap"><div class="rw" style="top:2.4cqw"><span>Câu 3 / 12</span><b class="x">14</b></div><div class="pd"><button class="x k0">A</button><button class="x k1">B</button><button class="x k2">C</button><button class="x k3">D</button></div><div class="rw" style="bottom:1.8cqw"><span>Thuỳ Dư</span><span>14 850</span></div></section>
+<canvas id="card" style="position:absolute;inset:0;width:100%;height:100%;visibility:hidden"></canvas>
+</div></div>
+<style>
+.low{max-width:1320px;margin:0 auto;padding:28px 16px 48px;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:20px;justify-items:center}
+.ph{width:100%;max-width:290px;aspect-ratio:9/17.5;border-radius:22px;overflow:hidden;position:relative;padding:18px;display:flex;flex-direction:column;gap:10px}
+.ph h2{font-size:23px}.ph .in{height:56px;border-radius:7px;background:#fff;color:var(--g0);display:flex;align-items:center;padding:0 16px;font-size:19px;font-weight:700}
+.ph>button{min-height:52px;border-radius:7px;font-weight:800;font-size:17px}
+.pd{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:8px}.pd button{background:var(--k);color:var(--t,#fff);font-size:58px;border-radius:9px;transition:transform .12s}.pd button:active{transform:scale(.97)}
+.rw{display:flex;justify-content:space-between;font-weight:650;font-size:15px;align-items:baseline}.rw b{font-size:22px}
+</style>
+<div class="low">
+ <div class="ph gr t q"><div class="rw"><span>Phòng 482951</span></div><span class="av a-bomber" style="width:84%;left:8%;top:40px"></span><span style="flex:1"></span><h2 class="x" style="position:relative">Tên của bạn</h2><div class="in">Minh Trí</div><button class="b1">Vào chơi</button></div>
+ <div class="ph gr t q"><div class="rw"><span>Câu 3 / 12</span><b class="x">14</b></div><div class="pd"><button class="x k0">A</button><button class="x k1">B</button><button class="x k2">C</button><button class="x k3">D</button></div><div class="rw"><span>Thuỳ Dư</span><span>14 850</span></div></div>
+ <div class="ph" style="background:var(--grn)"><div class="rw"><span>Câu 3 / 12</span><span>Hạng 1</span></div><span class="av a-gam" style="width:96%;left:2%;top:40px"></span><span style="flex:1"></span><p class="x" style="font-size:54px;line-height:1;position:relative">+1240</p><p style="font-weight:700;font-size:18px;position:relative">Đúng liên tiếp 4 câu</p></div>
+ <div class="ph" style="background:#180306;align-items:center;justify-content:center"><img src="/3d/cut/x4.webp" alt="×4" style="width:86%"></div>
+</div>
+<style>.a-aodai{background-image:url(/3d/cut/aodai.webp)}.a-bomber{background-image:url(/3d/cut/bomber.webp)}.a-ninja{background-image:url(/3d/cut/ninja.webp)}.a-hanbok{background-image:url(/3d/cut/hanbok.webp)}.a-rock{background-image:url(/3d/cut/rock.webp)}.a-gam{background-image:url(/3d/cut/gam.webp)}.a-king{background-image:url(/3d/cut/king.webp)}.a-uncle{background-image:url(/3d/cut/uncle.webp)}</style>
+<script src="card.js"></script>
+<script>{
+const $=i=>document.getElementById(i),all=s=>[...document.querySelectorAll(s)];
+const who=[['king','Bảo Long'],['aodai','Thuỳ Dư'],['bomber','Minh Trí'],['hanbok','Khánh Quỳnh'],['rock','Gia Huy'],['gam','Hoài Phương'],['ninja','Thiên Phước'],['uncle','Đức Anh']];
+$('line').innerHTML=who.map(([a,n])=>`<div><span class="av a-${a}"></span><p>${n}</p></div>`).join('');
+$('pos').innerHTML=[['bomber','Cổ điển'],['hanbok','Đấu đội'],['rock','Kéo co'],['ninja','Đường đua'],['king','Đấu loại']].map(([a,n],i)=>`<button aria-pressed="${!i}"><span class="av a-${a}"></span><b class="x">${n}</b></button>`).join('');
+$('bd').innerHTML=[1,0,3,4,5,6,7].map((k,i)=>`<div style="--w:${92-i*7}%"><i></i><b class="x">${i+1}</b><span class="bu" style="background-image:url(/3d/cut/${who[k][0]}-bust.webp)"></span><span>${who[k][1]}</span><em class="x">${14850-i*391}</em></div>`).join('');
+const press=(box,b)=>[...box.children].forEach(x=>x.setAttribute('aria-pressed',x===b));
+for(const id of['pos','pt'])$(id).onclick=e=>{const b=e.target.closest('button');b&&press($(id),b)};
+{const c=$('qr').getContext('2d');let s=7;for(let y=0;y<25;y++)for(let x=0;x<25;x++){s=(s*1103515245+12345)&0x7fffffff;const f=(a,b)=>{const u=x-a,v=y-b;return u>=0&&v>=0&&u<7&&v<7?(u%6==0||v%6==0||(u>1&&u<5&&v>1&&v<5)):null};const z=[f(0,0),f(18,0),f(0,18)].find(q=>q!==null);if(z??((s>>16)&1))c.fillRect(x,y,1,1)}}
+const HU=[['ink','Xanh mực',258,.105],['sea','Biển sâu',222,.08],['em','Lục bảo',172,.072],['moss','Rêu',132,.07],['bronze','Đồng',62,.075],['brick','Gạch nung',34,.095],['wine','Rượu vang',8,.105],['plum','Tím mận',318,.09]];
+const GD=[['silk','Lụa'],['blocks','Khối lớn'],['class','Lớp học'],['hill','Đồi gió'],['track','Đường chạy']];
+let H='ink',G='silk';
+$('hue').innerHTML=HU.map(([k,n,h,c])=>`<button data-k="${k}" aria-label="${n}" title="${n}" style="--h:${h};--c:${c}"></button>`).join('');
+$('bgs').innerHTML=GD.map(([k,n])=>`<button data-k="${k}">${n}</button>`).join('');
+$('sg').innerHTML=GD.map(([k,n])=>`<button class="gr" data-k="${k}" aria-label="${n}" style="--gd:url(/ground/${k}.webp)"></button>`).join('');
+$('sw').innerHTML=HU.map(([k,n,h,c])=>`<button class="gr t" data-k="${k}" aria-label="${n}" style="--h:${h};--c:${c}"></button>`).join('');
+function theme(){const[, ,h,c]=HU.find(x=>x[0]===H);all('.q').forEach(e=>{e.style.setProperty('--h',h);e.style.setProperty('--c',c);e.style.setProperty('--gd',`url(/ground/${G}.webp)`)});all('#sw button').forEach(e=>e.style.setProperty('--gd',`url(/ground/${G}.webp)`));
+ all('#hue button,#sw button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===H));all('#bgs button,#sg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===G))}
+for(const id of['hue','sw'])$(id).onclick=e=>{const b=e.target.closest('button');if(b){H=b.dataset.k;theme()}};
+for(const id of['bgs','sg'])$(id).onclick=e=>{const b=e.target.closest('button');if(b){G=b.dataset.k;theme()}};
+const show=s=>all('.sc').forEach(e=>e.classList.toggle('on',e.dataset.s===s));
+let run=0,cur=null;const cv=$('card');
+async function boost(n,at){
+ const me=++run;show('q');cur&&cur.dispose();cur=null;
+ const nc=cv.cloneNode();$('card').replaceWith(nc);
+ const c=await BoostCard.createCard(nc,n);if(me!==run){c.dispose();return}cur=c;
+ nc.style.visibility='visible';nc.style.opacity=1;
+ if(at!==undefined){c.render(at);return}
+ if(matchMedia('(prefers-reduced-motion:reduce)').matches){c.render(2);setTimeout(()=>{me===run&&(nc.style.visibility='hidden')},1500);return}
+ let t0;const f=now=>{if(me!==run)return;t0??=now;const t=(now-t0)/1000;if(t>=BoostCard.BOOST_SECS){nc.style.visibility='hidden';return}c.render(t);nc.style.opacity=1-BoostCard.pose(n,t).out;requestAnimationFrame(f)};requestAnimationFrame(f);
+}
+window.boostAt=boost;
+addEventListener('resize',()=>cur&&cur.resize());
+$('scr').innerHTML=[['home','Trang chủ'],['edit','Tạo bộ'],['mode','Chế độ'],['lobby','Phòng chờ'],['q','Câu hỏi'],['board','Xếp hạng'],['x2','×2'],['x3','×3'],['x4','×4'],['rare','Sự kiện hiếm'],['lap','Người chơi laptop']].map(([k,n])=>`<button data-k="${k}">${n}</button>`).join('');
+$('scr').onclick=e=>{const b=e.target.closest('button');if(!b)return;press($('scr'),b);const k=b.dataset.k;if(/^x\d/.test(k))return boost(+k[1]);run++;$('card').style.visibility='hidden';show(k)};
+theme();press($('scr'),$('scr').children[0]);show('home');
+}</script></body></html>

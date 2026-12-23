@@ -17,7 +17,7 @@ The user can take Harre into a real class tomorrow. Report only spec gaps, missi
 - A bug fix starts with a check that fails because of the bug.
 
 ## Done when
-- [ ] every mode from lobby to result, scripted, with 42 bots: scores match the spec (×2 and ×3 included), no answer or hidden identity reaches a socket early, reconnect, late join, host refresh, kick, lock, `switch` between all modes
+- [ ] every mode from lobby to result, scripted, with 42 bots: scores match the spec (×2, ×3 and ×4 included), no answer or hidden identity reaches a socket early, reconnect, late join, host refresh, kick, lock, `switch` between all modes
 - [ ] a messy class: 30% of phones on slow 4G with drops, two phones with the same name, one typing emoji and 20-character names, host laptop asleep for 60 s; the game finishes and scores survive
 - [ ] Playwright runs the main flow in Chromium, Firefox (stands in for Zen) and WebKit phone emulation, with a Zalo user agent and blocked storage; Cốc Cốc is Chromium: check its UA path only
 - [ ] `tools/load.mjs` rerun locally meets the load targets; bundle, asset and rows-written budgets hold

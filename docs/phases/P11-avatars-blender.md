@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-23T10:46Z
 Needs: none
 Touches: assets/3d/**, tools/blender/**, apps/web/public/3d/avatar/**, apps/web/public/3d/props/**
 Model: Opus 5.6 · high — first-time look of the characters the user cares about most; modelling taste can't be fully specced

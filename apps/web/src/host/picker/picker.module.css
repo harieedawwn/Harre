@@ -1,5 +1,5 @@
 /* All sizes in --u = 1/1600 × 1/900 of the screen above the host bar, so the same layout holds from 4:3 to 21:9. */
-.root{position:absolute;inset:0;overflow:hidden;container-type:size;background:linear-gradient(#c9e8f6,#fdf0da);color:var(--ink)}
+.root{position:absolute;inset:0;overflow:hidden;container-type:size;background:linear-gradient(in oklch,#c9e8f6,#fdf0da);color:var(--ink)}
 .root>*{--u:min(calc(100cqw / 1600),calc(100cqh / 900));font:600 calc(24 * var(--u))/1.35 var(--font-body)}
 .world,.canvas,.tags{position:absolute;inset:0}
 .canvas{will-change:transform}

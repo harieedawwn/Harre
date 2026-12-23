@@ -17,8 +17,10 @@ function hasGl(): boolean {
   if (gl !== undefined) return gl;
   try {
     const g = document.createElement("canvas").getContext("webgl2", forced ? {} : { failIfMajorPerformanceCaveat: true });
+    const info = g?.getExtension("WEBGL_debug_renderer_info");
+    const slow = !forced && info && /swiftshader|llvmpipe|softpipe|basic render/i.test(String(g!.getParameter(info.UNMASKED_RENDERER_WEBGL))); // not every browser owns up to it
     g?.getExtension("WEBGL_lose_context")?.loseContext();
-    return (gl = !!g);
+    return (gl = !!g && !slow);
   } catch {
     return (gl = false);
   }

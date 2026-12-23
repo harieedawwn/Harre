@@ -20,17 +20,17 @@ Ids live in `apps/web/src/sound/cues.json` (generated). Groups load on demand.
 |---|---|---|
 | quiz | `lobby.land` `ui.press` `q.number` `q.open` (loudest 0.45 s in) `q.last` `q.timeup` `q.reveal` `q.bars` `explain.page` `board.shuffle` `board.lead` `moment.none` | `useViewSounds` |
 | end | `end.step` `end.place3` `end.place2` `end.place1` `end.winner` (beats at 0.56, 0.92, 1.32 s) `end.award` | places, winner and award by `useViewSounds`; steps by the cutscene |
-| modes | `tug.creak` `tug.strain` `tug.tumble` `race.step` `race.run` `race.finish` `cup.flip` `cup.win` | the mode's own scene |
+| modes | `tug.creak` `tug.strain` `tug.tumble` `race.step` `race.run` `race.finish` `cup.flip` `cup.win` | the 3D scene on the contact frame; on flat screens `useViewSounds`, timed to `host/settle.ts` |
 | picker | `pick.count` `pick.scatter` `pick.step.stone/grass/wood` `pick.stop` `pick.bush` `pick.car` `pick.cupboard` `pick.fake` `pick.catch` (contact 0.34 s in) `pick.sack` | the hide-and-seek scene |
 | tools | `poll.vote` `wall.pin` `split.deal` | `useViewSounds` |
 | phone | `ph.tap` `ph.lock` `ph.good` `ph.ok` `ph.wear` | `PhoneSound`; wear by the wardrobe |
 
-Primary buttons on the host press softly (`.btn` in a CSS module, or `data-primary`); every other click is silent. At `board`, `view.moment` adds its sound after the shuffle: `leadChange` plays `board.lead`, `noneRight` plays `moment.none`, the others are silent on purpose.
+Primary buttons on the host press softly (`.btn` in a CSS module, or `data-primary`); every other click is silent. At `board`, `view.moment` adds its sound after the shuffle: `leadChange` plays `board.lead`, the other common ones are silent on purpose. A rare moment has the sound first (`moment.none` for `noneRight`, `ui.press` as the shutter of `allRight`, `board.lead` for the rest; landings `lobby.land`), and the cues of the board (`boardCues`) wait until it is there.
 
 ## Engine
 `apps/web/src/sound/`: Web Audio, buffers decoded ahead of time, unlock on first gesture, resume after interruption, silent while the page is hidden. Setting per device in `harre.sound.host` (on, 60 %) and `harre.sound.play` (muted), read with `useSound()`.
 - `sfx.play(id, {pan, gain, rate, delay, offset})` returns `stop(fade)`; a sound that is not loaded yet is skipped, never late. `sfx.load(group)` prepares a scene.
 - At most 8 voices, ≥ 50 ms between repeats of one cue, never the same take twice in a row; cues marked `big` duck the rest.
-- `useViewSounds(view, now)` in host/App.tsx turns phase changes into cues (`viewCues.ts` holds the rules). The ×2 / ×3 / ×4 step has no sound of its own: `q.open` as the card swings in and again as it leaves (2.35 s), `lobby.land` for its contact (0.9 s), `ui.press` per word of the title (1.02, 1.12, 1.22 s). `<PhoneSound>` in play/App.tsx is the speaker button plus the phone's cues; the engine loads only after it is switched on.
+- `useViewSounds(view, now)` in host/App.tsx turns phase changes into cues (`viewCues.ts` holds the rules, the same question sounds in every quiz mode). While a 3D scene is mounted it owns its cues (`host/live/own.ts`): the list leaves them out, and cues already waiting are taken back. The ×2 / ×3 / ×4 step has no sound of its own: `q.open` as the card swings in and again as it leaves (2.35 s), `lobby.land` for its contact (0.9 s), `ui.press` per word of the title (1.02, 1.12, 1.22 s). `<PhoneSound>` in play/App.tsx is the speaker button plus the phone's cues; the engine loads only after it is switched on.
 - `window.__sfx` lists what was started; `e2e/sound.spec.ts` plays a full game against it.
 - Budgets: projector set ≤ 900 KB, phone set ≤ 60 KB (build.py prints both). Opus in WebM, MP3 when that cannot be decoded.

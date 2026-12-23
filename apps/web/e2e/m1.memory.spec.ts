@@ -88,7 +88,7 @@ test("20 image questions: phone never loads media and its heap stays flat; host 
   console.log(`phone heap ${phone0.toFixed(1)} → ${phone1.toFixed(1)} MB; host heap ${host0.toFixed(1)} → ${host1.toFixed(1)} MB (peak sample ${hostPeak.toFixed(1)})`);
   expect(phone1 - phone0, "phone heap growth over 20 image questions (MB)").toBeLessThan(6);
   // the app's own ground and the player's model are fine; nothing of the quiz is
-  expect(phoneReqs.filter((r) => r.url.includes("/m/") || (r.type === "image" && !/\/(icon\.svg|ground\/[a-z]+-m\.webp|3d\/cut\/[a-z]+\.webp)$/.test(r.url)) || r.type === "media")).toEqual([]);
+  expect(phoneReqs.filter((r) => r.url.includes("/m/") || (r.type === "image" && !/\/(icon\.svg|ground\/[a-z]+-m\.webp|3d\/(cut|sprite)\/[\w-]+\.webp)$/.test(r.url)) || r.type === "media")).toEqual([]);
   expect(hostMedia).toHaveLength(1); // one media pack per game
   // 20 decoded 480×360 bitmaps are ≈ 14 MB; keeping them would show here
   expect(host1 - host0, "host heap growth (MB)").toBeLessThan(25);

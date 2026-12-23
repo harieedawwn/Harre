@@ -1,9 +1,9 @@
 # 3D runtime (host only, lazy chunk)
-Plain three.js. Load it with a dynamic `import()`; check `hasWebGL2()` first and keep a 2D version for when it is missing or `onLost` fires. World example: `host/picker/world.ts`. Units, budgets and look: `docs/spec/art-kit.md`.
+Plain three.js. Load it with a dynamic `import()`; check `hasWebGL2()` first and keep a 2D version for when it is missing or `onLost` fires. Examples: `host/picker/world.ts` (a whole mode), `host/live/` (the scenes on quiz screens, below). Units, budgets and look: `docs/spec/art-kit.md`.
 
 ```ts
 const stage = new Stage3D(el, { onLost, perf });
-const avatars = await AvatarFactory.load();          // avatar.glb when present, bodies built in code otherwise
+const avatars = await AvatarFactory.load();          // one per page, shared by all scenes; release() when a scene closes
 const map = await MapScene.load("yard");             // or "home"
 stage.scene.add(map.group);
 
@@ -20,17 +20,20 @@ stage.run(true);                                     // stops by itself in a hid
 
 | File | What |
 |---|---|
-| `stage.ts` | `Stage3D`: renderer, lights, sky, loop (`each`, `run`), `counters()` for `?perf`. `govern()` picks the quality level from the measured frame time: call it only at a cut or phase change |
-| `camera.ts` | `Director`: `cut`, `move` (eased), `chase` (critically damped, may be called every frame), `follow`, `fit` (frame a box), `inset(left, bottom)` (keep the picture clear of a panel), `kick` |
+| `stage.ts` | `Stage3D`: renderer, lights, sky, loop (`each`, `run`), `counters()` for `?perf` and tests; `clear: true` = transparent, no sky or shadows, over the quiz's own ground. `govern()` picks the quality level from the measured frame time: call it only at a cut or phase change |
+| `camera.ts` | `Director`: `cut`, `move` (eased), `chase` (critically damped, may be called every frame), `follow`, `fit` (frame a box), `inset(left, bottom)` (keep the picture clear of a panel), `window(rect)` (frame inside a rectangle of the page while the canvas covers the screen), `kick` |
 | `avatars.ts` | `AvatarFactory.spawn(code, name, {id, kind, scale})`, `Avatar`: `place`, `moveTo(path, m/s, done)`, `drive` (position from a clock), `face3`, `play(clip, {fade, speed, hold, then})`, `rest`, `setExpr`, `lookAt`, `shade` (0 person … 1 silhouette), `dispose`. Clip names are in art-kit.md; gaits follow the real speed by themselves |
 | `walk.ts` | `route`, `planLeg`, `sampleLeg`, `heightAt`, `clearance` from core: curved paths round obstacles with eased speed |
 | `maps.ts` | `MapScene`: `load`, `data` (spots, obstacles), `y(x, z)`, `shake(spot, amount)`, `shots` |
-| `tags.ts` | `Tags`: DOM name labels that push each other apart; `fixed` ones stay put |
+| `tags.ts` | `Tags`: DOM name labels that push each other apart; `fixed` ones stay put; `get`, `hide` |
+| `habits.ts` | who does what while waiting: `HABITS`, `MOOD`, `pride(av)` (a pose per person), `Loiter` |
 | `fx.ts` | `ContactShadows` (one draw call), `Fx` dust/leaves/confetti, `Hen`, `Sack` |
 | `events.ts` | `onWorld(fn)`: `step land count scatter peek listen rustle bush door fake hen catch startled sack reveal cheer…` with `pan` (−1…1), `far` (0…1), `power`. For sound |
-| `wardrobe.ts` | `avatar.glb` by slot: body geometry, shared face geometries per expression, skin and hair colours |
-| `standin.ts` `faces.ts` | bodies and faces when `avatar.glb` is missing |
+| `wardrobe.ts` | `avatar.glb` by slot: body geometry, shared face geometries per expression, skin and hair colours; `EXPRESSIONS` |
 
 Rules that keep it steady: fade every clip change, animate from `dt` only, change quality at cuts only, no transparent stacks.
 
-Tools (`tools/3d/`, they start their own dev server): `hunt.mjs` frames of a round, `shot.mjs` single views, `seeker.mjs` speed/turn/foot drift, `flicker.mjs`, `build-maps.mjs` + `thumbs.mjs` (rebuild a map and its spot pictures together), `build-standin.mjs` (the builders need `PACKS=<folder with the KayKit clones>`).
+Tools (`tools/3d/`, they start their own dev server): `hunt.mjs` frames of a round, `shot.mjs` single views, `seeker.mjs` speed/turn/foot drift, `flicker.mjs`, `scenes.mjs` (quiz scenes with mock rooms: in frame, overlap, names, budgets, `--shots`), `sprites.mjs` + `sprites-check.mjs` (the phone's layered pictures from the same GLB), `build-maps.mjs` + `thumbs.mjs` (rebuild a map and its spot pictures together), `build-moves.mjs` (the builders need `PACKS=<folder with the KayKit clones>`).
+
+## Scenes on quiz screens (`host/live/`)
+`<Live kind state area flat onReady>` mounts one scene of `scenes.ts` over the stage: `crowd` (lobby), `podium`, `tug`, `race`, `moment` (rare moments). `area` is the element the picture is framed in; `use3D()` tells the screen whether to leave room for it or draw the flat version (motion off, no graphics card, context lost; the race also in portrait). A scene implements `Scene<State>`: `set(state)`, `layout()` on resize, `update(dt)`, `people()`, `dispose()`. New scene = one file + one line in `SCENES`, `OWN` (sounds it plays itself on contact, `own.ts`) and a case in `tools/3d/scenes-cases.mjs`. `?gl` in the URL forces 3D on software drawing and exposes `window.live` for the tools.

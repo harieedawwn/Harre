@@ -76,8 +76,8 @@ export class MomentScene implements Scene<MomentState> {
         a.v = -8.4; // leaps up from below
         break;
       case "close":
-        a.av.place(-0.95, 0, 1);
-        b?.av.place(0.95, 0, -1);
+        a.av.place(-0.6, 0, 1);
+        b?.av.place(0.6, 0, -1);
         for (const o of [a, b]) {
           if (!o) continue;
           o.av.setExpr("determined");
@@ -122,11 +122,11 @@ export class MomentScene implements Scene<MomentState> {
       case "jump": return push([0.85, 0, 9, 2.6], [0.72, 0, 7, 1.62]);
       case "lastUp": return push([0.5, 26, -10, 2.1], [0.82, 14, -17, 1.5]);
       case "close": {
-        const m = Math.max(1.9, 3.3 / (r.w / r.h));
+        const m = Math.max(1.55, 2.4 / (r.w / r.h));
         return push([0.7, -10, 4, m * 1.2], [0.66, 0, 6, m]);
       }
       case "noneRight": {
-        const m = Math.max(1.5, 3.4 / (r.w / r.h));
+        const m = Math.max(1.5, 4.6 / (r.w / r.h));
         push([0.5, -9, 46, m * 1.25], [0.55, 0, 34, m], 10);
         this.look = at(0, far(m, 10) * 0.56, far(m, 10) * 0.83);
         return;

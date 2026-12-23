@@ -18,8 +18,8 @@ export const CASES = ({ HOST, people, pupils, crowd, W, N, P }) => {
     name: `tug-${k}`, kind: "tug", at: phase === "board" ? [0.3, 2, 4] : [1.2, 2.8, 5], lim: { gap: -0.1, out: winner === 0 ? 24 : 0 },
     view: () => split({ ...HOST.tugBoard(), phase, pos, move, winner }),
   })),
-  { name: "race-start", kind: "race", at: [0.4, 1.6, 4], view: () => race(45, 0), lim: { out: 45, face: 4 } },
-  { name: "race-mid", kind: "race", at: [0.4, 1.4, 4], view: () => race(45, 62), lim: { out: 45, face: 4 } },
+  { name: "race-start", kind: "race", at: [0.4, 1.6, 4], view: () => race(45, 0), lim: { out: 45, face: 4, runners: true } },
+  { name: "race-mid", kind: "race", at: [0.4, 1.4, 4], view: () => race(45, 62), lim: { out: 45, face: 4, runners: true } },
   { name: "race-end", kind: "race", at: [2.4, 7], view: () => race(45, 97), lim: { out: 45, face: 4 } },
   { name: "race-4", kind: "race", at: [4], view: () => race(4, 60), size: N },
   ...["solo", "streak", "jump", "lastUp", "close", "noneRight", "allRight"].flatMap((id, i) => {

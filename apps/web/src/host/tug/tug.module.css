@@ -23,8 +23,7 @@
 .side[data-lost] .puller{transform:rotate(calc(var(--lean)*-5.6))}
 .members{position:absolute;bottom:28px;height:172px;width:calc(50% - 84px);margin:0;font:600 28px/1.35 var(--font-body);overflow:hidden;overflow-wrap:anywhere}
 .members[data-team="0"]{left:64px}.members[data-team="1"]{right:64px;text-align:right}
-:global(:root[data-motion=low]) .move,:global(:root[data-motion=off]) .move,:global(:root[data-motion=low]) .puller,:global(:root[data-motion=off]) .fig{width:100%;height:100%}
-.puller{transform:rotate(var(--lean));transition:none}
+:global(:root[data-motion=low]) .move,:global(:root[data-motion=off]) .move,:global(:root[data-motion=low]) .puller,:global(:root[data-motion=off]) .puller{transition:none}
 
 [data-portrait] .panel{top:150px;width:46%}[data-portrait] .panel[data-team="0"]{left:28px}[data-portrait] .panel[data-team="1"]{right:28px}
 [data-portrait] .title,[data-portrait] .root[data-3d] .title{left:28px;right:28px;top:44px;translate:none;width:auto;max-width:none;font-size:48px}

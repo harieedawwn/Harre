@@ -40,7 +40,7 @@ export function RaceBoard({ v }: { v: RaceHostView }) {
   const r = trackState(v);
   const scene = useMemo(() => {
     const on = new Set(r.runners.map((x) => x.id));
-    return { ...r, code: (id: string) => v.players.find((p) => p.id === id)?.avatar ?? "", pack: t("race.pack", { n: r.crowd.n }), others: v.players.filter((p) => !on.has(p.id)) };
+    return { ...r, code: (id: string) => v.players.find((p) => p.id === id)?.avatar ?? "", pack: t("race.packShort", { n: r.crowd.n }), others: v.players.filter((p) => !on.has(p.id)) };
   }, [r.key]); // eslint-disable-line react-hooks/exhaustive-deps
   if (three)
     return (
@@ -51,7 +51,7 @@ export function RaceBoard({ v }: { v: RaceHostView }) {
           <div data-pitch className={s.pitch} />
           <ol className={s.read} data-testid="track">
             {r.runners.map((x) => <li key={x.id} data-pos={x.pos}>{x.place}. {x.name}</li>)}
-            {r.crowd.n > 0 && <li data-pack>{scene.pack}</li>}
+            {r.crowd.n > 0 && <li data-pack>{t("race.pack", { n: r.crowd.n })}</li>}
           </ol>
         </Stage>
       </>

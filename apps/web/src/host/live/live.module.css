@@ -6,6 +6,8 @@
 @keyframes late{from{opacity:0}}
 .tag{position:absolute;left:0;top:0;white-space:nowrap;padding:.1em .5em .14em;border-radius:.32em;background:var(--g0);color:#fff;font:700 max(15px,calc(22*var(--px)))/1.25 var(--font-body);will-change:transform;transition:opacity .2s}
 .tag[data-many]{font-size:max(13px,calc(19*var(--px)))}
+.tag[data-lane]{font-size:max(15px,calc(26*var(--px)))}
+.tag[data-row]{font-size:max(13px,calc(24*var(--px)))}
 .tag[data-few]{font-size:max(17px,calc(30*var(--px)))}
 .tag b{display:inline-block;min-width:1.3em;margin:0 .4em 0 -.2em;text-align:center;opacity:.75}
 .tag[data-first]{background:#fff;color:#17131f}

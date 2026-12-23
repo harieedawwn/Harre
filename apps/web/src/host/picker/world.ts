@@ -11,7 +11,8 @@ import { HABITS, MOOD } from "../../three/habits";
 import { ContactShadows, Fx, Hen, Sack } from "../../three/fx";
 import { MapScene } from "../../three/maps";
 import { Stage3D } from "../../three/stage";
-import { shortNames, Tags } from "../../three/tags";
+import { Tags } from "../../three/tags";
+import { shortNames } from "../names";
 import type { Shot } from "../../three/camera";
 
 export interface WorldOptions {

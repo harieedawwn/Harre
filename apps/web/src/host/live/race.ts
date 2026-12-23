@@ -2,14 +2,14 @@
 import * as THREE from "three";
 import type { Avatar } from "../../three/avatars";
 import { ContactShadows } from "../../three/fx";
-import { shortNames } from "../../three/tags";
+import { shortNames } from "../names";
 import type { TrackState } from "../race/state";
 import { CHALK, CLAY, cssColor, GRASS, Paint, SAND, surroundings } from "./field";
 import type { Ctx, Scene } from "./scenes";
 
 export type RaceScene = TrackState & { code: (id: string) => string; pack: string; others: readonly { id: string; name: string }[] };
 
-const FOV = 24;
+const FOV = 24, AZ = 38, EL = 15;
 /** seconds: on the marks, the go */
 const GO = 0.75;
 const INK = 0x3a3266;
@@ -50,7 +50,7 @@ export class Race implements Scene<RaceScene> {
     const n = Math.round((h * 2) / 0.22), d = (h * 2) / n;
     for (let i = 0; i < n; i++) for (const k of [0, 1]) p.rect(x1 - 0.22 + k * 0.22, x1 + k * 0.22, -h + i * d, -h + (i + 1) * d, 4, (i + k) % 2 ? INK : CHALK);
     const col = cssColor("--c1", el);
-    for (const s of [-1, 1]) p.post(x1, s * (h + 0.25), 0.07, 2.3, col).box(x1, 2.3, s * (h + 0.25), 0.24, 0.12, 0.24, CHALK);
+    for (const s of [-1, 1]) p.post(x1, s * (h + 0.25), 0.07, s < 0 ? 2.3 : 0.45, col).box(x1, s < 0 ? 2.3 : 0.45, s * (h + 0.25), 0.24, 0.12, 0.24, CHALK); // the near one is low: winners stand behind it
     const ground = p.mesh();
     const around = surroundings(props!, this.L / 2 + 1.4, -h - 3.6);
     this.world = [ground, around];
@@ -95,12 +95,13 @@ export class Race implements Scene<RaceScene> {
       const b = document.createElement("b");
       b.textContent = String(r.place);
       el.prepend(b);
+      el.toggleAttribute("data-lane", true);
       el.toggleAttribute("data-first", r.place === 1);
       tags.hide(r.id);
     });
     if (s.crowd.n) {
       s.others.slice(0, 3).forEach((p, i) => put(p.id, p.name, s.crowd.from, s.crowd.pos, false, s.runners.length, i * 0.55));
-      tags.add("pack", s.pack, css.tag!);
+      tags.add("pack", s.pack, css.tag!).toggleAttribute("data-lane", true);
       tags.hide("pack");
     }
     const h = (this.lanes * this.step) / 2;
@@ -117,7 +118,7 @@ export class Race implements Scene<RaceScene> {
 
   private wide() {
     const h = (this.lanes * this.step) / 2;
-    return this.c.stage.director.fit(-this.L / 2 - 1.75, this.L / 2 + 1.35, -h - (this.fans.length ? 1.2 : 0), h, 1.3, 36, FOV, 1);
+    return this.c.stage.director.fit(-this.L / 2 - 2.6, this.L / 2 + 2, -h - (this.fans.length ? 1.2 : 0), h, 1.3, 36, FOV, 1);
   }
   layout() {
     const d = this.c.stage.director;
@@ -125,9 +126,24 @@ export class Race implements Scene<RaceScene> {
     // on the marks: low and close to the group that is about to move most
     const go = this.men.filter((m) => m.x1 - m.x0 > 0.1);
     const g = go.length ? go : this.men;
-    const x = g.reduce((a, m) => a + m.x0, 0) / g.length;
-    const z = g.reduce((a, m) => a + m.z, 0) / g.length;
-    d.cut({ at: this.c.vec(x + 0.7, 0.55, z), az: 38, el: 15, d: 6 + this.lanes * 0.42, fov: FOV });
+    const mid = (v: number[]) => (Math.min(...v) + Math.max(...v)) / 2;
+    const x = mid(g.map((m) => m.x0)) + 0.5, z = mid(g.map((m) => m.z));
+    d.cut({ at: this.c.vec(x, 0.55, z), az: AZ, el: EL, d: this.far(g, x, z), fov: FOV });
+  }
+
+  /** how far back the camera goes until feet and hats of all of them are in the picture, with some air */
+  private far(g: Man[], x: number, z: number) {
+    const r = this.c.region(), v = Math.tan((FOV * Math.PI) / 360) * 0.86, h = v * (r.w / r.h);
+    const a = (AZ * Math.PI) / 180, e = (EL * Math.PI) / 180;
+    let d = 8;
+    for (const m of g)
+      for (const y of [0, 1.35]) for (const w of [-0.35, 0.35]) {
+        const p = { x: m.x0 + w - x, y: y - 0.55, z: m.z - z };
+        const flat = p.x * Math.sin(a) + p.z * Math.cos(a); // towards the camera
+        const near = flat * Math.cos(e) + p.y * Math.sin(e);
+        d = Math.max(d, near + Math.abs(p.x * Math.cos(a) - p.z * Math.sin(a)) / h, near + Math.abs(p.y * Math.cos(e) - flat * Math.sin(e)) / v);
+      }
+    return d;
   }
 
   private settle(m: Man) {
@@ -222,7 +238,7 @@ export class Race implements Scene<RaceScene> {
     this.discs.end();
   }
   private pos = new Map<string, number>();
-  /** the name lies on the lane behind the runner, where nobody else can be */
+  /** lane names stand in one column before the start, as on television: beside a runner they would lie on the heads of the next lanes */
   private label(id: string, m: Man, on: boolean) {
     const { tags, stage, region } = this.c;
     let w = this.pos.get(id);
@@ -230,7 +246,8 @@ export class Race implements Scene<RaceScene> {
     const r = region().w || 1;
     const cam = stage.camera;
     const mpp = (2 * Math.tan((cam.fov * Math.PI) / 360) * stage.director.now.d * cam.aspect) / r;
-    tags.at(id, m.av.x - 0.42 - w * mpp, 0, m.z + 0.16);
+    const edge = Math.min(-this.L / 2 - 0.75, id === "pack" ? m.av.x - 0.45 : 0);
+    tags.at(id, edge - w * mpp, 0, m.z + 0.16);
     tags.show(id, on);
   }
   people = () => [...this.men.map((m) => m.av), ...this.fans.map((q) => q.av)];

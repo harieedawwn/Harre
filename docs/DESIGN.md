@@ -67,7 +67,8 @@ Levels:
 - prefers-reduced-motion maps to low.
 
 Between screens (View Transitions, `shell/vt.ts`; instant when motion is off): the old screen fades .16 s, the new one comes in .34 s, and shared elements travel .46 s ease-in-out: the quiz's ground home → chooser → lobby, room code lobby → bar.
-Board: rows come in at last question's order, bars and numbers grow, then rows climb to their new rank. A moment (`HostView.moment`) is one line with the pupil's portrait in the header, staged before the climb; never a pop-up.
+Board: rows come in at last question's order, bars and numbers grow, then rows climb to their new rank. A common moment (`HostView.moment`) is one line with the pupil's portrait in the header, staged before the climb; never a pop-up.
+Rare moment (2.5 s before the board): the name as large as the wall allows in the light tone of the hue, one avatar in 3D, one white line. Each kind has its own layout and camera: `solo` walks up and strikes a pose, `streak` runs on the left, `jump` lands in front of the name, `lastUp` leaps up seen from below, `close` two people face each other, `noneRight` five look up at the question (it is the question that was hard), `allRight` a class photo with a white edge and one soft flash. Everything stands still at low.
 Podium: 3rd, 2nd, 1st rise in turn, confetti in the answer hues once, high level only.
 
 Phone (motion 2/5): a tap gives a white 28% ripple from the touch point (.45 s), the chosen tile gets a ring, and the others drop to .3 opacity with saturate .5. Screens fade in 200 ms.

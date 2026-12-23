@@ -2,7 +2,7 @@
 import { Avatar } from "../../three/avatars";
 import { ContactShadows } from "../../three/fx";
 import { Loiter, MOOD } from "../../three/habits";
-import { shortNames } from "../../three/tags";
+import { shortNames } from "../names";
 import type { Ctx, Scene } from "./scenes";
 
 export interface CrowdState { players: readonly { id: string; name: string; avatar: string; connected: boolean }[] }

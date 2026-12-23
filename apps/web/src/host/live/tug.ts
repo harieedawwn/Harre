@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import type { Avatar } from "../../three/avatars";
 import { ContactShadows } from "../../three/fx";
-import { shortNames } from "../../three/tags";
+import { shortNames } from "../names";
 import type { RopeState } from "../tug/state";
 import { CHALK, cssColor, GRASS, Paint, SAND, surroundings } from "./field";
 import type { Ctx, Scene } from "./scenes";
@@ -10,7 +10,7 @@ import type { Ctx, Scene } from "./scenes";
 export type TugScene = RopeState & { code: (id: string) => string };
 
 /** metres: how far the rope travels to a win, the first puller from the flag, the gap between pullers */
-const REACH = 1.7, FIRST = 1, STEP = 0.66;
+const REACH = 1.7, FIRST = 1, STEP = 0.88;
 const HOLD = 0.44;
 /** seconds: grip, then the pull */
 const GRIP = 0.7, PULL = 2.4;
@@ -36,8 +36,8 @@ export class Tug implements Scene<TugScene> {
     const ground = new Paint().rect(-40, 40, -34, 26, 0, SAND).rect(-9.4, 9.4, -5.2, 2.6, 1, GRASS).rect(-0.05, 0.05, -1.5, 1.5, 2, CHALK);
     for (const i of [0, 1] as const) {
       const d = i ? 1 : -1;
-      ground.rect(d * REACH - 0.09, d * REACH + 0.09, -1.5, 1.5, 2, mine[i]!);
-      for (const z of [-1.5, 1.5]) ground.post(d * REACH, z, 0.05, 0.6, mine[i]!).box(d * REACH, 0.6, z, 0.16, 0.16, 0.16, CHALK);
+      ground.rect(d * REACH - 0.09, d * REACH + 0.09, -1.5, 0.5, 2, mine[i]!);
+      ground.post(d * REACH, -1.5, 0.05, 0.6, mine[i]!).box(d * REACH, 0.6, -1.5, 0.16, 0.16, 0.16, CHALK); // none in front: it would stand on their legs
     }
     stage.scene.add(ground.mesh(), surroundings(p, 8, -6.3), this.discs.mesh, this.rope);
     const strand = new THREE.Mesh(p.piece("rope", -5.96, 0, Math.PI / 2), p.material());
@@ -76,7 +76,7 @@ export class Tug implements Scene<TugScene> {
     } else this.pose(0);
   }
 
-  /** a team takes turns at the rope: the next five every question */
+  /** a team takes turns at the rope: the next four every question */
   private cast(s: TugScene) {
     const { f, stage, tags, css } = this.c;
     for (const a of this.people()) a.dispose();
@@ -84,7 +84,7 @@ export class Tug implements Scene<TugScene> {
     this.fans = [];
     tags.clear();
     const r = this.c.region();
-    const on = r.w / r.h < 1.1 ? 3 : 5;
+    const on = r.w / r.h < 1.1 ? 3 : 4;
     const turn = parseInt(s.key, 10) || 0;
     const names = shortNames(s.sides.flatMap((x) => x.members));
     for (const { index, members } of s.sides) {
@@ -97,7 +97,7 @@ export class Tug implements Scene<TugScene> {
         av.play("Pull_Idle", { fade: 0, speed: 0.9 + (i % 3) * 0.1 });
         stage.scene.add(av.root);
         this.men.push({ av, id: m.id, i, side: index, base, seed: i * 1.7 + index });
-        tags.add(m.id, names.get(m.id)!, css.tag!).toggleAttribute("data-many", true);
+        tags.add(m.id, names.get(m.id)!, css.tag!).toggleAttribute("data-row", true);
       });
       const rest = order.slice(on, on + 24);
       const cols = Math.min(8, Math.max(4, Math.ceil(rest.length / 3)));
@@ -246,8 +246,7 @@ export class Tug implements Scene<TugScene> {
     for (const m of this.men) {
       m.av.update(step);
       this.discs.put(m.av.x, 0.02, m.av.z, 0.8);
-      // names lie on the grass in front of the feet, in two rows because the pullers stand closer than a name is wide
-      tags.at(m.id, m.av.x, 0, 0.75 + (m.i % 2) * 0.62);
+      tags.at(m.id, m.av.x, 0, 0.75);
     }
     for (const q of this.fans) {
       q.next -= step;

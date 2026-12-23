@@ -5,6 +5,7 @@ import { t } from "../../text/t";
 import { Stage } from "../../ui/base";
 import { fitText, useRefit } from "../fit";
 import { Live, use3D } from "../live/Live";
+import { shortNames } from "../names";
 import { Rope } from "./Rope";
 import { ropeState } from "./state";
 import s from "./tug.module.css";
@@ -15,8 +16,9 @@ export function TugBoard({ v }: { v: TugHostView }) {
   const r = ropeState(v);
   const scene = useMemo(() => ({ ...r, code: (id: string) => v.players.find((p) => p.id === id)?.avatar ?? "" }), [r.key]); // eslint-disable-line react-hooks/exhaustive-deps
   useRefit(root, () => {
-    root.current?.querySelectorAll<HTMLElement>("[data-list]").forEach((el) => fitText(el, el.clientHeight, 28, 14));
+    root.current?.querySelectorAll<HTMLElement>("[data-list]").forEach((el) => { el.style.visibility = fitText(el, el.clientHeight, 28, 22) && el.scrollHeight > el.clientHeight + 1 ? "hidden" : ""; });
   }, [r.sides.map((x) => x.members.map((m) => m.name).join("|")).join("#")]);
+  const called = useMemo(() => shortNames(r.sides.flatMap((x) => x.members)), [r.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const title = r.winner === null ? t("mode.tug.name") : r.winner === "draw" ? t("tug.draw") : t("tug.win", { team: r.sides[r.winner].name });
   return (
     <>
@@ -32,7 +34,7 @@ export function TugBoard({ v }: { v: TugHostView }) {
         ))}
         {three ? <div data-pitch className={s.pitch} data-testid="rope" data-pos={Math.round(r.to)} data-winner={r.winner ?? undefined} /> : <Rope r={r} />}
         {r.sides.map((x, i) => (
-          <p key={i} className={s.members} data-team={i} data-list data-fit>{x.members.length ? x.members.map((m) => m.name).join(", ") : t("team.empty")}</p>
+          <p key={i} className={s.members} data-team={i} data-list data-fit>{x.members.length ? x.members.map((m) => called.get(m.id)).join(", ") : t("team.empty")}</p>
         ))}
       </div>
     </Stage>

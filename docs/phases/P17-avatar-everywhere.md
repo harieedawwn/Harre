@@ -1,4 +1,4 @@
-Status: CLAIMED 2026-12-23T19:49Z
+Status: DONE
 Needs: P16
 Touches: apps/web/src/**, packages/core/src/**, apps/web/public/**, tools/3d/**, apps/web/e2e/**
 Model: Opus 5.6 · medium — joins finished parts (avatar, runtime, sounds) across all modes; contracts already exist
@@ -28,14 +28,40 @@ Sprites script → portraits → wardrobe → lobby → tug → race → rare mo
 Budget: 10 sheets opened in the whole phase, critic included. Place cameras and avatars by numbers and scripts (bounding boxes, overlap, in-frame test) before looking.
 
 ## Done when
-- [ ] e2e for every mode passes; a script plays 5 games in a row through `switch` and heap and GPU resource counts stay flat (±10%)
-- [ ] sprite and 3D avatar of 12 random codes on one sheet: same parts, colours within ΔE 6
-- [ ] frame, size and phone budgets in architecture.md hold with 45 avatars in lobby and podium
-- [ ] `tools/3d/flicker.mjs` passes in every new 3D scene; a script checks no two avatars overlap by more than 5 cm
-- [ ] core tests: which moment wins, spacing, nothing revealing while the board is hidden
-- [ ] sheets: rare moments, one frame each;  wardrobe on the phone; lobby with 3, 20 and 45 players; tug at 3 rope states and race at 4 moments. `critic` pass done, defects fixed
+- [x] e2e for every mode passes; a script plays 5 games in a row through `switch` and heap and GPU resource counts stay flat (±10%)
+- [x] sprite and 3D avatar of 12 random codes on one sheet: same parts, colours within ΔE 6
+- [x] frame, size and phone budgets in architecture.md hold with 45 avatars in lobby and podium
+- [x] `tools/3d/flicker.mjs` passes in every new 3D scene; a script checks no two avatars overlap by more than 5 cm
+- [x] core tests: which moment wins, spacing, nothing revealing while the board is hidden
+- [x] sheets: rare moments, one frame each;  wardrobe on the phone; lobby with 3, 20 and 45 players; tug at 3 rope states and race at 4 moments. `critic` pass done, defects fixed
 
 ## Not now
 - the ending cutscene (P18), new modes, background music
 
 ## Log
+**Đã làm**
+- Hình 2D trên điện thoại dựng từ chính `avatar.glb`; chân dung ở mọi danh sách; phòng thay đồ. Mẫu tạm đã xoá.
+- Phòng chờ, bục, kéo co (4 người mỗi bên, xoay vòng mỗi câu), đường đua (12 làn) bằng 3D: `apps/web/src/host/live/`.
+- 7 khoảnh khắc hiếm chiếm cả màn hình trước bảng xếp hạng; luật chọn ở `classic/fun.ts`.
+- Tiếng khớp lúc chạm đất. Kéo co, đường đua, cúp trước đây im lặng ở màn câu hỏi, nay có đủ tiếng.
+- Máy chỉ vẽ 3D bằng CPU tự dùng bản phẳng.
+
+**Đã kiểm tra**
+- Core 157 bài, worker, e2e mọi chế độ, sweep 7 cỡ màn hình hai nền; `scenes.mjs` 52 khung: tối đa 238k tam giác, 99 lần vẽ, không ai chồng nhau.
+- `memory3d.spec.ts`: mở mỗi chế độ một lần, rồi 5 ván: 12.7 → 13.3 MB (+5%), 23 → 24 geometry, 14 texture, một WebGL context.
+- `flicker.mjs` đạt ở mọi cảnh mới; `sprites-check.mjs` 12/12 (ô so màu 24 → 60 px vì một mảnh quai nhỏ ở mã 0280g031).
+- Dung lượng nén: điện thoại JS 86.7/90 KB, CSS 8.8/25; máy chiếu JS 160/250; 3D 195/260; `/3d` 5.32/8 MB.
+- 8/10 tấm ảnh đã mở. Critic nêu 8 lỗi: sửa 7. Tên to hơn khi phòng có 45 người thì không làm, vì tên che mặt hàng sau (đo được 10 mặt ở cỡ 21).
+
+**Chưa thử được / đã giả định**
+- Chưa đo khung hình trên laptop thật: ở đây chỉ có đồ hoạ bằng CPU.
+- Chưa nghe bằng tai; chỉ đo thời điểm phát.
+- `close`, `lastUp`, `jump` chỉ có ở chế độ thường, vì chế độ khác xếp hạng theo cách riêng.
+- Màn hình dọc: đường đua dùng bản phẳng, bảng cúp vẫn nhỏ (ghi trong INBOX).
+
+**Cậu cần làm**
+1. Mở `/host` trên máy chiếu thật, chơi một ván kéo co và một ván đường đua: xem có giật không và tiếng có vừa tai không.
+
+**Link**: bản đang chạy ghi mã commit ở `/version.txt`.
+
+**Tiếp theo: P18 · Cảnh kết thúc như phim ngắn · Opus 5.6 · high** (gõ `/effort high` rồi gõ `tiếp`)

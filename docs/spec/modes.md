@@ -26,7 +26,12 @@ Everyone runs toward a finish line; progress 0–100, never backwards.
 After locking an answer, a phone may tap one of five ranges (0–20 … 80–100%) for "how many of the class are right". WHEN the answer is revealed THE SYSTEM SHALL show the class's average guess next to the real share. No points. Never sent to anyone before reveal.
 
 ## Moments and awards
-`HostView.moment` at `board` (one at most, most surprising first): `solo` (exactly one right, ≥ 8 answered), `noneRight`, `allRight` (≥ 8), `leadChange`, `streak` (someone reaches 5, 8, 12), `fastest`. Data `{id, name?, n?}`, text `moment.<id>` in vi.json. Never two of the same kind in a row.
+`HostView.moment` at `board`: one at most, rarest first, never the kind of the previous board (`pickMoment` in `classic/fun.ts`).
+- Rare (`rare: true`), never on two questions in a row: `close` (the last scored question, first place decided by 1–49 points), `lastUp` (last place climbs ≥ 10), `jump` (from outside the top 10 into the top 3), `solo` (exactly one right, ≥ 8 answered), `noneRight`, `allRight` (≥ 8 answered), `streak` at 5, 8, 12, 16 …
+- Common: `leadChange`, `streak` of 3 or 4, `fastest`.
+- `close`, `lastUp` and `jump` exist only in the plain quiz; they and `leadChange` never while the board is hidden.
+Data `{id, rare?, playerId?, name?, rivalId?, rival?, n?}`; texts `rare.<id>` and `moment.<id>` in vi.json.
+On the projector a rare one fills the screen before the board (`host/rare/Rare.tsx`; 2.5 s from the first 3D frame, at most 1.2 s of waiting for it; the primary button or Space goes to the board, not past it). A common one is a line on the board.
 Awards in addition to fastest, streak, comeback, accurate: `allAnswered` (no missed question), `guesser` (best class guesses), `supporter` (best cup supporter), `lastSprint` (biggest climb in the last question), `calm` (accurate and slow), `pillar` (most points for the team), `hardest` (right on the question fewest got), `steady` (smallest rank swings). At most 6 per game, each person once, spread so different people win. Text `awards.<id>`.
 
 ## Accuracy setting

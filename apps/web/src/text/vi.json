@@ -387,6 +387,7 @@
   "race.finish": "Về đích",
   "race.place": "Hạng {n}",
   "race.toGo": "Còn {n}%",
+  "race.packShort": "+{n} bạn",
   "race.pack": "{n} người chơi bám sát",
   "race.board": "Trên đường đua",
   "cup.qualify": "Vòng loại",

@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-23T22:52Z
 Needs: P18
 Touches: apps/web/**, packages/**, worker/**, tools/**
 Model: Opus 5.6 · medium — a fresh evaluator must find what four builders missed across the whole system

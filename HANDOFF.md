@@ -12,7 +12,7 @@ Harre: classroom web app (Kahoot-like quiz + class tools like a hide-and-seek na
 - Milestones 1 and 2 done and live (P00–P10, archived). Live: https://harre.mi-makase24.workers.dev, deployed by GitHub Actions on `[deploy]` commits; `/version.txt` shows the commit.
 - New workflow: repo kit installed. A session is started by typing `chạy P##`; the executor follows docs/EXECUTOR.md. No prompt to paste.
 - Milestone 3: P11–P15 done and live. The user found the flat SVG town and the round buttons childish and ugly, so the look was redone before the avatars go everywhere: P16 Lookbook restyle + ×2/×3 boost (locked preview docs/design/lookbook.html, artifact "Harre Lookbook") → P17 avatars everywhere, wardrobe, sounds → P18 ending film → P19 fresh verify. One after another, no parallel.
-- Waiting on the user: OK on the preview (hue: ink, emerald or wine; ground style: silk, large planes, studio), three Gemini acc 2 ground images, sound verdicts from /sfx.html. A new hue = `--h`/`--c` in tokens.css + rerun tools/ground.py.
+- Waiting on the user: OK on the preview (hue: ink, emerald or wine; ground style: silk, large planes, studio), three Gemini acc 2 ground images. The user already approved the sound set (P15, 2026-12-23). A new hue = `--h`/`--c` in tokens.css + rerun tools/ground.py.
 - Quota: the user noticed 27–30 image reads in one phase. Every phase now has a sheet budget.
 - User has plenty of quota for this milestone (Opus 5.6 up to high allowed) and wants speed through parallel sessions.
 - Wording from acc 1 merged. The user rejected Gemini's 3D concept images (generic, a bit ugly) and gave the art direction to us: vinyl toys with sculpted faces (art-kit.md).

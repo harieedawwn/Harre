@@ -7,7 +7,7 @@ type Quiz = HostView | TeamHostView;
 /** seconds of hitstop before the reveal animation (HIT in host/Question.tsx) */
 const HITSTOP = 0.09;
 
-/** a stable number 0..1 per player: each one lands with their own pitch and place */
+/** a stable number 0..1 per player: each one lands in their own place */
 export function hash(s: string): number {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
@@ -17,8 +17,7 @@ export function hash(s: string): number {
 function landings(p: AnyHostView, n: AnyHostView): Cue[] {
   const had = new Set(p.players.map((x) => x.id));
   return n.players.filter((x) => !had.has(x.id)).slice(0, 4).map((x, i) => {
-    const h = hash(x.id);
-    return { id: "lobby.land", rate: 0.88 + h * 0.26, pan: ((h * 7919) % 1) * 1.2 - 0.6, delay: i * 0.11 };
+    return { id: "lobby.land", pan: ((hash(x.id) * 7919) % 1) * 1.2 - 0.6, delay: i * 0.11 };
   });
 }
 
@@ -61,33 +60,27 @@ function quizCues(p: Quiz, n: Quiz, k: number): Cue[] {
       return board(n);
     case "podium": {
       const has = (r: number) => (n.podium ?? []).some((x) => Math.min(x.rank, 3) === r);
-      if (!k) return [{ id: "end.winner" }, { id: "crowd.cheer", delay: 0.5 }];
+      if (!k) return [{ id: "end.winner" }];
       return [
         ...(has(3) ? [{ id: "end.place3" as const, pan: 0.35 }] : []),
         ...(has(2) ? [{ id: "end.place2" as const, delay: 0.7 * k, pan: -0.35 }] : []),
         { id: "end.place1", delay: 1.4 * k },
         { id: "end.winner", delay: 1.65 * k },
-        { id: "crowd.cheer", delay: 1.65 * k + 0.5 },
       ];
     }
     case "awards":
-      return [{ id: "crowd.clap", delay: 0.2 }];
+      return [{ id: "end.award", delay: 0.2 }];
     default:
       return [];
   }
 }
 
-const MOMENT: Record<string, CueId[]> = {
-  leadChange: ["board.lead", "crowd.ooh"],
-  solo: ["crowd.ooh"],
-  noneRight: ["crowd.aww"],
-  allRight: ["crowd.cheer"],
-  streak: ["board.streak"],
-};
+/** the other moments (streak, solo, allRight, fastest) are silent on purpose */
+const MOMENT: Record<string, CueId> = { leadChange: "board.lead", noneRight: "moment.none" };
 function board(n: Quiz): Cue[] {
   if (n.board?.hidden) return [];
-  const ids = (n.moment && MOMENT[n.moment.id]) || [];
-  return [{ id: "board.shuffle" }, ...ids.map((id, i) => ({ id, delay: 1.2 + i * 0.35 }))];
+  const id = n.moment && MOMENT[n.moment.id];
+  return [{ id: "board.shuffle" }, ...(id ? [{ id, delay: 1.2 }] : [])];
 }
 
 /** Phone: only the own result, never a "wrong" sound. */

@@ -3,7 +3,7 @@ import type { AnyHostView } from "@harre/core";
 import { sfx, type Group, type Stop } from "./engine";
 import { hostCues } from "./viewCues";
 
-const GROUPS: Record<string, Group[]> = { classic: ["quiz", "crowd", "end"], team: ["quiz", "crowd", "end"], picker: ["quiz", "picker"], poll: ["quiz", "tools"], wall: ["quiz", "tools"], split: ["quiz", "tools"], tug: ["quiz", "crowd", "end", "modes"], race: ["quiz", "crowd", "end", "modes"], cup: ["quiz", "crowd", "end", "modes"] };
+const GROUPS: Record<string, Group[]> = { classic: ["quiz", "end"], team: ["quiz", "end"], picker: ["quiz", "picker"], poll: ["quiz", "tools"], wall: ["quiz", "tools"], split: ["quiz", "tools"], tug: ["quiz", "end", "modes"], race: ["quiz", "end", "modes"], cup: ["quiz", "end", "modes"] };
 const motion = () => ({ high: 1, medium: 0.85 })[document.documentElement.dataset.motion as "high"] ?? (document.documentElement.dataset.motion ? 0 : 1);
 const LAST = 5; // seconds
 

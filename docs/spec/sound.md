@@ -1,29 +1,31 @@
 # Sound effects (no background music yet)
-The user's ear: dense, warm, compact, physically believable ("đặc, ấm, gọn, có vật lý"). Wood, cloth, card, rubber, soft plastic, air. A small world of handmade toys on a big table.
+The user approved this set by ear on 2026-12-23. Change a sound only when they ask.
 
-Rejected on sight: folk drums and hollow woodblock (tones ringing at 500–2900 Hz), bells, "ting", chimes, cheap xylophone, 8-bit and arcade, raw waveform sweeps, even arpeggios, stock riser plus boom, ASMR close-ups, unfinished one-layer beeps, a sound on everything.
+The user's ear: soft, warm, modern game sounds that fit the event. Not everything made of wood.
+- **No random tones.** A frequent or functional sound (landing, vote, card, cloth, swoosh, bars, question open, reveal) has no melody and never changes pitch between plays. The engine adds no random pitch either.
+- **Melody only at moments that mean something** (time up, new leader, nobody right, podium, winner, phone result): one to three notes. For new ones use the approved instrument, `felt()` in build.py (the sound of `q.timeup`): warm key, its octave fused below, soft padded touch. The podium and winner share one G major chord.
+- Small things stay small: `q.open`, `q.bars`, `lobby.land` and `pick.fake` sit 12-14 dB under the reveal.
+- Rejected: crowd voices and clapping, drum-like hits on the podium, paper cannon, bubble "boop", drumming fingers or rising tension in the last seconds (a plain clock is right), a sound for an answer streak, arcade, folk instruments, sharp or harsh highs.
 
 ## How they are made
-- `bash tools/sfx/fetch.sh RAW` downloads the recordings (Kenney Foley, and Freesound CC0 clips from FSD50K listed in `tools/sfx/sources.txt`); `python3 tools/sfx/build.py RAW [cue ...]` rebuilds every file. No synthesis: each cue in build.py is a timeline of recorded contacts. More CC0 recordings can be found by searching the FSD50K metadata (51,000 labelled clips, single files on Hugging Face).
-- Each sound is designed from its event: what touches what, how many contacts, what is left ringing, how it ends. Contact + body + texture + one shared small room, so all of them live in the same place.
-- Crowd voices only from real recordings. They have pitch, so sfx_check marks them RING: that is expected for `crowd.*` and nothing else.
-- Frequent sounds: quieter, shorter, 3–5 takes in rotation with slight pitch change. Rare moments: richer, wider, louder.
-- `python3 tools/sfx_check.py apps/web/public/sfx` on every round: no RING, CLIP or unexplained LONG; loudness matched by K-weighting, frequent ticks about 8 dB under the biggest hits. LONG is right for `q.last` (exactly 5 s), `end.winner` (confetti) and `crowd.*`.
-- The user judges at `/sfx.html` (not linked): every cue in context order, scenes, Ưng / Không ưng, copy result. Ten cues have a second candidate in `public/sfx/alt/`, not used by the app; to ship one, swap the `alt='b'` marks in build.py and rebuild.
+- `bash tools/sfx/fetch.sh RAW` downloads the recordings (Kenney Foley, and Freesound CC0 clips from FSD50K listed in `tools/sfx/sources.txt`); `python3 tools/sfx/build.py RAW [cue ...]` rebuilds every file. Soft synthesis (keys, moving air, padded thumps, pops) carries most cues; recordings carry steps, paper, cards, cloth, rope, doors, leaves and the clock.
+- Each sound is designed from its event: what moves, when it lands, how it ends. One shared soft hall keeps them in the same place.
+- Frequent sounds: quieter, shorter, 3-5 takes in rotation that differ in texture. Rare moments: richer, wider, louder.
+- `python3 tools/sfx_check.py apps/web/public/sfx`: no CLIP. RING is expected on the cues with notes and wrong on every other one; LONG is right for `q.last` (5 s) and `end.winner` (three beats).
+- The user judges at `/sfx.html` (not linked): every cue in context order, scenes, Ưng / Không ưng, copy result. New proposals go to a separate audition page first, with the current sound next to them.
 
 ## Cues
 Ids live in `apps/web/src/sound/cues.json` (generated). Groups load on demand.
 | Group | Ids | Played by |
 |---|---|---|
-| quiz | `lobby.land` `ui.press` `q.number` `q.open` (loudest 0.47 s in) `q.last` `q.timeup` `q.reveal` `q.bars` `explain.page` `board.shuffle` `board.lead` `board.streak` | `useViewSounds` |
-| crowd | `crowd.ooh` `crowd.aww` `crowd.laugh` `crowd.cheer` `crowd.clap` | `useViewSounds` (moments, podium, awards); laugh is free |
-| end | `end.step` `end.place3` `end.place2` `end.place1` `end.winner` (loudest 0.55 s in) | places and winner by `useViewSounds`; steps by the cutscene |
+| quiz | `lobby.land` `ui.press` `q.number` `q.open` (loudest 0.45 s in) `q.last` `q.timeup` `q.reveal` `q.bars` `explain.page` `board.shuffle` `board.lead` `moment.none` | `useViewSounds` |
+| end | `end.step` `end.place3` `end.place2` `end.place1` `end.winner` (beats at 0.56, 0.92, 1.32 s) `end.award` | places, winner and award by `useViewSounds`; steps by the cutscene |
 | modes | `tug.creak` `tug.strain` `tug.tumble` `race.step` `race.run` `race.finish` `cup.flip` `cup.win` | the mode's own scene |
 | picker | `pick.count` `pick.scatter` `pick.step.stone/grass/wood` `pick.stop` `pick.bush` `pick.car` `pick.cupboard` `pick.fake` `pick.catch` (contact 0.34 s in) `pick.sack` | the hide-and-seek scene |
 | tools | `poll.vote` `wall.pin` `split.deal` | `useViewSounds` |
 | phone | `ph.tap` `ph.lock` `ph.good` `ph.ok` `ph.wear` | `PhoneSound`; wear by the wardrobe |
 
-Primary buttons on the host press softly (`.btn` in a CSS module, or `data-primary`); every other click is silent. At `board`, `view.moment` adds its sound after the shuffle (`leadChange`, `solo`, `noneRight`, `allRight`, `streak`; `fastest` is silent).
+Primary buttons on the host press softly (`.btn` in a CSS module, or `data-primary`); every other click is silent. At `board`, `view.moment` adds its sound after the shuffle: `leadChange` plays `board.lead`, `noneRight` plays `moment.none`, the others are silent on purpose.
 
 ## Engine
 `apps/web/src/sound/`: Web Audio, buffers decoded ahead of time, unlock on first gesture, resume after interruption, silent while the page is hidden. Setting per device in `harre.sound.host` (on, 60 %) and `harre.sound.play` (muted), read with `useSound()`.

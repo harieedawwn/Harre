@@ -37,86 +37,82 @@ textarea{width:100%;height:220px;margin-top:16px}
 <body>
 <main>
 <h1>Nghe thử âm thanh</h1>
-<p>Mười tiếng quan trọng có hai bản: A đang dùng trong app, B để dành. Tiếng hay lặp lại có nhiều lần thu, bấm nhiều lần để nghe hết. Nên nghe bằng loa sẽ dùng trên lớp.</p>
+<p>Bộ tiếng đang dùng trong app. Tiếng hay lặp lại có vài biến thể, bấm nhiều lần để nghe hết. Nên nghe bằng loa sẽ dùng trên lớp.</p>
 <h2>Nghe theo cảnh</h2>
-<p>Các tiếng nối nhau đúng nhịp như trong giờ học, dùng bản cậu đã chấm Ưng (chưa chấm thì dùng A).</p>
+<p>Các tiếng nối nhau đúng nhịp như trong giờ học.</p>
 <div class="scenes" id="scenes"></div>
 <div id="list"></div>
 <textarea id="out" readonly hidden aria-label="Kết quả"></textarea>
 </main>
 <div class="bar"><label>Âm lượng <input id="vol" type="range" min="0.1" max="1" step="0.05" value="0.8"></label><button id="stop">Dừng</button><button id="copy">Chép kết quả</button></div>
 <script>
-// [id, tên, chuyện gì xảy ra, kém chắc tay?]
+// [id, tên, chuyện gì xảy ra]
 const GROUPS = [
  ["Phòng chờ", [
-  ["lobby.land","Có bạn vào phòng","Món đồ chơi gỗ nhảy lên bàn, nảy hai nhịp. | Quân cờ đặt xuống nỉ rồi đẩy sát vào hàng."],
-  ["ui.press","Bấm nút chính","Phím cao su ấm."]]],
+  ["lobby.land", "Có bạn vào phòng", "Một làn gió nhỏ và tiếng bật mềm."],
+  ["ui.press", "Bấm nút chính", "Chạm mềm, gọn."]]],
  ["Trong câu hỏi", [
-  ["q.number","Số câu hiện ra","Tấm thẻ lớn trượt vào, được vỗ phẳng."],
-  ["q.open","Màu loang ra các ô","Bốn tấm vải tung ra, cùng rơi xuống. | Mở nắp hộp trò chơi, xoè bài."],
-  ["q.last","Năm giây cuối","Ngón tay gõ bàn, mỗi giây một dồn hơn. | Dây cao su căng thêm từng nấc.",1],
-  ["q.timeup","Hết giờ","Gập mạnh một cuốn sách dày. | Cửa chớp gỗ sập xuống, chốt rơi theo."],
-  ["q.reveal","Lộ đáp án","Đập đáp án xuống bàn, vài tờ giấy rơi theo. | Ngăn kéo gỗ bật ra."],
-  ["q.bars","Ô sai rút màu, cột dâng lên","Hạt đổ cạn, rồi vuốt cạnh bộ bài.",1],
-  ["explain.page","Trang giải thích","Lật một trang giấy dày."]]],
+  ["q.number", "Số câu hiện ra", "Gió nhẹ, đáp bằng một nốt ấm."],
+  ["q.open", "Màu loang ra các ô", "Chỉ còn một làn gió nhẹ, rất nhỏ. Không có nốt nào."],
+  ["q.last", "Năm giây cuối", "Đồng hồ tích tắc thật, nửa giây một tiếng, to dần rất nhẹ."],
+  ["q.timeup", "Hết giờ", "Hai nốt trầm đi xuống, khép lại câu hỏi."],
+  ["q.reveal", "Lộ đáp án", "Gỗ và giấy đập gọn trên mặt bàn, tờ giấy trượt theo."],
+  ["q.bars", "Ô sai rút màu, cột dâng lên", "Một hơi màu rút xuống, cột trượt lên chậm rồi chạm nhẹ. Không nốt, rất nhỏ."],
+  ["explain.page", "Trang giải thích", "Lật trang giấy."]]],
  ["Bảng xếp hạng", [
-  ["board.shuffle","Đổi thứ hạng","Thẻ tên trượt qua nhau rồi dồn lại. | Miếng gỗ chạy trên ray, chạm nhau."],
-  ["board.lead","Đổi người dẫn đầu","Khối gỗ bay qua, đặt lên đỉnh chồng."],
-  ["board.streak","Chuỗi đúng","Ba khối gỗ xếp nhanh, nặng dần."]]],
- ["Tiếng người (bản ghi thật)", [
-  ["crowd.ooh","Cả lớp ồ lên","Nhóm trẻ con; một lớp 16 người.",1],
-  ["crowd.aww","Tiếc nuối","Khán phòng nhỏ.",1],
-  ["crowd.laugh","Cười","Nhóm trẻ con trong phòng.",1],
-  ["crowd.cheer","Reo mừng","Đám đông reo cùng tiếng vỗ tay.",1],
-  ["crowd.clap","Vỗ tay","Khoảng 15 người trong phòng."]]],
+  ["board.shuffle", "Đổi thứ hạng", "Các tên lướt qua nhau, chốt bằng một nốt."],
+  ["board.lead", "Đổi người dẫn đầu", "Vút lên, đáp bằng hai nốt sáng."],
+  ["moment.none", "Không ai trả lời đúng", "Hai nốt trầm đi xuống."]]],
  ["Kết thúc", [
-  ["end.step","Bước lên bục","Giày nhỏ trên bậc gỗ."],
-  ["end.place3","Hạng ba","Bục nhô lên, đáp chân nhẹ."],
-  ["end.place2","Hạng hai","Nặng hơn một chút."],
-  ["end.place1","Hạng nhất","Nặng nhất."],
-  ["end.winner","Đỉnh của người thắng","Băng rôn vải lớn bung ra, giấy màu rơi. | Cả lớp vỗ bàn dồn dập rồi dừng cùng lúc."]]],
+  ["end.step", "Bước lên bục", "Bước chân nhẹ."],
+  ["end.place3", "Hạng ba", "Vải và gió nâng bục lên, nốt thứ nhất của hợp âm."],
+  ["end.place2", "Hạng hai", "Nốt thứ hai của hợp âm."],
+  ["end.place1", "Hạng nhất", "Nốt thứ ba, đầy nhất."],
+  ["end.winner", "Đỉnh của người thắng", "Lấy đà, ba nhịp rộng, nhịp cuối mở trọn hợp âm của bục."],
+  ["end.award", "Trao giải phụ", "Vút ngắn, hai nốt sáng."]]],
  ["Kéo co, đường đua, tournament", [
-  ["tug.creak","Dây kêu","Dây thừng chịu lực.",1],
-  ["tug.strain","Hai bên ghì dây","Dây rít từng nấc, giày bấm đất. | Gỗ cũ oằn dưới sức nặng.",1],
-  ["tug.tumble","Ngã nhào","Cả đội đổ chồng lên nhau."],
-  ["race.step","Một bước chạy","Bước nhẹ, nhanh."],
-  ["race.run","Cả đoàn chạy qua","Nhiều bàn chân nhỏ, từ trái sang phải."],
-  ["race.finish","Về đích","Lao qua dải băng giấy, phanh hai bước."],
-  ["cup.flip","Lật thẻ nhánh đấu","Thẻ cứng lật bằng một ngón tay."],
-  ["cup.win","Thắng trận","Thẻ đập sang vòng sau."]]],
+  ["tug.creak", "Dây kêu", "Sợi dây căng."],
+  ["tug.strain", "Hai bên ghì dây", "Sợi dây và giày bấm đất, trầm."],
+  ["tug.tumble", "Ngã nhào", "Một tiếng bụp."],
+  ["race.step", "Một bước chạy", "Bước nhẹ, nhanh."],
+  ["race.run", "Cả đoàn chạy qua", "Nhiều bàn chân nhỏ, từ trái sang phải."],
+  ["race.finish", "Về đích", "Lướt qua vạch, băng giấy đứt, hai nốt sáng."],
+  ["cup.flip", "Lật thẻ nhánh đấu", "Lật nhanh, đáp gọn."],
+  ["cup.win", "Thắng trận", "Thẻ trượt vào chỗ, ba nốt đi lên."]]],
  ["Trốn tìm", [
-  ["pick.count","Úp mặt đếm","Vỗ thân cây theo từng số."],
-  ["pick.scatter","Chạy đi trốn","Cả nhóm toả ra mọi phía."],
-  ["pick.step.stone","Người tìm bước trên đá","To mà êm."],
-  ["pick.step.grass","Bước trên cỏ",""],
-  ["pick.step.wood","Bước trên gỗ",""],
-  ["pick.stop","Dừng lại nghe ngóng","Phanh trên sỏi, rồi im."],
-  ["pick.bush","Vạch bụi cây","Lùa tay vào lá, lắc, buông.",1],
-  ["pick.car","Mở cửa xe","Tay nắm, mở, đóng."],
-  ["pick.cupboard","Mở tủ","Kéo cửa, móc áo đung đưa, đóng."],
-  ["pick.fake","Vồ hụt","Chỉ có tấm vải rơi xuống."],
-  ["pick.catch","Bắt được","Bao vải chụp xuống, giãy, thắt dây. | Thùng giấy úp xuống, gõ từ bên trong."],
-  ["pick.sack","Kéo bao đi","Bao đầy lê trên sàn."]]],
+  ["pick.count", "Úp mặt đếm", "Vỗ thân cây kèm một nốt ấm."],
+  ["pick.scatter", "Chạy đi trốn", "Các bạn vụt ra hai phía cùng tiếng chân nhỏ."],
+  ["pick.step.stone", "Người tìm bước trên đá", ""],
+  ["pick.step.grass", "Bước trên cỏ", ""],
+  ["pick.step.wood", "Bước trên gỗ", ""],
+  ["pick.stop", "Dừng lại nghe ngóng", "Phanh lại, hai nốt nhỏ như dấu hỏi."],
+  ["pick.bush", "Vạch bụi cây", "Lá xào xạc."],
+  ["pick.car", "Mở cửa xe", "Tay nắm rồi cửa đóng."],
+  ["pick.cupboard", "Mở tủ", "Kéo cửa, vải, đóng lại."],
+  ["pick.fake", "Vồ hụt", "Một tiếng vút rất nhẹ và trầm."],
+  ["pick.catch", "Bắt được", "Vồ, bụp, giãy giụa trong bao."],
+  ["pick.sack", "Kéo bao đi", "Bao lê trên sàn."]]],
  ["Công cụ lớp học", [
-  ["poll.vote","Có phiếu mới","Lá phiếu lọt vào thùng gỗ."],
-  ["wall.pin","Ghim lên tường","Ấn mẩu giấy lên bảng bần."],
-  ["split.deal","Chia nhóm","Chia từng lá bài."]]],
+  ["poll.vote", "Có phiếu mới", "Một tiếng pop nhỏ và ấm."],
+  ["wall.pin", "Ghim lên tường", "Giấy lướt rồi dính vào."],
+  ["split.deal", "Chia nhóm", "Chia từng thẻ."]]],
  ["Điện thoại", [
-  ["ph.tap","Chạm ô trả lời","Phím cao su trên đế chắc. | Tấm bìa dày bị ấn xuống."],
-  ["ph.lock","Đã khoá đáp án","Chốt gỗ đẩy vào ổ."],
-  ["ph.wear","Đổi trang phục","Vải sột soạt."],
-  ["ph.good","Kết quả tốt","Hai khối gỗ đặt xuống."],
-  ["ph.ok","Kết quả thường","Vỗ nhẹ lên vải."]]],
+  ["ph.tap", "Chạm ô trả lời", "Chạm bong bóng, rất ngắn."],
+  ["ph.lock", "Đã khoá đáp án", "Hai nốt lên, xác nhận."],
+  ["ph.wear", "Đổi trang phục", "Vải ấm."],
+  ["ph.good", "Kết quả tốt", "Hai nốt sáng đi lên."],
+  ["ph.ok", "Kết quả thường", "Một chạm trầm, êm."]]],
 ];
 // cảnh: [giây, id]
 const SCENES = {
- "Một câu hỏi": [[0,"ui.press"],[.4,"q.number"],[1.9,"q.open"],[4.2,"q.last"],[9.2,"q.timeup"],[10.8,"q.reveal"],[10.95,"q.bars"],[13.4,"ui.press"],[13.6,"explain.page"],[15.6,"board.shuffle"],[16.8,"board.lead"],[17.15,"crowd.ooh"]],
- "Phòng chờ đông dần": [[0,"lobby.land"],[.9,"lobby.land"],[1.4,"lobby.land"],[1.52,"lobby.land"],[2.6,"lobby.land"],[3.3,"lobby.land"],[3.42,"lobby.land"],[3.55,"lobby.land"]],
- "Trao giải": [[0,"end.step"],[.32,"end.step"],[.64,"end.step"],[1.1,"end.place3"],[1.8,"end.place2"],[2.5,"end.place1"],[2.75,"end.winner"],[3.25,"crowd.cheer"],[7,"crowd.clap"]],
- "Trốn tìm": [[0,"pick.count"],[.7,"pick.count"],[1.4,"pick.count"],[.2,"pick.scatter"],[2.4,"pick.step.stone"],[2.85,"pick.step.stone"],[3.3,"pick.step.grass"],[3.75,"pick.step.grass"],[4.3,"pick.stop"],[5.8,"pick.bush"],[7.2,"pick.step.wood"],[7.65,"pick.step.wood"],[8.2,"pick.cupboard"],[9.8,"pick.fake"],[11.6,"pick.catch"],[13.2,"pick.sack"],[14.1,"pick.sack"]],
- "Kéo co": [[0,"tug.creak"],[1.1,"tug.creak"],[2.1,"tug.strain"],[3.7,"tug.tumble"],[4,"crowd.laugh"]],
+ "Một câu hỏi": [[0, "ui.press"], [0.4, "q.number"], [1.9, "q.open"], [4.2, "q.last"], [9.2, "q.timeup"], [10.8, "q.reveal"], [11.3, "q.bars"], [13.8, "explain.page"], [15.4, "board.shuffle"], [16.8, "board.lead"]],
+ "Phòng chờ đông dần": [[0, "lobby.land"], [0.9, "lobby.land"], [1.4, "lobby.land"], [1.52, "lobby.land"], [2.6, "lobby.land"], [3.3, "lobby.land"], [3.42, "lobby.land"], [3.55, "lobby.land"]],
+ "Trao giải": [[0, "end.step"], [0.32, "end.step"], [0.64, "end.step"], [1.1, "end.place3"], [2.2, "end.place2"], [3.3, "end.place1"], [4.4, "end.winner"], [7.4, "end.award"]],
+ "Trốn tìm": [[0, "pick.count"], [0.7, "pick.count"], [1.4, "pick.count"], [0.2, "pick.scatter"], [2.4, "pick.step.stone"], [2.85, "pick.step.stone"], [3.3, "pick.step.grass"], [3.75, "pick.step.grass"], [4.3, "pick.stop"], [5.8, "pick.bush"], [7.2, "pick.step.wood"], [7.65, "pick.step.wood"], [8.2, "pick.cupboard"], [9.8, "pick.fake"], [11.6, "pick.catch"], [13.4, "pick.sack"], [14.2, "pick.sack"]],
+ "Kéo co": [[0, "tug.creak"], [1.1, "tug.creak"], [2.1, "tug.strain"], [3.7, "tug.tumble"]],
+ "Điện thoại": [[0, "ph.wear"], [1, "ph.tap"], [1.3, "ph.lock"], [3, "ph.good"], [4.6, "ph.tap"], [4.9, "ph.lock"], [6.4, "ph.ok"]],
 };
-const KEY = "harre.sfx.audition";
+const KEY = "harre.sfx.audition.v3";
 let st = {}; try { st = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
 const get = (k) => st[k] || (st[k] = { m: "", n: "" });
@@ -139,7 +135,7 @@ fetch("/sfx/cues.json").then((r) => r.json()).then((c) => {
   for (const [title, list] of GROUPS) {
     $("list").append(el("h2", { textContent: title }));
     for (const [id, name, desc, unsure] of list) {
-      const both = desc.split(" | "), box = el("div", { className: "cue" }, el("h3", {}, name, el("small", { textContent: id + (cues[id].takes > 1 ? " · " + cues[id].takes + " lần thu" : "") })));
+      const both = desc.split(" | "), box = el("div", { className: "cue" }, el("h3", {}, name, el("small", { textContent: id + (cues[id].takes > 1 ? " · " + cues[id].takes + " biến thể" : "") })));
       if (unsure) box.append(el("p", { className: "unsure", textContent: "Tiếng này mình ít chắc nhất, cậu nghe kỹ giúp." }));
       for (const [i, v] of (cues[id].alt ? ["A", "B"] : ["A"]).entries()) {
         const p = el("button", { className: "play", textContent: cues[id].alt ? "Nghe " + v : "Nghe" }); p.onclick = () => one(id, v === "B", p);

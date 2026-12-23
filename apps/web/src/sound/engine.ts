@@ -148,7 +148,7 @@ function play(id: CueId, o: PlayOpts = {}): Stop {
   lastTake.set(id, take);
 
   const src = c.createBufferSource(), g = c.createGain();
-  const rate = (o.rate ?? 1) * (d.takes > 1 ? 0.97 + Math.random() * 0.06 : 1);
+  const rate = o.rate ?? 1; // no random pitch: the user hears it as a wrong note
   const offset = b.skip + (o.offset ?? 0), end = at + (b.buf.duration - offset) / rate;
   if (end <= at) return NOOP;
   src.buffer = b.buf;

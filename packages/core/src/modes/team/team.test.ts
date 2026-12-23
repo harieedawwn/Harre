@@ -80,8 +80,9 @@ describe("team mode", () => {
     expect(r.s.phase).toBe("closed");
     expect(r.s.teamDelta).toEqual([500, 1000]);
     expect(r.s.teamScore).toEqual([500, 1000]);
-    const hv = team.hostView(r.s);
-    expect(hv.teams.map((t) => t.rank)).toEqual([2, 1]);
+    expect(team.hostView(r.s).teams.map((t) => t.score)).toEqual([0, 0]); // not told before the reveal
+    r.s = team.reduce(r.s, { e: "host", cmd: { t: "next" } }, r.s.phaseAt).state;
+    expect(team.hostView(r.s).teams.map((t) => t.rank)).toEqual([2, 1]);
   });
 
   it("a late joiner is not counted for the open question", () => {

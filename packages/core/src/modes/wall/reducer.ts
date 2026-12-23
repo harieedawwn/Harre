@@ -7,7 +7,7 @@ import type { WallDisplay, WallHostView, WallPhase, WallPlayerView } from "../..
 import { WALL_MAX, WALL_MAX_POSTS, WALL_POST_GAP_MS } from "../../protocol.js";
 import { cleanText } from "../../text-normalize.js";
 import type { InitParams, Mode, Out, RoomEvent, Step } from "../types.js";
-import { joinPlayer, kickPlayer, roster, setAvatar, views, type BasePlayer } from "../poll/common.js";
+import { isActivity, joinPlayer, kickPlayer, presence, roster, setAvatar, views, type BasePlayer } from "../poll/common.js";
 
 export interface WallPlayer extends BasePlayer {
   sent: number;
@@ -161,6 +161,9 @@ function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
       }
       break;
     }
+    case "presence":
+      presence(s, ev, out);
+      break;
     case "post":
       post(s, ev, now, out);
       break;
@@ -172,7 +175,7 @@ function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
     default:
       persist = false;
   }
-  if (ev.e !== "tick" && ev.e !== "rtt") s.lastActivity = now;
+  if (isActivity(ev)) s.lastActivity = now;
   return { state: s, out, alarmAt: null, persist };
 }
 

@@ -117,6 +117,7 @@ describe("load and lost connections", () => {
     host = await Client.connect("host", code, "host", hostKey);
     host.send({ t: "endQuestion" });
     await host.waitPhase("closed", 0);
+    await next(host, "reveal", 0);
     const view = host.view as HostView;
     expect(ids.slice(0, 4).every((id) => view.players.find((p) => p.id === id)!.score > 900)).toBe(true);
   });
@@ -203,6 +204,27 @@ describe("load and lost connections", () => {
     const h2 = await Client.connect("host", code, "host", hostKey);
     h2.send({ t: "switch", mode: "classic", quizId: "khongco1" });
     await h2.wait((m) => m.t === "error" && m.code === "noQuiz");
+  });
+
+  it("an answer of the last game never turns up in the next one, even when the room sleeps in between", async () => {
+    const { code, hostKey } = await createRoom({ quiz: quizOf(1, false), settings: { introMs: 0, closedMs: 0 } });
+    const host = await Client.connect("host", code, "host", hostKey);
+    const ps = [await joinPlayer(code, "An"), await joinPlayer(code, "Bình")];
+    host.send({ t: "start" });
+    await next(host, "open", 0);
+    await ps[1]!.waitPhase("open", 0);
+    answerAll(ps, "q1");
+    await host.waitPhase("closed");
+    for (const ph of ["reveal", "board", "podium"]) await next(host, ph);
+    const from = host.msgs.length;
+    host.send({ t: "switch", mode: "classic", settings: { introMs: 0, closedMs: 0 } });
+    await host.waitPhase("lobby", undefined, from);
+    host.send({ t: "start" });
+    await host.waitPhase("intro", 0, from);
+    await next(host, "open", 0);
+    await evictDurableObject(roomStub(E, code), { webSockets: "hibernate" });
+    const answers = await runInDurableObject(roomStub(E, code), (i) => (i as unknown as { s: { answers: object } }).s.answers);
+    expect(answers).toEqual({});
   });
 
   it("over the daily budget new rooms are refused and running ones go on", async () => {

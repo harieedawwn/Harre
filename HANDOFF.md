@@ -11,7 +11,8 @@ Harre: classroom web app (Kahoot-like quiz + class tools like a hide-and-seek na
 ## State (2026-12-23)
 - Milestones 1 and 2 done and live (P00–P10, archived). Live: https://harre.mi-makase24.workers.dev, deployed by GitHub Actions on `[deploy]` commits; `/version.txt` shows the commit.
 - New workflow: repo kit installed. A session is started by typing `chạy P##`; the executor follows docs/EXECUTOR.md. No prompt to paste.
-- Milestone 3: P11–P15 done and live. The user found the flat SVG town and the round buttons childish and ugly, so the look was redone before the avatars go everywhere: P16 Lookbook restyle, colour and ground per quiz, ×2/×3/×4 card, one front door, laptop players (approved preview docs/design/lookbook/index.html, artifact "Harre Lookbook") → P17 avatars everywhere, wardrobe, sounds → P18 ending film → P19 fresh verify. One after another, no parallel.
+- Milestone 3: P11–P19 done. P19 was the independent check of everything; what it found and fixed is in its Log. Tools to repeat it: architecture.md "Load targets".
+- **Only a person can test:** real phones (cheap Android and iPhone, inside Zalo on 4G, a call or a locked screen in the middle of a question); a real projector (weak light → light theme, 4:3, text from the last row, sound in the room); Cốc Cốc and Zen themselves (checked as Chromium and as Firefox 162); how fast the 3D scenes run on the teacher's own laptop (`/host?perf`).
 - User's verdicts (2026-12-23): every colour is good, so each quiz picks one and the app stays charcoal; the studio ground is lame (dropped); three Gemini pictures are in as grounds; the boost is a wordless premium 3D card; portraits must show some body. Sound set approved.
 - Quota: the user noticed 27–30 image reads in one phase. Every phase now has a sheet budget.
 - User has plenty of quota for this milestone (Opus 5.6 up to high allowed) and wants speed through parallel sessions.

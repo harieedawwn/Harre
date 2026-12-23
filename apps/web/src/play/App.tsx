@@ -23,6 +23,7 @@ import s from "./play.module.css";
 
 const Wardrobe = lazy(() => import("./wardrobe/Wardrobe"));
 const PhoneSound = lazy(() => import("../sound/PhoneSound"));
+const OVER = new Set(["podium", "awards", "ended"]);
 type Stage = "code" | "connecting" | "name" | "game" | "error";
 type Msg = Record<string, unknown> & { t: string };
 const inApp = /Zalo|FBAN|FBAV/i.test(navigator.userAgent);
@@ -44,8 +45,12 @@ export function App() {
   /** next game in the same room: question ids start over, so nothing of the last game may stay */
   const [game, setGame] = useState(0);
   const phase = useRef("");
+  const qi = useRef(-1);
   const show = useCallback((v: AnyPlayerView) => {
-    if (v.phase === "lobby" && phase.current !== "lobby") {
+    // also when the phone was away while the next game began
+    const fresh = v.phase === "lobby" ? phase.current !== "lobby" : (OVER.has(phase.current) && !OVER.has(v.phase)) || ("qi" in v && v.qi < qi.current);
+    qi.current = "qi" in v ? v.qi : -1;
+    if (fresh) {
       setGame((n) => n + 1);
       setYou(null);
       setRej(null);

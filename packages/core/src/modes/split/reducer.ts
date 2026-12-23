@@ -14,7 +14,7 @@ import {
 import { assignTeams, clampTeams, countForSize, seededRng } from "../../teams.js";
 import { cleanAvatar } from "../../avatar.js";
 import { cleanName, uniqueName } from "../../text-normalize.js";
-import { setAvatar } from "../poll/common.js";
+import { isActivity, presence, setAvatar } from "../poll/common.js";
 import type { InitParams, Mode, Out, RoomEvent, Step } from "../types.js";
 
 interface SplitPlayer {
@@ -139,13 +139,16 @@ function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
       }
       break;
     }
+    case "presence":
+      presence(s, ev, out);
+      break;
     case "host":
       hostCmd(s, ev.cmd, out);
       break;
     default:
       persist = false;
   }
-  if (ev.e !== "tick" && ev.e !== "rtt") s.lastActivity = now;
+  if (isActivity(ev)) s.lastActivity = now;
   return { state: s, out, alarmAt: null, persist };
 }
 

@@ -38,7 +38,7 @@ Awards in addition to fastest, streak, comeback, accurate: `allAnswered` (no mis
 `settings.speed: false` gives full points to every correct answer regardless of time.
 
 ## Same room, next game
-Host command `{t:"switch", mode, quizId?, settings?}` from lobby, podium, awards or ended: the room keeps code, host key, players, tokens, avatars and bans, and opens the new mode's lobby. Phones follow without rejoining. Scores start fresh.
+Host command `{t:"switch", mode, quizId?, settings?}` from lobby, podium, awards or ended: the room keeps code, host key, players, tokens, avatars and bans, and opens the new mode's lobby. Phones follow without rejoining. Scores start fresh. Names typed for the picker have no phone, so they come along only to another picker.
 
 ## picker additions
 - `seeker: "bot" | "manual"`. Manual: after hiding closes, hidden players appear on the map as identical anonymous shadows, one each, spaced so each can be clicked at 4:3 with 45 players; slots are shuffled so position doesn't reveal the spot chosen. The host clicks a shadow (`{t:"seekPick", slot}`), the seeker runs there with a sack and reveals that person. Until picked, no frame says who a shadow is.

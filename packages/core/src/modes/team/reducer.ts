@@ -35,11 +35,14 @@ const views: Out = { to: "views" };
 
 const ids = (s: S) => s.players.map((p) => p.id);
 const rows = (s: S) => {
-  const ranks = rankScores(s.teamScore);
-  return s.teamScore.map((score, index) => ({
+  // scored at `closed`, told from the reveal on
+  const early = s.phase === "closed";
+  const scores = s.teamScore.map((x, i) => (early ? x - (s.teamDelta[i] ?? 0) : x));
+  const ranks = rankScores(scores);
+  return scores.map((score, index) => ({
     index,
     score,
-    delta: s.teamDelta[index] ?? 0,
+    delta: early ? 0 : (s.teamDelta[index] ?? 0),
     rank: ranks[index]!,
     members: s.players.filter((p) => s.teamOf[p.id] === index).map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, connected: p.connected })),
   }));

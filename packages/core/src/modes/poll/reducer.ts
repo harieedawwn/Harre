@@ -7,7 +7,7 @@ import type { PollHostView, PollPhase, PollPlayerView } from "../../protocol.js"
 import { POLL_MAX_OPTIONS, POLL_MIN_OPTIONS } from "../../protocol.js";
 import { cleanText } from "../../text-normalize.js";
 import type { InitParams, Mode, Out, RoomEvent, Step } from "../types.js";
-import { joinPlayer, kickPlayer, roster, setAvatar, views, type BasePlayer } from "./common.js";
+import { isActivity, joinPlayer, kickPlayer, presence, roster, setAvatar, views, type BasePlayer } from "./common.js";
 
 export const HOST_PUSH_MS = 250;
 
@@ -138,6 +138,9 @@ function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
       }
       break;
     }
+    case "presence":
+      presence(s, ev, out);
+      break;
     case "vote":
       vote(s, ev, now, out);
       break;
@@ -155,7 +158,7 @@ function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
     default:
       persist = false;
   }
-  if (ev.e !== "tick" && ev.e !== "rtt") s.lastActivity = now;
+  if (isActivity(ev)) s.lastActivity = now;
   return { state: s, out, alarmAt: alarmAt(s), hardAlarmAt: null, persist };
 }
 

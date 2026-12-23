@@ -41,7 +41,7 @@ export function TeamPick({ view, send, taken }: { view: TeamPlayerView | TugPlay
 /** Lobby: the team this phone belongs to, big, in its colour. */
 export function TeamBadge({ team }: { team: number }) {
   return (
-    <div className={s.badge} data-team={team} style={{ ["--tc" as string]: teamColorVar(team) }} data-testid="team-badge">
+    <div className={s.badge} data-team={team} style={{ ["--tc" as string]: teamColorVar(team) }} data-testid="team">
       <span>{t("team.phoneYours")}</span>
       <b>{teamName(team)}</b>
     </div>

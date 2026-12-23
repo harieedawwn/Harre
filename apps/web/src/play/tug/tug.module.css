@@ -1,6 +1,6 @@
 .box{width:100%;max-width:320px;display:grid;gap:12px;font:600 18px/1.3 var(--font-body)}
 .box p{margin:0;text-align:center}
-.bar{position:relative;height:14px;border-radius:7px;background:linear-gradient(90deg,var(--c1) 50%,var(--c2) 50%)}
+.bar{position:relative;height:14px;border-radius:7px;background:linear-gradient(90deg,var(--c1) 50%,var(--c2) 50%)} /* slop-ok: hard edges, nothing blends */
 .bar i{position:absolute;inset:0;transition:transform .8s var(--ease-move)}
 .bar b{position:absolute;left:50%;top:-6px;width:12px;height:26px;margin-left:-6px;border-radius:6px;background:var(--c3);box-shadow:0 0 0 3px var(--bg)}
 :global(:root[data-motion=off]) .bar i{transition:none}

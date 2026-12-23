@@ -27,6 +27,18 @@ export async function hostPage(browser: Browser, room: { code: string; hostKey: 
   return page;
 }
 
+/** Home → quiz card → mode card: a lobby in two clicks. Returns the room code. */
+export async function startQuiz(host: Page, mode: "classic" | "team" = "classic"): Promise<string> {
+  await host.getByRole("button", { name: `${vi["home.play"]} ${vi["home.sample"]}` }).click();
+  await host.getByRole("button", { name: vi[`mode.${mode}.name`] }).click();
+  return (await host.getByTestId("code").textContent())!.trim();
+}
+/** Home → class tool: its lobby opens at once. */
+export async function startTool(host: Page, id: "picker" | "poll" | "wall" | "split"): Promise<string> {
+  await host.getByRole("button", { name: vi[`mode.${id}.name`] }).click();
+  return (await host.getByTestId("code").textContent())!.trim();
+}
+
 export function watch(page: Page, who: string, errors: string[]) {
   page.on("console", (m) => { if (m.type() === "error") errors.push(`${who}: ${m.text()}`); });
   page.on("pageerror", (e) => errors.push(`${who}: ${e.message}`));

@@ -17,7 +17,7 @@ export function CupConfig({ v, cmd }: { v: CupHostView; cmd: (c: object) => void
     </label>
   );
   return (
-    <>
+    <div className={s.cfg}>
       {num("qual", 10, t("cup.qualCount"))}
       {num("per", 5, t("cup.perRound"))}
       <label>{t("cup.losers")}
@@ -27,7 +27,7 @@ export function CupConfig({ v, cmd }: { v: CupHostView; cmd: (c: object) => void
         </select>
       </label>
       {v.players.length > 1 && <p className={s.note}>{t("cup.size", { n: v.size })}</p>}
-    </>
+    </div>
   );
 }
 

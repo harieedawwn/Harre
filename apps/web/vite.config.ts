@@ -1,10 +1,16 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { resolve } from "node:path";
+import vi from "./src/text/vi.json" with { type: "json" };
+
+/** Link previews need an absolute image address. */
+const site = process.env.SITE_URL ?? "https://harre.mi-makase24.workers.dev";
+/** `%t:key%` in the HTML files comes from vi.json, `%site%` is the live address. */
+const htmlText = { name: "html-text", transformIndexHtml: (h: string) => h.replace(/%t:([\w.]+)%/g, (_, k: string) => (vi as Record<string, string>)[k] ?? k).replaceAll("%site%", site) };
 
 const api = { target: "http://127.0.0.1:8787", ws: true };
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), htmlText],
   build: {
     manifest: true,
     target: "es2020",

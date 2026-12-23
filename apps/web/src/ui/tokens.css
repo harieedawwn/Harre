@@ -1,4 +1,4 @@
-/* Harre design tokens (locked at P00, 2026-12-20). Theme via [data-theme] on :root; default follows the system. */
+/* Harre design tokens. Theme via [data-theme] on :root; default follows the system. */
 :root{color-scheme:light dark;
  --page:light-dark(oklch(.975 .008 85),oklch(.17 .035 275));
  --bg:light-dark(oklch(.985 .007 85),oklch(.2 .045 275));
@@ -8,13 +8,32 @@
  --ink-2:color-mix(in oklch,var(--ink) 82%,transparent);
  --muted:light-dark(oklch(.45 .03 275),oklch(.78 .03 275));
  --line:light-dark(oklch(.22 .03 275 / .12),oklch(1 0 0 / .12));
- --c1:light-dark(oklch(.6 .21 25),oklch(.64 .19 25));
- --c2:light-dark(oklch(.52 .19 258),oklch(.6 .16 258));
+ --c1:light-dark(oklch(.58 .21 25),oklch(.575 .19 25));
+ --c2:light-dark(oklch(.52 .19 258),oklch(.555 .16 258));
  --c3:light-dark(oklch(.8 .16 78),oklch(.8 .14 78));
- --c4:light-dark(oklch(.6 .16 152),oklch(.66 .14 152));
- --c5:light-dark(oklch(.56 .11 205),oklch(.64 .1 205));
- --c6:light-dark(oklch(.6 .16 50),oklch(.68 .15 50));
+ --c4:light-dark(oklch(.62 .16 152),oklch(.66 .14 152));
+ --c5:light-dark(oklch(.53 .1 205),oklch(.64 .1 205));
+ --c6:light-dark(oklch(.55 .15 45),oklch(.68 .15 50));
  --on3:oklch(.25 .05 70);
+ --on4:oklch(.2 .04 160); /* text on green (both themes) and on --c5/--c6 in the dark theme: white is below 4.5:1 there */
+ --win-solid:color-mix(in oklch,var(--win) 70%,black);
+ --soft:light-dark(oklch(.22 .03 275 / .07),oklch(1 0 0 / .1));
+ --plate:light-dark(oklch(1 0 0),oklch(.17 .04 275)); /* text plates standing in the town */
+ --lift:0 1px 2px oklch(.2 .04 275 / .08),0 8px 24px oklch(.2 .04 275 / .1);
+ /* the toy town (covers, lobby, podium): answer hues softened, natural greens, warm wood; lit windows at night */
+ --sky:light-dark(oklch(.925 .045 230),oklch(.29 .065 268));
+ --cloud:light-dark(oklch(.985 .01 230),oklch(.36 .06 268));
+ --grass:light-dark(oklch(.84 .12 138),oklch(.45 .085 152));
+ --grass-2:light-dark(oklch(.76 .125 142),oklch(.38 .08 154));
+ --leaf:light-dark(oklch(.68 .13 148),oklch(.52 .1 154));
+ --wood:light-dark(oklch(.72 .085 62),oklch(.56 .07 58));
+ --wall:light-dark(oklch(.975 .018 85),oklch(.74 .035 80));
+ --pane:light-dark(oklch(.8 .06 232),oklch(.88 .12 92));
+ --path:light-dark(oklch(.93 .035 82),oklch(.55 .04 80));
+ --t1:light-dark(oklch(.7 .155 27),oklch(.64 .14 27));
+ --t2:light-dark(oklch(.64 .125 255),oklch(.6 .115 255));
+ --t3:light-dark(oklch(.84 .135 82),oklch(.79 .125 82));
+ --t4:light-dark(oklch(.7 .13 160),oklch(.62 .11 160));
  --win:oklch(.62 .17 150);
  --font-display:Unbounded,system-ui,sans-serif;
  --font-body:Lexend,system-ui,sans-serif;

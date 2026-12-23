@@ -1,5 +1,0 @@
-.ed, .ed > *, .ed section, .ed label { min-width: 0; }
-.ed { overflow-wrap: anywhere; }
-.ed input:not([type="checkbox"]):not([type="radio"]), .ed textarea, .ed select { max-width: 100%; }
-.ed input[type="text"], .ed input:not([type]), .ed textarea { width: 100%; }
-.ed input[type="file"] { width: 100%; max-width: 100%; }

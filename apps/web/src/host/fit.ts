@@ -18,7 +18,7 @@ export function useRefit(root: RefObject<HTMLElement | null>, fn: () => void, de
     if (!el) return;
     let busy = false;
     const run = () => {
-      if (busy) return;
+      if (busy || !root.current) return; // fonts can finish after the screen has gone
       busy = true;
       fn();
       busy = false;

@@ -1,0 +1,45 @@
+/** Editor: draft survives a reload, undo brings a deleted question back, dropped files import, the preview is the projector tile. */
+import { expect, test } from "@playwright/test";
+import { vi, watch } from "./m1.helpers";
+
+test("draft, undo, drop import, live preview, AI guide", async ({ browser }) => {
+  const errors: string[] = [];
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ["clipboard-read", "clipboard-write"] });
+  const page = await ctx.newPage();
+  watch(page, "editor", errors);
+  await page.goto("/host?edit");
+  const form = page.getByTestId("question"), items = page.getByTestId("qitem");
+  await page.getByLabel(vi["editor.quizTitle"]).fill("Bản nháp");
+  await form.getByLabel(vi["editor.prompt"]).fill("Câu đầu tiên");
+  await form.getByRole("textbox", { name: vi["editor.choice"].replace("{n}", "2") }).fill("Đáp án hai");
+  await expect(page.locator("[data-prompt]")).toContainText("Câu đầu tiên");
+  await expect(page.locator("[data-tile]").nth(1)).toContainText("Đáp án hai");
+  await page.getByRole("button", { name: vi["editor.addQuestion"] }).click();
+  await form.getByLabel(vi["editor.prompt"]).fill("Câu thứ hai");
+  await expect(page.getByTestId("status")).toHaveText(vi["editor.draftSaved"]);
+  await page.waitForTimeout(700); // the last pause in typing is written
+  await page.reload();
+  await expect(items).toHaveCount(2);
+  await expect(items.nth(1)).toContainText("Câu thứ hai");
+  await expect(page.getByLabel(vi["editor.quizTitle"])).toHaveValue("Bản nháp");
+
+  await items.nth(0).click();
+  await form.getByRole("button", { name: vi["editor.delete"], exact: true }).click();
+  await expect(items).toHaveCount(1);
+  await page.getByRole("button", { name: vi["editor.undo"] }).click();
+  await expect(items).toHaveCount(2);
+  await expect(items.nth(0)).toContainText("Câu đầu tiên");
+
+  await page.getByRole("button", { name: vi["editor.aiGuide"] }).click();
+  await page.getByRole("button", { name: vi["editor.aiGuideCopy"] }).click();
+  await expect(page.getByTestId("status")).toHaveText(vi["editor.copied"]);
+  expect((await page.evaluate(() => navigator.clipboard.readText())).length).toBeGreaterThan(500);
+  const quiz = { harre: 1, title: "Thả vào", questions: [{ type: "info", prompt: "Một" }, { type: "info", prompt: "Hai" }, { type: "info", prompt: "Ba" }] };
+  const dt = await page.evaluateHandle((text) => { const d = new DataTransfer(); d.items.add(new File([text], "quiz.json", { type: "application/json" })); return d; }, JSON.stringify(quiz));
+  await page.dispatchEvent("main", "drop", { dataTransfer: dt });
+  await expect(items).toHaveCount(3);
+  await expect(page.getByLabel(vi["editor.quizTitle"])).toHaveValue("Thả vào");
+  await page.getByRole("button", { name: vi["editor.undo"] }).click(); // the replaced quiz comes back too
+  await expect(page.getByLabel(vi["editor.quizTitle"])).toHaveValue("Bản nháp");
+  expect(errors).toEqual([]);
+});

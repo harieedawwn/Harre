@@ -37,7 +37,7 @@ function Track({ r }: { r: TrackState }) {
 
 export function RaceBoard({ v }: { v: RaceHostView }) {
   return (
-    <Stage>
+    <Stage fluid>
       <div className={hs.top}><span className={hs.title}>{v.title}</span></div>
       <h1 className={s.title}>{t("race.board")}</h1>
       <Track r={trackState(v)} />

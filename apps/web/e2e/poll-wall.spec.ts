@@ -1,5 +1,6 @@
 import { test, expect, type Browser, type Page } from "@playwright/test";
 import vi from "../src/text/vi.json" with { type: "json" };
+import { startTool } from "./m1.helpers";
 import { assertNoOverflowOrClip } from "../../../tools/qa-fixture";
 
 const SHOTS = process.env.SHOTS ? "../../qa/pw" : "";
@@ -21,26 +22,25 @@ async function phone(browser: Browser, who: string, code: string, name: string, 
   await expect(p.getByText(waiting)).toBeVisible();
   return p;
 }
-async function newRoom(browser: Browser, label: string) {
+async function newRoom(browser: Browser, tool: "poll" | "wall") {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const host = await ctx.newPage();
   watch(host, "host");
   await host.goto("/host");
-  await host.getByRole("button", { name: label }).click();
-  const code = (await host.getByTestId("code").textContent())!.trim();
+  const code = await startTool(host, tool);
   return { host, code };
 }
 
 test("poll: 3 phones vote, host sees live bars and the final", async ({ browser }) => {
-  const { host, code } = await newRoom(browser, vi["poll.hostCreate"]);
+  const { host, code } = await newRoom(browser, "poll");
   const ps = await Promise.all(["Nguyễn Thị Phương Thảo", "Lê Văn Bình", "Trần Ánh"].map((n, i) => phone(browser, `p${i}`, code, n, vi["poll.phoneWait"])));
-  await expect(host.getByText(vi["lobby.hostPlayerCount"].replace("{count}", "3"))).toBeVisible();
+  await expect(host.getByText(vi["lobby.hostPlayerCount"].replace("{count}", "3"), { exact: true })).toBeVisible();
 
-  await host.getByRole("button", { name: vi["poll.open"] }).click();
+  await host.getByRole("button", { name: vi["poll.new"] }).click();
   const form = host.locator("form");
   await form.getByLabel(vi["poll.prompt"]).fill("Bạn chọn đáp án nào cho câu hỏi dài dòng về phương trình bậc hai?");
   await form.getByRole("button", { name: vi["poll.presetABCD"] }).click();
-  await form.getByRole("button", { name: vi["poll.open"] }).click();
+  await host.getByRole("button", { name: vi["poll.open"] }).click();
   await expect(host.getByTestId("poll-row")).toHaveCount(4);
 
   await ps[0]!.getByRole("button", { name: "A", exact: true }).click();
@@ -60,11 +60,11 @@ test("poll: 3 phones vote, host sees live bars and the final", async ({ browser 
 });
 
 test("wall: 3 phones post, host hides one and switches cards to cloud", async ({ browser }) => {
-  const { host, code } = await newRoom(browser, vi["wall.hostCreate"]);
+  const { host, code } = await newRoom(browser, "wall");
   const ps = await Promise.all(["An", "Bình", "Chi"].map((n, i) => phone(browser, `w${i}`, code, n, vi["wall.phoneWait"])));
-  await host.getByRole("button", { name: vi["wall.open"] }).click();
+  await host.getByRole("button", { name: vi["wall.new"] }).click();
   await host.locator("form").getByLabel(vi["wall.prompt"]).fill("Một từ về Hà Nội?");
-  await host.locator("form").getByRole("button", { name: vi["wall.open"] }).click();
+  await host.getByRole("button", { name: vi["wall.open"] }).click();
 
   const words = ["Hà Nội", "hà nội!", "Phở"];
   for (const [i, p] of ps.entries()) {
@@ -83,5 +83,23 @@ test("wall: 3 phones post, host hides one and switches cards to cloud", async ({
   await host.getByRole("button", { name: vi["wall.cloud"] }).click();
   await expect(host.getByTestId("cloud-word")).toHaveCount(1);
   await shot(host, "wall-cloud"); // "hà nội" counted twice, "phở" hidden
+  expect(errors).toEqual([]);
+});
+
+test("wall with approval: a waiting post is only a number until the teacher opens the list and shows it", async ({ browser }) => {
+  const { host, code } = await newRoom(browser, "wall");
+  const p = await phone(browser, "wa", code, "An", vi["wall.phoneWait"]);
+  await host.getByRole("button", { name: vi["wall.new"] }).click();
+  await host.locator("form").getByLabel(vi["wall.prompt"]).fill("Một từ về Huế?");
+  await host.locator("form").getByLabel(vi["wall.approve"]).check();
+  await host.getByRole("button", { name: vi["wall.open"] }).click();
+  await p.getByTestId("wall-input").fill("Sông Hương");
+  await p.getByRole("button", { name: vi["wall.phoneSend"] }).click();
+  await expect(host.getByText(vi["wall.pendingCount"].replace("{n}", "1"))).toBeVisible();
+  await expect(host.getByText("Sông Hương")).toHaveCount(0);
+  await host.getByRole("button", { name: vi["wall.review"].replace("{n}", "1") }).click();
+  await host.getByTestId("wall-pending").getByRole("button", { name: vi["wall.approveBtn"], exact: true }).click();
+  await expect(host.getByTestId("wall-card")).toHaveText(/Sông Hương/);
+  await expect(host.getByTestId("wall-pending")).toHaveCount(0);
   expect(errors).toEqual([]);
 });

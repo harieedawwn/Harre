@@ -1,0 +1,149 @@
+/** Every host and phone state as ready-made views, fed to the real app through a mocked room socket. Used by the sweep (and for contact sheets). */
+import type { Browser, BrowserContext, Page } from "@playwright/test";
+
+const LONG = ["Nguyễn Thị Thuỳ Dương", "Trần Hoàng Phương Uyên", "Lê Ngọc Khánh Quỳnh", "Phạm Đức Minh Trường", "Huỳnh Nguyễn Bảo Trân", "Đặng Vũ Thiên Phước", "Bùi Gia Huy", "Vũ An", "Đỗ Quỳnh Như"];
+export const people = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `pl${i}x${i * 7}`, name: `${LONG[i % LONG.length]!.slice(0, 18)}${i >= LONG.length ? ` ${i}` : ""}`.slice(0, 20), score: Math.max(0, 14850 - i * 391), connected: i % 11 !== 5 }));
+const settings = { phoneResult: "atBoard", hideBoardBeforeFinal: false, partial: false, ignoreDiacritics: false, lateJoin: true, introMs: 3000, closedMs: 1500, speed: true, guess: true };
+const TITLE = "Ôn tập giữa kì Lịch sử và Địa lí lớp 8: từ khởi nghĩa Lam Sơn đến phong trào Tây Sơn";
+const PROMPT = "Nguyên nhân nào quan trọng nhất dẫn đến thắng lợi của cuộc khởi nghĩa Lam Sơn (1418 – 1427) do Lê Lợi và Nguyễn Trãi lãnh đạo?";
+const CH = ["Tinh thần yêu nước, đoàn kết chiến đấu của toàn dân và đường lối đúng đắn của bộ tham mưu nghĩa quân", "Quân Minh thiếu lương thực và không quen khí hậu", "Sự giúp đỡ của các nước láng giềng", "Địa hình rừng núi hiểm trở"];
+const q = (type: string, n = 4) => ({ qid: "q3", type, prompt: PROMPT, media: null, choices: ["choice", "multi", "order"].includes(type) ? Array.from({ length: n }, (_, i) => ({ id: "abcdef"[i]!, text: CH[i % 4]!, image: null })) : [], timeMs: 20000, points: "standard" });
+
+function hostBase(phase: string, n = 45, x: object = {}) {
+  return { role: "host", phase, code: "482951", title: TITLE, pack: null, locked: false, settings, players: people(n), qi: 2, total: 12, question: null, openAt: Date.now(), closesAt: Date.now() + 14000, answered: 31, connected: n, reveal: null, explain: null, board: null, podium: null, awards: null, ...x };
+}
+const rows = (n: number) => people(n).map((p, i) => ({ id: p.id, name: p.name, score: p.score, rank: i + 1, delta: [980, 0, 1240, 0, 870, 1900, 640, 0][i % 8]! }));
+const reveal = (correct: string[], extra: object = {}) => ({ correct, accept: [], regions: [], taps: [], distribution: { a: 24, b: 9, c: 3, d: 6 }, correctCount: 24, answered: 42, ...extra });
+const board = { hidden: false, top: rows(10), climbers: [{ id: people(6)[5]!.id, name: "", from: 9, to: 6 }] };
+const podium = rows(3);
+const AW = ["fastest", "streak", "comeback", "accurate", "allAnswered", "hardest"];
+const awards = AW.map((id, i) => ({ id, playerId: people(6)[i]!.id, name: people(6)[i]!.name, value: 1 }));
+const teams = (n: number, m = 45) => Array.from({ length: n }, (_, i) => ({ index: i, score: 9200 - i * 1130, delta: 700 - i * 60, rank: i + 1, members: people(m).filter((_, k) => k % n === i).map(({ id, name, connected }) => ({ id, name, connected })) }));
+const team = (phase: string, n: number, x: object = {}) => hostBase(phase, 45, { mode: "team", cfg: { count: n, device: "person", allowSecond: false }, teams: teams(n), ...x });
+const tug = (phase: string, x: object = {}) => hostBase(phase, 45, { mode: "tug", cfg: { count: 2, device: "person", allowSecond: false }, teams: teams(2), pos: -34, move: -12, winner: null, ...x });
+const cup = (phase: string, x: object = {}) => hostBase(phase, 45, { mode: "cup", cfg: { qual: 3, per: 2, losers: "cheer" }, stage: "round", asked: 1, of: 2, size: 32, rounds: [], champion: null, supporters: [], ...x });
+const side = (i: number) => ({ id: people(45)[i]!.id, name: people(45)[i]!.name, seed: i + 1, pts: 2400 - i * 31, fans: i < 8 ? 4 : 0 });
+const matches = (size: number, won = false) => Array.from({ length: size / 2 }, (_, i) => ({ a: side(i), b: side(size - 1 - i), winner: won ? side(i).id : null }));
+const tool = (mode: string, phase: string, x: object, n = 45) => ({ role: "host", mode, phase, code: "482951", locked: false, round: 1, players: people(n), connected: n, ...x });
+const poll = (phase: string) => tool("poll", phase, { prompt: PROMPT, options: [CH[0]!.slice(0, 80), CH[1]!, "Có", "Không", CH[2]!, CH[3]!], multi: false, counts: [14, 9, 3, 6, 0, 2], voted: 34 });
+const wall = (phase: string, display: string, n: number, pend = 0) => tool("wall", phase, { prompt: "Điều gì khiến bạn nhớ nhất trong chuyến đi Huế vừa rồi?", display, perPlayer: 3, approve: pend > 0, posts: Array.from({ length: n + pend }, (_, i) => ({ id: `w${i}`, text: display === "cloud" ? ["sông Hương", "bún bò", "Đại Nội", "áo dài", "mưa", "chè Huế", "cầu Trường Tiền"][i % 7]! : ["Đại Nội đẹp hơn mình tưởng rất nhiều, nhất là lúc trời vừa tạnh mưa", "Bún bò", "Đi thuyền trên sông Hương buổi tối nghe ca Huế", "Cả lớp chụp ảnh chung"][i % 4]!, hidden: false, approved: i < n })) });
+
+export const HOST: Record<string, () => object> = {
+  lobbyFew: () => hostBase("lobby", 7),
+  lobby: () => hostBase("lobby"),
+  open: () => hostBase("open", 45, { question: q("choice") }),
+  open6: () => hostBase("open", 45, { question: q("multi", 6) }),
+  reveal: () => hostBase("reveal", 45, { question: q("choice"), reveal: reveal(["a"]) }),
+  revealOrder: () => hostBase("reveal", 45, { question: q("order"), reveal: reveal(["c", "a", "d", "b"]) }),
+  revealText: () => hostBase("reveal", 45, { question: q("text"), reveal: reveal([], { accept: ["Hà Nội", "Thăng Long", "Đông Đô"] }) }),
+  info: () => hostBase("intro", 45, { question: { ...q("info"), body: `${PROMPT} ${CH.join(". ")}.` } }),
+  explain: () => hostBase("explain", 45, { question: q("choice"), explain: { text: `${CH.join(". ")}. ${PROMPT} ${CH.join(". ")}.`, image: null } }),
+  board: () => hostBase("board", 45, { board }),
+  boardMoment: () => hostBase("board", 45, { board, moment: { id: "leadChange", name: people(1)[0]!.name } }),
+  boardHidden: () => hostBase("board", 45, { board: { hidden: true, top: [], climbers: [] }, moment: { id: "noneRight" } }),
+  podium: () => hostBase("podium", 45, { podium }),
+  podiumTie: () => hostBase("podium", 45, { podium: rows(5).map((r, i) => ({ ...r, rank: [1, 1, 3, 3, 3][i] })) }),
+  awards: () => hostBase("awards", 45, { podium, awards }),
+  teamLobby: () => team("lobby", 6),
+  teamLobby4: () => team("lobby", 4),
+  teamBoard: () => team("board", 6, { board }),
+  teamPodium: () => team("podium", 4, { podium }),
+  tugLobby: () => tug("lobby"),
+  tugBoard: () => tug("board", { board }),
+  tugEnd: () => tug("podium", { podium, winner: 0, pos: -100 }),
+  race: () => hostBase("board", 45, { mode: "race", board, runners: people(12).map((p, i) => ({ id: p.id, name: p.name, place: i + 1, pos: i ? 96 - i * 7 : 100, from: 88 - i * 7, done: i === 0 })), crowd: { n: 33, pos: 12, from: 8 } }),
+  cupLobby: () => cup("lobby", { stage: "qual", rounds: [] }),
+  cupQual: () => cup("board", { stage: "qual", rounds: [], board }),
+  cup32: () => cup("board", { rounds: [{ size: 32, matches: matches(32) }] }),
+  cupFinal: () => cup("board", { size: 2, rounds: [{ size: 8, matches: matches(8, true) }, { size: 4, matches: matches(4, true) }, { size: 2, matches: matches(2) }] }),
+  cupEnd: () => cup("podium", { podium, stage: "over", size: 2, champion: people(1)[0]!.id, supporters: people(5).map((p, i) => ({ id: p.id, name: p.name, points: 900 - i * 70 })), rounds: [{ size: 8, matches: matches(8, true) }, { size: 4, matches: matches(4, true) }, { size: 2, matches: matches(2, true) }] }),
+  revealGuess: () => hostBase("reveal", 45, { question: q("choice"), reveal: reveal(["a"], { guess: { avg: 62, real: 57, n: 40 } }) }),
+  poll: () => poll("open"),
+  pollLobby: () => tool("poll", "lobby", { prompt: "", options: [], multi: false, counts: [], voted: 0 }, 9),
+  wall: () => wall("open", "cards", 22, 3),
+  wallCloud: () => wall("closed", "cloud", 45),
+  split: () => ({ ...tool("split", "lobby", { teams: null }) }),
+  splitDone: () => tool("split", "done", { teams: Array.from({ length: 6 }, (_, i) => ({ index: i, members: people(45).filter((_, k) => k % 6 === i).map((p) => p.name) })) }),
+};
+
+const me = { id: people(1)[0]!.id, name: people(1)[0]!.name };
+const you = (x: object = {}) => ({ qid: "q3", correct: true, points: 1240, total: 8430, rank: 12, streak: 4, ...x });
+const pq = (type: string, n = 4) => ({ ...q(type, n), prompt: "", choices: q(type, n).choices.map((c) => ({ ...c, text: "" })) });
+const playBase = (phase: string, x: object = {}) => ({ role: "play", phase, title: TITLE, pack: null, qi: 2, total: 12, question: null, openAt: Date.now() - 500, closesAt: Date.now() + 14000, answered: false, eligible: true, me, you: null, ...x });
+const tugP = { mode: "tug", cfg: { count: 2, device: "person", allowSecond: false }, taken: [], pos: 24, move: 6, winner: null };
+const cupP = { mode: "cup", stage: "round", size: 8, status: "in", rival: { name: people(2)[1]!.name, seed: 2 }, backing: null, options: [], fanPoints: 0 };
+const pt = (mode: string, phase: string, x: object) => ({ role: "play", mode, phase, round: 1, me, ...x });
+export const PLAY: Record<string, () => object> = {
+  lobby: () => playBase("lobby"),
+  pads: () => playBase("open", { question: pq("choice") }),
+  pads6: () => playBase("open", { question: pq("multi", 6) }),
+  order: () => playBase("open", { question: pq("order") }),
+  text: () => playBase("open", { question: pq("text") }),
+  locked: () => playBase("open", { question: pq("choice"), answered: true, myAnswer: "b" }),
+  late: () => playBase("reveal", { question: pq("choice") }),
+  info: () => playBase("intro", { question: { ...pq("info") } }),
+  right: () => playBase("board", { you: you() }),
+  wrong: () => playBase("board", { you: you({ correct: false, points: 0, streak: 0, rank: 31 }) }),
+  podium: () => playBase("podium", { you: you({ rank: 2 }) }),
+  ended: () => playBase("ended", { you: you({ rank: 12 }) }),
+  teamLobby: () => playBase("lobby", { mode: "team", cfg: { count: 4, device: "person", allowSecond: false }, team: 3, taken: [] }),
+  teamPick: () => playBase("lobby", { mode: "team", cfg: { count: 6, device: "team", allowSecond: false }, team: null, taken: [1, 4] }),
+  teamPads: () => playBase("open", { mode: "team", cfg: { count: 4, device: "person", allowSecond: false }, team: 2, taken: [], question: pq("choice") }),
+  guess: () => playBase("open", { question: pq("choice"), answered: true, myAnswer: "b", canGuess: true, myGuess: 3 }),
+  tugLobby: () => playBase("lobby", { ...tugP, team: 1 }),
+  tugPick: () => playBase("lobby", { ...tugP, cfg: { count: 2, device: "team", allowSecond: false }, team: null }),
+  tugBoard: () => playBase("board", { ...tugP, team: 1, you: you() }),
+  tugPads: () => playBase("open", { ...tugP, team: 0, question: pq("choice") }),
+  race: () => playBase("board", { mode: "race", place: 7, pos: 41, done: false, you: you() }),
+  cupIn: () => playBase("board", { ...cupP, status: "in", you: you() }),
+  cupPads: () => playBase("open", { ...cupP, status: "in", question: pq("choice") }),
+  cupPick: () => playBase("board", { ...cupP, status: "fan", rival: null, options: people(32).map((p, i) => `${i + 1} ${p.name.slice(0, 12)}`) }),
+  cupOut: () => playBase("open", { ...cupP, status: "out", rival: null, question: pq("choice") }),
+  cupWon: () => playBase("podium", { ...cupP, stage: "over", status: "champion", you: you({ rank: 1 }) }),
+  poll: () => pt("poll", "open", { options: 5, multi: true, mine: null }),
+  pollDone: () => pt("poll", "open", { options: 4, multi: false, mine: [2] }),
+  wall: () => pt("wall", "open", { left: 2, nextAt: 0, approve: false }),
+  split: () => pt("split", "done", { team: 4 }),
+};
+/** pages without a socket */
+const B = process.env.BASE_URL ?? "http://127.0.0.1:8787";
+export const PAGES = { home: `${B}/host`, homeFull: `${B}/host`, chooser: `${B}/host`, editor: `${B}/host?edit`, editorFull: `${B}/host?edit=quiz0abc`, share: `${B}/host?view=quiz0abc`, join: `${B}/`, name: `${B}/#482951` } as const;
+
+const QUIZZES = JSON.stringify([TITLE, "Phản ứng hóa học 8", "Từ vựng Unit 5: Food and Drink", "Hình học: tam giác đồng dạng"].map((title, i) => ({ id: `quiz${i}abc`, editKey: "k", title, n: 12 + i * 5 })));
+/** a saved quiz as GET /api/quiz/<id> returns it */
+const base = { image: null, timeMs: 20000, points: "standard", explain: null };
+const quizJson = { harre: 1, title: TITLE, lang: "vi", questions: [
+  { ...base, qid: "q1", type: "choice", prompt: PROMPT, choices: CH.slice(0, 4).map((text, i) => ({ id: "abcd"[i], text, image: null, correct: i === 0 })), explain: { text: "Vì cả dân tộc cùng đánh giặc.", image: null } },
+  { ...base, qid: "q2", type: "order", prompt: "Sắp xếp các sự kiện theo thứ tự thời gian", items: ["Khởi nghĩa Lam Sơn", "Nhà Mạc thành lập", "Phong trào Tây Sơn", "Nguyễn Ánh lên ngôi"] },
+  { ...base, qid: "q3", type: "text", prompt: "Lê Lợi quê ở tỉnh nào?", accept: ["Thanh Hóa", "Thanh Hoá"], ignoreDiacritics: true },
+  ...Array.from({ length: 12 }, (_, i) => ({ ...base, qid: `q${i + 4}`, type: "info", prompt: `Phần ${i + 1}`, body: "Đọc đoạn tư liệu trong sách rồi chuẩn bị trả lời", points: "none" })),
+] };
+export interface Opt { theme?: "light" | "dark"; motion?: string; textScale?: number; width: number; height: number; dpr?: number }
+export async function context(browser: Browser, o: Opt, host: boolean, full = true): Promise<BrowserContext> {
+  const ctx = await browser.newContext({ viewport: { width: o.width, height: o.height }, deviceScaleFactor: o.dpr ?? 1, colorScheme: o.theme ?? "light" });
+  await ctx.route("**/api/quiz/**", (r) => r.fulfill({ json: r.request().url().endsWith("/media") ? { hash: null } : quizJson }));
+  await ctx.addInitScript(([prefs, room, quizzes, full]) => {
+    localStorage.setItem("harre.host.prefs", prefs as string);
+    if (room) localStorage.setItem("harre.host.room", room as string);
+    if (full) { localStorage.setItem("harre.quizzes", quizzes as string); localStorage.setItem("harre.played", JSON.stringify({ quiz0abc: 1766000000000 })); }
+  }, [JSON.stringify({ motion: o.motion ?? "off", theme: o.theme ?? "light", textScale: o.textScale ?? 1 }), host ? JSON.stringify({ code: "482951", hostKey: "k" }) : "", QUIZZES, full] as const);
+  return ctx;
+}
+/** Opens a page whose room socket always answers with `view()`; returns a function that pushes another view. */
+export async function open(ctx: BrowserContext, kind: "host" | "play", view: () => object): Promise<{ page: Page; push: (v: object) => void }> {
+  const page = await ctx.newPage();
+  let send: (m: object) => void = () => {};
+  await page.routeWebSocket(/\/ws\//, (ws) => {
+    send = (m) => ws.send(JSON.stringify(m));
+    if (kind === "host") send({ t: "host", view: view() });
+    ws.onMessage((raw) => {
+      const m = String(raw);
+      if (m === "p") return ws.send("q");
+      const d = JSON.parse(m) as { t: string; c?: number };
+      if (d.t === "sync") send({ t: "sync", c: d.c, s: Date.now() });
+      if (d.t === "join") send({ t: "welcome", playerId: me.id, token: "tok", view: view() });
+    });
+  });
+  await page.goto(kind === "host" ? `${B}/host` : `${B}/#482951.tok`);
+  return { page, push: (v) => send(kind === "host" ? { t: "host", view: v } : { t: "view", view: v }) };
+}

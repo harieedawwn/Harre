@@ -17,7 +17,6 @@ export function PinPad({ src, off, locked, mine, onSubmit }: { src: string | nul
   const el = img.current;
   return (
     <>
-      {!locked && <p className={s.hint}>{t("q.pinHint")}</p>}
       <div className={s.wrap}>
         {src ? (
           <img ref={img} className={s.img} src={src} alt="" decoding="async" draggable={false} onLoad={() => setReady(true)} onPointerDown={tap} data-testid="pin-img" />

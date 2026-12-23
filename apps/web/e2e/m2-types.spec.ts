@@ -126,22 +126,22 @@ test("editor: build an order question and a pinpoint question (draw a region), s
   watch(page, "editor", errors);
   await page.goto("/host?edit");
   await page.getByLabel(vi["editor.quizTitle"]).fill("Bộ câu hỏi chỉ điểm và sắp xếp");
-  const cards = page.getByTestId("question");
+  const form = page.getByTestId("question"); // one question at a time, the list is beside it
   // q1: order
-  await cards.nth(0).getByLabel(vi["editor.type"]).selectOption("order");
-  await cards.nth(0).getByLabel(vi["editor.prompt"]).fill("Sắp xếp theo thời gian");
+  await form.getByLabel(vi["editor.type"]).selectOption("order");
+  await form.getByLabel(vi["editor.prompt"]).fill("Sắp xếp theo thời gian");
   // converting from the default 4-choice question keeps 4 slots; the add button grows to 6, delete shrinks to 3
   const items = ["Một", "Hai", "Ba", "Bốn"];
-  for (const [j, it] of items.entries()) await cards.nth(0).getByLabel(vi["editor.orderItem"].replace("{n}", String(j + 1))).fill(it);
-  await cards.nth(0).getByRole("button", { name: vi["editor.addItem"] }).click();
-  await cards.nth(0).getByRole("button", { name: vi["editor.delete"] }).nth(5).click(); // the empty 5th item (nth 0 is the question delete)
+  for (const [j, it] of items.entries()) await form.getByLabel(vi["editor.orderItem"].replace("{n}", String(j + 1))).fill(it);
+  await form.getByRole("button", { name: vi["editor.addItem"] }).click();
+  await form.getByRole("button", { name: `${vi["editor.delete"]} 5` }).click(); // the empty 5th item
   // q2: pinpoint with an image and one drawn region
   await page.getByRole("button", { name: vi["editor.addQuestion"] }).click();
-  await cards.nth(1).getByLabel(vi["editor.type"]).selectOption("pinpoint");
-  await cards.nth(1).getByLabel(vi["editor.prompt"]).fill("Chỉ vào vùng sáng");
-  await expect(cards.nth(1).getByText(vi["editor.pinNeedImage"])).toBeVisible();
-  await cards.nth(1).locator('input[type="file"]').first().setInputFiles({ name: "map.png", mimeType: "image/png", buffer: png(320, 180) });
-  const draw = cards.nth(1).getByTestId("region-draw");
+  await form.getByLabel(vi["editor.type"]).selectOption("pinpoint");
+  await form.getByLabel(vi["editor.prompt"]).fill("Chỉ vào vùng sáng");
+  await expect(form.getByText(vi["editor.pinNeedImage"])).toBeVisible();
+  await form.locator('input[type="file"]').first().setInputFiles({ name: "map.png", mimeType: "image/png", buffer: png(320, 180) });
+  const draw = form.getByTestId("region-draw");
   await expect(draw.locator("img")).toBeVisible();
   await draw.scrollIntoViewIfNeeded();
   const b = (await draw.boundingBox())!;
@@ -149,7 +149,7 @@ test("editor: build an order question and a pinpoint question (draw a region), s
   await page.mouse.down();
   await page.mouse.move(b.x + b.width * 0.7, b.y + b.height * 0.3, { steps: 5 });
   await page.mouse.up();
-  await expect(cards.nth(1).getByText(vi["editor.regionN"].replace("{n}", "1"))).toBeVisible();
+  await expect(form.getByText(vi["editor.regionN"].replace("{n}", "1"))).toBeVisible();
   await page.getByRole("button", { name: vi["editor.save"] }).click();
   await expect.poll(() => page.evaluate(() => localStorage.getItem("harre.quizzes")), { timeout: 20_000 }).not.toBeNull();
   const saved = JSON.parse((await page.evaluate(() => localStorage.getItem("harre.quizzes")))!) as { id: string }[];

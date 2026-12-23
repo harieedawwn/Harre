@@ -191,4 +191,4 @@ function play(id: CueId, o: PlayOpts = {}): Stop {
   return (f) => v.stop(f);
 }
 
-export const sfx = { play, load, /** a gesture handler may call this to unlock audio */ wake };
+export const sfx = { play, load, /** a gesture handler may call this to allow audio */ wake };

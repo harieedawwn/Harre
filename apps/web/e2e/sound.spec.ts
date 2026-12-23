@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { startQuiz } from "./m1.helpers";
 import vi from "../src/text/vi.json" with { type: "json" };
 
 interface Hit { id: string; at: number; end: number }
@@ -41,8 +42,7 @@ test("a full classic game: every cue once at its phase, none over itself, mute i
     if (last?.phase !== m.view.phase || last?.qid !== qid) phases.push({ phase: m.view.phase, qid, type: m.view.question?.type ?? null, at: Date.now(), left: m.view.closesAt - Date.now() });
   }));
   await host.goto("/host");
-  await host.getByRole("button", { name: vi["home.play"], exact: true }).first().click();
-  const code = (await host.getByTestId("code").textContent())!.trim();
+  const code = await startQuiz(host);
   await host.waitForLoadState("networkidle");
 
   const phoneCtx = await browser.newContext({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
@@ -110,16 +110,17 @@ test("a full classic game: every cue once at its phase, none over itself, mute i
   expect(phoneFiles.reduce((a, f) => a + f.size, 0)).toBeLessThan(60 * 1024);
 
   // mute: silent, and remembered
-  await host.getByRole("button", { name: vi["settings.title"] }).click();
-  await host.getByRole("checkbox", { name: vi["settings.sound"] }).uncheck();
+  await host.getByRole("button", { name: vi["settings.menu"] }).click();
+  await host.getByRole("switch", { name: vi["settings.sound"] }).uncheck();
+  await host.keyboard.press("Escape");
   const before = (await read(host)).length;
   await host.getByRole("button", { name: vi["podium.hostShowAwards"] }).click();
   await expect(host.getByText(vi["awards.fastest"])).toBeVisible();
   await host.waitForTimeout(500);
   expect((await read(host)).length).toBe(before);
   await host.reload();
-  await host.getByRole("button", { name: vi["settings.title"] }).click();
-  await expect(host.getByRole("checkbox", { name: vi["settings.sound"] })).not.toBeChecked();
+  await host.getByRole("button", { name: vi["settings.menu"] }).click();
+  await expect(host.getByRole("switch", { name: vi["settings.sound"] })).not.toBeChecked();
   expect(await read(host)).toEqual([]);
   await p1.reload();
   await expect(p1.getByRole("button", { name: vi["settings.sound"] })).toHaveAttribute("aria-pressed", "true");

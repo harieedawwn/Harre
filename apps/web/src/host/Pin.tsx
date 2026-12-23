@@ -1,27 +1,18 @@
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import type { HostView } from "@harre/core";
 import { t } from "../text/t";
-import { packFor } from "../ui/QImage";
+import { useImage } from "../ui/QImage";
 import s from "./host.module.css";
 
 /** Projector side of `pinpoint`: the image, and at reveal the correct regions plus a heat of every tap. */
 export function PinStage({ pack, path, reveal }: { pack: string | null; path: string | null; reveal: HostView["reveal"] }) {
-  const [src, setSrc] = useState<string | null>(null);
+  const src = useImage(pack, path);
+  const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
-  useEffect(() => {
-    const p = packFor(pack);
-    if (!p || !path) return setSrc(null);
-    let live = true;
-    void p.load().then(() => live && setSrc(p.url_(path)));
-    return () => {
-      live = false;
-      p.release();
-    };
-  }, [pack, path]);
   if (!src) return null;
   const pct = (n: number) => `${(n * 100).toFixed(3)}%`;
   return (
-    <div className={s.pin}>
+    <div ref={box} className={s.pin}>
       <div className={s.pinframe}>
         <img
           className={s.pinimg}
@@ -32,7 +23,7 @@ export function PinStage({ pack, path, reveal }: { pack: string | null; path: st
           onLoad={(e) => {
             // fill the projector area (up scale too), keeping the aspect so the 0–1 regions stay exact
             const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
-            const k = Math.min(1472 / w, 432 / h);
+            const k = Math.min(box.current!.offsetWidth / w, box.current!.offsetHeight / h);
             setSize({ w: Math.round(w * k), h: Math.round(h * k) });
           }}
         />

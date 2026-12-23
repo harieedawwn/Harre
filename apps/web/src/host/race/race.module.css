@@ -2,9 +2,9 @@
 .track{position:absolute;left:64px;right:64px;top:166px;bottom:44px;margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px}
 /* start line and chequered finish */
 .track::before{content:"";position:absolute;left:52px;top:0;bottom:0;width:5px;background:var(--line);z-index:1}
-.track::after{content:"";position:absolute;right:24px;top:0;bottom:0;width:28px;z-index:1;background:repeating-conic-gradient(var(--ink) 0 25%,var(--surf) 0 50%) 0 0/28px 28px;opacity:.85}
-.lane{--rc:var(--muted);position:relative;flex:1;min-height:0;max-height:110px;border-radius:12px;background:color-mix(in oklch,var(--rc) 11%,var(--bg));box-shadow:inset 0 0 0 1px var(--line);container-type:size}
-.lane[data-done]{background:color-mix(in oklch,var(--c3) 24%,var(--bg))}
+.track::after{content:"";position:absolute;right:24px;top:0;bottom:0;width:28px;z-index:1;background:repeating-conic-gradient(var(--ink) 0 25%,var(--surf) 0 50%) 0 0/28px 28px;opacity:.85} /* slop-ok: hard edges, nothing blends */
+.lane{--rc:var(--muted);position:relative;flex:1;min-height:0;max-height:110px;border-radius:12px;background:color-mix(in oklab,var(--rc) 11%,var(--bg));box-shadow:inset 0 0 0 1px var(--line);container-type:size}
+.lane[data-done]{background:color-mix(in oklab,var(--c3) 24%,var(--bg))}
 /* the dot's centre runs from the start line to the finish */
 .runner{position:absolute;z-index:2;left:0;top:0;height:100%;width:0;transform:translateX(calc(54px + (100cqw - 92px) * var(--x)));transition:transform calc(1.3s*var(--k)) var(--ease-move)}
 .dot{position:absolute;left:0;top:50%;width:min(88cqh,64px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;display:grid;place-items:center;background:var(--rc);color:#fff;font:800 min(46cqh,30px)/1 var(--font-display);box-shadow:0 0 0 3px var(--bg)}
@@ -17,3 +17,5 @@
 .crowd i:nth-child(2){background:var(--c4)}.crowd i:nth-child(3){background:var(--c1)}.crowd i:nth-child(4){background:var(--c5)}.crowd i:nth-child(5){background:var(--c6)}
 .crowd~.name{left:80px}.runner[data-flip] .crowd~.name{right:80px}
 :global(:root[data-motion=low]) .runner,:global(:root[data-motion=off]) .runner{transition:none}
+[data-portrait] .track,[data-portrait] .title{left:24px;right:24px}
+[data-portrait] .name{font-size:min(58cqh,24px)}

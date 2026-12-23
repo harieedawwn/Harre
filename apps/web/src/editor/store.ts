@@ -6,6 +6,8 @@ export interface Saved {
   id: string;
   editKey: string;
   title: string;
+  /** question count, shown at home */
+  n?: number;
 }
 
 export function listSaved(): Saved[] {
@@ -29,7 +31,7 @@ export function importSaved(text: string): number {
   if (v.harreQuizzes !== 1 || !Array.isArray(v.list)) throw new Error("bad_list");
   const have = new Set(listSaved().map((x) => x.id));
   const add = v.list.filter((x) => typeof x?.id === "string" && typeof x?.editKey === "string" && !have.has(x.id));
-  localStorage.setItem(KEY, JSON.stringify([...listSaved(), ...add.map((x) => ({ id: x.id, editKey: x.editKey, title: String(x.title ?? "") }))]));
+  localStorage.setItem(KEY, JSON.stringify([...listSaved(), ...add.map((x) => ({ id: x.id, editKey: x.editKey, title: String(x.title ?? ""), ...(typeof x.n === "number" ? { n: x.n } : {}) }))]));
   return add.length;
 }
 

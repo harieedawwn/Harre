@@ -1,5 +1,5 @@
-/* Base components of the locked design (P00 prototype, "Sân khấu"). All sizes are in 1600x900 stage px. */
-.frame{position:fixed;inset:0;overflow:hidden;background:var(--page)}
+/* Base components of the locked design (P00 prototype, "Sân khấu"). All sizes are in stage px (1600x900 and up). */
+.frame{position:absolute;inset:0;overflow:hidden}
 .stage{position:absolute;left:0;top:0;width:1600px;height:900px;transform-origin:0 0;overflow:hidden;color:var(--ink);font-family:var(--font-body)}
 .shake{position:absolute;inset:0}
 
@@ -22,17 +22,17 @@
 
 /* answer tile: idle = tint + inset outline; the fill spreads in from the inner edge */
 .tile{position:relative;z-index:0;display:flex;align-items:center;gap:24px;padding:22px 28px 36px;border-radius:var(--r-tile);color:var(--ink);font:600 32px/1.28 var(--font-body);
- background:color-mix(in oklch,var(--cc) 16%,var(--bg));box-shadow:inset 0 0 0 3px var(--cc);
+ background:color-mix(in oklab,var(--cc) 16%,var(--bg));box-shadow:inset 0 0 0 3px var(--cc);
  transition:transform calc(.55s*var(--k)) var(--ease-spring),box-shadow calc(.5s*var(--k)) var(--ease-out),opacity calc(.5s*var(--k)) var(--ease-out),filter calc(.5s*var(--k)) var(--ease-out)}
-.tile[data-i="0"]{--cc:var(--c1);--o:100% 50%}.tile[data-i="1"]{--cc:var(--c2);--o:0% 50%}.tile[data-i="2"]{--cc:var(--c3);--o:100% 50%;--tc:var(--on3)}.tile[data-i="3"]{--cc:var(--c4);--o:0% 50%}
+.tile[data-i="0"]{--cc:var(--c1);--o:100% 50%}.tile[data-i="1"]{--cc:var(--c2);--o:0% 50%}.tile[data-i="2"]{--cc:var(--c3);--o:100% 50%;--tc:var(--on3)}.tile[data-i="3"]{--cc:var(--c4);--o:0% 50%;--tc:var(--on4)}
 .tile[data-i="4"]{--cc:var(--c1);--o:100% 50%}.tile[data-i="5"]{--cc:var(--c2);--o:0% 50%}
 .fill{position:absolute;inset:0;border-radius:inherit;background:var(--cc);box-shadow:var(--shade);clip-path:circle(0% at var(--o));pointer-events:none}
 .tile[data-lit] .fill{clip-path:circle(160% at var(--o))}
 .tile>*:not(.fill){position:relative}
 .lt{flex:none;display:grid;place-items:center;width:68px;height:68px;border-radius:var(--r-badge);background:var(--cc);color:#fff;font:800 34px/1 var(--font-display)}
-.tile[data-i="2"] .lt{color:var(--on3)}
+.tile .lt{color:var(--tc,#fff)}
 .tx{flex:1;min-width:0;text-wrap:pretty;overflow-wrap:anywhere;transition:color .3s ease;max-height:100%}
-.tile[data-lit] .tx{color:#fff}.tile[data-lit][data-i="2"] .tx{color:var(--on3)}
+.tile[data-lit] .tx{color:var(--tc,#fff)}
 .tile[data-lit] .lt{background:oklch(1 0 0 / .22)}.tile[data-lit][data-i="2"] .lt{background:oklch(1 0 0 / .4)}
 /* wrong: fill drained, then gently dimmed with a light inset shade */
 .tile[data-out]{filter:brightness(.82) saturate(.7);box-shadow:inset 0 0 0 3px var(--cc),inset 0 6px 18px oklch(0 0 0 / .12)}
@@ -48,12 +48,12 @@
 .n{position:absolute !important;right:28px;bottom:10px;font:800 30px/1 var(--font-display);font-variant-numeric:tabular-nums;opacity:0}
 .tile[data-rv] .bar,.tile[data-rv] .n{opacity:1}
 .tile[data-rv] .bar{color:var(--ink)}
-.tile[data-lit] .bar{color:#fff}
+.tile[data-lit] .bar,.tile[data-lit] .n{color:var(--tc,#fff)}
 
 /* phone-side pad (letters only) */
-.pad{position:relative;overflow:hidden;border:0;border-radius:var(--r-tile);background:var(--cc);color:#fff;display:grid;place-items:center;font:800 64px/1 var(--font-display);box-shadow:var(--shade);touch-action:manipulation;
+.pad{position:relative;overflow:hidden;border:0;border-radius:var(--r-tile);background:var(--cc);color:#fff;display:grid;place-items:center;font:800 clamp(36px,min(17vw,13vh),84px)/1 var(--font-display);box-shadow:var(--shade);touch-action:manipulation;
  transition:transform 120ms ease,opacity 200ms ease,filter 200ms ease}
-.pad[data-i="0"]{--cc:var(--c1)}.pad[data-i="1"]{--cc:var(--c2)}.pad[data-i="2"]{--cc:var(--c3);color:var(--on3)}.pad[data-i="3"]{--cc:var(--c4)}.pad[data-i="4"]{--cc:var(--c1)}.pad[data-i="5"]{--cc:var(--c2)}
+.pad[data-i="0"]{--cc:var(--c1)}.pad[data-i="1"]{--cc:var(--c2)}.pad[data-i="2"]{--cc:var(--c3);color:var(--on3)}.pad[data-i="3"]{--cc:var(--c4);color:var(--on4)}.pad[data-i="4"]{--cc:var(--c1)}.pad[data-i="5"]{--cc:var(--c2)}
 .pad:active:not(:disabled){transform:scale(.96)}
 .pad:disabled{opacity:1}
 .pad[data-off]{opacity:.55}
@@ -70,5 +70,7 @@
 :global(:root[data-motion=low]) .tag{transform:none;transition:opacity .18s linear}
 :global(:root[data-motion=low]) .tx{transition:none}
 
-/* dark theme: white on green is 2.93:1, so green tiles take the dark amber-tile ink (tokens.css is locked) */
-:global(:root[data-theme=dark]) .tile[data-lit][data-i="3"] .tx,:global(:root[data-theme=dark]) .tile[data-i="3"] .lt{color:var(--on3)}
+/* upright phone running a room: 760-wide canvas */
+[data-portrait] .hd{left:32px;right:32px;gap:18px;font-size:24px}
+[data-portrait] .cn{font-size:40px}[data-portrait] .cw,[data-portrait] .cof{font-size:28px}[data-portrait] .tm{font-size:48px}
+[data-portrait] .track{left:32px;right:32px}

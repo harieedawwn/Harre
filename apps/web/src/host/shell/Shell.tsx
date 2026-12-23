@@ -1,0 +1,76 @@
+/** Frame of every host screen: the screen on top, one bar below (menu, room code, actions). The primary button is always the bottom-right one; Space and → press it. */
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { Icon } from "../../ui/Icon";
+import { t } from "../../text/t";
+import s from "./shell.module.css";
+
+const Slot = createContext<HTMLElement | null>(null);
+
+export interface Primary { label: string; onClick?: () => void; disabled?: boolean; /** submits this form instead of calling onClick */ form?: string }
+
+/** Actions of the current screen, rendered into the bar. `children` = secondary buttons (class `s.sec` via <Sec>). */
+export function Ctl({ primary, children }: { primary?: Primary | null; children?: ReactNode }) {
+  const slot = useContext(Slot);
+  if (!slot) return null;
+  return createPortal(
+    <>
+      {primary && (
+        <button className={s.pri} data-primary type={primary.form ? "submit" : "button"} form={primary.form} disabled={primary.disabled} onClick={primary.onClick}>{primary.label}</button>
+      )}
+      {children}
+    </>,
+    slot,
+  );
+}
+export function Sec({ onClick, children, disabled }: { onClick: () => void; children: ReactNode; disabled?: boolean }) {
+  return <button type="button" className={s.sec} onClick={onClick} disabled={disabled}>{children}</button>;
+}
+
+const typing = (e: HTMLElement) => e.matches("input:not([type=checkbox]):not([type=radio]),textarea,select,[contenteditable]");
+let last = -1000;
+function onKey(e: KeyboardEvent) {
+  if ((e.key !== " " && e.key !== "ArrowRight") || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  const el = e.target as HTMLElement;
+  if (typing(el) || el.closest("[data-panel]")) return;
+  if (e.key === " " ? el.matches("button,a,summary,input,label") : el.matches("input")) return; // Space presses the focused control itself
+  const b = document.querySelector<HTMLButtonElement>("[data-primary]:not(:disabled)") ?? document.querySelector<HTMLButtonElement>("[data-ctl] button:not(:disabled)");
+  if (!b) return;
+  e.preventDefault();
+  if (performance.now() - last < 350) return; // presentation remotes bounce
+  last = performance.now();
+  b.click();
+}
+
+export function Shell({ children, strip, menu, menuOpen, onMenu, menuLabel, keys = true }: { children: ReactNode; strip?: ReactNode; menu?: ReactNode; menuOpen: boolean; onMenu: (open: boolean) => void; menuLabel: string; /** false where Space and → belong to the content (editor) */ keys?: boolean }) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!keys) return;
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [keys]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && onMenu(false);
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [menuOpen, onMenu]);
+  return (
+    <Slot.Provider value={slot}>
+      <div className={s.app}>
+        <div className={s.view}>{children}</div>
+        <footer className={s.bar}>
+          {menu && <button type="button" className={s.menuBtn} aria-expanded={menuOpen} aria-label={menuLabel} onClick={() => onMenu(!menuOpen)}><Icon n={menuOpen ? "close" : "menu"} size={24} /></button>}
+          <div className={s.strip}>{strip}</div>
+          <div ref={setSlot} className={s.acts} />
+        </footer>
+        {menuOpen && (
+          <>
+            <button type="button" className={s.scrim} aria-label={t("host.menuClose")} tabIndex={-1} onClick={() => onMenu(false)} />
+            <div className={s.panel} data-panel role="dialog" aria-label={menuLabel}>{menu}</div>
+          </>
+        )}
+      </div>
+    </Slot.Provider>
+  );
+}

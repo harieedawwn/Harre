@@ -1,12 +1,20 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+/** Quiz editor: question list, the edited question, and the projector tile as the class will see it. */
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { CHOICE_IDS, type Choice, type Question, type Quiz, type QuizIssue, type Region } from "@harre/core";
 import { importJsonText, importZip, issuesReport } from "@harre/core/quiz/import.js";
 import { MediaPack } from "../net/media";
 import { t, type TextKey } from "../text/t";
-import { Rich } from "../ui/Rich";
+import { Icon, type IconName } from "../ui/Icon";
 import { compressImage, imagePath } from "../import/images";
-import "./editor.css";
+import { markPlayed } from "../host/home/library";
+import { go, link, takeFile } from "../host/shell/nav";
+import { Ctl, Sec, Shell } from "../host/shell/Shell";
+import sh from "../host/shell/shell.module.css";
+import { dropDraft, readDraft, writeDraft } from "./draft";
 import { exportSaved, importSaved, listSaved, rememberSaved, saveQuiz } from "./store";
+import s from "./editor.module.css";
+
+const Preview = lazy(() => import("./Preview").then((m) => ({ default: m.Preview })));
 
 type Kind = Question["type"];
 const blank = (): Quiz => ({ harre: 1, title: "", lang: "vi", questions: [newQ("choice", 1)] });
@@ -46,31 +54,83 @@ export function Editor({ quizId, copy: asCopy = false }: { quizId: string | null
   const [status, setStatus] = useState<ReactNode>(null);
   const [busy, setBusy] = useState(false);
   const [guide, setGuide] = useState<string | null>(null);
-  const [saved, setSaved] = useState(listSaved);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLInputElement>(null);
+  const [cur, setCur] = useState(0);
+  const [menu, setMenu] = useState(false);
+  const [drag, setDrag] = useState(false);
+  const [undo, setUndo] = useState<{ text: string; back: (z: Quiz) => Quiz; images?: Map<string, Blob> } | null>(null);
+  const [draftOn, setDraftOn] = useState(false);
+  const [ready, setReady] = useState(!quizId);
+  const draftKey = asCopy ? `copy:${quizId}` : (id ?? "new");
+  /** the quiz as last loaded or saved: anything else is a draft */
+  const clean = useRef<Quiz | null>(null);
+  const loadedFrom = useRef<(() => void) | null>(null);
 
-  // load an existing quiz (+ its images from the media pack) when opened with ?edit=<id>
+  // open: a file handed over from home, else the saved quiz (+ images from the media pack), then an unsaved draft on top
   useEffect(() => {
-    if (!quizId) return;
+    let live = true;
+    const file = takeFile();
     setEditKey(asCopy ? null : (listSaved().find((x) => x.id === quizId)?.editKey ?? null));
     if (asCopy) setId(null);
     void (async () => {
-      const r = await fetch(`/api/quiz/${quizId}`);
-      if (!r.ok) return setStatus(t("editor.errLoad"));
-      const q = (await r.json()) as Quiz;
-      setQuiz(q);
-      const { hash } = (await (await fetch(`/api/quiz/${quizId}/media`)).json()) as { hash: string | null };
-      if (hash) {
-        const pack = new MediaPack(`/m/${quizId}/${hash}`);
-        await pack.load();
-        const m = new Map<string, Blob>();
-        for (const it of pack.index()) m.set(it, pack.blob(it)!);
-        if (!asCopy) for (const p of m.keys()) uploaded.current.add(p);
-        setImages(m);
+      let base: { quiz: Quiz; images: Map<string, Blob> } | null = null;
+      if (quizId) {
+        try {
+          const r = await fetch(`/api/quiz/${quizId}`);
+          if (!r.ok) throw new Error();
+          const z = (await r.json()) as Quiz;
+          const m = new Map<string, Blob>();
+          const { hash } = (await (await fetch(`/api/quiz/${quizId}/media`)).json()) as { hash: string | null };
+          if (hash) {
+            const pack = new MediaPack(`/m/${quizId}/${hash}`);
+            await pack.load();
+            for (const it of pack.index()) m.set(it, pack.blob(it)!);
+          }
+          base = { quiz: z, images: m };
+        } catch {
+          if (live) setStatus(t("editor.errLoad"));
+        }
+        if (!live) return;
+        if (base) {
+          if (!asCopy) for (const p of base.images.keys()) uploaded.current.add(p);
+          setQuiz((clean.current = base.quiz));
+          setImages(base.images);
+        }
       }
+      if (file) { setReady(true); return void importFile(file); }
+      const d = await readDraft(asCopy ? `copy:${quizId}` : (quizId ?? "new"));
+      if (!live) return;
+      if (d) {
+        setQuiz(d.quiz);
+        setImages(d.images);
+        setDraftOn(true);
+        loadedFrom.current = () => { setQuiz((clean.current = base?.quiz ?? blank())); setImages(base?.images ?? new Map()); setCur(0); };
+        setStatus(t("editor.draftRestored"));
+      }
+      setReady(true);
     })();
-  }, [quizId, asCopy]);
+    return () => { live = false; };
+  }, [quizId, asCopy]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // autosave: every pause in typing writes a draft on this device
+  useEffect(() => {
+    if (!ready || busy) return;
+    clean.current ??= quiz;
+    if (quiz === clean.current) return;
+    const tm = window.setTimeout(() => {
+      const u = used(quiz);
+      void writeDraft(draftKey, { quiz, images: new Map([...images].filter(([p]) => u.has(p))), at: Date.now() }).then((ok) => {
+        if (ok) { setDraftOn(true); setStatus((x) => (x === null || x === t("editor.saved") || x === t("editor.draftRestored") ? t("editor.draftSaved") : x)); }
+      });
+    }, 500);
+    return () => clearTimeout(tm);
+  }, [quiz, images, draftKey, ready, busy]);
+  const dropIt = () => { void dropDraft(draftKey); setDraftOn(false); setStatus(null); loadedFrom.current ? loadedFrom.current() : setQuiz((clean.current = blank())); loadedFrom.current = null; setCur(0); };
+
+  useEffect(() => {
+    if (!undo) return;
+    const tm = window.setTimeout(() => setUndo(null), 9000);
+    return () => clearTimeout(tm);
+  }, [undo]);
 
   const setQ = (i: number, fn: (q: Question) => Question) => setQuiz((z) => ({ ...z, questions: z.questions.map((q, j) => (j === i ? fn(q) : q)) }));
   const patch = (i: number, p: Record<string, unknown>) => setQ(i, (q) => ({ ...q, ...p }) as Question);
@@ -82,7 +142,23 @@ export function Editor({ quizId, copy: asCopy = false }: { quizId: string | null
       [qs[i], qs[j]] = [qs[j]!, qs[i]!];
       return { ...z, questions: renumber(qs) };
     });
-  const del = (i: number) => setQuiz((z) => (z.questions.length > 1 ? { ...z, questions: renumber(z.questions.filter((_, j) => j !== i)) } : z));
+  const step = (i: number, d: number) => { move(i, d); setCur(i + d); };
+  const del = (i: number) => {
+    const gone = quiz.questions[i]!;
+    setQuiz((z) => ({ ...z, questions: renumber(z.questions.filter((_, j) => j !== i)) }));
+    setCur((c) => Math.max(0, c > i || c === quiz.questions.length - 1 ? c - 1 : c));
+    setUndo({ text: t("editor.deleted", { n: i + 1 }), back: (z) => { const qs = [...z.questions]; qs.splice(i, 0, gone); setCur(Math.min(i, qs.length - 1)); return { ...z, questions: renumber(qs) }; } });
+  };
+  /** a removed choice, item, area or picture: undo puts the whole question back as it was */
+  const drop = (i: number, fn: (q: Question) => Question) => {
+    const was = quiz.questions[i]!;
+    setQ(i, fn);
+    setUndo({ text: t("editor.removed"), back: (z) => ({ ...z, questions: z.questions.map((q) => (q.qid === was.qid ? was : q)) }) });
+  };
+  const add = () => {
+    setQuiz((z) => ({ ...z, questions: [...z.questions, newQ("choice", z.questions.length + 1)] }));
+    setCur(quiz.questions.length);
+  };
 
   const addImage = async (file: Blob): Promise<string | null> => {
     setStatus(t("editor.imageBusy"));
@@ -121,8 +197,12 @@ export function Editor({ quizId, copy: asCopy = false }: { quizId: string | null
         if (c.type === "choice" || c.type === "multi") c.choices = c.choices.map((x) => ({ ...x, image: fix(x.image) }));
         return c;
       });
+      const old = quiz, oldImages = images;
+      if (old.title || old.questions.some((q) => q.prompt)) setUndo({ text: t("editor.replaced"), back: () => old, images: oldImages });
       setQuiz({ ...r.quiz, questions });
       setImages(m);
+      setCur(0);
+      setGuide(null);
       uploaded.current = new Set();
       setId(null);
       setEditKey(null);
@@ -158,8 +238,12 @@ export function Editor({ quizId, copy: asCopy = false }: { quizId: string | null
       }
       setId(res.id);
       setEditKey(res.editKey);
-      rememberSaved({ id: res.id, editKey: res.editKey, title: quiz.title });
-      setSaved(listSaved());
+      rememberSaved({ id: res.id, editKey: res.editKey, title: quiz.title, n: quiz.questions.length });
+      clean.current = quiz;
+      loadedFrom.current = null;
+      void dropDraft(draftKey);
+      void dropDraft(res.id);
+      setDraftOn(false);
       history.replaceState(null, "", `/host?edit=${res.id}`);
       setStatus(t("editor.saved"));
       return res;
@@ -176,15 +260,13 @@ export function Editor({ quizId, copy: asCopy = false }: { quizId: string | null
     setStatus(t("editor.starting"));
     const res = await fetch("/api/rooms", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ quizId: r.id }) });
     if (!res.ok) return setStatus(t("host.errCreate"));
-    localStorage.setItem("harre.host.room", JSON.stringify(await res.json()));
-    location.href = "/host";
+    localStorage.setItem("harre.host.room", JSON.stringify({ ...((await res.json()) as object), quizId: r.id }));
+    markPlayed(r.id);
+    go("/host");
   };
   const share = async () => {
     const r = await doSave();
-    if (r) {
-      await navigator.clipboard?.writeText(`${location.origin}/q/${r.id}`).catch(() => {});
-      setStatus(t("editor.shareCopied"));
-    }
+    if (r) await copy(`${location.origin}/q/${r.id}`, t("editor.shareCopied"));
   };
   const duplicate = () => {
     setId(null);
@@ -196,7 +278,11 @@ export function Editor({ quizId, copy: asCopy = false }: { quizId: string | null
     if (guide) return setGuide(null);
     setGuide((await import("../../../../docs/spec/ai-guide.md?raw")).default);
   };
-  const copy = (text: string) => navigator.clipboard?.writeText(text).then(() => setStatus(t("editor.copied")), () => {});
+  const [manual, setManual] = useState<string | null>(null);
+  /** clipboard is blocked in some in-app browsers: then the text is shown to copy by hand */
+  const copy = async (text: string, done: string = t("editor.copied")) => {
+    try { await navigator.clipboard.writeText(text); setManual(null); setStatus(done); } catch { setManual(text); setStatus(t("editor.copyFailed")); }
+  };
   const errText = (i: QuizIssue) => {
     const k = `quizErr.${i.code}` as TextKey;
     return `${t(k) ?? i.code}${i.code === "image_missing" ? ` (${i.message.split(": ").pop()})` : ""}`;
@@ -211,180 +297,227 @@ export function Editor({ quizId, copy: asCopy = false }: { quizId: string | null
     return u;
   };
 
+  const i = Math.min(cur, quiz.questions.length - 1), q = quiz.questions[i]!;
+  const noTitle = !quiz.title.trim();
+  const onDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    setDrag(false);
+    const f = e.dataTransfer.files[0];
+    if (!f) return;
+    if (!f.type.startsWith("image/")) return importFile(f);
+    const p = await addImage(f);
+    if (p) patch(i, { image: p });
+  };
+  const files = ".json,.zip,application/json,application/zip";
   return (
-    <main className="ed" style={{ maxWidth: 880, margin: "0 auto", padding: 16, display: "grid", gap: 16 }}>
-      <header style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-        <h1 style={{ margin: 0, fontSize: 24, flex: "1 1 200px" }}>{t("editor.title")}</h1>
-        <a href="/host">{t("editor.back")}</a>
-        <button onClick={() => fileRef.current?.click()} disabled={busy}>{t("editor.upload")}</button>
-        <input ref={fileRef} type="file" accept=".json,.zip,application/json,application/zip" hidden aria-label={t("editor.importFile")} data-testid="file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importFile(f); }} />
-        <button onClick={() => void openGuide()}>{t("editor.aiGuide")}</button>
-      </header>
+    <Shell keys={false} menuOpen={menu} onMenu={setMenu} menuLabel={t("settings.menu")} strip={<span role="status" data-testid="status" className={s.status}>{status}</span>}
+      menu={
+        <div className={sh.rows} onClick={() => setMenu(false)}>
+          <button type="button" onClick={() => go("/host")}><Icon n="back" />{t("editor.back")}</button>
+          <button type="button" disabled={busy || noTitle} onClick={() => void share()}><Icon n="copy" />{t("editor.share")}</button>
+          {id && <button type="button" onClick={duplicate}><Icon n="plus" />{t("editor.duplicate")}</button>}
+          {draftOn && <button type="button" onClick={dropIt}><Icon n="trash" />{t("editor.draftDrop")}</button>}
+          <button type="button" onClick={() => void copy(exportSaved())}><Icon n="exit" />{t("editor.exportList")}</button>
+          <span onClick={(e) => e.stopPropagation()}>
+            <FileButton icon="file" accept=".json" label={t("editor.importList")} onFile={async (f) => {
+              setMenu(false);
+              try { setStatus(t("editor.listImported", { n: importSaved(await f.text()) })); } catch { setStatus(t("editor.errLoad")); }
+            }} />
+          </span>
+        </div>
+      }>
+      <main className={s.ed} onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDrag(true); } }} onDrop={(e) => void onDrop(e)}
+        onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); if (!busy && !noTitle) void doSave(); } }}>
+        <header className={s.top}>
+          <a className={s.back} aria-label={t("editor.back")} {...link("/host")}><Icon n="back" size={24} /></a>
+          <h1 className={s.sr}>{t("editor.title")}</h1>
+          <input className={s.title} aria-label={t("editor.quizTitle")} placeholder={t("editor.quizTitle")} value={quiz.title} maxLength={120} onChange={(e) => setQuiz({ ...quiz, title: e.target.value })} />
+          <span className={s.tools}>
+            <FileButton icon="file" accept={files} testId="file" disabled={busy} label={t("editor.importFile")} onFile={importFile} />
+            <button type="button" className={s.btn} aria-expanded={!!guide} onClick={() => void openGuide()}>{t("editor.aiGuide")}</button>
+          </span>
+        </header>
 
-      {guide && (
-        <section aria-label={t("editor.guideTitle")}>
-          <h2>{t("editor.guideTitle")}</h2>
-          <textarea readOnly value={guide} rows={10} style={{ width: "100%" }} />
-          <button onClick={() => void copy(guide)}>{t("editor.aiGuideCopy")}</button>
-        </section>
+        {guide && (
+          <section className={s.guide} aria-label={t("editor.guideTitle")}>
+            <ol>
+              <li><b>1</b><span>{t("editor.guideStep1")}</span><button type="button" className={s.btn} onClick={() => void copy(guide)}><Icon n="copy" />{t("editor.aiGuideCopy")}</button></li>
+              <li><b>2</b><span>{t("editor.guideStep2")}</span></li>
+              <li data-drop><b>3</b><span>{t("editor.guideStep3")}</span><FileButton icon="file" accept={files} label={t("editor.chooseFile")} onFile={importFile} /></li>
+            </ol>
+            <button type="button" className={s.ico} aria-label={t("editor.guideClose")} onClick={() => setGuide(null)}><Icon n="close" /></button>
+          </section>
+        )}
+        {manual && <textarea className={s.manual} readOnly rows={5} value={manual} aria-label={t("editor.copyFailed")} onFocus={(e) => e.target.select()} />}
+        {issues.length > 0 && (
+          <section role="alert" data-testid="issues" className={s.issues}>
+            <p>{t("editor.importErrors")}</p>
+            <ul>{issues.map((x, n) => <li key={n}>{t("editor.errorAtPath", { path: x.path || "(root)", message: errText(x) })}</li>)}</ul>
+            <button type="button" className={s.btn} onClick={() => void copy(issuesReport(issues, errText))}><Icon n="copy" />{t("editor.copyReport")}</button>
+          </section>
+        )}
+
+        <div className={s.cols}>
+          <nav className={s.list} aria-label={t("editor.questionList")}>
+            <ol>
+              {quiz.questions.map((x, j) => (
+                <li key={j}><button type="button" data-testid="qitem" aria-current={j === i || undefined} aria-label={`${t("editor.questionN", { n: j + 1 })}: ${x.prompt || t("editor.emptyPrompt")}`} onClick={() => setCur(j)}>
+                  <b>{j + 1}</b><span data-empty={!x.prompt || undefined}>{x.prompt || t("editor.emptyPrompt")}</span>
+                </button></li>
+              ))}
+            </ol>
+            <button type="button" className={s.addQ} onClick={add}><Icon n="plus" /><span>{t("editor.addQuestion")}</span></button>
+          </nav>
+          <div className={s.side}><Suspense fallback={<div className={s.preview} />}><Preview q={q} i={i} total={quiz.questions.length} title={quiz.title} img={urlOf} /></Suspense></div>
+          <QuestionForm key={i} i={i} q={q} n={quiz.questions.length} img={urlOf} onPatch={(p) => patch(i, p)} onType={(k) => setQ(i, (x) => convert(x, k))}
+            onMove={(d) => step(i, d)} onDel={() => del(i)} onPick={addImage} setQ={(fn) => setQ(i, fn)} drop={(fn) => drop(i, fn)} />
+        </div>
+      </main>
+      {undo && (
+        <div className={s.undo} role="status">
+          <span>{undo.text}</span>
+          <button type="button" onClick={() => { setQuiz(undo.back); if (undo.images) setImages(undo.images); setUndo(null); }}>{t("editor.undo")}</button>
+        </div>
       )}
-
-      {issues.length > 0 && (
-        <section role="alert" data-testid="issues">
-          <p>{t("editor.importErrors")}</p>
-          <ul>{issues.map((i, n) => <li key={n}>{t("editor.errorAtPath", { path: i.path || "(root)", message: errText(i) })}</li>)}</ul>
-          <button onClick={() => void copy(issuesReport(issues, errText))}>{t("editor.copyReport")}</button>
-        </section>
-      )}
-
-      <label style={{ display: "grid", gap: 4 }}>{t("editor.quizTitle")}
-        <input value={quiz.title} maxLength={120} onChange={(e) => setQuiz({ ...quiz, title: e.target.value })} />
-      </label>
-
-      {quiz.questions.map((q, i) => (
-        <QuestionCard key={i} i={i} q={q} n={quiz.questions.length} img={urlOf} onPatch={(p) => patch(i, p)} onType={(k) => setQ(i, (x) => convert(x, k))}
-          onMove={(d) => move(i, d)} onDel={() => del(i)} onPick={addImage} setQ={(fn) => setQ(i, fn)} />
-      ))}
-      <button onClick={() => setQuiz((z) => ({ ...z, questions: [...z.questions, newQ("choice", z.questions.length + 1)] }))}>{t("editor.addQuestion")}</button>
-
-      <footer style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-        <button onClick={() => void doSave()} disabled={busy || !quiz.title.trim()}>{t("editor.save")}</button>
-        <button onClick={() => void play()} disabled={busy || !quiz.title.trim()}>{t("editor.play")}</button>
-        <button onClick={() => void share()} disabled={busy || !quiz.title.trim()}>{t("editor.share")}</button>
-        {id && <button onClick={duplicate}>{t("editor.duplicate")}</button>}
-        <span role="status" data-testid="status">{status}</span>
-      </footer>
-
-      <section>
-        <h2>{t("editor.myQuizzes")}</h2>
-        {saved.length === 0 && <p>{t("editor.noQuizzes")}</p>}
-        <ul>{saved.map((s) => <li key={s.id}><a href={`/host?edit=${s.id}`}>{s.title || s.id}</a></li>)}</ul>
-        <button onClick={() => void copy(exportSaved())}>{t("editor.exportList")}</button>{" "}
-        <button onClick={() => listRef.current?.click()}>{t("editor.importList")}</button>
-        <input ref={listRef} type="file" accept=".json" hidden onChange={async (e) => {
-          const f = e.target.files?.[0];
-          e.target.value = "";
-          if (!f) return;
-          try { setStatus(t("editor.listImported", { n: importSaved(await f.text()) })); setSaved(listSaved()); } catch { setStatus(t("editor.errLoad")); }
-        }} />
-      </section>
-    </main>
+      {drag && <div className={s.dropping} onDragLeave={() => setDrag(false)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => void onDrop(e)}><Icon n="file" size={40} />{t("editor.dropImage")}</div>}
+      <Ctl primary={{ label: t("editor.play"), onClick: () => void play(), disabled: busy || noTitle }}><Sec onClick={() => void doSave()} disabled={busy || noTitle}>{t("editor.save")}</Sec></Ctl>
+    </Shell>
   );
 }
 
-interface CardProps {
+/** Our own file button: the native one speaks the browser's language. The input stays focusable. */
+function FileButton({ label, accept, onFile, icon, testId, disabled, iconOnly }: { label: string; accept: string; onFile: (f: File) => void; icon: IconName; testId?: string; disabled?: boolean; iconOnly?: boolean }) {
+  return (
+    <label className={iconOnly ? s.ico : s.btn} data-file data-disabled={disabled || undefined}>
+      <input type="file" accept={accept} aria-label={label} data-testid={testId} disabled={disabled} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onFile(f); }} />
+      <Icon n={icon} />{!iconOnly && label}
+    </label>
+  );
+}
+
+interface FormProps {
   i: number;
   n: number;
   q: Question;
   img: (p: string | null) => string | null;
   onPatch: (p: Record<string, unknown>) => void;
   setQ: (fn: (q: Question) => Question) => void;
+  /** like setQ, for removals: offers undo */
+  drop: (fn: (q: Question) => Question) => void;
   onType: (k: Kind) => void;
   onMove: (d: number) => void;
   onDel: () => void;
   onPick: (f: Blob) => Promise<string | null>;
 }
+const KINDS: [Kind, TextKey][] = [["choice", "editor.typeChoice"], ["multi", "editor.typeMulti"], ["text", "editor.typeText"], ["order", "editor.typeOrder"], ["pinpoint", "editor.typePinpoint"], ["info", "editor.typeInfo"]];
 
-function QuestionCard({ i, n, q, img, onPatch, setQ, onType, onMove, onDel, onPick }: CardProps) {
+function QuestionForm({ i, n, q, img, onPatch, setQ, drop, onType, onMove, onDel, onPick }: FormProps) {
   const choices = q.type === "choice" || q.type === "multi" ? q.choices : null;
   const setChoice = (j: number, p: Partial<Choice>) =>
     setQ((x) => {
       if (x.type !== "choice" && x.type !== "multi") return x;
       return { ...x, choices: x.choices.map((c, k) => (k === j ? { ...c, ...p } : x.type === "choice" && p.correct ? { ...c, correct: false } : c)) };
     });
-  const pick = (cb: (path: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
-    e.target.value = "";
-    if (f) void onPick(f).then((p) => p && cb(p));
-  };
+  const pick = (cb: (path: string) => void) => (f: File) => void onPick(f).then((p) => p && cb(p));
   const src = img(q.image);
   return (
-    <section style={{ border: "1px solid var(--line)", borderRadius: 12, padding: 12, display: "grid", gap: 8 }} aria-label={t("editor.questionN", { n: i + 1 })} data-testid="question">
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-        <b style={{ flex: "1 1 120px" }}>{t("editor.questionN", { n: i + 1 })}</b>
+    <section className={s.form} aria-label={t("editor.questionN", { n: i + 1 })} data-testid="question">
+      <div className={s.qhead}>
+        <h2>{t("editor.questionN", { n: i + 1 })}</h2>
         <select aria-label={t("editor.type")} value={q.type} onChange={(e) => onType(e.target.value as Kind)}>
-          <option value="choice">{t("editor.typeChoice")}</option>
-          <option value="multi">{t("editor.typeMulti")}</option>
-          <option value="text">{t("editor.typeText")}</option>
-          <option value="order">{t("editor.typeOrder")}</option>
-          <option value="pinpoint">{t("editor.typePinpoint")}</option>
-          <option value="info">{t("editor.typeInfo")}</option>
+          {KINDS.map(([k, key]) => <option key={k} value={k}>{t(key)}</option>)}
         </select>
-        <button onClick={() => onMove(-1)} disabled={i === 0}>{t("editor.moveUp")}</button>
-        <button onClick={() => onMove(1)} disabled={i === n - 1}>{t("editor.moveDown")}</button>
-        <button onClick={onDel} disabled={n === 1}>{t("editor.delete")}</button>
+        <button type="button" className={s.ico} aria-label={t("editor.moveUp")} title={t("editor.moveUp")} onClick={() => onMove(-1)} disabled={i === 0}><Icon n="up" /></button>
+        <button type="button" className={s.ico} aria-label={t("editor.moveDown")} title={t("editor.moveDown")} onClick={() => onMove(1)} disabled={i === n - 1}><Icon n="down" /></button>
+        <button type="button" className={s.ico} aria-label={t("editor.delete")} title={t("editor.delete")} onClick={onDel} disabled={n === 1}><Icon n="trash" /></button>
       </div>
-      <label style={{ display: "grid", gap: 4 }}>{t("editor.prompt")}
-        <textarea rows={2} maxLength={300} value={q.prompt} onChange={(e) => onPatch({ prompt: e.target.value })} />
+      <label className={s.field}>{t("editor.prompt")}
+        <textarea className={s.prompt} rows={2} maxLength={300} value={q.prompt} onChange={(e) => onPatch({ prompt: e.target.value })} />
       </label>
-      {q.prompt && <p aria-label={t("editor.preview")} style={{ margin: 0, color: "var(--muted)" }}><Rich text={q.prompt} /></p>}
-      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-        <label>{t("editor.pickImage")} <input type="file" accept="image/*" onChange={pick((p) => onPatch({ image: p }))} /></label>
-        {src && <><img src={src} alt="" style={{ height: 56 }} /><button onClick={() => onPatch({ image: null })}>{t("editor.removeImage")}</button></>}
+      <div className={s.row}>
+        <FileButton icon="image" accept="image/*" label={t("editor.pickImage")} onFile={pick((p) => onPatch({ image: p }))} />
+        {src && <><img className={s.thumb} src={src} alt="" /><button type="button" className={s.btn} onClick={() => drop((x) => ({ ...x, image: null }))}>{t("editor.removeImage")}</button></>}
       </div>
       {q.type === "info" && (
-        <label style={{ display: "grid", gap: 4 }}>{t("editor.body")}
-          <textarea rows={2} maxLength={600} value={q.body} onChange={(e) => onPatch({ body: e.target.value })} />
+        <label className={s.field}>{t("editor.body")}
+          <textarea rows={3} maxLength={600} value={q.body} onChange={(e) => onPatch({ body: e.target.value })} />
         </label>
       )}
-      {choices && choices.map((c, j) => (
-        <div key={j} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          <input type={q.type === "choice" ? "radio" : "checkbox"} name={`c${i}`} checked={c.correct} onChange={(e) => setChoice(j, { correct: q.type === "choice" ? true : e.target.checked })} aria-label={`${t("editor.correct")} ${j + 1}`} />
-          <input style={{ flex: "1 1 160px", width: "auto" }} value={c.text} maxLength={120} aria-label={t("editor.choice", { n: j + 1 })} placeholder={t("editor.choice", { n: j + 1 })} onChange={(e) => setChoice(j, { text: e.target.value })} />
-          <input type="file" accept="image/*" aria-label={t("editor.pickImage")} onChange={pick((p) => setChoice(j, { image: p }))} />
-          {c.image && img(c.image) && <img src={img(c.image)!} alt="" style={{ height: 40 }} />}
-          {choices.length > 2 && (
-            <button onClick={() => setQ((x) => (x.type === "choice" || x.type === "multi" ? { ...x, choices: x.choices.filter((_, k) => k !== j).map((y, k) => ({ ...y, id: CHOICE_IDS[k]!, correct: x.type === "choice" && !x.choices.some((z, k2) => k2 !== j && z.correct) ? k === 0 : y.correct })) } : x))}>{t("editor.delete")}</button>
-          )}
-        </div>
-      ))}
-      {choices && choices.length < 6 && (
-        <button onClick={() => setQ((x) => (x.type === "choice" || x.type === "multi" ? { ...x, choices: [...x.choices, { id: CHOICE_IDS[x.choices.length]!, text: "", image: null, correct: false }] } : x))}>{t("editor.addChoice")}</button>
-      )}
-      {q.type === "order" && (
-        <>
-          <p style={{ margin: 0, color: "var(--muted)" }}>{t("editor.orderHint")}</p>
-          {q.items.map((it, j) => (
-            <div key={j} style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <b>{j + 1}</b>
-              <input style={{ flex: "1 1 160px", width: "auto" }} value={it} maxLength={120} aria-label={t("editor.orderItem", { n: j + 1 })} placeholder={t("editor.orderItem", { n: j + 1 })}
-                onChange={(e) => setQ((x) => (x.type === "order" ? { ...x, items: x.items.map((y, k) => (k === j ? e.target.value : y)) } : x))} />
-              {q.items.length > 3 && <button onClick={() => setQ((x) => (x.type === "order" ? { ...x, items: x.items.filter((_, k) => k !== j) } : x))}>{t("editor.delete")}</button>}
+      {choices && (
+        <div className={s.opts}>
+          {choices.map((c, j) => (
+            <div key={j} className={s.opt} data-i={j} data-ok={c.correct || undefined}>
+              <b aria-hidden="true">{"ABCDEF"[j]}</b>
+              <input className={s.txt} value={c.text} maxLength={120} aria-label={t("editor.choice", { n: j + 1 })} placeholder={t("editor.choice", { n: j + 1 })} onChange={(e) => setChoice(j, { text: e.target.value })} />
+              {c.image && img(c.image) && <button type="button" className={s.mini} aria-label={t("editor.removeImage")} title={t("editor.removeImage")} onClick={() => drop((x) => (x.type === "choice" || x.type === "multi" ? { ...x, choices: x.choices.map((y, k) => (k === j ? { ...y, image: null } : y)) } : x))}><img src={img(c.image)!} alt="" /></button>}
+              <FileButton iconOnly icon="image" accept="image/*" label={t("editor.choiceImage", { n: j + 1 })} onFile={pick((p) => setChoice(j, { image: p }))} />
+              {choices.length > 2 && (
+                <button type="button" className={s.ico} aria-label={`${t("editor.delete")} ${"ABCDEF"[j]}`} onClick={() => drop((x) => (x.type === "choice" || x.type === "multi" ? { ...x, choices: x.choices.filter((_, k) => k !== j).map((y, k) => ({ ...y, id: CHOICE_IDS[k]!, correct: x.type === "choice" && !x.choices.some((z, k2) => k2 !== j && z.correct) ? k === 0 : y.correct })) } : x))}><Icon n="trash" /></button>
+              )}
+              <label className={s.ok}>
+                <input type={q.type === "choice" ? "radio" : "checkbox"} name={`c${i}`} checked={c.correct} onChange={(e) => setChoice(j, { correct: q.type === "choice" ? true : e.target.checked })} aria-label={`${t("editor.correct")} ${"ABCDEF"[j]}`} />
+                <span><Icon n="check" />{t("editor.correct")}</span>
+              </label>
             </div>
           ))}
-          {q.items.length < 6 && <button onClick={() => setQ((x) => (x.type === "order" ? { ...x, items: [...x.items, ""] } : x))}>{t("editor.addItem")}</button>}
-        </>
+          {choices.length < 6 && (
+            <button type="button" className={s.btn} onClick={() => setQ((x) => (x.type === "choice" || x.type === "multi" ? { ...x, choices: [...x.choices, { id: CHOICE_IDS[x.choices.length]!, text: "", image: null, correct: false }] } : x))}><Icon n="plus" />{t("editor.addChoice")}</button>
+          )}
+        </div>
+      )}
+      {q.type === "order" && (
+        <div className={s.opts}>
+          <p className={s.note}>{t("editor.orderHint")}</p>
+          {q.items.map((it, j) => (
+            <div key={j} className={s.opt} data-num>
+              <b aria-hidden="true">{j + 1}</b>
+              <input className={s.txt} value={it} maxLength={120} aria-label={t("editor.orderItem", { n: j + 1 })} placeholder={t("editor.orderItem", { n: j + 1 })}
+                onChange={(e) => setQ((x) => (x.type === "order" ? { ...x, items: x.items.map((y, k) => (k === j ? e.target.value : y)) } : x))} />
+              {q.items.length > 3 && <button type="button" className={s.ico} aria-label={`${t("editor.delete")} ${j + 1}`} onClick={() => drop((x) => (x.type === "order" ? { ...x, items: x.items.filter((_, k) => k !== j) } : x))}><Icon n="trash" /></button>}
+            </div>
+          ))}
+          {q.items.length < 6 && <button type="button" className={s.btn} onClick={() => setQ((x) => (x.type === "order" ? { ...x, items: [...x.items, ""] } : x))}><Icon n="plus" />{t("editor.addItem")}</button>}
+        </div>
       )}
       {q.type === "pinpoint" && (
-        src ? <RegionDraw src={src} regions={q.regions} onChange={(regions) => onPatch({ regions })} /> : <p style={{ margin: 0, color: "var(--muted)" }}>{t("editor.pinNeedImage")}</p>
+        src ? <RegionDraw src={src} regions={q.regions} onChange={(regions) => onPatch({ regions })} onRemove={(j) => drop((x) => (x.type === "pinpoint" ? { ...x, regions: x.regions.filter((_, k) => k !== j) } : x))} /> : <p className={s.note}>{t("editor.pinNeedImage")}</p>
       )}
       {q.type === "text" && (
         <>
-          <label style={{ display: "grid", gap: 4 }}>{t("editor.accept")}
+          <label className={s.field}>{t("editor.accept")}
             <textarea rows={3} value={q.accept.join("\n")} onChange={(e) => onPatch({ accept: e.target.value.split("\n").slice(0, 10) })} />
           </label>
-          <label><input type="checkbox" checked={q.ignoreDiacritics} onChange={(e) => onPatch({ ignoreDiacritics: e.target.checked })} /> {t("editor.ignoreDiacritics")}</label>
+          <label className={sh.sw}>{t("editor.ignoreDiacritics")}<input type="checkbox" checked={q.ignoreDiacritics} onChange={(e) => onPatch({ ignoreDiacritics: e.target.checked })} /></label>
         </>
       )}
       {q.type !== "info" && (
-        <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-          <label>{t("editor.time")} <input type="number" min={5} max={240} value={q.timeMs / 1000} style={{ width: 70 }} onChange={(e) => onPatch({ timeMs: Math.min(240, Math.max(5, Number(e.target.value) || 20)) * 1000 })} /></label>
-          <label>{t("editor.points")} <select value={q.points} onChange={(e) => onPatch({ points: e.target.value })}>
+        <div className={s.pair}>
+          <label className={s.field}>{t("editor.time")}<Seconds ms={q.timeMs} onChange={(timeMs) => onPatch({ timeMs })} /></label>
+          <label className={s.field}>{t("editor.points")}<select value={q.points} onChange={(e) => onPatch({ points: e.target.value })}>
             <option value="standard">{t("editor.pointsStandard")}</option>
             <option value="double">{t("editor.pointsDouble")}</option>
             <option value="none">{t("editor.pointsNone")}</option>
           </select></label>
         </div>
       )}
-      <label style={{ display: "grid", gap: 4 }}>{t("editor.explain")}
+      <label className={s.field}>{t("editor.explain")}
         <textarea rows={2} maxLength={1500} value={q.explain?.text ?? ""} onChange={(e) => onPatch({ explain: e.target.value || q.explain?.image ? { text: e.target.value, image: q.explain?.image ?? null } : null })} />
       </label>
     </section>
   );
 }
 
+/** 5–240 seconds. Free typing; clamped when the field is left. */
+function Seconds({ ms, onChange }: { ms: number; onChange: (ms: number) => void }) {
+  const [v, setV] = useState(String(ms / 1000));
+  useEffect(() => setV(String(ms / 1000)), [ms]);
+  const ok = (n: number) => n >= 5 && n <= 240;
+  return <input type="number" inputMode="numeric" min={5} max={240} value={v} onChange={(e) => { setV(e.target.value); const n = Number(e.target.value); if (ok(n)) onChange(n * 1000); }}
+    onBlur={() => { const n = Math.min(240, Math.max(5, Number(v) || 20)); setV(String(n)); if (n * 1000 !== ms) onChange(n * 1000); }} />;
+}
+
 /** Draw correct areas on the image by dragging (0–1 coordinates, so they survive any image size). */
-function RegionDraw({ src, regions, onChange }: { src: string; regions: Region[]; onChange: (r: Region[]) => void }) {
+function RegionDraw({ src, regions, onChange, onRemove }: { src: string; regions: Region[]; onChange: (r: Region[]) => void; onRemove: (j: number) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<Region | null>(null);
   const start = useRef<[number, number] | null>(null);
@@ -396,12 +529,12 @@ function RegionDraw({ src, regions, onChange }: { src: string; regions: Region[]
   const rect = (a: [number, number], b: [number, number]): Region => ({ x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: Math.abs(a[0] - b[0]), h: Math.abs(a[1] - b[1]) });
   const pct = (n: number) => `${n * 100}%`;
   const show = (r: Region, k: string | number, dim = false) => (
-    <b key={k} style={{ position: "absolute", left: pct(r.x), top: pct(r.y), width: pct(r.w), height: pct(r.h), border: "2px solid var(--c2)", background: "color-mix(in oklch, var(--c2) 25%, transparent)", opacity: dim ? 0.6 : 1, boxSizing: "border-box" }} />
+    <b key={k} style={{ position: "absolute", left: pct(r.x), top: pct(r.y), width: pct(r.w), height: pct(r.h), borderRadius: 6, border: "3px solid var(--c2)", background: "color-mix(in oklch, var(--c2) 25%, transparent)", opacity: dim ? 0.6 : 1, boxSizing: "border-box" }} />
   );
   return (
-    <div style={{ display: "grid", gap: 6 }}>
-      <p style={{ margin: 0, color: "var(--muted)" }}>{t("editor.regionHint")}</p>
-      <div ref={box} data-testid="region-draw" style={{ position: "relative", display: "inline-block", lineHeight: 0, maxWidth: 560, touchAction: "none", cursor: "crosshair", userSelect: "none" }}
+    <div className={s.opts}>
+      <p className={s.note}>{t("editor.regionHint")}</p>
+      <div ref={box} data-testid="region-draw" style={{ position: "relative", display: "inline-block", lineHeight: 0, maxWidth: 560, borderRadius: 14, overflow: "hidden", justifySelf: "start", touchAction: "none", cursor: "crosshair", userSelect: "none" }}
         onPointerDown={(e) => { if (regions.length >= 10) return; e.currentTarget.setPointerCapture(e.pointerId); start.current = at(e); setDraft({ ...rect(start.current, start.current) }); }}
         onPointerMove={(e) => { if (start.current) setDraft(rect(start.current, at(e))); }}
         onPointerUp={(e) => {
@@ -417,9 +550,9 @@ function RegionDraw({ src, regions, onChange }: { src: string; regions: Region[]
         {draft && show(draft, "d", true)}
       </div>
       {regions.map((_, j) => (
-        <div key={j} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <div key={j} className={s.region}>
           <span>{t("editor.regionN", { n: j + 1 })}</span>
-          <button onClick={() => onChange(regions.filter((__, k) => k !== j))}>{t("editor.delete")}</button>
+          <button type="button" className={s.ico} aria-label={`${t("editor.delete")} ${j + 1}`} onClick={() => onRemove(j)}><Icon n="trash" /></button>
         </div>
       ))}
     </div>

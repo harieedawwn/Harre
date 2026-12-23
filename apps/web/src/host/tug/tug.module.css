@@ -7,7 +7,7 @@
 .rope{position:absolute;left:64px;top:270px;width:1472px;height:380px;overflow:hidden}
 .move{transition:transform calc(1.4s*var(--k)) var(--ease-move)}
 .r1{fill:oklch(.78 .08 75)}.r2{fill:none;stroke:oklch(.62 .09 65);stroke-width:5}
-.ground{fill:color-mix(in oklch,var(--c4) 45%,var(--bg))}
+.ground{fill:color-mix(in oklab,var(--c4) 45%,var(--bg))}
 .mid{stroke:var(--line);stroke-width:6;stroke-dasharray:12 12}
 .goal{stroke:var(--tc);stroke-width:10;stroke-linecap:round}
 .flag{fill:var(--c3)}

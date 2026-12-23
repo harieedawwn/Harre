@@ -95,7 +95,7 @@ test("a finished classic game switches to the race without rejoining", async ({ 
   const ws = new WebSocket(`ws://127.0.0.1:8787/ws/${room.code}?role=host&key=${room.hostKey}`);
   await new Promise((r) => ws.addEventListener("open", r));
   ws.send(JSON.stringify({ t: "switch", mode: "race" }));
-  await expect(host.getByText(fill("lobby.hostPlayerCount", { count: 4 }))).toBeVisible();
+  await expect(host.getByText(fill("lobby.hostPlayerCount", { count: 4 }), { exact: true })).toBeVisible();
   await expect(ui.getByText(v["lobby.phoneWaiting"]!)).toBeVisible();
   ws.close();
   await expect(host.getByRole("button", { name: v["lobby.hostStart"]! })).toBeVisible({ timeout: 15_000 });

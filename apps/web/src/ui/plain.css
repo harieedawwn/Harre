@@ -5,7 +5,7 @@
 *,*::before,*::after { box-sizing:border-box; }
 html,body { margin:0; background:var(--page); color:var(--ink); min-height:100%; }
 body { font-size:17px; line-height:1.45; -webkit-text-size-adjust:100%; font-family:var(--font-body); font-variant-numeric:tabular-nums; }
-button,input,select { font:inherit; color:inherit; }
+button,input,select,textarea { font:inherit; color:inherit; }
 button { cursor:pointer; -webkit-tap-highlight-color:transparent; }
 button:disabled { opacity:.5; cursor:default; }
 :focus-visible { outline:3px solid var(--c2); outline-offset:2px; }
@@ -14,3 +14,12 @@ button:disabled { opacity:.5; cursor:default; }
 /* words of the projector prompt (intro masks) */
 .w{display:inline-block;overflow:hidden;vertical-align:bottom;padding:.16em .04em .08em;margin:-.16em -.04em -.08em}
 .wi{display:inline-block}
+
+::selection{background:color-mix(in oklch,var(--c3) 55%,transparent)}
+/* shared elements between screens (host): the old picture morphs into the new one */
+::view-transition{pointer-events:none}
+::view-transition-group(*){animation-duration:.46s;animation-timing-function:var(--ease-move)}
+::view-transition-old(root){animation:.16s var(--ease-out) both vt-out}
+::view-transition-new(root){animation:.34s var(--ease-out) .06s both vt-in}
+@keyframes vt-out{to{opacity:0}}
+@keyframes vt-in{from{opacity:0}}

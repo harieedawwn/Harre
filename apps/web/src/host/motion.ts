@@ -16,7 +16,8 @@ export function playIntro(gsap: Gsap, o: { stage: HTMLElement; root: HTMLElement
   const fills = tiles.map((t) => t.querySelector<HTMLElement>("[data-fill]")!);
   const hdParts = qa("[data-hd]");
   const outline = g.firstElementChild as HTMLElement, solid = g.lastElementChild as HTMLElement;
-  const sc = stage.getBoundingClientRect().width / 1600;
+  const W = stage.offsetWidth, H = stage.offsetHeight, big = Math.min(1, W / 1100); // canvas size differs per screen (Stage fluid)
+  const sc = stage.getBoundingClientRect().width / W;
   const cr = cn.getBoundingClientRect(), sr = stage.getBoundingClientRect();
   const tx = (cr.left - sr.left) / sc, ty = (cr.top - sr.top) / sc;
   const org = (i: number) => (i % 2 === 0 ? "100% 50%" : "0% 50%");
@@ -25,7 +26,7 @@ export function playIntro(gsap: Gsap, o: { stage: HTMLElement; root: HTMLElement
   gsap.set(layer, { autoAlpha: 1 });
   gsap.set(tiles, { transition: "none" }); // CSS transitions would fight the tween every frame
   gsap.set(cn, { autoAlpha: 0 });
-  gsap.set(g, { x: (1600 - g.offsetWidth) / 2, y: (900 - g.offsetHeight) / 2, scale: 1, autoAlpha: 1 });
+  gsap.set(g, { x: (W - g.offsetWidth * big) / 2, y: (H - g.offsetHeight * big) / 2, scale: big, autoAlpha: 1 });
   gsap.set(outline, { autoAlpha: 0, scale: 0.9, transformOrigin: "50% 50%" });
   gsap.set(solid, { clipPath: "inset(100% 0% 0% 0%)" });
   gsap.set(pools, { scale: 0.2, autoAlpha: 0 });
@@ -34,7 +35,7 @@ export function playIntro(gsap: Gsap, o: { stage: HTMLElement; root: HTMLElement
     .to(outline, { autoAlpha: 1, scale: 1, duration: 0.5 * K, ease: "expo.out" }, 0.12 * K)
     .to(solid, { clipPath: "inset(0% 0% 0% 0%)", duration: 0.75 * K, ease: "power3.inOut" }, 0.38 * K)
     .to(outline, { autoAlpha: 0, duration: 0.25 * K }, 1.1 * K)
-    .to(g, { x: tx, y: ty, scale: 44 / 420, duration: 0.8 * K, ease: "expo.inOut" }, 1.25 * K)
+    .to(g, { x: tx, y: ty, scale: parseFloat(getComputedStyle(cn).fontSize) / 420, duration: 0.8 * K, ease: "expo.inOut" }, 1.25 * K)
     .set(cn, { autoAlpha: 1 }, 2.05 * K).set(g, { autoAlpha: 0 }, 2.05 * K)
     .to(root.querySelector("[data-pools]"), { autoAlpha: 0, duration: 0.7 * K, ease: "power2.inOut" }, 1.3 * K);
   const E = 1.35 * K;
@@ -80,4 +81,48 @@ export function shake(el: HTMLElement, a: number) {
     requestAnimationFrame(f);
   };
   requestAnimationFrame(f);
+}
+
+/** Rows start in last question's order, scores roll up, then rows glide to their new places. `prev[i]` = old index of row i. */
+export function playBoard(gsap: Gsap, list: HTMLElement, prev: number[], gains: number[], K: number, at: number) {
+  const rows = [...list.querySelectorAll<HTMLElement>("[data-row]")];
+  const pitch = rows.length > 1 ? rows[1]!.offsetTop - rows[0]!.offsetTop : 0;
+  const tl = gsap.timeline({ delay: at });
+  rows.forEach((r, i) => {
+    const y = ((prev[i] ?? i) - i) * pitch, n = r.querySelector<HTMLElement>("[data-score]"), bar = r.querySelector("[data-len]"), up = r.querySelector("[data-gain]");
+    tl.fromTo(r, { autoAlpha: 0, y: y + 26 }, { autoAlpha: 1, y, duration: 0.45 * K, ease: "power3.out" }, 0.05 * K * (prev[i] ?? i));
+    if (n) {
+      const to = Number(n.dataset.score), v = { v: to - (gains[i] ?? 0) };
+      n.textContent = String(v.v);
+      tl.to(v, { v: to, duration: 0.8 * K, ease: "power3.out", onUpdate: () => { n.textContent = String(Math.round(v.v)); } }, 0.6 * K);
+    }
+    if (bar) tl.from(bar, { scaleX: 0, duration: 0.9 * K, ease: "expo.out" }, 0.45 * K);
+    if (up) tl.from(up, { autoAlpha: 0, x: -10, duration: 0.35 * K, ease: "power3.out" }, 0.7 * K);
+    tl.to(r, { y: 0, duration: 0.7 * K, ease: "power3.inOut", clearProps: "transform" }, 1.5 * K);
+  });
+  return tl;
+}
+
+/** A moment between questions: said big in the middle of the stage, then it takes its place in the header. Returns the seconds until the board may start. */
+export function playMoment(gsap: Gsap, el: HTMLElement, stage: HTMLElement, K: number): number {
+  const W = stage.offsetWidth, H = stage.offsetHeight;
+  const x = (W - el.offsetWidth) / 2 - el.offsetLeft, y = (H - el.offsetHeight) / 2 - el.offsetTop - 20;
+  const scale = Math.min(1.9, (W - 80) / el.offsetWidth);
+  gsap.timeline()
+    .set(el, { x, y, scale, zIndex: 5 })
+    .fromTo(el.children, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.5 * K, ease: "power3.out", stagger: 0.12 * K })
+    .to(el, { x: 0, y: 0, scale: 1, duration: 0.7 * K, ease: "expo.inOut", clearProps: "transform,zIndex" }, 1.7 * K);
+  return 2.1 * K;
+}
+
+/** Paper confetti for the podium, once, level high only: falls behind the names and is removed. */
+export function confetti(gsap: Gsap, box: HTMLElement) {
+  const W = box.offsetWidth, H = box.offsetHeight;
+  for (let i = 0; i < 70; i++) {
+    const p = document.createElement("i");
+    p.style.cssText = `position:absolute;left:0;top:0;width:${10 + (i % 3) * 5}px;height:${16 + (i % 4) * 4}px;border-radius:3px;background:var(--c${(i % 4) + 1})`;
+    box.append(p);
+    const x = Math.random() * W;
+    gsap.fromTo(p, { x, y: -40, rotation: Math.random() * 360 }, { x: x + (Math.random() - 0.5) * 260, y: H + 40, rotation: `+=${360 + Math.random() * 500}`, rotationX: 540, duration: 2.6 + Math.random() * 1.8, delay: Math.random() * 0.9, ease: "power1.in", onComplete: () => p.remove() });
+  }
 }

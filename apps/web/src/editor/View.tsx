@@ -1,33 +1,41 @@
 import { useEffect, useState } from "react";
 import type { Quiz } from "@harre/core";
+import { Cover } from "../host/home/Cover";
+import { quizCover } from "../host/home/Home";
+import { go } from "../host/shell/nav";
+import { Ctl, Sec, Shell } from "../host/shell/Shell";
 import { t } from "../text/t";
+import s from "./editor.module.css";
 
-/** /q/<id> share page: title, question count, play, copy-to-edit. */
+/** /q/<id> share page: cover, title, question count, play, copy to edit. */
 export function View({ quizId }: { quizId: string }) {
   const [quiz, setQuiz] = useState<Quiz | null | "none">(null);
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => {
-    void fetch(`/api/quiz/${quizId}`).then(async (r) => setQuiz(r.ok ? ((await r.json()) as Quiz) : "none"));
+    fetch(`/api/quiz/${quizId}`).then(async (r) => setQuiz(r.ok ? ((await r.json()) as Quiz) : "none"), () => setQuiz("none"));
   }, [quizId]);
   const play = async () => {
     setMsg(t("editor.starting"));
-    const res = await fetch("/api/rooms", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ quizId }) });
-    if (!res.ok) return setMsg(t("host.errCreate"));
-    localStorage.setItem("harre.host.room", JSON.stringify(await res.json()));
-    location.href = "/host";
+    const res = await fetch("/api/rooms", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ quizId }) }).catch(() => null);
+    if (!res?.ok) return setMsg(t("host.errCreate"));
+    try { localStorage.setItem("harre.host.room", JSON.stringify({ ...((await res.json()) as object), quizId })); } catch { return setMsg(t("host.errCreate")); }
+    go("/host");
   };
-  if (quiz === null) return <main style={{ padding: 24 }}>{t("editor.starting")}</main>;
-  if (quiz === "none") return <main style={{ padding: 24 }}>{t("editor.errLoad")}</main>;
+  const ok = quiz !== null && quiz !== "none";
   return (
-    <main style={{ maxWidth: 640, margin: "0 auto", padding: 24, display: "grid", gap: 12 }}>
-      <h1 style={{ margin: 0 }}>{quiz.title}</h1>
-      <p>{t("editor.viewQuestions", { n: quiz.questions.length })}</p>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <button onClick={() => void play()}>{t("editor.play")}</button>
-        <a href={`/host?copy=${quizId}`}>{t("editor.duplicate")}</a>
-        <a href="/host">{t("editor.back")}</a>
-      </div>
-      <p role="status">{msg}</p>
-    </main>
+    <Shell menuOpen={false} onMenu={() => {}} menuLabel="" strip={<span role="status">{msg}</span>}>
+      <main className={s.share} tabIndex={0}>
+        {quiz === "none" && <h1 role="alert">{t("editor.errLoad")}</h1>}
+        {ok && (
+          <>
+            <div className={s.pic} style={{ viewTransitionName: "cover" }}><Cover id={quizCover(quizId)} /></div>
+            <h1>{quiz.title}</h1>
+            <p>{t("editor.viewQuestions", { n: quiz.questions.length })}</p>
+          </>
+        )}
+      </main>
+      {ok ? <Ctl primary={{ label: t("editor.play"), onClick: () => void play() }}><Sec onClick={() => go(`/host?copy=${quizId}`)}>{t("editor.duplicate")}</Sec></Ctl>
+        : quiz === "none" && <Ctl primary={{ label: t("editor.back"), onClick: () => go("/host") }} />}
+    </Shell>
   );
 }

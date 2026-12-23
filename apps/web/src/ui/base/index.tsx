@@ -3,24 +3,33 @@ import s from "./base.module.css";
 
 export const LETTERS = "ABCDEF";
 
-/** 1600x900 canvas scaled to the viewport, letterboxed (16:9, 16:10, 4:3, 21:9 all work). */
-export function Stage({ children, stageRef, shakeRef, bg = true }: { children: ReactNode; stageRef?: Ref<HTMLDivElement>; shakeRef?: Ref<HTMLDivElement>; bg?: boolean }) {
+/**
+ * Projector canvas scaled to its box. Default: exactly 1600x900, letterboxed (scenes that place things by pixel).
+ * `fluid`: at least 1600x900 and as tall or wide as the box, so 4:3 and 16:10 projectors have no dead bands; a phone held
+ * upright gets a 760-wide portrait canvas (`data-portrait`). CSS reads the canvas size from --W / --H (px).
+ */
+export function Stage({ children, stageRef, shakeRef, bg = true, fluid = false }: { children: ReactNode; stageRef?: Ref<HTMLDivElement>; shakeRef?: Ref<HTMLDivElement>; bg?: boolean; fluid?: boolean }) {
   const wrap = useRef<HTMLDivElement>(null);
-  const [f, setF] = useState({ s: 0.5, x: 0, y: 0 });
+  const [f, setF] = useState({ s: 0.5, x: 0, y: 0, w: 1600, h: 900 });
   useLayoutEffect(() => {
     const el = wrap.current!;
     const fit = () => {
-      const k = Math.min(el.clientWidth / 1600, el.clientHeight / 900) || 0.5;
-      setF({ s: k, x: (el.clientWidth - 1600 * k) / 2, y: (el.clientHeight - 900 * k) / 2 });
+      const cw = el.clientWidth, ch = el.clientHeight;
+      if (!cw || !ch) return;
+      let w = 1600, h = 900;
+      if (fluid && cw < ch) { w = 760; h = Math.max(1000, Math.round((760 * ch) / cw)); }
+      else if (fluid) { const r = cw / ch; if (r < 16 / 9) h = Math.round(1600 / r); else w = Math.min(2000, Math.round(900 * r)); }
+      const k = Math.min(cw / w, ch / h);
+      setF({ s: k, x: (cw - w * k) / 2, y: (ch - h * k) / 2, w, h });
     };
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     fit();
     return () => ro.disconnect();
-  }, []);
+  }, [fluid]);
   return (
-    <div ref={wrap} className={s.frame}>
-      <div ref={stageRef} className={`${bg ? "stage-bg " : ""}${s.stage}`} data-stage style={{ transform: `translate(${f.x}px,${f.y}px) scale(${f.s})` }}>
+    <div ref={wrap} className={`${s.frame}${bg ? " stage-bg" : ""}`}>
+      <div ref={stageRef} className={s.stage} data-stage data-portrait={f.w < f.h || undefined} style={{ width: f.w, height: f.h, transform: `translate(${f.x}px,${f.y}px) scale(${f.s})`, "--W": `${f.w}px`, "--H": `${f.h}px` } as CSSProperties}>
         <div ref={shakeRef} className={s.shake}>{children}</div>
       </div>
     </div>

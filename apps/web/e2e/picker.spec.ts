@@ -1,5 +1,6 @@
 import { test, expect, type Page, type BrowserContext } from "@playwright/test";
 import vi from "../src/text/vi.json" with { type: "json" };
+import { startTool } from "./m1.helpers";
 import { assertNoOverflowOrClip } from "../../../tools/qa-fixture";
 
 const SHOTS = process.env.SHOTS ? "../../qa" : "";
@@ -40,15 +41,14 @@ test("picker: 42 players hide, the seeker searches and catches one", async ({ br
   const host = await hostCtx.newPage();
   watch(host, "host");
   await host.goto("/host");
-  await host.getByRole("button", { name: vi["picker.hostCreate"] }).click();
-  const code = (await host.getByTestId("code").textContent())!.trim();
+  const code = await startTool(host, "picker");
 
   const small = await browser.newContext({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
   const p1 = await phone(small, "p1-360", code, "Nguyễn Thị Phương Thảo");
   const mid = await browser.newContext({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
   const p2 = await phone(mid, "p2", code, "Lê Văn Bình");
   const bots = Array.from({ length: 40 }, (_, i) => bot(code, `Học sinh lớp 7A số ${i + 1}`, i + 1));
-  await expect(host.getByText(vi["lobby.hostPlayerCount"].replace("{count}", "42"))).toBeVisible({ timeout: 15_000 });
+  await expect(host.getByText(vi["lobby.hostPlayerCount"].replace("{count}", "42"), { exact: true })).toBeVisible({ timeout: 15_000 });
 
   await host.getByRole("button", { name: vi["lobby.hostStart"] }).click();
   await expect(p1.locator("[data-spot]")).toHaveCount(12);

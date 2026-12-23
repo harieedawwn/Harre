@@ -1,0 +1,84 @@
+/** The one menu: rare room controls (skip, lock, remove a player, close) and this computer's settings. */
+import type { AnyHostView, HostView, Settings as RoomSettings } from "@harre/core";
+import { t, type TextKey } from "../../text/t";
+import { Figure } from "../../ui/Figure";
+import { Icon } from "../../ui/Icon";
+import { useSound } from "../../sound";
+import type { HostPrefs } from "../settings";
+import s from "./shell.module.css";
+
+function Seg<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
+  return (
+    <fieldset className={s.seg}>
+      <legend>{label}</legend>
+      <div>
+        {options.map(([v, name]) => (
+          <label key={v}><input type="radio" name={label} checked={value === v} onChange={() => onChange(v)} /><span>{name}</span></label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+export function Switch({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
+  return <label className={s.sw}><span>{label}</span><input type="checkbox" role="switch" checked={on} onChange={(e) => onChange(e.target.checked)} /></label>;
+}
+
+export function Prefs({ prefs, set }: { prefs: HostPrefs; set: (p: Partial<HostPrefs>) => void }) {
+  const pct = Math.round(prefs.textScale * 100);
+  const [sound, setSound] = useSound();
+  return (
+    <section className={s.sect} aria-label={t("settings.title")}>
+      <h2>{t("settings.title")}</h2>
+      <label className={s.range}><span>{t("settings.textScale")}<b>{pct}%</b></span>
+        <input type="range" min="0.8" max="1.5" step="0.1" value={prefs.textScale} onChange={(e) => set({ textScale: Number(e.target.value) })} />
+      </label>
+      <Seg label={t("settings.motion")} value={prefs.motion} onChange={(motion) => set({ motion })} options={[["high", t("settings.motionHigh")], ["medium", t("settings.motionMedium")], ["low", t("settings.motionLow")], ["off", t("settings.motionOff")]]} />
+      <Seg label={t("settings.theme")} value={prefs.theme} onChange={(theme) => set({ theme })} options={[["light", t("settings.themeLight")], ["dark", t("settings.themeDark")]]} />
+      <Switch label={t("settings.sound")} on={sound.on} onChange={(on) => setSound({ on })} />
+      <label className={s.range}><span>{t("settings.volume")}<b>{Math.round(sound.volume * 100)}%</b></span>
+        <input type="range" min="0.1" max="1" step="0.05" value={sound.volume} disabled={!sound.on} onChange={(e) => setSound({ volume: Number(e.target.value) })} />
+      </label>
+    </section>
+  );
+}
+
+export function RoomMenu({ v, cmd, onClose, onEnd }: { v: AnyHostView; cmd: (c: object) => void; onClose: () => void; onEnd: () => void }) {
+  const quiz = "settings" in v && "qi" in v ? (v as HostView) : null;
+  const rs = quiz?.settings as (RoomSettings & { speed?: boolean; guess?: boolean }) | undefined;
+  const canSkip = quiz?.question && quiz.question.type !== "info" && (v.phase === "intro" || v.phase === "open");
+  const flag = (key: "hideBoardBeforeFinal" | "speed" | "guess", label: TextKey) =>
+    rs && typeof rs[key] === "boolean" && <Switch key={key} label={t(label)} on={rs[key] as boolean} onChange={(on) => cmd({ t: "settings", settings: { [key]: on } })} />;
+  return (
+    <>
+      <section className={s.sect}>
+        <div className={s.rows}>
+          {canSkip && <button type="button" onClick={() => { cmd({ t: "skip" }); onClose(); }}><Icon n="skip" />{t("q.hostSkip")}</button>}
+          <button type="button" onClick={() => cmd({ t: "lockRoom", on: !v.locked })}><Icon n={v.locked ? "lockOpen" : "lock"} />{v.locked ? t("host.unlock") : t("lobby.hostLock")}</button>{/* slop-ok: a text key */}
+          <button type="button" onClick={() => { onClose(); onEnd(); }}><Icon n="exit" />{t("end.close")}</button>
+        </div>
+      </section>
+      {rs && v.phase === "lobby" && (
+        <section className={s.sect}>
+          <h2>{t("host.gameOptions")}</h2>
+          {flag("speed", "settings.speed")}
+          {!("mode" in v && v.mode === "cup") && flag("guess", "guess.setting")}
+          {flag("hideBoardBeforeFinal", "settings.hideBoard")}
+          <Switch label={t("settings.phoneResult")} on={rs.phoneResult === "atBoard"} onChange={(on) => cmd({ t: "settings", settings: { phoneResult: on ? "atBoard" : "never" } })} />
+        </section>
+      )}
+      {v.players.length > 0 && (
+        <section className={s.sect}>
+          <h2>{t("lobby.hostPlayerCount", { count: v.players.length })}</h2>
+          <ul className={s.people}>
+            {v.players.map((p) => (
+              <li key={p.id} data-offline={!p.connected || undefined}>
+                <Figure id={p.id} pose="head" size={26} /><span>{p.name}</span>
+                <button type="button" onClick={() => cmd({ t: "kick", playerId: p.id })} aria-label={`${t("host.kick")} ${p.name}`}>{t("host.kick")}</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}

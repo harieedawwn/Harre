@@ -30,7 +30,7 @@ test("zip with images imports, saves, plays; phones make no media request, host 
   const zip = zipSync({ "quiz.json": strToU8(JSON.stringify(quiz)), "images/q1.png": new Uint8Array(PNG), "images/q2.png": new Uint8Array(PNG) });
   await host.getByTestId("file").setInputFiles({ name: "bo.zip", mimeType: "application/zip", buffer: Buffer.from(zip) });
   await expect(host.getByLabel(vi["editor.quizTitle"])).toHaveValue(quiz.title);
-  await expect(host.getByTestId("question")).toHaveCount(2);
+  await expect(host.getByTestId("qitem")).toHaveCount(2);
   await host.getByRole("button", { name: vi["editor.play"] }).click();
   await host.waitForURL("**/host");
   const code = (await host.getByTestId("code").textContent())!.trim();

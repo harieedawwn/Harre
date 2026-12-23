@@ -10,21 +10,26 @@ export function packFor(url: string | null): MediaPack | null {
   return p;
 }
 
-/** Image of the current question; the object URL is revoked when it goes away. */
-export function QImage({ pack, path, className, max = "40vh" }: { pack: string | null; path: string | null; className?: string; max?: string }) {
+/** URL of one image of the pack while mounted (revoked after). The editor preview passes ready-made blob: URLs. */
+export function useImage(pack: string | null, path: string | null): string | null {
+  const local = path?.startsWith("blob:") ? path : null;
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => {
     const p = packFor(pack);
-    if (!p || !path) return setSrc(null);
+    if (!p || !path || local) return setSrc(null);
     let live = true;
-    void p.load().then(() => {
-      if (live) setSrc(p.url_(path));
-    });
+    void p.load().then(() => live && setSrc(p.url_(path)));
     return () => {
       live = false;
       p.release();
     };
-  }, [pack, path]);
+  }, [pack, path, local]);
+  return local ?? src;
+}
+
+/** Image of the current question; the object URL is revoked when it goes away. */
+export function QImage({ pack, path, className, max = "40vh" }: { pack: string | null; path: string | null; className?: string; max?: string }) {
+  const src = useImage(pack, path);
   if (!src) return null;
   return <img className={className} src={src} alt="" decoding="async" style={{ maxWidth: "100%", maxHeight: max, objectFit: "contain", display: "block", margin: "8px auto" }} />;
 }

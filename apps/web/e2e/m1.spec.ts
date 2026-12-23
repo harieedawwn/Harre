@@ -18,7 +18,7 @@ test("42 bots + a real host page play the whole sample; no leaks, consistent sco
     bots.push(new Bot(room.code, `Nguyễn Thị Thuỳ Dương ${i + 1}`, style, i));
   }
   await Promise.all(bots.map((b) => b.connect()));
-  await expect(host.getByText(vi["lobby.hostPlayerCount"].replace("{count}", "42"))).toBeVisible();
+  await expect(host.getByText(vi["lobby.hostPlayerCount"].replace("{count}", "42"), { exact: true })).toBeVisible();
   for (const vp of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }, { width: 1024, height: 576 }]) {
     await host.setViewportSize(vp);
     await assertNoOverflowOrClip(host); // lobby with 42 long Vietnamese names
@@ -87,9 +87,9 @@ async function drive(phones: Page[], host: Page, ms: number, seen: Set<string>, 
   await clickNextUntil(host, () => podium.isVisible(), ms, async () => {
     for (const p of phones) {
       const input = p.getByPlaceholder(vi["q.typePlaceholder"]);
-      if ((await input.count()) > 0 && (await input.isEnabled())) {
+      if ((await input.count()) > 0 && (await input.isEnabled({ timeout: 500 }).catch(() => false))) { // the question may close in between
         seen.add("text");
-        await input.fill("Hà Nội");
+        await input.fill("Hà Nội", { timeout: 2000 }).catch(() => {});
         await p.getByRole("button", { name: vi["q.typeSubmit"] }).click().catch(() => {});
       }
       const pad = p.locator("[data-pad]:enabled").first();
@@ -97,14 +97,14 @@ async function drive(phones: Page[], host: Page, ms: number, seen: Set<string>, 
         seen.add("pads");
         await pad.click({ timeout: 2000 }).catch(() => {});
         const confirm = p.getByRole("button", { name: vi["q.multiSubmit"] });
-        if ((await confirm.count()) > 0 && (await confirm.isEnabled())) { seen.add("multi"); await confirm.click().catch(() => {}); }
+        if ((await confirm.count()) > 0 && (await confirm.isEnabled({ timeout: 500 }).catch(() => false))) { seen.add("multi"); await confirm.click().catch(() => {}); }
       }
       if ((await p.locator("[data-pad][data-me]").count()) > 0) seen.add("locked");
       if (await p.getByText(vi["lobby.phoneWaiting"]).isVisible()) seen.add("waiting");
       const r = await noHScroll(p);
       expect(r.ok, `phone overflow: ${r.why}`).toBe(true);
+      if (perLoop) await perLoop(); // after each phone: the others have not answered yet, so the question is still open
     }
-    if (perLoop) await perLoop();
   });
 }
 
@@ -145,21 +145,23 @@ test("360px phones through every phase; Zalo UA, `?zarsrc` after the hash, stora
   await joinViaForm(c, room.code, "C");
   expect((await noHScroll(c)).ok).toBe(true);
 
-  await expect(host.getByText(vi["lobby.hostPlayerCount"].replace("{count}", "3"))).toBeVisible();
+  await expect(host.getByText(vi["lobby.hostPlayerCount"].replace("{count}", "3"), { exact: true })).toBeVisible();
   await host.getByRole("button", { name: vi["lobby.hostStart"] }).click();
 
   const seen = new Set<string>();
   let wiped = false;
   await drive([a, b, c], host, 150_000, seen, async () => {
     if (wiped || (await a.locator("[data-pad][data-me]").count()) === 0) return;
+    for (const p of [b, c]) if (await p.locator("[data-pad][data-me]").count()) return; // only while the question waits for the others
     wiped = true;
+    await expect(host.getByText(vi["q.answeredCount"].replace("{answered}", "1").replace("{connected}", "3"))).toBeVisible(); // the server has it
     // Zalo wipes storage and reloads: the URL hash alone must bring the player back with name + score
     await a.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
     await a.reload();
     await expect(a.getByLabel(vi["join.nameLabel"])).toHaveCount(0);
     await expect(a.getByText("Nguyễn Thị Thuỳ").first()).toBeVisible();
-    await expect(a.locator("[data-pad]:enabled")).toHaveCount(0); // answered state restored: pads stay locked (the server does not echo which pad)
-    await expect(a.locator("[data-pad]").first()).toBeVisible();
+    await expect(a.locator("[data-pad]:enabled")).toHaveCount(0); // answered state restored: pads stay locked
+    await expect(a.locator("[data-pad][data-me]")).toHaveCount(1); // and the chosen pad is ringed again
     // blocked-storage phone reloads too (hash only)
     await b.reload();
     await expect(b.getByLabel(vi["join.nameLabel"])).toHaveCount(0);

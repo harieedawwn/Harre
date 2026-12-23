@@ -1,5 +1,6 @@
 import { test, expect, type Page, type BrowserContext } from "@playwright/test";
 import vi from "../src/text/vi.json" with { type: "json" };
+import { startQuiz } from "./m1.helpers";
 import { assertNoOverflowOrClip } from "../../../tools/qa-fixture";
 
 const SHOTS = process.env.SHOTS ? "../../qa" : "";
@@ -40,8 +41,7 @@ test("host + 3 phones play the sample to the podium; one phone reloads and resum
   const host = await hostCtx.newPage();
   watch(host, "host");
   await host.goto("/host");
-  await host.getByRole("button", { name: vi["home.play"], exact: true }).first().click();
-  const code = (await host.getByTestId("code").textContent())!.trim();
+  const code = await startQuiz(host);
   expect(code).toMatch(/^\d{6}$/);
 
   const small = await browser.newContext({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
@@ -52,7 +52,7 @@ test("host + 3 phones play the sample to the podium; one phone reloads and resum
   const p2 = await phone(mid, "p2", code, "Lê Văn B");
   const mid2 = await browser.newContext({ viewport: { width: 412, height: 700 }, hasTouch: true, isMobile: true });
   const p3 = await phone(mid2, "p3", code, "Trần C");
-  await expect(host.getByText(vi["lobby.hostPlayerCount"].replace("{count}", "3"))).toBeVisible();
+  await expect(host.getByText(vi["lobby.hostPlayerCount"].replace("{count}", "3"), { exact: true })).toBeVisible();
   await assertNoOverflowOrClip(host);
   await assertNoOverflowOrClip(p1);
   if (SHOTS) await host.screenshot({ path: `${SHOTS}/host-lobby.png` });
@@ -61,7 +61,6 @@ test("host + 3 phones play the sample to the podium; one phone reloads and resum
   const phones = [p1, p2, p3];
   let reloaded = false;
   let shot = false;
-  let lockedShot = false;
   const deadline = Date.now() + 130_000;
   const podium = host.getByText(vi["podium.title"]);
   while (Date.now() < deadline) {
@@ -72,7 +71,6 @@ test("host + 3 phones play the sample to the podium; one phone reloads and resum
       await p1.screenshot({ path: `${SHOTS}/phone-pads.png` });
     }
     for (const p of phones) await act(p);
-    if (SHOTS && shot && !lockedShot) for (const p of phones) if (await p.getByText(vi["q.phoneLocked"]).isVisible()) { lockedShot = true; await p.screenshot({ path: `${SHOTS}/phone-locked.png` }); break; }
     const next = host.getByRole("button", { name: vi["q.hostNext"] });
     if (await next.isVisible()) {
       await next.click().catch(() => {});

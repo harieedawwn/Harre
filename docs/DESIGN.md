@@ -1,7 +1,17 @@
-# DESIGN (status: LOCKED 2026-12-20 after the P00 taste gate; reference: the approved prototype from the P00 zip)
+# DESIGN (locked 2026-12-20, extended 2026-12-23 with the 3D world; reference: docs/design/taste-gate-final.html for the question screen, docs/spec/art-kit.md for 3D)
 
 ## Concept
-"Sân khấu" (stage): a quiz show set seen in calm light. The background is flat, with one faint light from above. Colour lives in the four answer tiles and nowhere else. The one signature moment is colour spreading into the answers and draining from the wrong ones.
+"Sân khấu" (stage): a quiz show set seen in calm light. The background is flat, with one faint light from above. On the question screen colour lives in the four answer tiles and nowhere else. The signature moment is colour spreading into the answers and draining from the wrong ones.
+
+Around the questions there is one world: a small, bright toy town (art-kit.md) where everyone's avatar lives. It carries home, lobby, mode screens, picker and podium, and it is what makes Harre recognisable.
+| Surface | How loud |
+|---|---|
+| Question, reveal, board, explain | calm stage, exactly as locked below. No 3D behind text |
+| Lobby, podium, tug, race, cup, picker | the 3D world is the screen; text sits on solid surfaces from tokens.css, never on glass |
+| Home, mode chooser | flat page; each mode and quiz has a cover rendered from the same world |
+| Editor, settings | quiet tool, dense and clear, same type and controls |
+| Phone | no 3D engine; avatars are pre-rendered layers of the same models |
+One set of colours joins 2D and 3D: map and outfits use the answer hues, softened, plus natural greens and warm wood.
 
 ## Fonts (Google Fonts, Vietnamese subset verified)
 - Display, numbers and answer letters: **Unbounded** 600/800, letter-spacing -0.02 to -0.03em, line-height ≥ 1.2 when wrapping Vietnamese.
@@ -56,6 +66,14 @@ Levels:
 
 Phone (motion 2/5): a tap gives a white 28% ripple from the touch point (.45 s), the chosen tile gets a ring, and the others drop to .35 opacity with saturate .5. Screens crossfade 200 ms with scale .98→1.
 
+## Screens that carry the flow (learned from Kahoot and similar; patterns, not their artwork)
+- One path: pick a quiz → pick a mode from illustrated cards with a one-line rule → lobby. Class tools skip the quiz step. Two clicks from home to a lobby.
+- The lobby shows QR, short link and code huge, readable from the last row; each new player drops in with their avatar and name. In every later phase a slim strip keeps the code visible while the room is open.
+- The host always has exactly one primary button, same corner on every screen; Space or → presses it. Rare controls (skip, kick, lock, settings) sit in one menu.
+- Game over offers three next steps: play again, another mode, another quiz, with the same players still in the room.
+- Library cards show cover, title, number of questions, last played. Empty library: one button to make a quiz, one to import.
+- Transitions between screens share an element (code, number, avatar, card) instead of cutting to a new page.
+
 ## Bans (unchanged, plus what the gate taught)
 - The original bans still hold: emoji as UI, neon purple and glass cards, the AI landing-page look, Be Vietnam Pro, robotic linear slides, bounce everywhere, bells, folk drums and ASMR.
 - New from the gate:
@@ -66,4 +84,4 @@ Phone (motion 2/5): a tap gives a white 28% ripple from the touch point (.45 s),
   - Formulas in a different font or weight from the surrounding text.
 
 ## Mascot
-The rabbit is used **only as the app icon**, later. It does not appear on any screen for now.
+The rabbit is used **only as the app icon** (assets/brand/source/face-front.png). It does not appear on any screen. The hide-and-seek seeker is a person, not the rabbit.

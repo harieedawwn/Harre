@@ -1,0 +1,37 @@
+# Game modes added in milestone 3
+All quiz modes reuse the classic question flow, secrecy, clock, scoring and phone pads (protocol.md). A mode only adds its own state, host view and screens. Rule of the house: you rise by your own answers; nobody is pushed down by someone else.
+
+## Registry
+`apps/web/src/host/modes.ts`: one entry per mode `{ id, group: "quiz" | "tool", needsQuiz, load }`; names and descriptions are `mode.<id>.name` / `mode.<id>.desc` in vi.json. Home and the mode chooser render from it. Core registry: `packages/core/src/modes/index.ts`.
+
+## tug · Kéo co
+Two teams (balanced shuffle, reshuffle in the lobby; supports one device per team like `team`). Rope position p from −100 to 100, start 0.
+- WHEN a question closes THE SYSTEM SHALL move p toward the stronger team by `40 × (avgA − avgB) / 1000`, where avg is the team's mean points for that question over members present at open (missed = 0), clamped to ±40.
+- |p| ≥ 100 wins at once; otherwise the side p leans to wins after the last question; p = 0 is a draw.
+- During `open` the rope only shows how many have answered, never who is right.
+
+## race · Đường đua
+Everyone runs toward a finish line; progress 0–100, never backwards.
+- WHEN an answer is correct THE SYSTEM SHALL add `step × (0.7 + 0.3 × speed)`, with speed = points/1000 in 0–1 and `step = 100 / max(3, 0.75 × scored questions)`; wrong or missed adds 0. Streak adds nothing here.
+- Finish order: by question, then by overshoot (exact progress), then by lower total time. The race ends when 3 have finished and the question is over, or after the last question.
+- Projector: the 12 leaders as runners in lanes, the rest as a pack with a count; every phone shows its own place and distance.
+
+## cup · Tournament
+- Qualifying: `qual` questions (default 3) for everyone. The top B by points go to the bracket; B = the largest power of two ≤ min(32, players) for which `qual + log2(B) × per ≤ scored questions`, minimum 2; `per` = questions per round (default 2). Seeding 1 v B, 2 v B−1….
+- All matches of a round play at the same time on the same questions. Higher points win; a tie goes to the lower total time, then the better seed.
+- Setting `losers`: `cheer` (default) or `out`. With `cheer`, everyone outside the bracket picks one remaining player to back before each round and keeps answering; correct answers earn supporter points (100 each, ×2 if the backed player wins). Supporters have their own ranking and never change a match.
+- If one player of a match is offline for the whole round, the other wins; both offline: better seed.
+
+## guess · Đoán lớp (inside classic, team, tug, race; setting `guess`, default on)
+After locking an answer, a phone may tap one of five ranges (0–20 … 80–100%) for "how many of the class are right". WHEN the answer is revealed THE SYSTEM SHALL show the class's average guess next to the real share. No points. Never sent to anyone before reveal.
+
+## Accuracy setting
+`settings.speed: false` gives full points to every correct answer regardless of time.
+
+## Same room, next game
+Host command `{t:"switch", mode, quizId?, settings?}` from lobby, podium, awards or ended: the room keeps code, host key, players, tokens, avatars and bans, and opens the new mode's lobby. Phones follow without rejoining. Scores start fresh.
+
+## picker additions
+- `seeker: "bot" | "manual"`. Manual: after hiding closes, hidden players appear on the map as identical anonymous shadows, one each, spaced so each can be clicked at 4:3 with 45 players; slots are shuffled so position doesn't reveal the spot chosen. The host clicks a shadow (`{t:"seekPick", slot}`), the seeker runs there with a sack and reveals that person. Until picked, no frame says who a shadow is.
+- Host can type names (one per line, remembered in this browser) for classes with few phones; typed names hide at random spots.
+- Fairness, durations, sit-out and secrecy stay as they are.

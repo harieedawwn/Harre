@@ -15,8 +15,12 @@ Purpose: learning through play for one class (~42 students) first; other classes
 3. Content: upload JSON or ZIP (JSON + images) made by outside AIs using an in-app AI guide with a copy button; a plain, functional editor to fix/add questions; short share link (never encode a quiz in the URL).
 4. Settings that matter: projector text scale, motion level high/medium/low/off, light/dark, phone sound (default muted, remembered), lock room, time per question, scoring options. Defaults must be good without touching anything.
 
-## Milestone 2 (after the class test; order decided then)
-Team battle (teams or "tổ", incl. one phone per team) · live poll · anonymous wall + word cloud (host picks display style) · pinpoint + order question types (location = pinpoint on a map image) · optional Google sign-in to sync "my quizzes" · sound + music pass · tug-of-war · tournament (setting: losers keep a role or are out) · group splitter (pick N of the room, split into teams of size k) · manual name list for the picker when few phones · something fun to do on the phone while waiting (not plain emoji reactions) · 3D cute avatars (later, Blender/Antigravity).
+## Milestone 2 (done)
+Team battle, group splitter, poll, anonymous wall and word cloud, order and pinpoint questions, Kahoot-like entry.
+
+## Milestone 3 (current, decided 2026-12-23; specs: modes.md, art-kit.md, DESIGN.md)
+3D avatars and a 3D world; hide-and-seek rebuilt in 3D with bot and manual seeker; tug-of-war, race, tournament; class guess; same room for the next game; UI brought to one polished style; 200-player rooms and many rooms at once on the free plan; leftovers from INBOX.
+Later, not now: sound and music, Google sign-in.
 
 ## Dropped
 Blooket-style attack/steal cards (toxic for this class: "thắng là do leo lên, không phải đẩy người khác xuống").

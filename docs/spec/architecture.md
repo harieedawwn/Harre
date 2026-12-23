@@ -8,7 +8,18 @@ Verified 2026-12-19 on developers.cloudflare.com/durable-objects/platform/pricin
 - WebSocket: connect = 1 request; incoming messages billed 20:1; outgoing messages and protocol pings free. Idle hibernatable object is not billed for duration; pending I/O (timers, fetches) keeps it billed. 128 MB per object for billing.
 - Workers Free: 100,000 requests/day, 10 ms CPU per invocation. Static asset requests are free and don't count when the Worker isn't invoked.
 - Verified 2026-12-19 (P01) on developers.cloudflare.com/durable-objects/platform/limits: SQLite-backed DO key+value combined ≤ 8 MB; SQL string/BLOB/row ≤ 8 MB; 100 columns/table; SQL statement ≤ 100 KB; 1 GB storage per object on Free (10 GB Paid). D1 not used. Keep images ≤ 1 MB (one per row) anyway: smaller rows = cheaper reads and fast media packs.
-- Storage writes: a room persists its state on every answer (1 row written each) → ~1,000 rows written per 42-player, 20-question game → ~100 games/day on the 100k rows/day Free limit. This, not requests, is the first ceiling; batch answers if it bites.
+- `setAlarm()` and every `put()` cost 1 row written (checked 2026-12-23). Active, non-hibernating time is billed at 128 MB: 13,000 GB-s ≈ 29 hours of awake rooms a day.
+
+## Load targets (milestone 3)
+| Target | Number |
+|---|---|
+| Players per room | 200 (was 80) |
+| Rooms at once | 50 rooms × 42 players with no error, p95 answer → ack ≤ 300 ms measured locally |
+| Rows written per 42 × 20 classic game | ≤ 250 (was ~1,000) → ~400 games/day |
+| Join burst | 200 joins in 10 s: each phone receives ≤ 10 frames, host view pushes ≤ 5/s |
+| Frame size to a phone | ≤ 1 KB outside `welcome` |
+| Lost connection | an answer that was acked survives hibernation, socket loss and a server restart; the phone resends an unacked one |
+A useful fact: `serializeAttachment` survives hibernation and is not billed as a row, so an answer can live there until the question closes. The media pack must not be rebuilt per request.
 
 ## Request budget per game (42 phones, 20 questions)
 Worker: ~3 per phone (ws upgrade, media pack, join) + host ≈ 130. DO: 42 connects + ~1,100 incoming msgs/20 ≈ 100. → several hundred games/day fit. The real risks are chatty clients and image requests, so:
@@ -30,10 +41,12 @@ Worker: ~3 per phone (ws upgrade, media pack, join) + host ≈ 130. DO: 42 conne
 
 ## Frontend
 - React 19 + Vite, TypeScript strict, CSS Modules + CSS custom-property tokens (docs/DESIGN.md). Router: tiny hand-rolled or wouter.
-- Host: GSAP (free incl. plugins) for timelines; View Transitions where they fit; three/R3F only lazily for later 3D avatars.
+- Host: GSAP (free incl. plugins) for timelines; View Transitions where they fit; plain three.js (no R3F) in a lazy chunk under `src/three/`, loaded only by screens that show the 3D world, with a 2D fallback when WebGL2 is missing.
 - Phone: CSS transitions/WAAPI only. Optimistic tap feedback < 50 ms (lock the pad locally before the server ack).
 - Math: KaTeX + mhchem, `trust: false`, loaded lazily only when a quiz contains `$`/`\ce{`; prefetch during lobby.
-- Budgets (gzip, checked in verify): phone initial JS ≤ 90 KB, phone CSS ≤ 25 KB, host initial JS ≤ 250 KB. Fonts: self-hosted woff2 with Vietnamese subset, `font-display: swap`.
+- Budgets (gzip, checked in verify): phone initial JS ≤ 90 KB, phone CSS ≤ 25 KB, host initial JS ≤ 250 KB, 3D chunk ≤ 260 KB, 3D assets on first use ≤ 5 MB in total, immutable cache.
+- 3D frame budget on an office laptop with integrated graphics: 45 avatars on the map, ≤ 350k triangles, ≤ 200 draw calls. The runtime measures frame time and lowers pixel ratio and shadow size first; geometry, avatars and animation never drop. The loop stops when nothing moves or the tab is hidden. `?perf` shows fps, calls, triangles.
+- Phone avatars: pre-rendered layered WebP sprites from the same GLB (`apps/web/public/avatar/`), loaded per category on demand. Fonts: self-hosted woff2 with Vietnamese subset, `font-display: swap`.
 - Settings stored per browser: projector text scale (auto-fit text with a max scale), motion level high/medium/low/off (prefers-reduced-motion → low), theme light/dark, phone sound (default muted, remembered).
 - Zalo/in-app: no fullscreen dependence, no Service Worker dependence, survive storage wipes (token also in URL hash), keep memory low (decode only the current question's image; revoke object URLs).
 

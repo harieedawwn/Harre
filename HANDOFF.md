@@ -8,13 +8,21 @@ Harre: classroom web app (Kahoot-like quiz + class tools like a hide-and-seek na
 - Taste: clean with breathing room + a touch of TV game show; several colours used smartly; every press animated with tasteful easing; bounce only at hero moments; projector motion 4/5, phone 2/5; light + dark both. Bans: emoji as UI, neon purple + glass cards, AI-landing-page look, "phèn", school-admin dryness, Be Vietnam Pro as main font, robotic linear slides. Likes Kahoot's look/animation and Quiz.com's question types. Bold-ish borders as accents OK. Mascot rabbit (assets/brand/source, colours may change) appears selectively.
 - All UI text and names go through Gemini acc 1 (apps/web/src/text/vi.json is final for M1 keys).
 
-## State (2026-12-20)
-- P00 taste gate DONE: DESIGN.md LOCKED ("Sân khấu", Unbounded + Lexend, mirrored "Loang màu" fill), prototype at docs/design/taste-gate-final.html, report docs/design/P00-report.md. Rabbit = app icon only, later.
-- P01–P06 DONE (M1). Live: https://harre.mi-makase24.workers.dev (on 2026-12-20 the user still saw the old P02 UI → check Cloudflare Builds). Picker (P05) art waits for a real background illustration; anything needing new art is paused.
-- M2 queued: P07 teams + splitter ∥ P08 poll + wall, then P09 order/pinpoint + M2 verify. Deferred: tug-of-war, tournament, Google sign-in, sound/music, icon, 3D avatars, picker art. User has little Claude quota left: keep phases few.
-- Executor prompt: same text every phase (the user has executor_prompt.txt).
+## State (2026-12-23)
+- Milestones 1 and 2 done and live (P00–P10, archived). Live: https://harre.mi-makase24.workers.dev, deployed by GitHub Actions on `[deploy]` commits; `/version.txt` shows the commit.
+- New workflow: repo kit installed. A session is started by typing `chạy P##`; the executor follows docs/EXECUTOR.md. No prompt to paste.
+- Milestone 3 running, target "finished and polished" today: P11 avatars in Blender (must run locally on the user's Windows PC, Blender MCP) ∥ P12 hide-and-seek in 3D ∥ P13 UI ∥ P14 load + tug/race/cup → P15 avatars and 3D everywhere → P16 fresh verify. Specs: docs/spec/{art-kit,modes,architecture}.md, DESIGN.md.
+- User has plenty of quota for this milestone (Opus 5.6 up to high allowed) and wants speed through parallel sessions.
+- Waiting on the user: wording JSON from Gemini acc 1 (manager merges it into vi.json: accept only known keys, same placeholders); concept images from acc 2 (docs/ref/avatar-sheet, docs/ref/map).
+
+## Decisions
+- Seeker is a person, not the rabbit. Projector scenes stay bright. Question screen stays 2D and calm. Phone never loads a 3D engine.
+- Movement and rig come from KayKit CC0, not hand-made.
+- Sound and Google sign-in are not in this milestone.
 
 ## Errors met / avoid
-- Fresh empty-repo clone had no origin/main tracking: use `git fetch origin main:refs/remotes/origin/main --depth=50`.
-- Repo URL is https://github.com/harieedawwn/Harre.git (capital H).
-- Don't read-deny folders a phase needs (P02 couldn't make the icon because of it).
+- `git fetch origin main:refs/remotes/origin/main --depth=50` in shallow clones.
+- Don't read-deny folders a phase needs.
+- English placeholders leaked into the live UI once: new strings are always real Vietnamese.
+- The first entry flow had no home page linking join and create: check the path of a first-time user, not only screens.
+- The manager's cloud VM can't open workers.dev; ask the user for `/version.txt` or a screenshot.

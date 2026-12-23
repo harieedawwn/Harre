@@ -2,7 +2,7 @@
 """Tile screenshots into one labelled contact sheet so Claude looks at one small
 image instead of several large ones.
 
-Claude 5.5 models bill an image as ceil(w/28) * ceil(h/28) visual tokens, up to
+Claude models bill an image as ceil(w/28) * ceil(h/28) visual tokens, up to
 2576 px / 4784 tokens. A 1080x2400 phone shot is ~3.3k tokens; this sheet keeps
 the long edge <= --max-edge (default 1568 px, so at most ~3.1k tokens for the
 whole sheet). Only pixel size matters: PNG vs JPEG/WebP costs the same.

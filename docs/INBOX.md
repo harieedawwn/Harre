@@ -1,27 +1,12 @@
 # INBOX
-User writes bugs and wishes here. Executors fix small items first (when no other phase is CLAIMED) and turn big ones into phase files.
+User writes bugs and wishes here. Executors fix small items in their own area and turn big ones into a note for the manager.
 
-## Strings waiting for final wording (Gemini acc 1)
-(keys added with English placeholders; manager sends them to acc 1 in batches)
-- P02: host.create, host.creating, host.errCreate, host.sampleNote, host.kick, host.unlock, host.newGame, join.errKicked, join.errEnded, join.errStarted, join.errName, join.errGeneric, podium.phoneEnded
-- P05: picker.hostCreate, picker.hidden, picker.hostSeek, picker.hostAgain, picker.noneHidden, picker.found, picker.pace, picker.paceFast, picker.paceCinematic, picker.catches, picker.spots, picker.spotsAuto, picker.spotLabel, picker.phoneHiddenAt, picker.phoneOut, picker.phoneCaught, picker.phoneSafe, picker.phoneNextRound, picker.phoneLookUp (spot props are placeholder shapes, numbered only)
-- P03: all `editor.*` keys added in P03 (editor.title … editor.mediaRequests) and `quizErr.*` (one per issue code, placeholder = the code); docs/spec/ai-guide.md prompt text needs a review pass
-- P08: all `poll.*` and `wall.*` keys added in P08
-- P07: team.count, team.devicePerson, team.deviceTeam, team.allowSecond, team.reshuffle, team.pick, team.taken, team.phoneYours, team.empty, team.phoneWait, split.hostCreate, split.who, split.whoAll, split.whoSome, split.whoRandom, split.randomN, split.by, split.byCount, split.bySize, split.manual, split.go, split.again, split.back, split.title, split.phoneOut, team.hostCreate (team.name = "Đội {n}" is the user's own wording)
-- P09: q.orderHint, q.orderSubmit, q.pinHint, q.pinSubmit, q.pinNoImage, editor.typeOrder, editor.typePinpoint, editor.orderHint, editor.orderItem, editor.addItem, editor.regionHint, editor.regionN, editor.pinNeedImage, quizErr.{items_count,items_missing,regions_count,regions_missing,region_invalid,pinpoint_image} (quizErr.unsupported_type removed)
+## Open
+- Wording: every string is usable Vietnamese; final wording from Gemini acc 1 arrives in one batch and the manager merges it. New keys: write plain Vietnamese and keep going.
+- P13: native file inputs show English browser text; fold the dark-theme green fix (white on --c4 was 2.93:1, fixed locally in ui/base) into tokens; app icon from the rabbit; reloaded phone shows its chosen pad again.
+- P14: `/m/<quiz>/<hash>` rebuilds the pack from SQLite on every request.
+- P16: Firefox/Zen and Cốc Cốc never checked; the number outline filter was only seen in Chromium.
+- Unused key `q.phoneLocked` (the phone shows a ringed pad instead): remove or keep unused.
 
-## From P04
-- tokens.css: dark theme white text on --c4 was 2.93:1; fixed locally in ui/base (dark ink on green in dark theme). Manager may fold it into tokens.
-
-## Later (manager notes)
-- Free-tier ceiling is DO rows written (~1k per game → ~100 games/day). Fine for M1. If usage grows: persist answers in batches per question close, keep only a compact in-progress row.
-- App icon from the rabbit (assets/brand/source/face-front.png → SVG + favicon/apple/maskable). Later, its own small phase; mascot does not appear on screens for now.
-- WebKit/iPhone emulation for e2e: try in P06 (`npx playwright install webkit`); if the VM can't download it, note it.
-
-## From P06 (found, not fixed)
-- Phone: after a reload the answered pad is locked but own-choice ring is not restored (server only says `answered`). Cosmetic; echo the player's own value in PlayerView if wanted.
-- Worker: `/m/<quiz>/<hash>` rebuilds the pack from SQLite on every request (≈10 MB for 20 images). Cache it if Free-plan CPU limits bite.
-- Unused key: `q.phoneLocked` (phone shows a ringed pad instead).
-
-## From P10 (found, outside its Touches)
-- Editor: native file inputs say "Choose File / No file chosen" (browser text, not from vi.json).
+## Later
+- Sound and music (sound toggle exists, nothing plays), Google sign-in.

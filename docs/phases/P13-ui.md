@@ -1,0 +1,34 @@
+Status: TODO
+Needs: none
+Touches: apps/web/src/host/App.tsx, apps/web/src/host/home/**, apps/web/src/host/shell/**, apps/web/src/host/Screens.tsx, apps/web/src/host/Question.tsx, apps/web/src/host/Pin.tsx, apps/web/src/host/host.module.css, apps/web/src/host/motion.ts, apps/web/src/host/settings.ts, apps/web/src/host/team/**, apps/web/src/host/split/**, apps/web/src/host/poll/**, apps/web/src/host/wall/**, apps/web/src/play/App.tsx, apps/web/src/play/play.module.css, apps/web/src/play/team/**, apps/web/src/play/split/**, apps/web/src/play/poll/**, apps/web/src/play/wall/**, apps/web/src/editor/**, apps/web/src/ui/**, apps/web/index.html, apps/web/host.html, apps/web/public/icon.svg
+Model: Opus 5.6 · medium — first-time look for most screens and the whole flow, with a locked design language
+Chain: no
+Deploy: yes
+Read: docs/DESIGN.md, docs/spec/product.md, docs/spec/modes.md#Registry and #Same room, next game, docs/INBOX.md, skills art-direction and web-ui-multidevice when available
+
+# P13 · Giao diện: luồng chơi, trang chủ, phòng chờ, soạn đề, điện thoại
+
+## Goal
+Someone who has used Kahoot opens Harre and knows what to do at once, and the class notices how good it looks. Today only the question screen has real design; home, lobby, board, tools, editor and phone look like forms. Bring every screen to the level of the question screen, in one style, with transitions that carry elements from screen to screen.
+
+## Fixed
+- DESIGN.md: "Screens that carry the flow", the loudness table, tokens, fonts, bans, motion levels. The question, intro and reveal screens keep their locked look; polish only what is broken.
+- First step, pushed to main within your first half hour so other phases can add to it: `apps/web/src/host/modes.ts` (registry as in modes.md) with home, mode chooser and routing reading from it. Modes `tug`, `race`, `cup` come from P14; hide a mode whose core entry doesn't exist yet.
+- Two clicks from home to a lobby. Every host screen has one primary button in the same corner, also on Space and →. Same-room actions (play again, other mode, other quiz) use the `switch` command from modes.md; if P14 hasn't pushed it yet, build against the spec.
+- Mode covers and lobby backdrop: leave one clear component (`<Cover id>`, `<Backdrop>`) that P15 fills with renders of the 3D world; until then a composed flat illustration from tokens, not an empty box.
+- Phone: comfortable one-hand layout at 360×640 up to tablets, portrait and landscape, inside Zalo; visible connection state; after a reload the pad chosen earlier is ringed (`PlayerView.myAnswer`, sent by P14). No new weight: budgets hold.
+- Editor: question list beside the question being edited, live preview of the real projector tile, autosaved draft, undo for delete, import by drop or button, AI guide in three clear steps (copy prompt, ask the AI, drop the file). Our own Vietnamese file button instead of the browser's.
+- Text for the back row: lobby code and QR, board names and tool results readable at the largest text scale without overflow.
+- App icon from assets/brand/source/face-front.png as clean SVG, plus favicon, apple-touch and maskable; share preview (title, description, image) for links sent in Zalo.
+- Dark theme passes contrast everywhere; fold the local green fix into tokens.
+
+## Done when
+- [ ] e2e specs updated to the new flow and passing; a keyboard-only run from home to podium passes
+- [ ] an automated sweep (axe or tools/contrast.mjs plus the overflow fixture) over every host and phone state in both themes at 1600×900, 1024×768, 360×640 and 640×360: 0 contrast failures, 0 overflow, 0 console errors, with 45 players and long Vietnamese names and questions
+- [ ] sheets: home, chooser, lobby, board, podium, team, poll, wall, split, editor (light and dark); phone states; one sheet of 3 transitions at 5 frames. `critic` pass done, defects fixed
+- [ ] `python3 tools/slop_scan.py apps/web/src` clean when the tool is available
+
+## Not now
+- 3D scenes, avatars on phones, picker screens (P12, P15); sound
+
+## Log

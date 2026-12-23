@@ -6,7 +6,44 @@
       "Read(/docs/phases/archive/**)",
       "Read(/**/dist/**)",
       "Read(/**/node_modules/**)",
-      "Read(/package-lock.json)"
+      "Read(/package-lock.json)",
+      "Read(/legacy/**)",
+      "Read(/dist/**)",
+      "Read(.env)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git clean *)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/on-start.sh"
+            ],
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/on-stop.sh"
+            ],
+            "timeout": 400
+          }
+        ]
+      }
     ]
   }
 }

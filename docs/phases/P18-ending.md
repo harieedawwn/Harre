@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-23T21:54Z
 Needs: P17
 Touches: apps/web/src/host/**, apps/web/src/three/**, apps/web/public/3d/**, apps/web/src/sound/**, apps/web/e2e/**, tools/3d/**, docs/**
 Model: Opus 5.6 · high — directing: camera, timing and acting have no test that says "beautiful"

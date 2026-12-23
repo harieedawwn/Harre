@@ -37,7 +37,7 @@ Work in this order, because each step makes the next one mostly free:
 - Projector: the `boost()` timeline: curtain in the hue, one "1000" card drops, splits into two or three, dark band, letters rise, ×2 stamp, cards fly off into the question. Title exactly "Nhân Đôi Điểm" / "Nhân Ba Điểm". Motion low or reduced: a still for 1.5 s. Improve its beauty if you see how; keep its length and idea.
 - Phone: ×2 or ×3 with the title, still image, no GSAP. While answering, a small ×2 / ×3 stays visible in the header on both screens.
 - Sound: reuse existing sounds from `sound.md` on card drop, split and stamp. No new sounds.
-- Race caps speed at 1 per question today: there a boost multiplies the step (max total still 100). Tug keeps its ±40 clamp.
+- Race reads speed from points ÷ 1000, clamped at 1 (`race/reducer.ts`), so today a double question only looks "fast". Take speed from the unboosted points, then multiply the step by 2 or 3; the finish stays at 100. Tug keeps its ±40 clamp.
 
 ## Checks, and how many pictures
 Budget: 8 sheets opened in the whole phase, critic included. Prove by text first (build, overflow sweep, contrast, console), look second. Suggested: 1 after step 1, 1 after step 3, 2 for step 4, 1 for the boost (6 frames across 3 s on one sheet), 1 critic, 1 after fixes.

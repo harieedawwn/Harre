@@ -69,6 +69,9 @@
 .joinCard[data-many]:not([data-side]) .code{font-size:150px}.joinCard[data-many]:not([data-side]) .qr{width:210px}
 .joinCard[data-many][data-side] .code{font-size:104px}.joinCard[data-many][data-side] .qr{width:190px}
 .players{flex:1;min-height:0;list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;align-content:safe center;gap:.36em .4em;overflow:hidden;font:700 30px/1.25 var(--font-body)}
+/* the ground 3D people stand on; the strip below holds the front row's names */
+.ground3d{position:relative;flex:1;min-height:0;margin:0 -24px}
+.ground3d [data-crowd]{position:absolute;inset:0 0 46px}
 .player{display:flex;align-items:center;gap:.45em;max-width:100%;padding-right:.75em;border-radius:.36em;background:var(--g1);overflow:hidden;animation:drop calc(.5s*var(--k)) var(--ease-out) both}
 .player span{overflow-wrap:anywhere;padding:.3em 0}
 .player[data-offline]{color:var(--muted)}.player[data-offline] .pfig{opacity:.45}
@@ -117,6 +120,11 @@
 .stand{flex:1;min-height:0;display:flex;flex-wrap:wrap;align-items:flex-end;align-content:flex-end;justify-content:center;gap:10px 12px}
 .who{display:flex;flex-direction:column;align-items:center;min-width:0;max-width:100%}
 .pfigure{order:1;height:calc(min(var(--H)*.5,470px));width:auto;margin:0 -30px -84px}
+/* the box a 3D figure fills, feet on the plate (live/podium.ts) */
+.fig3d{order:1;height:calc(min(var(--H)*.44,430px));aspect-ratio:.7;margin:0 -30px}
+.col[data-place="1"] .fig3d{height:calc(min(var(--H)*.5,480px))}
+.podium[data-tie] .col .fig3d{height:calc(var(--H)*.25);margin:0}
+[data-portrait] .podium .fig3d{height:calc(min(var(--H)*.3,320px));width:100%;aspect-ratio:auto;margin:0}
 .col[data-place="1"] .pfigure{height:calc(min(var(--H)*.54,520px))}
 .plate{position:relative;z-index:1;order:2;min-width:220px;max-width:100%;padding:12px 24px 14px;border-radius:var(--r-tile) var(--r-tile) 0 0;background:var(--g0);text-align:center}
 .pname{font:800 32px/1.25 var(--font-display);letter-spacing:-.025em;overflow-wrap:anywhere}

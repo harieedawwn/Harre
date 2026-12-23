@@ -1,0 +1,119 @@
+/** The 3D scenes of the quiz screens and what they share. Loaded lazily by Live.tsx; nothing here is needed for the flat screens. */
+import * as THREE from "three";
+import { AvatarFactory, type Avatar } from "../../three/avatars";
+import { Fx } from "../../three/fx";
+import { Stage3D } from "../../three/stage";
+import { Tags } from "../../three/tags";
+import type { CueId, PlayOpts } from "../../sound";
+import { Crowd, type CrowdState } from "./crowd";
+import { PodiumPeople, type PodiumState } from "./podium";
+
+export interface SceneState { crowd: CrowdState; podium: PodiumState }
+export type SceneKind = keyof SceneState;
+export interface Runner<K extends SceneKind> { set(s: SceneState[K]): void; dispose(): void }
+export interface Env {
+  area: () => HTMLElement | null;
+  /** motion level low: final states, no travel */
+  still: boolean;
+  /** duration factor of the motion level */
+  k: number;
+  /** no confetti, no camera drift */
+  calm: boolean;
+  css: Record<string, string>;
+  say: (id: CueId, o?: PlayOpts) => void;
+  onLost: () => void;
+  dead: () => boolean;
+}
+export interface Rect { x: number; y: number; w: number; h: number }
+/** what a scene gets to work with */
+export interface Ctx extends Omit<Env, "say" | "area" | "onLost" | "dead"> {
+  el: HTMLElement;
+  stage: Stage3D;
+  f: AvatarFactory;
+  tags: Tags;
+  fx: Fx;
+  /** px of the screen per px of a 1600-wide stage */
+  u: number;
+  /** the part of the canvas the scene is framed in */
+  region: () => Rect;
+  /** a sound at a place in the world: left and right as seen on screen */
+  say: (id: CueId, at?: THREE.Vector3 | null, o?: PlayOpts) => void;
+  vec: (x: number, y: number, z: number) => THREE.Vector3;
+}
+export interface Scene<S> {
+  set(s: S): void;
+  update(dt: number): void;
+  /** the picture changed size */
+  layout(): void;
+  people(): Avatar[];
+  dispose(): void;
+}
+const SCENES: { [K in SceneKind]: { make: (c: Ctx) => Scene<SceneState[K]>; clear: boolean } } = {
+  crowd: { make: (c) => new Crowd(c), clear: true },
+  podium: { make: (c) => new PodiumPeople(c), clear: true },
+};
+
+export const warm = () => AvatarFactory.load();
+
+export async function start<K extends SceneKind>(kind: K, el: HTMLElement, state: SceneState[K], env: Env): Promise<Runner<K> | null> {
+  const f = await AvatarFactory.load();
+  if (env.dead()) return null;
+  const S = SCENES[kind];
+  const stage = new Stage3D(el, { onLost: env.onLost, clear: S.clear, perf: new URLSearchParams(location.search).has("perf") });
+  stage.run(false);
+  const layer = document.createElement("div");
+  layer.style.cssText = "position:absolute;inset:0";
+  el.append(layer);
+  const tags = new Tags(layer);
+  const fx = new Fx();
+  stage.scene.add(fx.group);
+  const v = new THREE.Vector3();
+  const region = (): Rect => {
+    const b = el.getBoundingClientRect(), a = env.area()?.getBoundingClientRect();
+    return a && a.width > 20 && a.height > 20 ? { x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height } : { x: 0, y: 0, w: b.width || 1, h: b.height || 1 };
+  };
+  const ctx: Ctx = {
+    el, stage, f, tags, fx, region, u: 1, still: env.still, k: env.k, calm: env.calm, css: env.css,
+    vec: (x, y, z) => new THREE.Vector3(x, y, z),
+    say: (id, at, o) => env.say(id, { ...(at ? { pan: Math.max(-1, Math.min(1, v.copy(at).project(stage.camera).x)) * 0.8 } : {}), ...o }),
+  };
+  const measure = () => {
+    const b = el.getBoundingClientRect();
+    ctx.u = Math.min(b.width / (b.width < b.height ? 760 : 1600), b.height / 900) || 1;
+    el.style.setProperty("--u", `${ctx.u}px`);
+    const r = region();
+    stage.director.window(r.w === b.width && r.h === b.height ? null : r);
+    tags.remeasure();
+  };
+  measure();
+  const scene = S.make(ctx) as Scene<SceneState[K]>;
+  scene.set(state);
+  const each = (dt: number) => {
+    scene.update(dt);
+    fx.update(dt);
+    const { w, h } = stage.size;
+    tags.update(dt, stage.camera, w, h);
+  };
+  stage.each(each);
+  const ro = new ResizeObserver(() => {
+    measure();
+    scene.layout();
+  });
+  ro.observe(el);
+  const a = env.area();
+  if (a) ro.observe(a);
+  stage.step(0);
+  stage.run(true);
+  if (new URLSearchParams(location.search).has("gl")) (window as unknown as Record<string, unknown>).live = { kind, stage, scene, ctx };
+  return {
+    set: (s) => scene.set(s),
+    dispose() {
+      ro.disconnect();
+      scene.dispose();
+      tags.clear();
+      f.release();
+      stage.dispose();
+      layer.remove();
+    },
+  };
+}

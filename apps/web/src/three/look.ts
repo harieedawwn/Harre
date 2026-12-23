@@ -36,9 +36,6 @@ const RIM = /* glsl */ `
   }
   #include <opaque_fragment>`;
 
-export type Slots = THREE.Color[];
-export const SLOTS = 10;
-
 export interface ToyMaterial extends THREE.MeshToonMaterial {
   u: Record<string, THREE.IUniform>;
 }
@@ -60,42 +57,6 @@ export function mapMaterial(rim = 0.12): ToyMaterial {
       .replace("#include <opaque_fragment>", RIM);
   };
   m.customProgramCacheKey = () => "harre-map";
-  return m;
-}
-
-/** Avatars: ten colour slots, a drawn face from the atlas, and an "anonymous shadow" mix. */
-export function avatarMaterial(faces: THREE.Texture | null): ToyMaterial {
-  const m = new THREE.MeshToonMaterial({ gradientMap: gradient() }) as unknown as ToyMaterial;
-  m.u = {
-    uRim: { value: 0.75 },
-    uPal: { value: Array.from({ length: SLOTS }, () => new THREE.Color(1, 1, 1)) },
-    uFaces: { value: faces },
-    uCell: { value: new THREE.Vector2() },
-    uSil: { value: 0 },
-    uInk: { value: INK },
-  };
-  m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, m.u);
-    s.vertexShader = s.vertexShader
-      .replace("#include <common>", `#include <common>\nattribute float slot;\nattribute vec3 face;\nuniform vec3 uPal[${SLOTS}];\nvarying vec3 vPal;\nvarying vec3 vFace;`)
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvPal = uPal[ int( slot + 0.5 ) ];\nvFace = face;");
-    s.fragmentShader = s.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vPal;\nvarying vec3 vFace;\nuniform sampler2D uFaces;\nuniform vec2 uCell;\nuniform float uSil;\nuniform vec3 uInk;\nuniform float uRim;")
-      .replace(
-        "#include <color_fragment>",
-        /* glsl */ `
-        vec2 fuv = clamp( vFace.xy, 0.004, 0.996 );
-        vec4 fc = texture2D( uFaces, ( uCell + vec2( fuv.x, fuv.y ) ) / vec2( 8.0, 4.0 ) );
-        float fm = fc.a * step( 0.5, vFace.z );
-        vec3 base = mix( vPal, pow( fc.rgb / max( fc.a, 0.001 ), vec3( 2.2 ) ), fm );
-        // a shadow keeps two pale eyes and nothing else
-        vec2 e = ( vec2( abs( fuv.x - 0.5 ), fuv.y ) - vec2( 0.205, 0.43 ) ) / vec2( 0.06, 0.105 );
-        float eye = ( 1.0 - smoothstep( 0.9, 1.05, length( e ) ) ) * step( 0.5, vFace.z );
-        diffuseColor.rgb = mix( base, mix( uInk, vec3( 0.93, 0.95, 1.0 ), eye ), uSil );`,
-      )
-      .replace("#include <opaque_fragment>", RIM);
-  };
-  m.customProgramCacheKey = () => "harre-avatar";
   return m;
 }
 
@@ -131,6 +92,24 @@ export function vinylMaterial(atlas: THREE.Texture | null, skin: number, hair: n
       .replace("#include <opaque_fragment>", RIM);
   };
   m.customProgramCacheKey = () => "harre-vinyl";
+  return m;
+}
+
+/** The light ramps are shared by every material: let the graphics card forget them with the stage. */
+export function releaseRamps() {
+  ramp?.dispose();
+  soft?.dispose();
+}
+
+/** props/yard.glb: plain atlas colour in the light of the town. */
+export function propMaterial(atlas: THREE.Texture | null): ToyMaterial {
+  const m = new THREE.MeshToonMaterial({ gradientMap: gradient(), map: atlas }) as unknown as ToyMaterial;
+  m.u = { uRim: { value: 0.15 } };
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, m.u);
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uRim;").replace("#include <opaque_fragment>", RIM);
+  };
+  m.customProgramCacheKey = () => "harre-prop";
   return m;
 }
 

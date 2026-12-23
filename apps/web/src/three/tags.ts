@@ -63,6 +63,7 @@ export class Tags {
     }
     return t.el;
   }
+  get = (id: string) => this.tags.get(id)?.el;
   has = (id: string) => this.tags.has(id);
   at(id: string, x: number, y: number, z: number) {
     this.tags.get(id)?.at.set(x, y, z);

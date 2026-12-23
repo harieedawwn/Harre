@@ -13,7 +13,7 @@ const URL3D = `http://127.0.0.1:${PORT}/src/three/dev/index.html`;
 const USERS = join(tmpdir(), "harre-3d-vite");
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 let server;
-const serve = () => (server ??= (async () => {
+export const serve = () => (server ??= (async () => {
   mkdirSync(USERS, { recursive: true });
   writeFileSync(join(USERS, String(process.pid)), "");
   process.once("exit", () => {
@@ -37,9 +37,11 @@ const serve = () => (server ??= (async () => {
   }
   return URL3D;
 })());
+/** the browser with WebGL on the processor */
+export const browse = () => chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ["--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 export async function open({ width = 1280, height = 720, log = true, scale = 1 } = {}) {
   const url = await serve();
-  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ["--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+  const browser = await browse();
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale });
   page.on("response", (r) => { if (r.status() >= 400 && !r.url().includes("favicon")) console.log("  http", r.status(), r.url()); });
   if (log) {

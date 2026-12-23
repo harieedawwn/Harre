@@ -139,8 +139,8 @@ export async function context(browser: Browser, o: Opt, host: boolean, full = tr
   }, [JSON.stringify({ motion: o.motion ?? "off", look: o.theme ?? "dark", textScale: o.textScale ?? 1 }), host ? JSON.stringify({ code: "482951", hostKey: "k" }) : "", QUIZZES, full] as const);
   return ctx;
 }
-/** Opens a page whose room socket always answers with `view()`; returns a function that pushes another view. */
-export async function open(ctx: BrowserContext, kind: "host" | "play", view: () => object): Promise<{ page: Page; push: (v: object) => void }> {
+/** Opens a page whose room socket always answers with `view()`; returns a function that pushes another view. `query` e.g. "?gl" for the 3D screens. */
+export async function open(ctx: BrowserContext, kind: "host" | "play", view: () => object, query = ""): Promise<{ page: Page; push: (v: object) => void }> {
   const page = await ctx.newPage();
   let send: (m: object) => void = () => {};
   await page.routeWebSocket(/\/ws\//, (ws) => {
@@ -154,6 +154,6 @@ export async function open(ctx: BrowserContext, kind: "host" | "play", view: () 
       if (d.t === "join") send({ t: "welcome", playerId: me.id, token: "tok", view: view() });
     });
   });
-  await page.goto(kind === "host" ? `${B}/host` : `${B}/#482951.tok`);
+  await page.goto(kind === "host" ? `${B}${process.env.HOST_PAGE ?? "/host"}${query}` : `${B}/#482951.tok`);
   return { page, push: (v) => send(kind === "host" ? { t: "host", view: v } : { t: "view", view: v }) };
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { AnyHostView } from "@harre/core";
 import { sfx, type Group, type Stop } from "./engine";
+import { isOwned } from "../host/live/own";
 import { hostCues } from "./viewCues";
 
 const GROUPS: Record<string, Group[]> = { classic: ["quiz", "end"], team: ["quiz", "end"], picker: ["quiz", "picker"], poll: ["quiz", "tools"], wall: ["quiz", "tools"], split: ["quiz", "tools"], tug: ["quiz", "end", "modes"], race: ["quiz", "end", "modes"], cup: ["quiz", "end", "modes"] };
@@ -34,6 +35,7 @@ export function useViewSounds(view: AnyHostView | null, now: () => number): void
     if (!view) return;
     if (p && p.phase !== view.phase && view.phase !== "open") { pending.current.forEach((stop) => stop()); pending.current = []; } // the show moved on
     for (const { id, ...o } of hostCues(p, view, motion())) {
+      if (isOwned(id)) continue; // the 3D scene on this screen plays it when it happens
       const stop = sfx.play(id, o);
       if (o.delay) pending.current.push(stop);
     }

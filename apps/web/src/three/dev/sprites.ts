@@ -17,7 +17,7 @@ const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawin
 r.setClearColor(0, 0);
 r.setSize(W * SS, H * SS, false);
 const f = await AvatarFactory.load();
-const w = f.wardrobe!;
+const w = f.wardrobe;
 const cam = new THREE.PerspectiveCamera(22, W / H, 0.1, 50);
 cam.position.set(0, 0.98, 5);
 cam.lookAt(0, 0.71, 0);

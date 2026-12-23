@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { HostView } from "@harre/core";
 import { t, type TextKey } from "../text/t";
 import { Avatar } from "../ui/Avatar";
@@ -7,6 +7,7 @@ import { QImage } from "../ui/QImage";
 import { Stage } from "../ui/base";
 import { fitText, useRefit } from "./fit";
 import { confetti, kOf, level, loadGsap, playBoard, playMoment } from "./motion";
+import { Live, use3D } from "./live/Live";
 import { Qr } from "./Qr";
 import { Sec } from "./shell/Shell";
 import s from "./host.module.css";
@@ -65,14 +66,20 @@ export function Crowd({ players, className }: { players: HostView["players"] | {
   );
 }
 
+/** more people than this stay on flat portraits, where every name still has room */
+const MAX_3D = 60;
 export function Lobby({ v, title, side }: { v: Pick<HostView, "code" | "players">; title?: string; side?: ReactNode }) {
+  const [three, onReady] = use3D();
+  const deep = three && v.players.length <= MAX_3D;
+  const crowd = useMemo(() => ({ players: v.players }), [v.players]);
   return (
     <>
       <Scene />
+      {deep && <Live kind="crowd" state={crowd} area="[data-crowd]" flat={null} onReady={onReady} />}
       <Stage fluid bg={false}>
         <div className={s.lobby}>
           <JoinCard code={v.code} count={v.players.length} title={title} side={side} />
-          <Crowd players={v.players} />
+          {deep ? <div className={s.ground3d}><div data-crowd />{v.players.length === 0 && <p className={s.empty}>{t("lobby.hostEmpty")}</p>}</div> : <Crowd players={v.players} />}
           {!side && <p className={s.count}>{t("lobby.hostPlayerCount", { count: v.players.length })}</p>}
         </div>
       </Stage>
@@ -201,18 +208,21 @@ export function Podiums({ places }: { places: { n: number; rows: { key: string |
 }
 
 export function Podium({ v, score = String }: { v: HostView; score?: (n: number) => string }) {
+  const [three, onReady] = use3D();
+  const figs = useMemo(() => ({ figs: (v.podium ?? []).filter((r) => r.rank <= 3).map((r) => ({ id: r.id, code: v.players.find((p) => p.id === r.id)?.avatar ?? "", place: r.rank as 1 | 2 | 3 })) }), [v.podium]); // eslint-disable-line react-hooks/exhaustive-deps
   if (v.phase !== "podium" && v.awards) return <Awards v={v} />;
   const places = [2, 1, 3].map((n) => ({
     n,
     rows: (v.podium ?? []).filter((r) => r.rank === n).map((r) => ({
       key: r.id, vt: r.id,
-      top: <Avatar id={r.id} className={s.pfigure} />,
+      top: three ? <div data-fig={r.id} className={s.fig3d} /> : <Avatar id={r.id} className={s.pfigure} />,
       node: <div className={s.plate}><div className={s.pname}>{r.name}</div><div className={s.pscore}>{score(r.score)}</div></div>,
     })),
   }));
   return (
     <>
       <Scene />
+      {three && <Live kind="podium" state={figs} flat={null} onReady={onReady} />}
       <Stage fluid bg={false}><h1 className={s.sceneTitle}>{t("podium.title")}</h1><Podiums places={places} /></Stage>
     </>
   );

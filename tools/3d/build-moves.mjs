@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Stand-in skeleton and clips until P11 ships avatar.glb / clips.glb: KayKit's rig (deform bones only) and its CC0 clips
- * under the names of docs/spec/art-kit.md, plus the hide-and-seek gestures the pack lacks, posed here with IK.
+ * The tuned moves: gaits, jumps and hide-and-seek gestures on KayKit's rig (deform bones only), from its CC0 clips and posed
+ * here with IK. They win over clips.glb for the same name (docs/spec/art-kit.md).
  * Walks and runs are re-timed so the planted foot moves back at a constant speed: driven by distance, it never slides.
- *   PACKS=<folder> node tools/3d/build-standin.mjs      → apps/web/public/3d/map/standin.glb
+ *   PACKS=<folder> node tools/3d/build-moves.mjs      → apps/web/public/3d/avatar/moves.glb
  */
 import { join } from "node:path";
 import { statSync } from "node:fs";
@@ -310,7 +310,7 @@ add("Caught", make(2.4, (t) => {
   const h = pos("head");
   hand("r", h.x - 0.42, h.y + 0.32 + 0.02 * Math.sin(t * 13), h.z - 0.12, [-1, 0.5, 0.3]); hand("l", 0.4, 0.66, 0.02, [1, 0, -0.5]);
 }), { loop: true });
-add("Pull_Strain", make(1.2, (t) => {
+add("Haul", make(1.2, (t) => {
   // reach in with both hands, dig in, haul back
   const [k, b] = key(t, [[0, 0, 0], [0.28, 1, 0], [0.5, 1, 0.1], [0.62, 1, 0], [0.95, 1, 1], [1.18, 0.4, 0.7]]);
   lower(-0.1 * k, 0.1 * k - 0.24 * b);
@@ -320,39 +320,16 @@ add("Pull_Strain", make(1.2, (t) => {
   const l = pos("wrist.l").lerp(V(0.13, c.y - 0.02, c.z + 0.5), k), r = pos("wrist.r").lerp(V(-0.13, c.y - 0.02, c.z + 0.5), k);
   hand("l", l.x, l.y, l.z); hand("r", r.x, r.y, r.z);
 }));
-add("Pose_Proud", make(1.6, (t) => {
-  const b = sin(t / 1.6) * 0.012;
-  pitch("spine", -0.09); pitch("head", -0.08 + b); foot("l", 0.07); foot("r", 0.07);
-  hand("l", 0.36, 0.72, 0.1, [1, 0.1, -0.4]); hand("r", -0.36, 0.72, 0.1, [-1, 0.1, -0.4]);
-}), { loop: true });
-add("Pose_Shy", make(2, (t) => {
-  const w = sin(t / 2) * 0.04;
-  yaw("spine", 0.2 + w); pitch("head", 0.2); roll("head", 0.16); foot("l", -0.03, 0, 0.03); foot("r", -0.03, 0, -0.02);
-  hand("l", 0.06, 0.74, 0.32); hand("r", -0.05, 0.72, 0.31);
-}), { loop: true });
-add("Pose_Silly", make(1.2, (t) => {
-  // "huh?": both palms up, shoulders to the ears, head tilted
-  const b = sin(t / 1.2) * 0.02;
-  roll("head", 0.24 + b); pitch("spine", -0.06); foot("l", 0.05); foot("r", 0.05);
-  hand("l", 0.56, 1.14 + b, 0.24, [0.4, -1, 0]); hand("r", -0.56, 1.14 + b, 0.24, [-0.4, -1, 0]);
-}), { loop: true });
-add("Dance_A", make(1.92, (t) => {
-  const b = t * (Math.PI / 0.48), s = Math.sin(b / 1), c = Math.abs(Math.sin(b));
-  bone.hips.position.x += Math.sin(b / 2) * 0.09; lower(-0.05 * c);
-  roll("spine", Math.sin(b / 2) * 0.14); roll("head", -Math.sin(b / 2) * 0.16);
-  foot("l", 0.05); foot("r", 0.05);
-  hand("l", 0.44, 1.2 + 0.28 * s, 0.28, [1, -0.6, 0]); hand("r", -0.44, 1.2 - 0.28 * s, 0.28, [-1, -0.6, 0]);
-}), { loop: true });
 
 // ---------- write ----------
 const { Document } = await load("@gltf-transform/core");
 const { meshopt, resample } = await load("@gltf-transform/functions");
 const { MeshoptEncoder } = await load("meshoptimizer");
 const doc = new Document();
-doc.getRoot().getAsset().extras = { source: "KayKit Character Pack: Adventurers 1.0, CC0, plus clips authored in tools/3d/build-standin.mjs" };
+doc.getRoot().getAsset().extras = { source: "KayKit Character Pack: Adventurers 1.0, CC0, plus clips authored in tools/3d/build-moves.mjs" };
 const buf = doc.createBuffer();
 const rig = doc.createNode("Rig").setScale([SCALE, SCALE, SCALE]);
-doc.createScene("standin").addChild(rig);
+doc.createScene("moves").addChild(rig);
 const gn = {};
 for (const n of BONES) gn[n] = doc.createNode(n).setTranslation(rest[n].p.toArray()).setRotation(rest[n].q.toArray());
 for (const n of BONES) (bone[n].parent ? gn[bone[n].parent.name] : rig).addChild(gn[n]);
@@ -380,6 +357,6 @@ for (const [name, c] of Object.entries(clips)) {
   console.log(name.padEnd(14), `${secs.toFixed(2)}s`, c.speed ? `speed ${c.speed.toFixed(2)} m/s, stride ${c.stride.toFixed(2)} m, foot drift ${c.drift.toFixed(1)} cm` : "");
 }
 await doc.transform(resample({ tolerance: 1e-4 }), meshopt({ encoder: MeshoptEncoder, level: "medium" }));
-const out = join(ROOT, "apps/web/public/3d/map/standin.glb");
+const out = join(ROOT, "apps/web/public/3d/avatar/moves.glb");
 await io.write(out, doc);
 console.log(out, (statSync(out).size / 1024).toFixed(0), "KB");

@@ -5,6 +5,7 @@ import { t, type TextKey } from "../text/t";
 import { Icon } from "../ui/Icon";
 import { BoostLayer } from "../ui/BoostLayer";
 import { Boost } from "./boost/Boost";
+import { warm3D } from "./live/Live";
 import { chunk } from "./chunk";
 import { Chooser, Home, QuizPicker, sampleItem } from "./home/Home";
 import { library, markPlayed, type LibraryItem } from "./home/library";
@@ -239,7 +240,7 @@ function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz }:
     return () => clearInterval(id);
   }, [v.phase]);
   useEffect(() => {
-    if (v.phase === "lobby") { void import("../net/math"); void loadGsap(); if ("mode" in v) void EXTRA[v.mode]?.load(); } // prefetch while players join
+    if (v.phase === "lobby") { void import("../net/math"); void loadGsap(); warm3D(); if ("mode" in v) void EXTRA[v.mode]?.load(); } // prefetch while players join
   }, [v.phase]);
   const msLeft = Math.max(0, v.closesAt - now());
   const next = <Ctl primary={{ label: t("q.hostNext"), onClick: () => cmd({ t: "next" }) }} />;

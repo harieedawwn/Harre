@@ -1,10 +1,11 @@
 /** Team battle on the projector: team lobby, team board, team podium. Lazy-loaded for team rooms only. */
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, type CSSProperties } from "react";
 import { teamColorVar, type TeamHostView, type TeamRow, type TugHostView } from "@harre/core";
 import { t } from "../../text/t";
 import { Avatar } from "../../ui/Avatar";
 import { Stage } from "../../ui/base";
 import { fitText, useRefit } from "../fit";
+import { Live, use3D } from "../live/Live";
 import { kOf, level, loadGsap, playBoard, playMoment } from "../motion";
 import { JoinCard, MomentLine, momentOf, Podiums, Scene } from "../Screens";
 import { sideName } from "../tug/state";
@@ -112,11 +113,13 @@ export function TeamBoard({ v }: { v: TeamHostView }) {
 
 /** Podium of teams: up to three members cheer on the step, all names small on the plate. */
 export function TeamPodium({ v }: { v: TeamHostView }) {
+  const [three, onReady] = use3D();
+  const figs = useMemo(() => ({ figs: v.teams.filter((x) => x.rank <= 3).flatMap((x) => x.members.slice(0, 3).map((m) => ({ id: m.id, code: v.players.find((p) => p.id === m.id)?.avatar ?? "", place: x.rank as 1 | 2 | 3 }))) }), [v.teams]); // eslint-disable-line react-hooks/exhaustive-deps
   const places = [2, 1, 3].map((n) => ({
     n,
     rows: sorted(v).filter((x) => x.rank === n).map((x) => ({
       key: x.index,
-      top: <span className={s.trio}>{x.members.slice(0, 3).map((m) => <Avatar key={m.id} id={m.id} small className={s.tfig} />)}</span>,
+      top: <span className={s.trio}>{x.members.slice(0, 3).map((m) => (three ? <span key={m.id} data-fig={m.id} className={s.tfig3d} /> : <Avatar key={m.id} id={m.id} small className={s.tfig} />))}</span>,
       node: (
         <div className={hs.plate} style={tcStyle(x.index)}>
           <div className={hs.pname}><i className={s.dot} />{teamName(x.index)}</div>
@@ -129,6 +132,7 @@ export function TeamPodium({ v }: { v: TeamHostView }) {
   return (
     <>
       <Scene />
+      {three && <Live kind="podium" state={figs} flat={null} onReady={onReady} />}
       <Stage fluid bg={false}><h1 className={hs.sceneTitle}>{t("podium.title")}</h1><Podiums places={places} /></Stage>
     </>
   );

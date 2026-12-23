@@ -1,7 +1,9 @@
 /** avatar.glb (P11): bodies, hair, clothes and sculpted faces by slot, prepared so that one avatar is one body mesh and one face mesh. */
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import type { Expression } from "./faces";
+
+export const EXPRESSIONS = ["neutral", "smile", "laugh", "proud", "smug", "wink", "surprised", "worried", "sad", "cry_happy", "determined", "sleepy", "shy", "angry_cute", "kiss", "dizzy"] as const;
+export type Expression = (typeof EXPRESSIONS)[number];
 
 interface FaceSet {
   expressions: Record<string, { eyes: string; brows: string; mouth: string; extra: string | null }>;
@@ -42,9 +44,9 @@ export class Wardrobe {
     for (const c of [...rig.children]) if (c !== root) c.removeFromParent();
   }
 
-  static async from(scene: THREE.Object3D, base: string): Promise<Wardrobe | null> {
+  static async from(scene: THREE.Object3D, base: string): Promise<Wardrobe> {
     const r = await fetch(`${base}/avatar/faces.json`);
-    if (!r.ok || (r.headers.get("content-type") ?? "").includes("html")) return null;
+    if (!r.ok) throw new Error("faces.json missing");
     const rig = scene.getObjectByName("Rig") ?? scene;
     rig.removeFromParent();
     return new Wardrobe(rig, (await r.json()) as FaceSet);
@@ -97,6 +99,11 @@ export class Wardrobe {
   pick(names: string[]): THREE.BufferGeometry | null {
     const g = names.flatMap((n) => this.parts.get(n) ?? []);
     return g.length ? mergeGeometries(g) : null;
+  }
+  /** the shared buffers leave the graphics card; the next stage uploads what it needs */
+  release() {
+    for (const g of this.faces.values()) g.dispose();
+    this.atlas?.dispose();
   }
   hidesOf = (hat: string) => this.hides.get(hat) ?? "none";
   /** the anonymous shadow: a plain small person */

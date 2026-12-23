@@ -1,0 +1,10 @@
+/* 3D over the page's own ground; the flat version waits a moment before it shows, so a fast start never flickers */
+.live{position:absolute;inset:0;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .25s var(--ease-out);--px:calc(var(--u,1px)*var(--scale,1))}
+.live[data-on]{opacity:1}
+.flat{display:contents}
+.flat[data-wait]>*{animation:late .2s .9s both}
+@keyframes late{from{opacity:0}}
+.tag{position:absolute;left:0;top:0;white-space:nowrap;padding:.1em .5em .14em;border-radius:.32em;background:var(--g0);color:#fff;font:700 max(15px,calc(22*var(--px)))/1.25 var(--font-body);will-change:transform;transition:opacity .2s}
+.tag[data-many]{font-size:max(13px,calc(19*var(--px)))}
+.tag[data-few]{font-size:max(17px,calc(30*var(--px)))}
+.tag[data-off]{opacity:.55 !important}

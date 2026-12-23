@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { clearance, crowdSlots, manualLeg, route, sampleLeg, seekPlan, slotStand, type MapId, type P2, type PickerHostView, type SeekPlan } from "@harre/core";
 import { AvatarFactory, type Avatar, type Expression } from "../../three/avatars";
 import { emitWorld, type WorldEventName } from "../../three/events";
+import { HABITS, MOOD } from "../../three/habits";
 import { ContactShadows, Fx, Hen, Sack } from "../../three/fx";
 import { MapScene } from "../../three/maps";
 import { Stage3D } from "../../three/stage";
@@ -43,16 +44,6 @@ interface Cue {
   f: () => void;
 }
 const DEG = 180 / Math.PI;
-const HABITS: Record<string, string[]> = {
-  confident: ["Idle_Look", "Wave", "Pose_Proud", "Hop"],
-  shy: ["Idle_Look", "Pose_Shy", "Idle_Stretch", "Idle_Phone"],
-  silly: ["Hop", "Dance_A", "Pose_Silly", "Wave"],
-  cool: ["Idle_Phone", "Idle_Look", "Dance_A", "Pose_Proud"],
-  sweet: ["Wave", "Clap", "Hop", "Idle_Look"],
-  dramatic: ["Cheer", "Pose_Silly", "Dance_A", "Idle_Stretch"],
-  sleepy: ["Idle_Stretch", "Idle_Phone", "Idle_Look", "Idle_Stretch"],
-};
-const MOOD: Record<string, Expression> = { confident: "smile", shy: "shy", silly: "laugh", cool: "smug", sweet: "smile", dramatic: "wink", sleepy: "sleepy" };
 /** where a spot's number points when another prop crosses the place above it: metres right and up */
 const BADGE: Record<string, readonly [number, number]> = { hedge: [-0.55, -0.1], pipe: [0.35, 0], tree: [0, -0.5], cart: [0, 0] };
 const LEAFY = new Set(["tree", "hedge", "plant", "board"]);
@@ -489,7 +480,7 @@ export class PickerWorld {
     return [
       { t: 0, f: () => (look(), me.setExpr("smug"), peek(0.9)) },
       { t: 0.2, f: () => rustle(0.45) },
-      { t: 0.42, f: () => (rustle(1), me.play("Pull_Strain", { fade: 0.12 }), me.setExpr("determined"), this.stage.director.kick(1), this.emit("catch", at, 1, s.id)) },
+      { t: 0.42, f: () => (rustle(1), me.play("Haul", { fade: 0.12 }), me.setExpr("determined"), this.stage.director.kick(1), this.emit("catch", at, 1, s.id)) },
       { t: 0.5, f: () => this.pull(i) },
       { t: 0.95, f: () => (me.setExpr("laugh"), me.play("Cheer", { fade: 0.2 }), this.emit("cheer", me.root.position, 0.8)) },
     ];
@@ -627,7 +618,7 @@ export class PickerWorld {
   private pose(a: Actor) {
     const p = a.av.personality;
     a.av.setExpr(p === "shy" || p === "sleepy" ? "shy" : p === "silly" || p === "dramatic" ? "cry_happy" : p === "cool" ? "smug" : "laugh");
-    a.av.play(p === "shy" || p === "sleepy" ? "Pose_Shy" : p === "confident" || p === "cool" ? "Pose_Proud" : p === "sweet" ? "Wave" : "Pose_Silly");
+    a.av.play(p === "shy" || p === "sleepy" ? "Pose_Shy" : p === "confident" || p === "cool" ? "Pose_Proud" : p === "sweet" ? "Pose_Heart" : "Pose_Silly", { hold: true });
   }
   private setHero(on: boolean) {
     // the band with the name covers the lower part of the picture
@@ -698,7 +689,7 @@ export class PickerWorld {
       const az = this.clearSide(p, [stand, ...this.shadows.filter((q, k) => k !== slot && q.root.visible), ...[...this.actors.values()].filter((b) => b.st === "found" && b !== a).map((b) => b.av)]);
       a.av.place(p.x, p.z, az / DEG);
       this.tags.show(a.id, i < all.length - 1);
-      if (i < all.length - 1) return a.av.play("Pose_Shy");
+      if (i < all.length - 1) return a.av.play("Pose_Shy", { hold: true });
       this.last = p;
       a.av.setExpr("surprised", 1.3);
       a.av.play("Startled", { fade: 0, then: () => a.st === "found" && this.pose(a) });
@@ -738,7 +729,7 @@ export class PickerWorld {
         const sh = this.shadows[L.slot]!;
         this.seeker.stop();
         this.seeker.face3(Math.atan2(s.x - p.x, s.z - p.z));
-        this.seeker.play("Pull_Strain", { fade: 0.12 });
+        this.seeker.play("Haul", { fade: 0.12 });
         sh.play("Startled", { fade: 0.08 });
         this.stage.director.kick(0.8);
         this.after(0.16, () => {
@@ -909,6 +900,7 @@ export class PickerWorld {
     this.tags.clear();
     for (const a of this.actors.values()) a.av.dispose();
     for (const s of [...this.shadows, ...this.pulled.values(), this.seeker]) s.dispose();
+    this.f.release();
     this.stage.dispose();
   }
 }

@@ -36,6 +36,7 @@
 .dot{display:inline-block;width:.6em;height:.6em;margin-right:.3em;border-radius:50%;background:var(--tc)}
 .members{margin-top:2px;font:400 20px/1.35 var(--font-body);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 .trio{order:2;display:flex;justify-content:center;margin-bottom:-6px}
+.tfig3d{height:calc(min(230px,(var(--H) - 560px)*.62));aspect-ratio:.56;margin:0 -6px}
 .tfig{width:calc(min(110px,(var(--H) - 560px)*.3));height:auto;margin:0 -8px}
 [data-portrait] .grid[data-n]{grid-template-columns:repeat(2,minmax(0,1fr))}
 [data-portrait] .list,[data-portrait] .list[data-one]{padding:8px 14px;flex-wrap:wrap}

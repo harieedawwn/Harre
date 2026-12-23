@@ -39,11 +39,23 @@ export class Director {
   private pad = [0, 0, 0];
   private padTo = [0, 0, 0];
 
+  private pic = [1, 1];
+  private part: { x: number; y: number; w: number; h: number } | null = null;
+
   constructor(readonly cam: THREE.PerspectiveCamera) {}
 
   resize(w: number, h: number) {
-    this.aspect = w / h;
+    this.pic = [w, h];
+    this.window(this.part);
+  }
+  /** frame inside this part of the picture (px from the top left); what lies around it is still drawn. null = all of it */
+  window(p: { x: number; y: number; w: number; h: number } | null) {
+    const [w, h] = this.pic as [number, number];
+    this.part = p;
+    this.aspect = p ? p.w / p.h : w / h;
     this.cam.aspect = this.aspect;
+    if (p) this.cam.setViewOffset(p.w, p.h, -p.x, -p.y, w, h);
+    else if (this.cam.view) this.cam.clearViewOffset();
     this.apply();
   }
   /** keep the subject clear of UI panels */

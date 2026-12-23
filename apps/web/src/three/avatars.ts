@@ -1,21 +1,19 @@
 /**
  * Avatars: spawn(code, name) → a character that walks, turns, blinks and plays clips by the names in docs/spec/art-kit.md.
- * Bodies come from avatar.glb (wardrobe.ts), or are built in code when that file is missing; callers can't tell.
- * Clips: standin.glb holds the moves tuned here (gaits share a step phase and have measured speeds), clips.glb adds the rest.
+ * Bodies come from avatar.glb (wardrobe.ts).
+ * Clips: moves.glb holds the ones tuned here (gaits share a step phase and have measured speeds), clips.glb adds the rest.
  */
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { planLeg, sampleLeg, wrapPi, type Leg, type P2 } from "./walk";
-import { avatarMaterial, vinylMaterial, type ToyMaterial } from "./look";
-import { cellOf, faceAtlas, type Expression } from "./faces";
-import { buildLook, mergeLook, type StandinKind } from "./standin";
-import { SEEKER_CODE, Wardrobe } from "./wardrobe";
+import { vinylMaterial, type ToyMaterial } from "./look";
+import { SEEKER_CODE, Wardrobe, type Expression } from "./wardrobe";
 
-export type { Expression } from "./faces";
+export type { Expression } from "./wardrobe";
 export const PERSONALITIES = ["confident", "shy", "silly", "cool", "sweet", "dramatic", "sleepy"] as const;
 export type Personality = (typeof PERSONALITIES)[number];
-export type AvatarKind = StandinKind;
+export type AvatarKind = "kid" | "seeker" | "shadow";
 
 export const makeLoader = () => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
@@ -62,17 +60,15 @@ export class AvatarFactory {
   private rig: THREE.Object3D;
   private bones: string[];
   private inverses: THREE.Matrix4[];
-  private faces: THREE.Texture | null;
   private anon: THREE.BufferGeometry | null = null;
 
-  private constructor(rig: THREE.Object3D, readonly wardrobe: Wardrobe | null, sources: THREE.AnimationClip[][], faces: THREE.Texture | null) {
+  private constructor(rig: THREE.Object3D, readonly wardrobe: Wardrobe, sources: THREE.AnimationClip[][]) {
     this.rig = rig;
-    this.faces = faces;
     const list: THREE.Bone[] = [];
     rig.traverse((n) => {
       if ((n as THREE.Bone).isBone || (n !== rig && n.type === "Object3D")) list.push(n as THREE.Bone);
     });
-    if (wardrobe) list.sort((a, b) => wardrobe.bones.indexOf(a.name) - wardrobe.bones.indexOf(b.name));
+    list.sort((a, b) => wardrobe.bones.indexOf(a.name) - wardrobe.bones.indexOf(b.name));
     this.bones = list.map((b) => b.name);
     rig.updateMatrixWorld(true);
     this.inverses = list.map((b) => b.matrixWorld.clone().invert());
@@ -83,17 +79,24 @@ export class AvatarFactory {
       }
   }
 
-  static async load(base = "/3d"): Promise<AvatarFactory> {
-    const [model, clips, stand] = await Promise.all([
-      loadIfPresent(`${base}/avatar/avatar.glb`),
-      loadIfPresent(`${base}/avatar/clips.glb`),
-      loadIfPresent(`${base}/map/standin.glb`),
-    ]);
-    const wardrobe = model ? await Wardrobe.from(model.scene, base) : null;
-    if (!wardrobe && !stand) throw new Error("no avatar files");
-    const rig = wardrobe?.rig ?? stand!.scene.getObjectByName("Rig") ?? stand!.scene;
-    rig.removeFromParent();
-    return new AvatarFactory(rig, wardrobe, [clips?.animations ?? [], stand?.animations ?? []], wardrobe ? null : faceAtlas());
+  /** One set of files for the whole page: every scene shares it, and gives the graphics card's part back with `release`. */
+  private static one: Promise<AvatarFactory> | null = null;
+  static load(base = "/3d"): Promise<AvatarFactory> {
+    return (AvatarFactory.one ??= AvatarFactory.fetch(base).catch((e: unknown) => {
+      AvatarFactory.one = null;
+      throw e;
+    }));
+  }
+  private static async fetch(base: string): Promise<AvatarFactory> {
+    const [model, clips, moves] = await Promise.all(["avatar", "clips", "moves"].map((n) => loadIfPresent(`${base}/avatar/${n}.glb`)));
+    if (!model || !clips || !moves) throw new Error("no avatar files");
+    const wardrobe = await Wardrobe.from(model.scene, base);
+    return new AvatarFactory(wardrobe.rig, wardrobe, [clips.animations, moves.animations]);
+  }
+  release() {
+    this.onStep = null;
+    this.wardrobe.release();
+    this.anon?.dispose();
   }
 
   /** Bones cloned, geometry built or picked for this code. */
@@ -109,19 +112,13 @@ export class AvatarFactory {
   dress(code: string, kind: AvatarKind): { geo: THREE.BufferGeometry; mat: ToyMaterial; shared: boolean } {
     const w = this.wardrobe;
     const shared = kind === "shadow";
-    if (w) {
-      const [skin, hair] = w.colours(code);
-      return { geo: shared ? (this.anon ??= w.plain()) : w.body(code), mat: vinylMaterial(w.atlas, skin, hair), shared };
-    }
-    const l = buildLook(code, kind);
-    const mat = avatarMaterial(this.faces);
-    (mat.u.uPal!.value as THREE.Color[]).forEach((c, i) => c.setHex(l.palette[i] ?? 0xffffff));
-    return { geo: shared ? (this.anon ??= mergeLook(l.parts, this.bones)) : mergeLook(l.parts, this.bones), mat, shared };
+    const [skin, hair] = w.colours(code);
+    return { geo: shared ? (this.anon ??= w.plain()) : w.body(code), mat: vinylMaterial(w.atlas, skin, hair), shared };
   }
 
   spawn(code: string, name: string, opt: { kind?: AvatarKind; id?: string; scale?: number } = {}): Avatar {
     const kind = opt.kind ?? "kid";
-    return new Avatar(this, kind === "seeker" && this.wardrobe ? SEEKER_CODE : code, name, kind, opt.id ?? name, opt.scale ?? 1);
+    return new Avatar(this, kind === "seeker" ? SEEKER_CODE : code, name, kind, opt.id ?? name, opt.scale ?? 1);
   }
 }
 
@@ -150,7 +147,7 @@ export class Avatar {
   readonly root = new THREE.Group();
   readonly mesh: THREE.SkinnedMesh;
   /** the sculpted face; an expression is a geometry */
-  private faceMesh: THREE.SkinnedMesh | null = null;
+  private faceMesh: THREE.SkinnedMesh;
   readonly personality: Personality;
   /** heading, radians: 0 faces +Z */
   h = 0;
@@ -209,13 +206,11 @@ export class Avatar {
     rig.add(this.mesh);
     rig.updateMatrixWorld(true);
     this.mesh.bind(skeleton);
-    if (f.wardrobe) {
-      this.faceMesh = new THREE.SkinnedMesh(f.wardrobe.face(code, "neutral", false), mat);
-      this.faceMesh.boundingSphere = this.mesh.boundingSphere;
-      rig.add(this.faceMesh);
-      this.faceMesh.updateMatrixWorld(true);
-      this.faceMesh.bind(skeleton, this.mesh.bindMatrix);
-    }
+    this.faceMesh = new THREE.SkinnedMesh(f.wardrobe.face(code, "neutral", false), mat);
+    this.faceMesh.boundingSphere = this.mesh.boundingSphere;
+    rig.add(this.faceMesh);
+    this.faceMesh.updateMatrixWorld(true);
+    this.faceMesh.bind(skeleton, this.mesh.bindMatrix);
     this.root.add(rig);
     this.root.scale.setScalar(scale);
     this.bones = { head: bone("head"), chest: bone("chest") };
@@ -297,9 +292,7 @@ export class Avatar {
     this.face(false);
   }
   private face(blink: boolean) {
-    if (this.faceMesh) return void (this.faceMesh.geometry = this.f.wardrobe!.face(this.code, this.expr, blink));
-    const [x, y] = cellOf(this.expr, blink);
-    (this.material.u.uCell!.value as THREE.Vector2).set(x, y);
+    this.faceMesh.geometry = this.f.wardrobe.face(this.code, this.expr, blink);
   }
   /** head turns to a point; null = ahead */
   lookAt(p: { x: number; y: number; z: number } | null) {

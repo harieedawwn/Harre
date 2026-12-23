@@ -3,7 +3,7 @@
  * that only acts at cuts, and `?perf` counters. Contents (map, avatars, effects) are added by the caller.
  */
 import * as THREE from "three";
-import { lights } from "./look";
+import { lights, releaseRamps } from "./look";
 import { Director } from "./camera";
 
 export interface StageOptions {
@@ -12,6 +12,8 @@ export interface StageOptions {
   perf?: boolean;
   /** centre and half width of the lit area */
   area?: { x: number; z: number; size: number };
+  /** no sky and no cast shadows: the page's own ground shows through */
+  clear?: boolean;
 }
 
 export const hasWebGL2 = (): boolean => {
@@ -59,8 +61,8 @@ export class Stage3D {
 
   constructor(el: HTMLElement, opt: StageOptions = {}) {
     this.el = el;
-    const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance", stencil: false }));
-    r.shadowMap.enabled = true;
+    const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: !!opt.clear, powerPreference: "high-performance", stencil: false }));
+    r.shadowMap.enabled = !opt.clear;
     r.shadowMap.type = THREE.PCFShadowMap;
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.NoToneMapping; // the palette is the design: nothing bends it
@@ -76,7 +78,9 @@ export class Stage3D {
     const a = opt.area ?? { x: 0.4, z: 0, size: 12.5 };
     const l = lights(a.size, a.x, a.z);
     this.sun = l.sun;
-    this.scene.add(l.sun, l.sun.target, l.fill, sky());
+    l.sun.castShadow = !opt.clear;
+    this.scene.add(l.sun, l.sun.target, l.fill);
+    if (!opt.clear) this.scene.add(sky());
     this.director = new Director(this.camera);
     // start in the middle: strong machines climb, weak ones step down, both at the next cut
     this.level = (navigator.hardwareConcurrency || 4) >= 8 ? 1 : 2;
@@ -141,7 +145,8 @@ export class Stage3D {
   }
   counters() {
     const i = this.renderer.info.render;
-    return { calls: i.calls, triangles: i.triangles, ms: this.frameMs, level: this.level };
+    const m = this.renderer.info.memory;
+    return { calls: i.calls, triangles: i.triangles, ms: this.frameMs, level: this.level, geometries: m.geometries, textures: m.textures };
   }
 
   /** Only at cuts and phase changes, and only after a few seconds of evidence: no visible pumping. */
@@ -196,6 +201,8 @@ export class Stage3D {
         for (const x of Array.isArray(m.material) ? m.material : [m.material]) x.dispose();
       }
     });
+    releaseRamps();
+    this.sun.shadow.map?.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
     this.renderer.domElement.remove();

@@ -93,6 +93,12 @@ export class Wardrobe {
     const names = [`body_${c[0]! % 2}`, hide === "all" ? "" : hair, hide === "none" ? `${hair}_top` : "", `outfit_${two(c[4]!)}`, hat, c[6] ? `face_${two(c[6])}` : "", c[7] ? `back_${two(c[7])}` : ""];
     return mergeGeometries(names.flatMap((n) => this.parts.get(n) ?? []))!;
   }
+  /** some parts by name as one geometry (tools/3d/sprites.mjs) */
+  pick(names: string[]): THREE.BufferGeometry | null {
+    const g = names.flatMap((n) => this.parts.get(n) ?? []);
+    return g.length ? mergeGeometries(g) : null;
+  }
+  hidesOf = (hat: string) => this.hides.get(hat) ?? "none";
   /** the anonymous shadow: a plain small person */
   plain(): THREE.BufferGeometry {
     return mergeGeometries(["body_0", "outfit_00", "hair_05", "hair_05_top"].flatMap((n) => this.parts.get(n) ?? []))!;

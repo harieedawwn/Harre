@@ -104,7 +104,7 @@
 .row[data-rank="1"] .len{display:none}
 .rk{flex:none;min-width:1.2em;font:800 1.25em/1 var(--font-display)}
 .bfig{flex:none;align-self:stretch;position:relative;width:104px;overflow:hidden}
-.bfig img{position:absolute;left:50%;top:0;height:128%;width:auto;translate:-50% 0}
+.bfig canvas{position:absolute;left:50%;top:0;height:128%;width:auto;translate:-50% 0}
 .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.35}
 .sc{font:800 1.18em/1 var(--font-display);font-variant-numeric:tabular-nums}
 .up{flex:none;font:700 24px/1.3 var(--font-body);padding:5px 14px;border-radius:6px;background:var(--win-solid);color:white}

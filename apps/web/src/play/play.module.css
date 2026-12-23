@@ -40,6 +40,7 @@ textarea.input{resize:none}
 .pads{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);gap:8px}
 .mid{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;padding:0 6px;overflow-wrap:anywhere}
 .waitn{font:800 64px/1 var(--font-display);letter-spacing:-.025em}
+.wait{margin:0;font:700 17px/1.35 var(--font-body);text-wrap:balance}
 .big{font:800 22px/1.3 var(--font-display);letter-spacing:-.025em;text-wrap:balance;margin:0;max-width:20em}
 .sub{margin:0;color:var(--ink-2);font-size:16px}
 .me3d{flex:1 1 0;min-height:0;max-width:100%;object-fit:contain;object-position:50% 100%}
@@ -75,5 +76,5 @@ textarea.input{resize:none}
  .times{height:58px}
  .me{font-size:clamp(18px,1.7vw,28px);min-height:44px}
  .pads{gap:clamp(12px,1.1vw,20px)}
- .big{font-size:32px}.pts{font-size:84px}.streak,.sub{font-size:24px}
+ .big{font-size:32px}.wait{font-size:24px}.pts{font-size:84px}.streak,.sub{font-size:24px}
 }

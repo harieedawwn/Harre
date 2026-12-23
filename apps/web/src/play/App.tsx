@@ -4,7 +4,7 @@ import { Conn } from "../net/socket";
 import { keepName, lastName, loadSaved, parseHash, save } from "../net/token";
 import { t, type TextKey } from "../text/t";
 import { Pad } from "../ui/base";
-import { Avatar, type Look } from "../ui/Avatar";
+import { Avatar, Model, type Look } from "../ui/Avatar";
 import { Icon } from "../ui/Icon";
 import { timesOf, useTheme } from "../ui/theme";
 import { BoostLayer } from "../ui/BoostLayer";
@@ -17,9 +17,11 @@ import { SplitPlay } from "./split/Split";
 import { PinPad } from "./pin/Pin";
 import { TeamBadge, TeamChip, TeamPick } from "./team/Team";
 import { Guess } from "./guess/Guess";
+import { keepAvatar, myAvatar } from "./wardrobe/mine";
 import { ModeChip, ModeLine, modeScreen, onlyWatches } from "./extra";
 import s from "./play.module.css";
 
+const Wardrobe = lazy(() => import("./wardrobe/Wardrobe"));
 const PhoneSound = lazy(() => import("../sound/PhoneSound"));
 type Stage = "code" | "connecting" | "name" | "game" | "error";
 type Msg = Record<string, unknown> & { t: string };
@@ -54,7 +56,7 @@ export function App() {
 
   const doJoin = useCallback(() => {
     const i = ident.current;
-    conn.current?.send({ t: "join", name: i.name, token: i.token || undefined });
+    conn.current?.send({ t: "join", name: i.name, token: i.token || undefined, avatar: myAvatar() });
   }, []);
 
   const connect = useCallback(
@@ -152,7 +154,7 @@ export function App() {
   if (stage === "connecting") return <Shell><p className={s.note}>{t("net.reconnecting")}</p></Shell>;
   if (stage === "name")
     return (
-      <Shell inApp front="bomber" room={code}>
+      <Shell inApp front="bomber" mine={myAvatar()} room={code}>
         <form
           className={s.form}
           onSubmit={(e) => {
@@ -187,7 +189,9 @@ export function App() {
     <>
     <Suspense fallback={null}><PhoneSound view={view} you={you} /></Suspense>
     <Shell down={down ? t(down) : null} me={view.me} score={view.phase === "lobby" || !("you" in view) ? undefined : (you ?? view.you)?.total}>
-      {"mode" in view && (view.mode === "picker" || view.mode === "poll" || view.mode === "wall") ? (
+      {"mode" in view && view.phase === "lobby" && (view.mode === "picker" || view.mode === "poll" || view.mode === "wall" || view.mode === "split") ? (
+        <Dress me={view.me} wait={view.mode === "poll" ? "poll.phoneWait" : view.mode === "wall" ? "wall.phoneWait" : undefined} send={(m) => conn.current?.send(m)} />
+      ) : "mode" in view && (view.mode === "picker" || view.mode === "poll" || view.mode === "wall") ? (
         <ModePlay view={view} send={(m) => conn.current?.send(m)} now={() => conn.current?.now() ?? Date.now()} />
       ) : "mode" in view && view.mode === "split" ? (
         <SplitPlay view={view} />
@@ -202,6 +206,13 @@ export function App() {
   );
 }
 
+/** every lobby: what to wait for, and the wardrobe */
+function Dress({ me, wait = "lobby.phoneWaiting", send, children }: { me: { id: string; avatar: string }; wait?: TextKey; send: (m: object) => void; children?: React.ReactNode }) {
+  useEffect(() => { if (!myAvatar()) keepAvatar(me.avatar); }, [me.avatar]);
+  const top = <><p className={s.wait}>{t(wait)}</p>{children}</>;
+  return <Suspense fallback={<Center>{top}<Avatar code={me.avatar} className={s.me3d} /></Center>}><Wardrobe key={me.id} avatar={me.avatar} send={send}>{top}</Wardrobe></Suspense>;
+}
+
 function ModePlay({ view, send, now }: { view: Extract<AnyPlayerView, { mode: "picker" | "poll" | "wall" }>; send: (m: object) => void; now: () => number }) {
   if (view.mode === "poll") return <PollPlay view={view} send={send} />;
   if (view.mode === "wall") return <WallPlay view={view} send={send} now={now} />;
@@ -209,12 +220,12 @@ function ModePlay({ view, send, now }: { view: Extract<AnyPlayerView, { mode: "p
 }
 
 /** Every phone screen: content, then one line with who you are and the state of the connection. `front` = before joining, with a model to look at. */
-function Shell({ children, down, me, score, inApp: showHint, front, room }: { children: React.ReactNode; down?: string | null; me?: { id: string; name: string }; score?: number; inApp?: boolean; front?: Look; room?: string }) {
+function Shell({ children, down, me, score, inApp: showHint, front, mine, room }: { children: React.ReactNode; down?: string | null; me?: { id: string; name: string }; score?: number; inApp?: boolean; front?: Look; mine?: string; room?: string }) {
   return (
     <main className={`${s.shell} gr`} data-front={front}>
       <div className={`${s.dim} dim`} />
       {front && (room ? <p className={s.room}>{t("join.room", { code: room })}</p> : <header className={s.brand}><img src="/icon.svg" alt="" width="36" height="36" /><h1>{t("app.name")}</h1></header>)}
-      {front && <Avatar look={front} className={s.model} />}
+      {front && (mine ? <Avatar code={mine} className={s.model} /> : <Model look={front} className={s.model} />)}
       <div className={s.screen}>{children}</div>
       {showHint && inApp && <p className={s.hint}>{t("join.inAppHint")}</p>}
       {me && (
@@ -305,15 +316,8 @@ function Game({ view, team, you, conn, rej }: { view: PlayerView; team?: number 
   const special = modeScreen(view, send);
   if (special) return <>{bar}{special}</>;
   if (view.phase === "lobby")
-    return (
-      <Center>
-        <Avatar id={view.me.id} className={s.me3d} />
-        {team != null && <TeamBadge team={team} />}
-        <ModeLine view={view} />
-        <p className={s.big}>{t("lobby.phoneWaiting")}</p>
-      </Center>
-    );
-  if (onlyWatches(view) && ["intro", "open", "closed", "reveal", "explain", "board"].includes(view.phase)) return <>{bar}<Center><Avatar id={view.me.id} className={s.me3d} /><ModeLine view={view} /></Center></>;
+    return <Dress me={view.me} send={send}>{team != null && <TeamBadge team={team} />}<ModeLine view={view} /></Dress>;
+  if (onlyWatches(view) && ["intro", "open", "closed", "reveal", "explain", "board"].includes(view.phase)) return <>{bar}<Center><Avatar code={view.me.avatar} className={s.me3d} /><ModeLine view={view} /></Center></>;
   if (q && q.type !== "info" && (view.phase === "intro" || view.phase === "open" || ((view.phase === "closed" || view.phase === "reveal" || view.phase === "explain") && view.answered))) {
     const off = !enabled || !view.eligible || view.phase !== "open";
     const done = locked || view.phase !== "open";
@@ -380,7 +384,7 @@ function Game({ view, team, you, conn, rej }: { view: PlayerView; team?: number 
           {y?.rank != null && <span className={s.rank}>{t("you.rank", { rank: y.rank })}</span>}
         </header>
         <div className={s.res} data-testid="result">
-          <Avatar id={view.me.id} className={s.me3d} />
+          <Avatar code={view.me.avatar} mood={won ? "laugh" : "smile"} className={s.me3d} />
           {y && (won ? <p className={s.pts}>{t("you.points", { points: y.points })}</p> : <p className={s.big}>{t("you.missed")}</p>)}
           {y && y.streak >= 2 && <p className={s.streak}>{t("you.streak", { n: y.streak })}</p>}
           <ModeLine view={view} />
@@ -393,7 +397,7 @@ function Game({ view, team, you, conn, rej }: { view: PlayerView; team?: number 
     <>
       {bar}
       <Center>
-        <Avatar id={view.me.id} className={s.me3d} />
+        <Avatar code={view.me.avatar} className={s.me3d} />
         {y?.rank != null && <p className={s.pts}>{t("you.rank", { rank: y.rank })}</p>}
         <ModeLine view={view} />
         {view.phase === "ended" && <p className={s.sub}>{t("podium.phoneEnded")}</p>}

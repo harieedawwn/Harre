@@ -1,8 +1,11 @@
 /** Every host and phone state as ready-made views, fed to the real app through a mocked room socket. Used by the sweep (and for contact sheets). */
 import type { Browser, BrowserContext, Page } from "@playwright/test";
+import { randomAvatar } from "../../../packages/core/src/avatar.ts";
 
 const LONG = ["Nguyễn Thị Thuỳ Dương", "Trần Hoàng Phương Uyên", "Lê Ngọc Khánh Quỳnh", "Phạm Đức Minh Trường", "Huỳnh Nguyễn Bảo Trân", "Đặng Vũ Thiên Phước", "Bùi Gia Huy", "Vũ An", "Đỗ Quỳnh Như"];
-export const people = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `pl${i}x${i * 7}`, name: `${LONG[i % LONG.length]!.slice(0, 18)}${i >= LONG.length ? ` ${i}` : ""}`.slice(0, 20), score: Math.max(0, 14850 - i * 391), connected: i % 11 !== 5 }));
+/** the same avatar for the same seat in every state */
+export const look = (i: number) => { let s = (i + 1) * 2654435761 >>> 0; return randomAvatar(() => { s = (Math.imul(s ^ (s >>> 15), 2246822519) + 1013904223) >>> 0; return s / 4294967296; }); };
+export const people = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `pl${i}x${i * 7}`, name: `${LONG[i % LONG.length]!.slice(0, 18)}${i >= LONG.length ? ` ${i}` : ""}`.slice(0, 20), avatar: look(i), score: Math.max(0, 14850 - i * 391), connected: i % 11 !== 5 }));
 const settings = { phoneResult: "atBoard", hideBoardLast: 0, partial: false, ignoreDiacritics: false, lateJoin: true, introMs: 3000, closedMs: 1500, speed: true, guess: true };
 const COLORS = ["ink", "sea", "emerald", "moss", "bronze", "brick", "wine", "plum"], GROUNDS = ["silk", "blocks", "class", "hill", "track"];
 /** every state gets its own colour and ground, so the sweep walks through them */
@@ -22,7 +25,7 @@ const board = { hidden: false, top: rows(10), climbers: [{ id: people(6)[5]!.id,
 const podium = rows(3);
 const AW = ["fastest", "streak", "comeback", "accurate", "allAnswered", "hardest"];
 const awards = AW.map((id, i) => ({ id, playerId: people(6)[i]!.id, name: people(6)[i]!.name, value: 1 }));
-const teams = (n: number, m = 45) => Array.from({ length: n }, (_, i) => ({ index: i, score: 9200 - i * 1130, delta: 700 - i * 60, rank: i + 1, members: people(m).filter((_, k) => k % n === i).map(({ id, name, connected }) => ({ id, name, connected })) }));
+const teams = (n: number, m = 45) => Array.from({ length: n }, (_, i) => ({ index: i, score: 9200 - i * 1130, delta: 700 - i * 60, rank: i + 1, members: people(m).filter((_, k) => k % n === i).map(({ id, name, avatar, connected }) => ({ id, name, avatar, connected })) }));
 const team = (phase: string, n: number, x: object = {}) => hostBase(phase, 45, { mode: "team", cfg: { count: n, device: "person", allowSecond: false }, teams: teams(n), ...x });
 const tug = (phase: string, x: object = {}) => hostBase(phase, 45, { mode: "tug", cfg: { count: 2, device: "person", allowSecond: false }, teams: teams(2), pos: -34, move: -12, winner: null, ...x });
 const cup = (phase: string, x: object = {}) => hostBase(phase, 45, { mode: "cup", cfg: { qual: 3, per: 2, losers: "cheer" }, stage: "round", asked: 1, of: 2, size: 32, rounds: [], champion: null, supporters: [], ...x });
@@ -71,7 +74,7 @@ export const HOST: Record<string, () => object> = {
   splitDone: () => tool("split", "done", { teams: Array.from({ length: 6 }, (_, i) => ({ index: i, members: people(45).filter((_, k) => k % 6 === i).map((p) => p.name) })) }),
 };
 
-const me = { id: people(1)[0]!.id, name: people(1)[0]!.name };
+const me = { id: people(1)[0]!.id, name: people(1)[0]!.name, avatar: look(0) };
 const you = (x: object = {}) => ({ qid: "q3", correct: true, points: 1240, total: 8430, rank: 12, streak: 4, ...x });
 const pq = (type: string, n = 4) => ({ ...q(type, n), prompt: "", choices: q(type, n).choices.map((c) => ({ ...c, text: "" })) });
 const playBase = (phase: string, x: object = {}) => ({ role: "play", phase, title: TITLE, theme: theme(), boost: null, boosts: [], pack: null, qi: 2, total: 12, question: null, openAt: Date.now() - 500, closesAt: Date.now() + 14000, answered: false, eligible: true, me, you: null, ...x });

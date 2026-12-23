@@ -5,7 +5,9 @@
 .cfg select option{background:var(--surf)}
 .note{margin:0;color:var(--muted)}
 .title{position:absolute;left:64px;right:64px;top:80px;margin:0;font:800 52px/1.2 var(--font-display);letter-spacing:-.025em;text-align:center}
-.champ{position:absolute;left:64px;right:64px;top:92px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.champ{position:absolute;left:64px;right:64px;top:60px;height:216px;display:flex;align-items:flex-end;justify-content:center;gap:28px}
+.champ p{margin:0;min-width:0;display:flex;flex-direction:column;align-items:flex-start}
+.hero{flex:none;height:100%;width:auto;margin-bottom:-2px}
 .champ small{padding:4px 22px;border-radius:var(--r-badge);background:var(--c3);color:var(--on3);font:800 30px/1.4 var(--font-display)}
 .champ b{font:800 84px/1.25 var(--font-display);letter-spacing:-.025em;overflow-wrap:anywhere}
 .area{position:absolute;left:40px;right:40px;top:160px;bottom:44px}
@@ -16,11 +18,15 @@
 .col{flex:1 1 0;min-width:0;display:flex;flex-direction:column}
 .cell{position:relative;flex:1;min-height:0;display:flex;align-items:center;padding-right:28px}
 .wing[data-right] .cell{padding:0 0 0 28px}
-.match{flex:1;min-width:0;position:relative;border-radius:12px;background:var(--surf);box-shadow:inset 0 0 0 2px var(--line);overflow:hidden}
+.match{container-type:inline-size;flex:1;min-width:0;position:relative;border-radius:12px;background:var(--surf);box-shadow:inset 0 0 0 2px var(--line);overflow:hidden}
 .col[data-live] .match,.center[data-live] .match{box-shadow:inset 0 0 0 3px var(--ink)}
 .side{display:flex;align-items:center;gap:.4em;min-height:1.72em;padding:0 .5em;font-size:22px}
 .side+.side{border-top:1px solid var(--line)}
 .side i{flex:none;min-width:1.5em;font:600 .72em var(--font-body);color:var(--muted);font-variant-numeric:tabular-nums}
+.side .face{display:none;flex:none;align-self:stretch;width:auto;height:auto;max-height:1.72em;aspect-ratio:1;margin:0 -.1em}
+.side[data-lost] .face{opacity:.45}
+/* 32 and 16 players leave room for names only; from the quarter finals on everybody has a face, then the seed comes back */
+@container (min-width:236px){.side .face{display:block}}@container (min-width:236px) and (max-width:330px){.side i{display:none}}
 .side span{flex:1;min-width:0;white-space:nowrap;overflow:hidden}
 .side b{font:800 .85em var(--font-display);font-variant-numeric:tabular-nums}
 .side[data-win]{background:color-mix(in oklab,var(--win) 32%,var(--surf))}
@@ -40,7 +46,7 @@
 .center h2{margin:0;text-align:center;font:800 28px var(--font-display)}
 .center .match{flex:none}
 .center .side{font-size:24px;min-height:2.1em}
-.bracket[data-cols="2"] .center{width:340px}.bracket[data-cols="2"] .side{font-size:28px}
+.bracket[data-cols="2"] .center{width:320px}.bracket[data-cols="2"] .side{font-size:25px}
 .bracket[data-cols="1"] .center{width:460px}.bracket[data-cols="1"] .side{font-size:32px}.bracket[data-cols="1"] .center h2,.bracket[data-cols="0"] .center h2{font-size:36px}
 .bracket[data-cols="0"] .center{width:760px}.bracket[data-cols="0"] .side{font-size:46px}
 .bracket[data-cols="2"] .side,.bracket[data-cols="1"] .side,.bracket[data-cols="0"] .side{min-height:2.1em}
@@ -51,4 +57,5 @@
 .sup ol{margin:0;padding:0;list-style:none;display:flex;justify-content:center;gap:14px}
 .sup li{flex:0 1 284px;min-width:0}.sup span{flex:1;min-width:0;overflow:hidden;text-align:left}
 .sup li{display:flex;gap:12px;align-items:baseline;padding:10px 20px;border-radius:var(--r-ctl);background:var(--surf);box-shadow:inset 0 0 0 2px var(--line);font:600 26px/1.3 var(--font-body);white-space:nowrap}
+.sup .fan{flex:none;align-self:center;width:38px;height:38px;margin:-4px 0 -4px -8px}
 .sup b{font:800 24px var(--font-display);font-variant-numeric:tabular-nums}

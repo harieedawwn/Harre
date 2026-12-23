@@ -1,0 +1,31 @@
+/* upright: the avatar on top, choices in two rows under the thumb. Wider than tall: side by side. */
+.root{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
+.stage{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}
+.head{flex:none;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.fig{flex:1;min-height:0;transform-origin:50% 96%}
+.me{display:block;width:100%;height:100%;object-fit:contain;object-position:50% 100%}
+.random{position:absolute;right:0;bottom:4px;min-height:46px;padding:0 16px;border:0;border-radius:var(--r-ctl);background:#fff;color:oklch(.2 .01 262);font-weight:800;transition:transform .12s var(--ease-out)}
+.random:active{transform:scale(.97)}
+.panel{--t:clamp(72px,21vw,84px);flex:none;min-width:0;display:flex;flex-direction:column;gap:10px}
+.tabs{display:flex;gap:2px;margin:0 calc(-1*var(--px));padding:0 calc(var(--px) - 6px);overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+.tabs button{flex:none;min-height:44px;padding:0 10px;border:0;background:none;color:var(--muted);font-weight:700;white-space:nowrap;box-shadow:inset 0 -3px transparent}
+.tabs button[aria-selected=true]{color:#fff;box-shadow:inset 0 -3px #fff}
+.list{display:grid;grid-template-rows:repeat(2,var(--t));grid-auto-flow:column;grid-auto-columns:var(--t);gap:8px;height:calc(var(--t)*2 + 8px);align-content:start;margin:0 calc(-1*var(--px));padding:0 var(--px);overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+.tile{position:relative;width:var(--t);height:var(--t);padding:0;border:0;border-radius:var(--r-tile);background:var(--g2);color:#fff;font-weight:700;font-size:15px;overflow:hidden;touch-action:manipulation}
+.tile i{position:absolute;inset:0;background:var(--sheet) calc(var(--x)*20%) calc(var(--y)*100%/max(1,var(--rows) - 1))/600% calc(var(--rows)*100%) no-repeat}
+.tile[aria-pressed=true]{background:var(--g3);box-shadow:inset 0 0 0 3px #fff}
+.tile[aria-pressed=true]::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 3px #fff}
+.dots{display:flex;gap:4px;justify-content:space-between;max-width:420px}
+.dot{width:44px;height:44px;padding:0;border:0;background:none;display:grid;place-items:center}
+.dot::before{content:"";width:28px;height:28px;border-radius:50%;background:var(--dot);box-shadow:inset 0 0 0 1px oklch(1 0 0/.25)}
+.dot[aria-pressed=true]::before{box-shadow:0 0 0 3px var(--g0),0 0 0 6px #fff}
+@media (orientation:landscape){
+ .root{flex-direction:row;gap:clamp(12px,3vw,48px)}
+ .stage{flex:1 1 40%}.panel{flex:1 1 56%;min-height:0}
+ .list{flex:1;height:auto;min-height:0;grid-template-rows:none;grid-auto-flow:row;grid-template-columns:repeat(auto-fill,var(--t));grid-auto-rows:var(--t);margin:0;padding:0;overflow:hidden auto}
+ .me{object-position:36% 100%}
+ .tabs{margin:0;padding:0}
+}
+@media (orientation:landscape) and (max-height:520px){.panel{--t:64px;gap:6px}.head :global(p){font-size:15px}}
+@media (min-width:700px) and (min-height:600px){.panel{--t:112px}.tabs button{min-height:52px;padding:0 14px}.random{min-height:54px;padding:0 24px}.tile{font-size:18px}}
+@media (orientation:portrait) and (max-height:560px){.panel{--t:64px;gap:6px}}

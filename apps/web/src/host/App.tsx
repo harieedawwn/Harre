@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { AnyHostView, CupHostView, HostView, RaceHostView, TeamHostView, TugHostView } from "@harre/core";
 import { Conn } from "../net/socket";
 import { t, type TextKey } from "../text/t";
@@ -18,6 +18,7 @@ import { Ctl, Sec, Shell } from "./shell/Shell";
 import { vt } from "./shell/vt";
 import { Stage } from "../ui/base";
 import { useTheme } from "../ui/theme";
+import { Codes } from "../ui/Avatar";
 import { useViewSounds } from "../sound";
 import s from "./host.module.css";
 
@@ -190,12 +191,17 @@ export function App() {
     body = <Home busy={busy} err={err} onQuiz={(quiz) => { setErr(null); vt(() => setPage({ p: "mode", quiz })); }} onTool={(m) => void create(m)} />;
   }
 
+  const looks = view?.players.map((p) => `${p.id}:${p.avatar}`).join() ?? "";
+  const codes = useMemo(() => new Map((view?.players ?? []).map((p) => [p.id, p.avatar])), [looks]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
+    <Codes.Provider value={codes}>
     <Shell strip={strip} menuOpen={menu} onMenu={setMenu} menuLabel={view ? t("settings.menu") : t("settings.title")}
       menu={<>{view && <RoomMenu v={view} cmd={cmd} onClose={() => setMenu(false)} onEnd={() => { cmd({ t: "end" }); setTimeout(leave, 60); }} />}<Prefs prefs={prefs} set={setPrefs} /></>}>
       {(down && view) || note ? <div className={s.banner} role="status">{down && view ? <><Icon n="offline" />{t(down)}</> : t(note!)}</div> : null}
       {body}
     </Shell>
+    </Codes.Provider>
   );
 }
 

@@ -2,6 +2,7 @@
 import { useRef, type CSSProperties } from "react";
 import type { CupHostView, CupMatch, CupSide } from "@harre/core";
 import { t } from "../../text/t";
+import { Avatar } from "../../ui/Avatar";
 import { Stage } from "../../ui/base";
 import { useRefit } from "../fit";
 import hs from "../host.module.css";
@@ -35,7 +36,7 @@ function Side({ x, m, pts }: { x: CupSide | null; m: CupMatch | null; pts: boole
   if (!x) return <div className={s.side} data-empty />;
   return (
     <div className={s.side} data-win={m?.winner === x.id || undefined} data-lost={(m?.winner && m.winner !== x.id) || undefined}>
-      <i>{x.seed}</i><span data-name={x.name}>{x.name}</span>{pts && <b>{x.pts}</b>}
+      <i>{x.seed}</i><Avatar id={x.id} bust className={s.face} /><span data-name={x.name}>{x.name}</span>{pts && <b>{x.pts}</b>}
     </div>
   );
 }
@@ -92,7 +93,7 @@ export function CupBoard({ v }: { v: CupHostView }) {
     <Stage>
       <div className={hs.top}><span className={hs.title}>{v.title}</span>{v.stage === "round" && v.asked > 0 && <span>{t("q.counter", { i: v.asked, n: v.of })}</span>}</div>
       {champ ? (
-        <div className={s.champ} data-testid="champion"><small>{t("cup.champion")}</small><b>{champ.name}</b></div>
+        <div className={s.champ} data-testid="champion"><Avatar id={champ.id} mood="laugh" bust className={s.hero} /><p><small>{t("cup.champion")}</small><b>{champ.name}</b></p></div>
       ) : (
         <h1 className={s.title}>{roundName(live.size)}</h1>
       )}
@@ -101,7 +102,7 @@ export function CupBoard({ v }: { v: CupHostView }) {
       {champ && v.supporters.length > 0 && (
         <section className={s.sup}>
           <h2>{t("cup.supporters")}</h2>
-          <ol>{v.supporters.slice(0, 5).map((x) => <li key={x.id}><span data-name={x.name}>{x.name}</span><b>{x.points}</b></li>)}</ol>
+          <ol>{v.supporters.slice(0, 5).map((x) => <li key={x.id}><Avatar id={x.id} bust className={s.fan} /><span data-name={x.name}>{x.name}</span><b>{x.points}</b></li>)}</ol>
         </section>
       )}
       </div>

@@ -97,6 +97,7 @@ export function TeamBoard({ v }: { v: TeamHostView }) {
               <li key={x.index} className={s.row} data-row style={{ ...tcStyle(x.index), viewTransitionName: `team-${x.index}` }} data-team={x.index} data-rank={x.rank}>
                 <i className={s.len} data-len style={{ "--p": x.score / lead } as CSSProperties} />
                 <span className={s.rk}>{x.rank}</span>
+                <span className={s.faces}>{x.members.slice(0, 3).map((m) => <Avatar key={m.id} id={m.id} bust />)}</span>
                 <span className={s.nm}><b>{teamName(x.index)}</b><small>{memberLine(x)}</small></span>
                 {x.delta > 0 && <span className={s.dl} data-gain>{t("you.points", { points: x.delta })}</span>}
                 <span className={s.sc} data-score={x.score}>{x.score}</span>
@@ -115,7 +116,7 @@ export function TeamPodium({ v }: { v: TeamHostView }) {
     n,
     rows: sorted(v).filter((x) => x.rank === n).map((x) => ({
       key: x.index,
-      top: <span className={s.trio}>{x.members.slice(0, 3).map((m) => <Avatar key={m.id} id={m.id} className={s.tfig} />)}</span>,
+      top: <span className={s.trio}>{x.members.slice(0, 3).map((m) => <Avatar key={m.id} id={m.id} small className={s.tfig} />)}</span>,
       node: (
         <div className={hs.plate} style={tcStyle(x.index)}>
           <div className={hs.pname}><i className={s.dot} />{teamName(x.index)}</div>

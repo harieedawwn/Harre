@@ -1,7 +1,7 @@
 /** Cover of a quiz: its own colour and ground with a model or two in front (docs/DESIGN.md). */
 import type { ReactNode } from "react";
 import type { Theme } from "@harre/core";
-import { Avatar, hash, LOOKS, type Look } from "../../ui/Avatar";
+import { Model, hash, LOOKS, type Look } from "../../ui/Avatar";
 import type { ModeId } from "../modes";
 import s from "./home.module.css";
 
@@ -18,8 +18,8 @@ export function Cover({ id, theme, two, className = "", children }: { id: string
   const [a, b] = looksOf(id);
   return (
     <div className={`gr ${s.cv} ${className}`} {...themeAttrs(theme)}>
-      {two && <Avatar look={b} className={`${s.av} ${s.av2}`} />}
-      <Avatar look={a} className={s.av} />
+      {two && <Model look={b} className={`${s.av} ${s.av2}`} />}
+      <Model look={a} className={s.av} />
       {children}
     </div>
   );

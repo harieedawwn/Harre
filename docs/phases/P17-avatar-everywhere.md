@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-23T19:49Z
 Needs: P16
 Touches: apps/web/src/**, packages/core/src/**, apps/web/public/**, tools/3d/**, apps/web/e2e/**
 Model: Opus 5.6 · medium — joins finished parts (avatar, runtime, sounds) across all modes; contracts already exist

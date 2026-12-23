@@ -96,7 +96,7 @@ export function Question({ v, left, frac, answered, connected, scale }: { v: Hos
       <div ref={rootRef} style={{ position: "absolute", inset: 0 }}>
         <Header>
           {!info && <span data-hd><Counter word={cw} i={v.qi + 1} of={cof.replace("{n}", String(v.total))} numRef={undefined} /></span>}
-          <span className={s.title} data-hd style={{ color: "var(--muted)" }}>{info ? v.title : ""}</span>
+          <span className={s.title} data-hd style={{ color: "var(--muted)" }}>{info ? v.title : v.reveal?.guess ? t("guess.result", { guess: Math.round(v.reveal.guess.avg), real: Math.round(v.reveal.guess.real) }) : ""}</span>
           {!info && <span data-hd style={{ marginLeft: "auto" }}><Answered html={<>{t("q.answeredCount", { answered: "\u0001", connected }).split("\u0001").flatMap((p, i) => (i === 0 ? [p] : [<b key="b">{answered}</b>, p]))}</>} /></span>}
           {!info && <span data-hd><Timer value={open ? left : closing ? 0 : Math.ceil(q.timeMs / 1000)} low={open && left <= 5} timerRef={timerRef} /></span>}
         </Header>

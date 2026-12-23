@@ -13,6 +13,7 @@ export type RoomEvent =
   | { e: "vote"; playerId: string; options: number[] }
   | { e: "post"; playerId: string; text: string }
   | { e: "team"; playerId: string; team: number }
+  | { e: "back"; playerId: string; seed: number }
   | { e: "host"; cmd: HostCmd }
   | { e: "avatar"; playerId: string; avatar: string }
   | { e: "guess"; playerId: string; qid: string; band: number }

@@ -1,9 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import type { AnyHostView, HostView, TeamHostView } from "@harre/core";
+import type { AnyHostView, CupHostView, HostView, RaceHostView, TeamHostView, TugHostView } from "@harre/core";
 import { Conn } from "../net/socket";
 import { t } from "../text/t";
+import { chunk } from "./chunk";
 import { MODES, viewMode, type ModeId } from "./modes";
 import { loadGsap } from "./motion";
+import { Options } from "./Options";
 import { Question } from "./Question";
 import { Board, Explain, Lobby, Podium } from "./Screens";
 import { usePrefs, type HostPrefs } from "./settings";
@@ -23,9 +25,12 @@ const listSaved = (): { id: string; title: string }[] => {
 const KEY = "harre.host.room";
 /** lazy screens of the modes that own the whole stage */
 const SCREENS = Object.fromEntries(MODES.filter((m) => m.load).map((m) => [m.id, lazy(m.load!)]));
-const TeamLobby = lazy(() => import("./team/Team").then((m) => ({ default: m.TeamLobby })));
-const TeamBoard = lazy(() => import("./team/Team").then((m) => ({ default: m.TeamBoard })));
-const TeamPodium = lazy(() => import("./team/Team").then((m) => ({ default: m.TeamPodium })));
+/** screens of the modes that share the question flow; fetched while people join */
+const TEAM = chunk(() => import("./team/Team")), TUG = chunk(() => import("./tug/Tug")), RACE = chunk(() => import("./race/Race")), CUP = chunk(() => import("./cup/Cup"));
+const EXTRA: Record<string, { load: () => Promise<unknown> }> = { team: TEAM, tug: TUG, race: RACE, cup: CUP };
+const TeamLobby = TEAM.pick((m) => m.TeamLobby), TeamBoard = TEAM.pick((m) => m.TeamBoard), TeamPodium = TEAM.pick((m) => m.TeamPodium);
+const TugBoard = TUG.pick((m) => m.TugBoard), RaceBoard = RACE.pick((m) => m.RaceBoard);
+const CupBoard = CUP.pick((m) => m.CupBoard), CupConfig = CUP.pick((m) => m.CupConfig);
 type Msg = Record<string, unknown> & { t: string };
 
 export function App() {
@@ -116,7 +121,9 @@ export function App() {
                   <span className={s.quizTitle}>{x.title}</span>
                   <span className={s.quizBtns}>
                     <button className={s.btn} disabled={busy} onClick={() => create("classic", x.id || undefined)}>{t("home.play")}</button>
-                    <button className={s.btn2} disabled={busy} onClick={() => create("team", x.id || undefined)}>{t("team.hostCreate")}</button>
+                    {MODES.filter((m) => m.group === "quiz" && m.id !== "classic").map((m) => (
+                      <button key={m.id} className={s.btn2} disabled={busy} onClick={() => create(m.id, x.id || undefined)}>{t(`mode.${m.id}.name`)}</button>
+                    ))}
                     {x.id && <a className={s.btn2} href={`/host?edit=${x.id}`}>{t("editor.edit")}</a>}
                   </span>
                 </li>
@@ -135,7 +142,7 @@ export function App() {
       ) : Screen ? (
         <Suspense fallback={null}><Screen v={view} cmd={cmd} now={() => conn.current?.now() ?? Date.now()} onNew={newGame} /></Suspense>
       ) : (
-        <Game view={view as HostView | TeamHostView} prog={prog} cmd={cmd} now={() => conn.current?.now() ?? Date.now()} onNew={newGame} scale={prefs.textScale} />
+        <Game view={view as QuizView} prog={prog} cmd={cmd} now={() => conn.current?.now() ?? Date.now()} onNew={newGame} scale={prefs.textScale} />
       )}
     </div>
   );
@@ -170,11 +177,33 @@ function Settings({ prefs, set }: { prefs: HostPrefs; set: (p: Partial<HostPrefs
   );
 }
 
-interface GameProps { view: HostView | TeamHostView; prog: { answered: number; connected: number } | null; cmd: (c: object) => void; now: () => number; onNew: () => void; scale: number }
+type QuizView = HostView | TeamHostView | TugHostView | RaceHostView | CupHostView;
+/** Lobby, board and podium of the modes that share the question flow. */
+function ModeScreen({ v, cmd }: { v: QuizView; cmd: (c: object) => void }) {
+  const mode = "mode" in v ? v.mode : "classic";
+  if (v.phase === "lobby") {
+    if (mode === "team" || mode === "tug") return <TeamLobby v={v as TeamHostView | TugHostView} cmd={cmd} />;
+    return <Lobby v={v} cmd={cmd} options={<>{mode === "cup" && <CupConfig v={v as CupHostView} cmd={cmd} />}<Options settings={v.settings} cmd={cmd} guess={mode !== "cup"} /></>} />;
+  }
+  if (v.phase === "board") {
+    if (mode === "team") return <TeamBoard v={v as TeamHostView} />;
+    if (mode === "tug") return <TugBoard v={v as TugHostView} />;
+    if (mode === "race") return <RaceBoard v={v as RaceHostView} />;
+    if (mode === "cup") return (v as CupHostView).stage === "qual" ? <Board v={v} title={t("cup.qualify")} /> : <CupBoard v={v as CupHostView} />;
+    return <Board v={v} />;
+  }
+  if (v.phase === "podium") {
+    if (mode === "team") return <TeamPodium v={v as TeamHostView} />;
+    if (mode === "tug") return <TugBoard v={v as TugHostView} />;
+    if (mode === "cup" && (v as CupHostView).rounds.length) return <CupBoard v={v as CupHostView} />;
+  }
+  return <Podium v={v} score={mode === "race" ? (n) => `${n}%` : undefined} />;
+}
+
+interface GameProps { view: QuizView; prog: { answered: number; connected: number } | null; cmd: (c: object) => void; now: () => number; onNew: () => void; scale: number }
 
 function Game({ view: v, prog, cmd, now, onNew, scale }: GameProps) {
   const q = v.question;
-  const tv = "mode" in v ? v : null; // team battle: same flow, team screens for lobby / board / podium
   const answered = prog?.answered ?? v.answered;
   const connected = prog?.connected ?? v.connected;
   const [, setTick] = useState(0);
@@ -184,7 +213,7 @@ function Game({ view: v, prog, cmd, now, onNew, scale }: GameProps) {
     return () => clearInterval(id);
   }, [v.phase]);
   useEffect(() => {
-    if (v.phase === "lobby") { void import("../net/math"); void loadGsap(); } // prefetch while players join
+    if (v.phase === "lobby") { void import("../net/math"); void loadGsap(); if ("mode" in v) void EXTRA[v.mode]?.load(); } // prefetch while players join
   }, [v.phase]);
   const msLeft = Math.max(0, v.closesAt - now());
   const left = Math.ceil(msLeft / 1000);
@@ -194,7 +223,7 @@ function Game({ view: v, prog, cmd, now, onNew, scale }: GameProps) {
   let screen: React.ReactNode = null;
   let ctl: React.ReactNode = null;
   if (v.phase === "lobby") {
-    screen = tv ? <Suspense fallback={null}><TeamLobby v={tv} cmd={cmd} /></Suspense> : <Lobby v={v} cmd={cmd} />;
+    screen = <Suspense fallback={null}><ModeScreen v={v} cmd={cmd} /></Suspense>;
     ctl = (
       <>
         <button className={s.btn} onClick={() => cmd({ t: "start" })} disabled={v.players.length === 0}>{t("lobby.hostStart")}</button>
@@ -214,10 +243,10 @@ function Game({ view: v, prog, cmd, now, onNew, scale }: GameProps) {
     screen = <Explain v={v} />;
     ctl = next;
   } else if (v.phase === "board") {
-    screen = tv ? <Suspense fallback={null}><TeamBoard v={tv} /></Suspense> : <Board v={v} />;
+    screen = <Suspense fallback={null}><ModeScreen v={v} cmd={cmd} /></Suspense>;
     ctl = next;
   } else if (v.phase === "podium" || v.phase === "awards" || v.phase === "ended") {
-    screen = tv && v.phase === "podium" ? <Suspense fallback={null}><TeamPodium v={tv} /></Suspense> : <Podium v={v} />;
+    screen = <Suspense fallback={null}><ModeScreen v={v} cmd={cmd} /></Suspense>;
     ctl = v.phase === "podium" ? <button className={s.btn} onClick={() => cmd({ t: "next" })}>{t("podium.hostShowAwards")}</button> : <button className={s.btn} onClick={onNew}>{t("host.newGame")}</button>;
   }
   return (

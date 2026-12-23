@@ -15,7 +15,7 @@ const Top = ({ v }: { v: HostView }) => (
   </div>
 );
 
-export function Lobby({ v, cmd }: { v: HostView; cmd: (c: object) => void }) {
+export function Lobby({ v, cmd, options }: { v: HostView; cmd: (c: object) => void; options?: React.ReactNode }) {
   const joinUrl = `${location.origin}/#${v.code}`;
   const list = useRef<HTMLUListElement>(null);
   // 42+ names: shrink the chips until all of them fit the area
@@ -33,6 +33,7 @@ export function Lobby({ v, cmd }: { v: HostView; cmd: (c: object) => void }) {
           <p className={s.code} data-testid="code">{v.code}</p>
           <p className={s.count}>{t("lobby.hostPlayerCount", { count: v.players.length })}</p>
         </div>
+        {options && <div className={s.opts}>{options}</div>}
       </div>
       <ul ref={list} className={s.players} data-no-clip data-fit>
         {v.players.length === 0 && <li className={s.empty}>{t("lobby.hostEmpty")}</li>}
@@ -72,13 +73,13 @@ function useRise(ref: React.RefObject<HTMLElement | null>, sel: string, dep: unk
   }, [dep]);
 }
 
-export function Board({ v }: { v: HostView }) {
+export function Board({ v, title }: { v: HostView; title?: string }) {
   const ref = useRef<HTMLOListElement>(null);
   useRise(ref, "li", v.qi);
   return (
     <Stage>
       <Top v={v} />
-      <h1 className={s.h2}>{t("board.title")}</h1>
+      <h1 className={s.h2}>{title ?? t("board.title")}</h1>
       {v.board?.hidden ? (
         <p className={s.body} style={{ top: 240 }}>{t("board.hidden")}</p>
       ) : (
@@ -101,7 +102,7 @@ export function Board({ v }: { v: HostView }) {
 }
 
 /** Podium 3 -> 2 -> 1; the awards page replaces it when the host asks. */
-export function Podium({ v }: { v: HostView }) {
+export function Podium({ v, score = String }: { v: HostView; score?: (n: number) => string }) {
   const ref = useRef<HTMLDivElement>(null);
   const awards = v.phase !== "podium" && v.awards;
   useEffect(() => {
@@ -139,7 +140,7 @@ export function Podium({ v }: { v: HostView }) {
               {rows.map((r) => (
                 <div key={r.id} data-who style={{ textAlign: "center" }}>
                   <div className={s.pname}>{r.name}</div>
-                  <div className={s.pscore}>{r.score}</div>
+                  <div className={s.pscore}>{score(r.score)}</div>
                 </div>
               ))}
               <div className={s.plinth} data-plinth>{n}</div>

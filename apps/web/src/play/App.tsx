@@ -10,6 +10,8 @@ import { WallPlay } from "./wall/Wall";
 import { SplitPlay } from "./split/Split";
 import { PinPad } from "./pin/Pin";
 import { TeamBadge, TeamChip, TeamPick } from "./team/Team";
+import { Guess } from "./guess/Guess";
+import { ModeChip, ModeLine, modeScreen, onlyWatches } from "./extra";
 import s from "./play.module.css";
 
 const PhoneSound = lazy(() => import("../sound/PhoneSound"));
@@ -31,6 +33,18 @@ export function App() {
   const conn = useRef<Conn | null>(null);
   const ident = useRef({ code: "", name: "", token: "" });
   const joined = useRef(false);
+  /** next game in the same room: question ids start over, so nothing of the last game may stay */
+  const [game, setGame] = useState(0);
+  const phase = useRef("");
+  const show = useCallback((v: AnyPlayerView) => {
+    if (v.phase === "lobby" && phase.current !== "lobby") {
+      setGame((n) => n + 1);
+      setYou(null);
+      setRej(null);
+    }
+    phase.current = v.phase;
+    setView(v);
+  }, []);
 
   const doJoin = useCallback(() => {
     const i = ident.current;
@@ -63,11 +77,11 @@ export function App() {
             ident.current.name = (m.view as AnyPlayerView).me.name;
             save(c, { token: ident.current.token, name: ident.current.name });
             joined.current = true;
-            setView(m.view as AnyPlayerView);
+            show(m.view as AnyPlayerView);
             setStage("game");
           } else if (m.t === "view") {
             setTaken(false);
-            setView(m.view as AnyPlayerView);
+            show(m.view as AnyPlayerView);
             if ((m.view as AnyPlayerView).phase === "open") conn.current?.sync();
           } else if (m.t === "rejected") {
             setRej({ qid: String(m.qid), reason: String(m.reason) });
@@ -90,7 +104,7 @@ export function App() {
         },
       });
     },
-    [doJoin],
+    [doJoin, show],
   );
 
   useEffect(() => {
@@ -156,10 +170,10 @@ export function App() {
         <ModePlay view={view} send={(m) => conn.current?.send(m)} now={() => conn.current?.now() ?? Date.now()} />
       ) : "mode" in view && view.mode === "split" ? (
         <SplitPlay view={view} />
-      ) : "mode" in view && view.mode === "team" && view.team === null && (view.phase === "lobby" || view.cfg.device === "team") ? (
+      ) : "mode" in view && (view.mode === "team" || view.mode === "tug") && view.team === null && (view.phase === "lobby" || view.cfg.device === "team") ? (
         <TeamPick view={view} send={(m) => conn.current?.send(m)} taken={taken} />
       ) : (
-        <Game view={view as PlayerView} team={"mode" in view && view.mode === "team" ? (view as TeamPlayerView).team : undefined} you={you} conn={conn} rej={rej} />
+        <Game key={game} view={view as PlayerView} team={"mode" in view && view.mode === "team" ? (view as TeamPlayerView).team : undefined} you={you} conn={conn} rej={rej} />
       )}
     </Shell>
     </>
@@ -244,13 +258,18 @@ function Game({ view, team, you, conn, rej }: { view: PlayerView; team?: number 
     <header className={s.top}>
       {q && view.total > 0 && view.phase !== "lobby" ? <Count i={view.qi + 1} n={view.total} /> : <span />}
       {team !== undefined && <TeamChip team={team} />}
+      <ModeChip view={view} />
       {view.phase === "open" && q?.type !== "info" && <b className={s.sec} data-low={secs <= 5 || undefined}>{secs}</b>}
     </header>
   );
   const ids = mine?.qid === q?.qid ? mine?.ids ?? [] : [];
 
+  const send = (m: object) => conn.current?.send(m);
+  const special = modeScreen(view, send);
+  if (special) return <>{bar}{special}</>;
   if (view.phase === "lobby")
-    return team != null ? <>{bar}<Center><TeamBadge team={team} /><p className={s.sub}>{t("lobby.phoneWaiting")}</p></Center></> : <>{bar}<Center>{t("lobby.phoneWaiting")}</Center></>;
+    return team != null ? <>{bar}<Center><TeamBadge team={team} /><p className={s.sub}>{t("lobby.phoneWaiting")}</p></Center></> : <>{bar}<Center><ModeLine view={view} /><p className={s.big}>{t("lobby.phoneWaiting")}</p></Center></>;
+  if (onlyWatches(view) && ["intro", "open", "closed", "reveal", "explain", "board"].includes(view.phase)) return <>{bar}<Center><ModeLine view={view} /></Center></>;
   if (q && q.type !== "info" && (view.phase === "intro" || view.phase === "open" || ((view.phase === "closed" || view.phase === "reveal" || view.phase === "explain") && view.answered))) {
     const off = !enabled || !view.eligible || view.phase !== "open";
     const done = locked || view.phase !== "open";
@@ -299,6 +318,7 @@ function Game({ view, team, you, conn, rej }: { view: PlayerView; team?: number 
             {q.type === "order" && !locked && <button className={s.btn} disabled={off || picked.length !== q.choices.length} onClick={() => submit(picked)}>{t("q.orderSubmit")}</button>}
           </>
         )}
+        <Guess view={view} locked={locked} send={send} />
       </>
     );
   }
@@ -318,6 +338,7 @@ function Game({ view, team, you, conn, rej }: { view: PlayerView; team?: number 
               {y.streak >= 2 && <p className={s.sub}>{t("you.streak", { n: y.streak })}</p>}
             </>
           ) : null}
+          <ModeLine view={view} />
         </div>
       </>
     );
@@ -328,6 +349,7 @@ function Game({ view, team, you, conn, rej }: { view: PlayerView; team?: number 
       {bar}
       <Center>
         {y?.rank != null && <p className={s.big}>{t("you.rank", { rank: y.rank })}</p>}
+        <ModeLine view={view} />
         {view.phase === "ended" && <p className={s.sub}>{t("podium.phoneEnded")}</p>}
       </Center>
     </>

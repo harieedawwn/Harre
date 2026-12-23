@@ -58,7 +58,22 @@ Host commands: `switch{mode, quizId?, settings?}` (between games only; unknown q
 - New rooms are refused first (`UsageDO`, 400 a day; 503 `overloaded`). When storage refuses writes, a running game goes on from memory.
 
 ## Other modes
-Each mode = `core/modes/<id>/` with its own phases and messages, sharing join/identity/clock. Planned: `picker` (hide-and-seek, P05), `team` (team scoring incl. one phone per team), `poll`, `wall`, `tug`, `tournament`. Specs are written into the mode's phase file when it is planned.
+Each mode = `core/modes/<id>/` with its own phases and messages, sharing join/identity/clock. Rules: modes.md.
+
+### tug, race, cup (on top of classic)
+They wrap the classic (tug: the team) reducer through `modes/classic/extend.ts` and keep its phases, messages and secrecy. Their own score moves when a question is left behind (at `board`, or by a skip after closing), so no frame hints at the answer before `reveal`. They add these fields to the classic views:
+
+| Mode | Host view | Player view |
+|---|---|---|
+| tug | team view + `pos` −100…100 (**negative = left team, index 0, is ahead**), `move` (last pull), `winner` 0, 1, `"draw"` or null | team view + the same three |
+| race | `runners` (12 leaders: `place`, `pos` 0–100, `from`, `done`), `crowd` (`n`, average `pos` and `from` of the rest); `podium[].score` is the distance in % | `place`, `pos`, `done` |
+| cup | `cfg {qual, per, losers}`, `stage` qual, round or over, `asked`/`of`, `size`, `rounds[].matches[]` (sides with `seed`, `pts` of that round, `fans`), `champion`, `supporters` (top 5) | `stage`, `size`, `status` qual, in, fan, out or champion, `rival`, `backing`, `options` (who can be backed now, as `"<seed> <name>"`; empty = not now), `fanPoints` |
+
+- Host → `{t:"cupSettings", settings}` (lobby only). Tug takes `teamSettings` and `reshuffle`; its team count stays 2.
+- Phone → `{t:"back", seed}` at `board` or `intro` before the first question of a round, supporters only. Kept like an answer ("Saving", soft). With more than 8 people left, `options` carry the last word of each name to keep the frame small.
+- When a mode is decided early (|pos| = 100, three finishers, a champion) the game goes to `podium` after the current board.
+- Race and cup ignore `hideBoardBeforeFinal`; cup has no class guess.
+- `switch` starts question ids over: a phone drops everything it remembers about the last game when it sees `lobby`.
 
 ## As built in P01 (packages/core/src/protocol.ts is the source of truth; deviations from the text above, with reasons)
 - Phones get pads only (P06): `PlayerView.question` keeps qid, type, timeMs, points and one empty-text choice per pad; prompt, choice text, images and info body are projector-only.

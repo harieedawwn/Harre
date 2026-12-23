@@ -1,5 +1,5 @@
 /** Phone bits for team battle: the team chip (name + colour) and the per-team-device picker. */
-import type { TeamPlayerView } from "@harre/core";
+import type { TeamPlayerView, TugPlayerView } from "@harre/core";
 
 /** same slots as core teamColorVar; not imported so the phone bundle stays free of zod */
 const teamColorVar = (i: number) => `var(--c${(i % 6) + 1})`;
@@ -19,7 +19,7 @@ export function TeamChip({ team }: { team: number | null }) {
 }
 
 /** Per-team device, lobby: choose the team this phone plays for. */
-export function TeamPick({ view, send, taken }: { view: TeamPlayerView; send: (m: object) => void; taken: boolean }) {
+export function TeamPick({ view, send, taken }: { view: TeamPlayerView | TugPlayerView; send: (m: object) => void; taken: boolean }) {
   return (
     <div className={ps.mid}>
       <p className={ps.big}>{t("team.pick")}</p>
@@ -28,7 +28,7 @@ export function TeamPick({ view, send, taken }: { view: TeamPlayerView; send: (m
           const off = view.taken.includes(i) && !view.cfg.allowSecond;
           return (
             <button key={i} className={s.pick} data-team={i} disabled={off} style={{ ["--tc" as string]: teamColorVar(i) }} onClick={() => send({ t: "pickTeam", team: i })}>
-              {teamName(i)}
+              {view.mode === "tug" ? t(i === 0 ? "tug.left" : "tug.right") : teamName(i)}
             </button>
           );
         })}

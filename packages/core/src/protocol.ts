@@ -351,6 +351,87 @@ export const TeamPlayerView = PlayerView.extend({
 });
 export type TeamPlayerView = z.infer<typeof TeamPlayerView>;
 
+// ---------- tug (team battle with two teams and a rope) ----------
+const Rope = {
+  /** −100 … 100: negative = the left team (index 0) is pulling ahead */
+  pos: z.number(),
+  /** last move, for the animation */
+  move: z.number(),
+  winner: z.union([z.literal(0), z.literal(1), z.literal("draw")]).nullable(),
+};
+export const TugHostView = TeamHostView.extend({ mode: z.literal("tug"), ...Rope });
+export type TugHostView = z.infer<typeof TugHostView>;
+export const TugPlayerView = TeamPlayerView.extend({ mode: z.literal("tug"), ...Rope });
+export type TugPlayerView = z.infer<typeof TugPlayerView>;
+
+// ---------- race ----------
+export const Runner = z.object({
+  id: z.string(),
+  name: z.string(),
+  place: z.number(),
+  /** 0–100 now and before the latest question */
+  pos: z.number(),
+  from: z.number(),
+  done: z.boolean(),
+});
+export type Runner = z.infer<typeof Runner>;
+export const RaceHostView = HostView.extend({
+  mode: z.literal("race"),
+  /** the 12 leaders in order */
+  runners: z.array(Runner),
+  /** everyone else, at their average position */
+  crowd: z.object({ n: z.number(), pos: z.number(), from: z.number() }),
+});
+export type RaceHostView = z.infer<typeof RaceHostView>;
+export const RacePlayerView = PlayerView.extend({ mode: z.literal("race"), place: z.number(), pos: z.number(), done: z.boolean() });
+export type RacePlayerView = z.infer<typeof RacePlayerView>;
+
+// ---------- cup (tournament) ----------
+export const CupConfig = z.object({
+  /** qualifying questions */
+  qual: z.number().int().min(1).max(10),
+  /** questions per round */
+  per: z.number().int().min(1).max(5),
+  /** people outside the bracket: keep answering and back someone, or only watch */
+  losers: z.enum(["cheer", "out"]),
+});
+export type CupConfig = z.infer<typeof CupConfig>;
+export const DEFAULT_CUP_CONFIG: CupConfig = { qual: 3, per: 2, losers: "cheer" };
+const CupStage = z.enum(["qual", "round", "over"]);
+export const CupSide = z.object({ id: z.string(), name: z.string(), seed: z.number(), pts: z.number(), fans: z.number() });
+export type CupSide = z.infer<typeof CupSide>;
+export const CupMatch = z.object({ a: CupSide.nullable(), b: CupSide.nullable(), winner: z.string().nullable() });
+export type CupMatch = z.infer<typeof CupMatch>;
+export const CupHostView = HostView.extend({
+  mode: z.literal("cup"),
+  cfg: CupConfig,
+  stage: CupStage,
+  /** scored questions played in this stage or round, out of `of` */
+  asked: z.number(),
+  of: z.number(),
+  /** players in the bracket; before seeding: as many as there would be now */
+  size: z.number(),
+  /** first round first; the last one is running until `stage` is over. Points are those of the round */
+  rounds: z.array(z.object({ size: z.number(), matches: z.array(CupMatch) })),
+  champion: z.string().nullable(),
+  supporters: z.array(z.object({ id: z.string(), name: z.string(), points: z.number() })),
+});
+export type CupHostView = z.infer<typeof CupHostView>;
+export const CupPlayerView = PlayerView.extend({
+  mode: z.literal("cup"),
+  stage: CupStage,
+  /** players left in this round */
+  size: z.number(),
+  status: z.enum(["qual", "in", "fan", "out", "champion"]),
+  rival: z.object({ name: z.string(), seed: z.number() }).nullable(),
+  /** the player this supporter backs */
+  backing: z.object({ name: z.string(), seed: z.number() }).nullable(),
+  /** who can be backed right now as "<seed> <name>" (short names in big rounds; strings keep the frame ≤ 1 KB); empty = not now */
+  options: z.array(z.string()),
+  fanPoints: z.number(),
+});
+export type CupPlayerView = z.infer<typeof CupPlayerView>;
+
 // ---------- group splitter (class tool) ----------
 export const SplitPhase = z.enum(["lobby", "done", "ended"]);
 export type SplitPhase = z.infer<typeof SplitPhase>;
@@ -389,8 +470,8 @@ export const SplitPlayerView = z.object({
 });
 export type SplitPlayerView = z.infer<typeof SplitPlayerView>;
 
-export type AnyHostView = HostView | PickerHostView | PollHostView | WallHostView | TeamHostView | SplitHostView;
-export type AnyPlayerView = PlayerView | PickerPlayerView | PollPlayerView | WallPlayerView | TeamPlayerView | SplitPlayerView;
+export type AnyHostView = HostView | PickerHostView | PollHostView | WallHostView | TeamHostView | TugHostView | RaceHostView | CupHostView | SplitHostView;
+export type AnyPlayerView = PlayerView | PickerPlayerView | PollPlayerView | WallPlayerView | TeamPlayerView | TugPlayerView | RacePlayerView | CupPlayerView | SplitPlayerView;
 
 // ---------- client → server ----------
 export const HostCmd = z.discriminatedUnion("t", [
@@ -424,6 +505,7 @@ export const HostCmd = z.discriminatedUnion("t", [
   z.object({ t: z.literal("wallApprove"), postId: z.string().max(20) }),
   z.object({ t: z.literal("teamSettings"), settings: TeamConfig.partial() }),
   z.object({ t: z.literal("reshuffle") }),
+  z.object({ t: z.literal("cupSettings"), settings: CupConfig.partial() }),
   z.object({ t: z.literal("split"), params: SplitParams }),
   /** same room, next game (between games only); without quizId the room keeps its quiz */
   z.object({
@@ -458,6 +540,8 @@ export const ClientMsg = z.discriminatedUnion("t", [
   z.object({ t: z.literal("post"), text: z.string().max(1000) }),
   /** team battle, per-team device: join a team */
   z.object({ t: z.literal("pickTeam"), team: z.number().int().min(0).max(TEAM_MAX - 1) }),
+  /** cup supporter: back the player with this seed */
+  z.object({ t: z.literal("back"), seed: z.number().int().min(1).max(32) }),
   ...HostCmd.options,
 ]);
 export type ClientMsg = z.infer<typeof ClientMsg>;
@@ -470,8 +554,8 @@ export type ErrorCode = z.infer<typeof ErrorCode>;
 export const RejectReason = z.enum(["closed", "stale", "late", "dup", "invalid", "lateJoin", "rate", "cap"]);
 export type RejectReason = z.infer<typeof RejectReason>;
 
-const PlayerViewAny = z.union([TeamPlayerView, PickerPlayerView, PollPlayerView, WallPlayerView, SplitPlayerView, PlayerView]);
-const HostViewAny = z.union([TeamHostView, PickerHostView, PollHostView, WallHostView, SplitHostView, HostView]);
+const PlayerViewAny = z.union([TeamPlayerView, TugPlayerView, RacePlayerView, CupPlayerView, PickerPlayerView, PollPlayerView, WallPlayerView, SplitPlayerView, PlayerView]);
+const HostViewAny = z.union([TeamHostView, TugHostView, RaceHostView, CupHostView, PickerHostView, PollHostView, WallHostView, SplitHostView, HostView]);
 
 export const ServerMsg = z.discriminatedUnion("t", [
   z.object({ t: z.literal("welcome"), playerId: z.string(), token: z.string(), view: PlayerViewAny }),

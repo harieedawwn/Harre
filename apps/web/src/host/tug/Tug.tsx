@@ -1,0 +1,37 @@
+/** Kéo co on the projector: the rope after every question and at the end. The lobby is the team lobby with two sides. */
+import { useRef } from "react";
+import type { TugHostView } from "@harre/core";
+import { t } from "../../text/t";
+import { Stage } from "../../ui/base";
+import { fitText, useRefit } from "../fit";
+import hs from "../host.module.css";
+import { Rope } from "./Rope";
+import { ropeState } from "./state";
+import s from "./tug.module.css";
+
+export function TugBoard({ v }: { v: TugHostView }) {
+  const root = useRef<HTMLDivElement>(null);
+  const r = ropeState(v);
+  useRefit(root, () => {
+    root.current?.querySelectorAll<HTMLElement>("[data-list]").forEach((el) => fitText(el, el.clientHeight, 28, 14));
+  }, [r.sides.map((x) => x.members.map((m) => m.name).join("|")).join("#")]);
+  const title = r.winner === null ? t("mode.tug.name") : r.winner === "draw" ? t("tug.draw") : t("tug.win", { team: r.sides[r.winner].name });
+  return (
+    <Stage>
+      <div className={hs.top}><span className={hs.title}>{v.title}</span></div>
+      <div ref={root} data-no-clip>
+        <h1 className={s.title} data-team={r.winner ?? undefined}>{title}</h1>
+        {r.sides.map((x, i) => (
+          <section key={i} className={s.panel} data-team={i}>
+            <h2>{x.name}</h2>
+            <p className={s.delta}>{r.winner === null && x.delta > 0 ? t("you.points", { points: x.delta }) : ""}</p>
+          </section>
+        ))}
+        <Rope r={r} />
+        {r.sides.map((x, i) => (
+          <p key={i} className={s.members} data-team={i} data-list data-fit>{x.members.length ? x.members.map((m) => m.name).join(", ") : t("team.empty")}</p>
+        ))}
+      </div>
+    </Stage>
+  );
+}

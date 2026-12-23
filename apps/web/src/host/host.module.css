@@ -69,6 +69,11 @@ a.btn{color:var(--bg)}
 .player[data-offline="true"]{opacity:.5}
 .kick{position:absolute;right:.5em;font-size:.55em;padding:.1em .6em;border:0;border-radius:999px;background:var(--ink);color:var(--bg);opacity:0}
 .player:hover .kick,.player:focus-within .kick{opacity:1}
+.opts{margin-left:auto;align-self:flex-start;display:flex;flex-direction:column;gap:12px;max-width:430px;font:600 20px var(--font-body)}
+.opts label{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.opts label{flex-wrap:wrap}
+.opts label:has(input){justify-content:flex-start}
+.opts select{font:inherit;padding:6px 10px;border-radius:var(--r-ctl);border:1px solid var(--line);background:var(--surf);color:var(--ink)}
 .empty{color:var(--muted);font:400 34px var(--font-body)}
 
 /* board + podium */

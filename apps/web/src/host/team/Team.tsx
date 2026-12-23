@@ -1,18 +1,20 @@
 /** Team battle on the projector: team lobby, team board, team podium. Lazy-loaded for team rooms only. */
 import { useEffect, useRef } from "react";
-import { teamColorVar, type TeamHostView, type TeamRow } from "@harre/core";
+import { teamColorVar, type TeamHostView, type TeamRow, type TugHostView } from "@harre/core";
 import { t } from "../../text/t";
 import { Stage } from "../../ui/base";
 import { fitText, useRefit } from "../fit";
 import { kOf, level, loadGsap } from "../motion";
+import { Options } from "../Options";
 import { Qr } from "../Qr";
+import { sideName } from "../tug/state";
 import hs from "../host.module.css";
 import s from "./team.module.css";
 
 const tcStyle = (i: number) => ({ ["--tc" as string]: teamColorVar(i) });
 export const teamName = (i: number) => t("team.name", { n: i + 1 });
 
-export function TeamLobby({ v, cmd }: { v: TeamHostView; cmd: (c: object) => void }) {
+export function TeamLobby({ v, cmd }: { v: TeamHostView | TugHostView; cmd: (c: object) => void }) {
   const joinUrl = `${location.origin}/#${v.code}`;
   const grid = useRef<HTMLDivElement>(null);
   const names = v.teams.map((x) => x.members.map((m) => m.name).join("|")).join("#");
@@ -32,11 +34,11 @@ export function TeamLobby({ v, cmd }: { v: TeamHostView; cmd: (c: object) => voi
           <p className={hs.count}>{t("lobby.hostPlayerCount", { count: people })}</p>
         </div>
         <div className={s.cfg}>
-          <label>{t("team.count")}
+          {v.mode === "team" && <label>{t("team.count")}
             <select value={v.cfg.count} onChange={(e) => cmd({ t: "teamSettings", settings: { count: Number(e.target.value) } })}>
               {[2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
-          </label>
+          </label>}
           <label>
             <select value={v.cfg.device} onChange={(e) => cmd({ t: "teamSettings", settings: { device: e.target.value } })}>
               <option value="person">{t("team.devicePerson")}</option>
@@ -47,12 +49,13 @@ export function TeamLobby({ v, cmd }: { v: TeamHostView; cmd: (c: object) => voi
             <label><input type="checkbox" checked={v.cfg.allowSecond} onChange={(e) => cmd({ t: "teamSettings", settings: { allowSecond: e.target.checked } })} /> {t("team.allowSecond")}</label>
           )}
           {v.cfg.device === "person" && <button className={hs.btn2} onClick={() => cmd({ t: "reshuffle" })}>{t("team.reshuffle")}</button>}
+          <Options settings={v.settings} cmd={cmd} />
         </div>
       </div>
       <div ref={grid} className={s.grid} style={{ gridTemplateColumns: `repeat(${v.cfg.count},minmax(0,1fr))` }} data-no-clip>
         {v.teams.map((x) => (
           <section key={x.index} className={s.team} style={tcStyle(x.index)} data-team={x.index}>
-            <h2 className={s.tname}>{teamName(x.index)}<small>{x.members.length}</small></h2>
+            <h2 className={s.tname}>{v.mode === "tug" ? sideName(x.index) : teamName(x.index)}<small>{x.members.length}</small></h2>
             <ul className={s.list} data-list data-fit>
               {x.members.length === 0 && <li className={s.none}>{t("team.empty")}</li>}
               {x.members.map((m) => (

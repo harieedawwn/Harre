@@ -88,6 +88,7 @@ export class Bot {
 
   private maybeAnswer() {
     const v = this.view;
+    if (v?.phase === "lobby") this.answered.clear(); // next game in the same room
     if (v?.phase !== "open" || !v.eligible || v.answered || !v.question || this.style === "silent") return;
     const q = v.question;
     if (this.answered.has(q.qid)) return;

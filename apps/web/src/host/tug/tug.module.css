@@ -1,0 +1,22 @@
+.title{position:absolute;left:420px;right:420px;top:112px;margin:0;text-align:center;font:800 60px/1.15 var(--font-display);letter-spacing:-.02em;text-wrap:balance}
+[data-team="0"]{--tc:var(--c1)}[data-team="1"]{--tc:var(--c2)}
+.panel{position:absolute;top:116px;width:350px}
+.panel[data-team="0"]{left:64px}.panel[data-team="1"]{right:64px;text-align:right}
+.panel h2{display:inline-block;margin:0;padding:8px 24px;border-radius:var(--r-badge);background:var(--tc);color:#fff;font:800 40px/1.25 var(--font-display);white-space:nowrap}
+.delta{margin:10px 6px 0;min-height:44px;font:700 32px/44px var(--font-body);font-variant-numeric:tabular-nums}
+.rope{position:absolute;left:64px;top:270px;width:1472px;height:380px;overflow:hidden}
+.move{transition:transform calc(1.4s*var(--k)) var(--ease-move)}
+.r1{fill:oklch(.78 .08 75)}.r2{fill:none;stroke:oklch(.62 .09 65);stroke-width:5}
+.ground{fill:color-mix(in oklch,var(--c4) 45%,var(--bg))}
+.mid{stroke:var(--line);stroke-width:6;stroke-dasharray:12 12}
+.goal{stroke:var(--tc);stroke-width:10;stroke-linecap:round}
+.flag{fill:var(--c3)}
+.side{--fig:var(--tc)}
+.limb{fill:none;stroke:color-mix(in oklch,var(--fig) 70%,black);stroke-width:13;stroke-linecap:round}
+.body{fill:var(--fig)}.head{fill:oklch(.86 .06 65)}.eye{fill:oklch(.25 .03 60)}
+.puller{transition:transform calc(.6s*var(--k)) var(--ease-spring)}
+/* the losing side is pulled off its feet, toward the middle */
+.side[data-lost] .puller{transform:translate(-40px,35px) rotate(-60deg)}
+.members{position:absolute;top:672px;height:172px;width:716px;margin:0;font:600 28px/1.35 var(--font-body);overflow:hidden;overflow-wrap:anywhere}
+.members[data-team="0"]{left:64px}.members[data-team="1"]{right:64px;text-align:right}
+:global(:root[data-motion=low]) .move,:global(:root[data-motion=off]) .move,:global(:root[data-motion=low]) .puller,:global(:root[data-motion=off]) .puller{transition:none}

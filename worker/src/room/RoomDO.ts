@@ -208,6 +208,8 @@ export class RoomDO extends DurableObject<Env> {
       this.run({ e: "avatar", playerId: att.playerId, avatar: msg.avatar }, ws);
     } else if (msg.t === "guess" && att.playerId) {
       this.run({ e: "guess", playerId: att.playerId, qid: msg.qid, band: msg.band }, ws);
+    } else if (msg.t === "back" && att.playerId) {
+      this.run({ e: "back", playerId: att.playerId, seed: msg.seed }, ws);
     } else if (msg.t === "hide" && att.playerId) {
       this.run({ e: "hide", playerId: att.playerId, spot: msg.spot }, ws);
     } else if (msg.t === "vote" && att.playerId) {

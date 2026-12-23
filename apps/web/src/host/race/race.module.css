@@ -1,0 +1,19 @@
+.title{position:absolute;left:64px;right:64px;top:84px;margin:0;font:800 52px/1.2 var(--font-display);letter-spacing:-.02em}
+.track{position:absolute;left:64px;right:64px;top:166px;bottom:44px;margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px}
+/* start line and chequered finish */
+.track::before{content:"";position:absolute;left:52px;top:0;bottom:0;width:5px;background:var(--line);z-index:1}
+.track::after{content:"";position:absolute;right:24px;top:0;bottom:0;width:28px;z-index:1;background:repeating-conic-gradient(var(--ink) 0 25%,var(--surf) 0 50%) 0 0/28px 28px;opacity:.85}
+.lane{--rc:var(--muted);position:relative;flex:1;min-height:0;max-height:110px;border-radius:12px;background:color-mix(in oklch,var(--rc) 11%,var(--bg));box-shadow:inset 0 0 0 1px var(--line);container-type:size}
+.lane[data-done]{background:color-mix(in oklch,var(--c3) 24%,var(--bg))}
+/* the dot's centre runs from the start line to the finish */
+.runner{position:absolute;z-index:2;left:0;top:0;height:100%;width:0;transform:translateX(calc(54px + (100cqw - 92px) * var(--x)));transition:transform calc(1.3s*var(--k)) var(--ease-move)}
+.dot{position:absolute;left:0;top:50%;width:min(88cqh,64px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;display:grid;place-items:center;background:var(--rc);color:#fff;font:800 min(46cqh,30px)/1 var(--font-display);box-shadow:0 0 0 3px var(--bg)}
+.dot[data-i="2"]{color:var(--on3)}
+.name{position:absolute;top:50%;left:calc(min(44cqh,32px) + 12px);transform:translateY(-50%);white-space:nowrap;font:600 min(58cqh,34px)/1.2 var(--font-body)}
+.runner[data-flip] .name{left:auto;right:calc(min(44cqh,32px) + 12px)}
+.done{position:absolute;left:84px;top:50%;transform:translateY(-50%);font:800 min(46cqh,28px)/1 var(--font-display);color:var(--muted)}
+.crowd{position:absolute;top:50%;left:0;display:flex;transform:translate(-50%,-50%)}
+.crowd i{width:min(60cqh,40px);aspect-ratio:1;margin:0 -8px;border-radius:50%;background:var(--c2);box-shadow:0 0 0 3px var(--bg)}
+.crowd i:nth-child(2){background:var(--c4)}.crowd i:nth-child(3){background:var(--c1)}.crowd i:nth-child(4){background:var(--c5)}.crowd i:nth-child(5){background:var(--c6)}
+.crowd~.name{left:80px}.runner[data-flip] .crowd~.name{right:80px}
+:global(:root[data-motion=low]) .runner,:global(:root[data-motion=off]) .runner{transition:none}

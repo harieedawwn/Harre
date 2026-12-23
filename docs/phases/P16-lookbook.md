@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-23T16:54Z
 Needs: P11, P12, P13, P14, P15
 Touches: apps/web/src/**, apps/web/public/**, apps/web/e2e/**, packages/core/src/**, worker/src/**, tools/**, docs/**
 Model: Opus 5.6 · medium — whole-app restyle from a locked, working preview, plus small and exact game rules

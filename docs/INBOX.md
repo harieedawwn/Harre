@@ -4,7 +4,6 @@ User writes bugs and wishes here. Executors fix small items in their own area an
 ## Open
 - Wording from Gemini acc 1 is merged (2026-12-23). New keys: write plain Vietnamese and keep going.
 - P13: native file inputs show English browser text; fold the dark-theme green fix (white on --c4 was 2.93:1, fixed locally in ui/base) into tokens; app icon from the rabbit; reloaded phone shows its chosen pad again.
-- P14: `/m/<quiz>/<hash>` rebuilds the pack from SQLite on every request.
 - P17: Firefox/Zen and Cốc Cốc never checked; the number outline filter was only seen in Chromium.
 - Unused key `q.phoneLocked` (the phone shows a ringed pad instead): remove or keep unused.
 

@@ -5,7 +5,7 @@
  */
 import { z } from "zod";
 
-export const ROOM_CAP = 80;
+export const ROOM_CAP = 200;
 export const ANSWER_MAX = 80;
 export const WALL_MAX = 140;
 export const RATE_LIMIT_PER_SEC = 10;
@@ -22,6 +22,10 @@ export const Settings = z.object({
   phoneResult: z.enum(["atBoard", "never"]),
   /** hide the leaderboard for the last 3 questions */
   hideBoardBeforeFinal: z.boolean(),
+  /** false = every correct answer gets full points, however slow */
+  speed: z.boolean(),
+  /** phones may guess the share of the class that is right while they wait */
+  guess: z.boolean(),
   /** checkbox questions: partial points */
   partial: z.boolean(),
   /** type-answer: ignore Vietnamese marks for every question */
@@ -38,6 +42,8 @@ export type Settings = z.infer<typeof Settings>;
 export const DEFAULT_SETTINGS: Settings = {
   phoneResult: "atBoard",
   hideBoardBeforeFinal: false,
+  speed: true,
+  guess: true,
   partial: false,
   ignoreDiacritics: false,
   lateJoin: true,
@@ -73,6 +79,19 @@ export const You = z.object({
 });
 export type You = z.infer<typeof You>;
 
+/** At most one per board, most surprising first (docs/spec/modes.md "Moments and awards"). */
+export const Moment = z.object({
+  id: z.enum(["solo", "noneRight", "allRight", "leadChange", "streak", "fastest"]),
+  playerId: z.string().optional(),
+  name: z.string().optional(),
+  /** streak: length; fastest: ms */
+  n: z.number().optional(),
+});
+export type Moment = z.infer<typeof Moment>;
+
+export const AwardId = z.enum(["fastest", "streak", "comeback", "accurate", "allAnswered", "guesser", "supporter", "lastSprint", "calm", "pillar", "hardest", "steady"]);
+export type AwardId = z.infer<typeof AwardId>;
+
 const BoardRow = z.object({ id: z.string(), name: z.string(), score: z.number(), rank: z.number(), delta: z.number() });
 
 export const HostView = z.object({
@@ -83,7 +102,7 @@ export const HostView = z.object({
   pack: z.string().nullable().default(null),
   locked: z.boolean(),
   settings: Settings,
-  players: z.array(z.object({ id: z.string(), name: z.string(), score: z.number(), connected: z.boolean() })),
+  players: z.array(z.object({ id: z.string(), name: z.string(), avatar: z.string(), score: z.number(), connected: z.boolean() })),
   qi: z.number(),
   total: z.number(),
   question: PublicQuestion.nullable(),
@@ -101,6 +120,8 @@ export const HostView = z.object({
       distribution: z.record(z.string(), z.number()),
       correctCount: z.number(),
       answered: z.number(),
+      /** class guess: average guess and the real share, in %; null = nobody guessed */
+      guess: z.object({ avg: z.number(), real: z.number(), n: z.number() }).nullable().default(null),
     })
     .nullable(),
   explain: z.object({ text: z.string(), image: z.string().nullable() }).nullable(),
@@ -111,9 +132,11 @@ export const HostView = z.object({
       climbers: z.array(z.object({ id: z.string(), name: z.string(), from: z.number(), to: z.number() })),
     })
     .nullable(),
+  /** only at `board` */
+  moment: Moment.nullable(),
   podium: z.array(BoardRow).nullable(),
   awards: z
-    .array(z.object({ id: z.enum(["fastest", "streak", "comeback", "accurate"]), playerId: z.string(), name: z.string(), value: z.number() }))
+    .array(z.object({ id: AwardId, playerId: z.string(), name: z.string(), value: z.number() }))
     .nullable(),
 });
 export type HostView = z.infer<typeof HostView>;
@@ -130,9 +153,14 @@ export const PlayerView = z.object({
   closesAt: z.number(),
   /** this player already answered the current question (locked screen) */
   answered: z.boolean(),
+  /** own answer to the current question, so a reloaded phone shows its pad again */
+  myAnswer: AnswerValueSchema.nullable(),
+  /** class guess: on for this question (the phone may send it once its answer is locked) / own band 0–4 */
+  canGuess: z.boolean(),
+  myGuess: z.number().nullable(),
   /** false for a late joiner until the next question */
   eligible: z.boolean(),
-  me: z.object({ id: z.string(), name: z.string() }),
+  me: z.object({ id: z.string(), name: z.string(), avatar: z.string() }),
   you: You.nullable(),
 });
 export type PlayerView = z.infer<typeof PlayerView>;
@@ -170,7 +198,7 @@ export const PickerHostView = z.object({
   locked: z.boolean(),
   settings: PickerSettings,
   round: z.number(),
-  players: z.array(z.object({ id: z.string(), name: z.string(), connected: z.boolean() })),
+  players: z.array(z.object({ id: z.string(), name: z.string(), avatar: z.string(), connected: z.boolean() })),
   spots: z.number(),
   /** counts only: who hid where is never sent */
   hidden: z.number(),
@@ -190,7 +218,7 @@ export const PickerPlayerView = z.object({
   mode: z.literal("picker"),
   phase: PickerPhase,
   round: z.number(),
-  me: z.object({ id: z.string(), name: z.string() }),
+  me: z.object({ id: z.string(), name: z.string(), avatar: z.string() }),
   spots: z.number(),
   /** own choice only: spot index, "out" = sat out, null = not chosen */
   mine: z.union([z.number(), z.literal("out")]).nullable(),
@@ -223,7 +251,7 @@ export const PollHostView = z.object({
   locked: z.boolean(),
   round: z.number(),
   /** names only; who voted what is never sent */
-  players: z.array(z.object({ id: z.string(), name: z.string(), connected: z.boolean() })),
+  players: z.array(z.object({ id: z.string(), name: z.string(), avatar: z.string(), connected: z.boolean() })),
   connected: z.number(),
   prompt: z.string(),
   options: z.array(z.string()),
@@ -238,7 +266,7 @@ export const PollPlayerView = z.object({
   mode: z.literal("poll"),
   phase: PollPhase,
   round: z.number(),
-  me: z.object({ id: z.string(), name: z.string() }),
+  me: z.object({ id: z.string(), name: z.string(), avatar: z.string() }),
   /** letter pads only: no option text on phones */
   options: z.number(),
   multi: z.boolean(),
@@ -263,7 +291,7 @@ export const WallHostView = z.object({
   code: z.string(),
   locked: z.boolean(),
   round: z.number(),
-  players: z.array(z.object({ id: z.string(), name: z.string(), connected: z.boolean() })),
+  players: z.array(z.object({ id: z.string(), name: z.string(), avatar: z.string(), connected: z.boolean() })),
   connected: z.number(),
   prompt: z.string(),
   display: WallDisplay,
@@ -279,7 +307,7 @@ export const WallPlayerView = z.object({
   mode: z.literal("wall"),
   phase: WallPhase,
   round: z.number(),
-  me: z.object({ id: z.string(), name: z.string() }),
+  me: z.object({ id: z.string(), name: z.string(), avatar: z.string() }),
   /** posts this player may still send */
   left: z.number(),
   /** server epoch ms before which the next post is refused (0 = now) */
@@ -307,7 +335,7 @@ export const TeamRow = z.object({
   /** points gained on the last scored question */
   delta: z.number(),
   rank: z.number(),
-  members: z.array(z.object({ id: z.string(), name: z.string(), connected: z.boolean() })),
+  members: z.array(z.object({ id: z.string(), name: z.string(), avatar: z.string(), connected: z.boolean() })),
 });
 export type TeamRow = z.infer<typeof TeamRow>;
 
@@ -345,7 +373,7 @@ export const SplitHostView = z.object({
   phase: SplitPhase,
   code: z.string(),
   locked: z.boolean(),
-  players: z.array(z.object({ id: z.string(), name: z.string(), connected: z.boolean() })),
+  players: z.array(z.object({ id: z.string(), name: z.string(), avatar: z.string(), connected: z.boolean() })),
   round: z.number(),
   teams: z.array(z.object({ index: z.number(), members: z.array(z.string()) })).nullable(),
 });
@@ -354,7 +382,7 @@ export const SplitPlayerView = z.object({
   role: z.literal("play"),
   mode: z.literal("split"),
   phase: SplitPhase,
-  me: z.object({ id: z.string(), name: z.string() }),
+  me: z.object({ id: z.string(), name: z.string(), avatar: z.string() }),
   round: z.number(),
   /** own team after the split; null = not in this split */
   team: z.number().nullable(),
@@ -397,14 +425,31 @@ export const HostCmd = z.discriminatedUnion("t", [
   z.object({ t: z.literal("teamSettings"), settings: TeamConfig.partial() }),
   z.object({ t: z.literal("reshuffle") }),
   z.object({ t: z.literal("split"), params: SplitParams }),
+  /** same room, next game (between games only); without quizId the room keeps its quiz */
+  z.object({
+    t: z.literal("switch"),
+    mode: z.string().max(20),
+    quizId: z.string().regex(/^[0-9A-Za-z]{8}$/).optional(),
+    settings: z.record(z.string().max(40), z.unknown()).optional(),
+  }),
 ]);
 export type HostCmd = z.infer<typeof HostCmd>;
 
+/** What `locked` returned for an acked answer. Sent back with a rejoin, it restores the answer after a server restart. */
+export const Receipt = z.object({ qid: z.string().max(16), value: AnswerValueSchema, elapsed: z.number(), sig: z.string().max(64) });
+export type Receipt = z.infer<typeof Receipt>;
+
 export const ClientMsg = z.discriminatedUnion("t", [
-  z.object({ t: z.literal("join"), name: z.string().max(200), token: z.string().max(64).optional() }),
+  z.object({ t: z.literal("join"), name: z.string().max(200), token: z.string().max(64).optional(), avatar: z.string().max(8).optional(), last: Receipt.optional() }),
   /** c = client clock; rtt = client's best measured rtt so far (lets the server clamp elapsed fairly) */
   z.object({ t: z.literal("sync"), c: z.number(), rtt: z.number().min(0).max(10000).optional() }),
   z.object({ t: z.literal("answer"), qid: z.string().max(16), value: AnswerValueSchema, elapsed: z.number() }),
+  /** lobby only; changes nothing but the look */
+  z.object({ t: z.literal("setAvatar"), avatar: z.string().max(8) }),
+  /** class guess after answering: 0 = 0–20 % … 4 = 80–100 % */
+  z.object({ t: z.literal("guess"), qid: z.string().max(16), band: z.number().int().min(0).max(4) }),
+  /** host only: answer to `more` */
+  z.object({ t: z.literal("flush") }),
   /** picker: choose a hiding spot; null = sit out */
   z.object({ t: z.literal("hide"), spot: z.number().int().min(0).max(11).nullable() }),
   /** poll: option indexes (one, or several when multi) */
@@ -420,7 +465,7 @@ export type ClientMsg = z.infer<typeof ClientMsg>;
 export const HOST_CMDS: ReadonlySet<string> = new Set(HostCmd.options.map((o) => o.shape.t.value));
 
 // ---------- server → client ----------
-export const ErrorCode = z.enum(["locked", "full", "kicked", "ended", "started", "name", "teamTaken", "noRoom", "badKey", "overloaded"]);
+export const ErrorCode = z.enum(["locked", "full", "kicked", "ended", "started", "name", "teamTaken", "noRoom", "badKey", "overloaded", "noQuiz"]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 export const RejectReason = z.enum(["closed", "stale", "late", "dup", "invalid", "lateJoin", "rate", "cap"]);
 export type RejectReason = z.infer<typeof RejectReason>;
@@ -433,9 +478,11 @@ export const ServerMsg = z.discriminatedUnion("t", [
   z.object({ t: z.literal("view"), view: PlayerViewAny }),
   z.object({ t: z.literal("host"), view: HostViewAny }),
   z.object({ t: z.literal("sync"), c: z.number(), s: z.number() }),
-  z.object({ t: z.literal("locked"), qid: z.string() }),
+  z.object({ t: z.literal("locked"), qid: z.string(), elapsed: z.number().optional(), sig: z.string().optional() }),
   z.object({ t: z.literal("rejected"), qid: z.string(), reason: RejectReason }),
   z.object({ t: z.literal("progress"), answered: z.number(), connected: z.number() }),
+  /** to the host: a throttled update is waiting; send `flush` after `ms` (the object itself runs no timers) */
+  z.object({ t: z.literal("more"), ms: z.number() }),
   z.object({ t: z.literal("you"), ...You.shape }),
   z.object({ t: z.literal("error"), code: ErrorCode }),
   z.object({ t: z.literal("kicked") }),

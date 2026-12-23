@@ -15,7 +15,8 @@ export const modes: Record<string, Mode<any>> = {
   team,
   split,
 };
-export type { Mode, Out, RoomEvent, Step, Target, InitParams } from "./types.js";
+export { canSwitch, switchRoom } from "./switch.js";
+export type { Mode, Out, RoomEvent, Step, Target, InitParams, Soft, RestoredAnswer } from "./types.js";
 export { classic, type ClassicState } from "./classic/reducer.js";
 export { picker, type PickerState } from "./picker/reducer.js";
 export { spotLayout, SEEKER_START, PACE_MS, planSeek, buildPath, pickWeight, weightedSample, rng } from "./picker/logic.js";

@@ -1,14 +1,26 @@
 
-const BACKOFF = [500, 1000, 2000, 4000, 8000];
+/** first retry within 2 s, then up to 2, 4, 8 s; the exact moment is random so that a whole school doesn't return at once */
+const BACKOFF = [2000, 2000, 4000, 8000];
+const retryDelay = (tries: number) => 200 + Math.random() * BACKOFF[Math.min(tries, BACKOFF.length - 1)]!;
+/** close code of a socket that another tab of the same player replaced */
+const REPLACED = 4001;
 const PING_MS = 20000;
 
 export interface ConnOpts {
   url: () => string;
   onMsg: (m: Record<string, unknown> & { t: string }) => void;
   onOpen: () => void;
-  onStatus?: (s: "connecting" | "open" | "down") => void;
+  onStatus?: (s: "connecting" | "open" | "down" | "overloaded") => void;
   /** first attempt failed before ever opening (room missing / bad key) */
-  onFirstFail?: () => void;
+  onFirstFail?: (why: "noRoom" | "overloaded") => void;
+}
+
+/** the answer to the current question: resent when no ack came, proven with its receipt when one did */
+interface Sent {
+  qid: string;
+  value: unknown;
+  elapsed: number;
+  sig?: string;
 }
 
 /** WebSocket with backoff reconnect, keepalive "p"/"q", clock sync and visibility rejoin. */
@@ -20,6 +32,7 @@ export class Conn {
   private missed = 0;
   private pingTimer = 0;
   private retryTimer = 0;
+  private sent: Sent | null = null;
   private samples: { rtt: number; off: number }[] = [];
 
   constructor(private o: ConnOpts) {
@@ -39,7 +52,24 @@ export class Conn {
   }
 
   send(m: object): void {
+    const x = m as { t?: string } & Sent;
+    if (x.t === "answer") this.sent = { qid: x.qid, value: x.value, elapsed: x.elapsed };
+    if (x.t === "join" && this.sent?.sig) m = { ...m, last: this.sent };
     if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(m));
+  }
+
+  /** Answer bookkeeping: receipts, resend after a lost connection, and the host's `more` → `flush`. */
+  private track(m: Record<string, unknown> & { t: string }): void {
+    if (m.t === "more") setTimeout(() => this.send({ t: "flush" }), Number(m.ms) || 200);
+    else if (m.t === "locked" && this.sent?.qid === m.qid && typeof m.sig === "string") this.sent = { ...this.sent!, elapsed: Number(m.elapsed), sig: m.sig };
+    else if (m.t === "rejected" && m.reason !== "dup" && this.sent?.qid === m.qid) this.sent = null;
+    else if ((m.t === "welcome" || m.t === "view") && this.sent) {
+      const v = m.view as { phase?: string; answered?: boolean; question?: { qid: string } | null };
+      // a new question or a new game in the same room
+      if (v.phase === "intro" || v.phase === "lobby") this.sent = null;
+      else if (m.t === "welcome" && v.phase === "open" && !v.answered && v.question?.qid === this.sent.qid)
+        this.send({ t: "answer", qid: this.sent.qid, value: this.sent.value, elapsed: this.sent.elapsed });
+    }
   }
 
   /** 3 quick samples (join) or 1 (before each question) */
@@ -109,19 +139,42 @@ export class Conn {
         if (this.samples.length > 5) this.samples.shift();
         return;
       }
+      this.track(m);
       this.o.onMsg(m);
     };
-    ws.onclose = () => {
+    ws.onclose = (ev) => {
       if (this.ws !== ws) return;
       clearInterval(this.pingTimer);
       if (this.dead) return;
-      if (!this.everOpen && this.tries === 0 && this.o.onFirstFail) {
-        this.o.onFirstFail();
-        return;
-      }
-      this.o.onStatus?.("down");
-      const d = BACKOFF[Math.min(this.tries++, BACKOFF.length - 1)]!;
-      this.retryTimer = window.setTimeout(() => this.open(), d);
+      const first = !this.everOpen && this.tries === 0 && !!this.o.onFirstFail;
+      if (!first) this.o.onStatus?.("down");
+      // two tabs of one player would push each other out forever: the hidden one waits until it is looked at
+      if (ev.code === REPLACED) return;
+      const again = () => {
+        clearTimeout(this.retryTimer);
+        this.retryTimer = window.setTimeout(() => this.open(), retryDelay(this.tries++));
+      };
+      if (!first && this.tries !== 2) return again();
+      // a refused WebSocket gives no reason, so ask once
+      void this.why().then((w) => {
+        if (this.dead || this.ws !== ws || ws.readyState !== 3) return;
+        if (first && w !== "retry") return this.o.onFirstFail!(w);
+        if (w === "overloaded") this.o.onStatus?.("overloaded");
+        again();
+      });
     };
+  }
+
+  private async why(): Promise<"noRoom" | "overloaded" | "retry"> {
+    const code = /\d{6}/.exec(this.o.url())?.[0];
+    try {
+      const res = await fetch(`/api/rooms/${code}`);
+      // 404 = gone, or a wrong host key; anything else that fails is a limit or an outage
+      if (res.status === 404) return "noRoom";
+      if (!res.ok) return "overloaded";
+      return this.o.url().includes("role=host") ? "noRoom" : "retry";
+    } catch {
+      return "retry";
+    }
   }
 }

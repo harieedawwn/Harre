@@ -12,13 +12,16 @@ import {
   type SplitPlayerView,
 } from "../../protocol.js";
 import { assignTeams, clampTeams, countForSize, seededRng } from "../../teams.js";
+import { cleanAvatar } from "../../avatar.js";
 import { cleanName, uniqueName } from "../../text-normalize.js";
+import { setAvatar } from "../poll/common.js";
 import type { InitParams, Mode, Out, RoomEvent, Step } from "../types.js";
 
 interface SplitPlayer {
   id: string;
   name: string;
   token: string;
+  avatar: string;
   connected: boolean;
   /** team index after a split; null = not part of it */
   team: number | null;
@@ -110,7 +113,7 @@ function join(s: S, ev: Extract<RoomEvent, { e: "join" }>, out: Out[]) {
     if (s.players.length >= ROOM_CAP) return err("full");
     const name = cleanName(ev.name);
     if (!name) return err("name");
-    p = { id: ev.newId, name: uniqueName(name, s.players.map((x) => x.name)), token: ev.newToken, connected: true, team: null };
+    p = { id: ev.newId, name: uniqueName(name, s.players.map((x) => x.name)), token: ev.newToken, avatar: cleanAvatar(ev.avatar ?? ""), connected: true, team: null };
     s.players.push(p);
   }
   p.connected = true;
@@ -124,6 +127,9 @@ function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
   switch (ev.e) {
     case "join":
       join(s, ev, out);
+      break;
+    case "avatar":
+      setAvatar(s, ev, out);
       break;
     case "leave": {
       const p = s.players.find((x) => x.id === ev.playerId);
@@ -150,7 +156,7 @@ function hostView(s: S): SplitHostView {
     phase: s.phase,
     code: s.code,
     locked: s.locked,
-    players: s.players.map((p) => ({ id: p.id, name: p.name, connected: p.connected })),
+    players: s.players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, connected: p.connected })),
     round: s.round,
     teams: s.teams,
   };
@@ -159,7 +165,7 @@ function hostView(s: S): SplitHostView {
 function playerView(s: S, id: string): SplitPlayerView | null {
   const p = s.players.find((x) => x.id === id);
   if (!p) return null;
-  return { role: "play", mode: "split", phase: s.phase, me: { id: p.id, name: p.name }, round: s.round, team: s.phase === "done" || s.phase === "ended" ? p.team : null };
+  return { role: "play", mode: "split", phase: s.phase, me: { id: p.id, name: p.name, avatar: p.avatar }, round: s.round, team: s.phase === "done" || s.phase === "ended" ? p.team : null };
 }
 
 function init(p: InitParams): SplitState {

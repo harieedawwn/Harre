@@ -1,4 +1,5 @@
 /** Shared by poll and wall: anonymous lobby-less rooms with a simple player list. */
+import { cleanAvatar } from "../../avatar.js";
 import { ROOM_CAP } from "../../protocol.js";
 import { cleanName, uniqueName } from "../../text-normalize.js";
 import type { Out, RoomEvent } from "../types.js";
@@ -7,6 +8,7 @@ export interface BasePlayer {
   id: string;
   name: string;
   token: string;
+  avatar: string;
   connected: boolean;
 }
 export interface BaseState<P extends BasePlayer> {
@@ -37,7 +39,7 @@ export function joinPlayer<P extends BasePlayer>(
     if (s.players.length >= ROOM_CAP) return err("full");
     const name = cleanName(ev.name);
     if (!name) return err("name");
-    p = make({ id: ev.newId, name: uniqueName(name, s.players.map((x) => x.name)), token: ev.newToken, connected: true });
+    p = make({ id: ev.newId, name: uniqueName(name, s.players.map((x) => x.name)), token: ev.newToken, avatar: cleanAvatar(ev.avatar ?? ""), connected: true });
     s.players.push(p);
   }
   p.connected = true;
@@ -52,4 +54,12 @@ export function kickPlayer<P extends BasePlayer>(s: BaseState<P>, playerId: stri
   out.push({ to: { player: p.id }, msg: { t: "kicked" }, close: true }, views);
 }
 
-export const roster = (s: BaseState<BasePlayer>) => s.players.map((p) => ({ id: p.id, name: p.name, connected: p.connected }));
+/** Lobby only: cosmetic, nothing else changes. */
+export function setAvatar(s: { players: { id: string; avatar: string }[]; phase: string }, ev: Extract<RoomEvent, { e: "avatar" }>, out: Out[]) {
+  const p = s.players.find((x) => x.id === ev.playerId);
+  if (!p || s.phase !== "lobby") return;
+  p.avatar = cleanAvatar(ev.avatar);
+  out.push(views);
+}
+
+export const roster = (s: BaseState<BasePlayer>) => s.players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, connected: p.connected }));

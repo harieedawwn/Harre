@@ -13,29 +13,29 @@ Verified 2026-12-19 on developers.cloudflare.com/durable-objects/platform/pricin
 ## Load targets (milestone 3)
 | Target | Number |
 |---|---|
-| Players per room | 200 (was 80) |
+| Players per room | 200 |
 | Rooms at once | 50 rooms × 42 players with no error, p95 answer → ack ≤ 300 ms measured locally |
-| Rows written per 42 × 20 classic game | ≤ 250 (was ~1,000) → ~400 games/day |
+| Rows written per 42 × 20 classic game | ≤ 250 → ~400 games/day |
 | Join burst | 200 joins in 10 s: each phone receives ≤ 10 frames, host view pushes ≤ 5/s |
 | Frame size to a phone | ≤ 1 KB outside `welcome` |
 | Lost connection | an answer that was acked survives hibernation, socket loss and a server restart; the phone resends an unacked one |
-A useful fact: `serializeAttachment` survives hibernation and is not billed as a row, so an answer can live there until the question closes. The media pack must not be rebuilt per request.
+How: protocol.md "Saving" and "Sending". Checked by `worker/test/load.test.ts` (rows, lost connections, 200 joins) and `node tools/load.mjs` (rooms × phones against a running server; a remote target needs `--remote` and at most 3 rooms).
 
 ## Request budget per game (42 phones, 20 questions)
 Worker: ~3 per phone (ws upgrade, media pack, join) + host ≈ 130. DO: 42 connects + ~1,100 incoming msgs/20 ≈ 100. → several hundred games/day fit. The real risks are chatty clients and image requests, so:
 - Images reach phones as ONE media pack per game (`GET /m/<quizId>/<hash>`), never one request per image. Phones may hide images (host setting).
 - Clients rate-limit themselves; the DO drops >10 msgs/s per socket.
 - Keepalive uses `setWebSocketAutoResponse` ("p"→"q"): answered without waking the object. Clock sync messages only at join and once before each question.
-- `worker/src/usage.ts`: count rooms created per UTC day in a singleton DO; above 70% of the estimated budget show a soft warning in the host; on DO limit errors show a friendly "hệ thống quá tải, thử lại sau 7 giờ sáng" screen (text from vi.json).
+- `worker/src/usage.ts`: count rooms created per UTC day in a singleton DO; above 70% of the daily budget (400 rooms) show a soft warning in the host, at 100% refuse new rooms so that running ones keep their rows; on that and on DO limit errors show a friendly "hệ thống quá tải, thử lại sau 7 giờ sáng" screen (text from vi.json).
 
 ## Routing (one Worker, `wrangler.jsonc`)
 - Static assets from `apps/web/dist`, `not_found_handling: single-page-application`, `run_worker_first: ["/api/*", "/ws/*", "/m/*"]`.
 - `/` player join page (lightest). `/#123456` = join code from QR (strip anything that isn't a digit; Zalo appends `?zarsrc=` even after `#`). `/host` projector app, `/host/edit/<quizId>` editor, `/q/<quizId>` share link (preview + "play" + "copy to edit").
-- `POST /api/rooms` → creates room code, returns `{code, hostKey}`. `GET /ws/<code>?role=host|play` → RoomDO. `POST/GET/PUT /api/quiz[/<id>]` → QuizDO (editKey in header for writes). `GET /m/<quizId>/<hash>` media pack, `Cache-Control: public, max-age=31536000, immutable`.
+- `POST /api/rooms` → creates room code, returns `{code, hostKey}`. `GET /api/rooms/<code>` → 200 | 404 | 503. `GET /ws/<code>?role=host|play` → RoomDO. `POST/GET/PUT /api/quiz[/<id>]` → QuizDO (editKey in header for writes). `GET /m/<quizId>/<hash>` media pack, `Cache-Control: public, max-age=31536000, immutable`.
 
 ## Durable Objects
 - `RoomDO` (name = `room:<code>`), `locationHint: "apac"`. Shell around core reducers; see protocol.md. Expires itself 2 h after last activity (alarm → `deleteAll`).
-- `QuizDO` (name = `quiz:<id>`, id = 8-char nanoid). Stores quiz JSON + images (SQLite rows, WebP ≤ 1 MB each, compressed in the browser before upload) + editKey hash. Builds the media pack lazily and caches it in storage keyed by content hash.
+- `QuizDO` (name = `quiz:<id>`, id = 8-char nanoid). Stores quiz JSON + images (SQLite rows, WebP ≤ 1 MB each, compressed in the browser before upload) + editKey hash. Builds the media pack once per content hash and keeps it in memory (≤ 32 MB) behind the edge cache.
 - `UsageDO` singleton.
 - Accounts: none in milestone 1. "My quizzes" = list of {id, editKey} in the host browser's localStorage + export/import. Milestone 2: optional Google sign-in (Google Identity Services ID token verified in the Worker with WebCrypto against Google JWKS; free) syncing that list to a `LibraryDO` per Google account.
 

@@ -14,7 +14,9 @@ import {
   type PickerSettings,
   type SeekStep,
 } from "../../protocol.js";
+import { cleanAvatar } from "../../avatar.js";
 import { cleanName, uniqueName } from "../../text-normalize.js";
+import { setAvatar } from "../poll/common.js";
 import type { InitParams, Mode, Out, RoomEvent, Step } from "../types.js";
 import { hash32, planSeek, spotCount } from "./logic.js";
 
@@ -25,6 +27,7 @@ export interface PickerPlayer {
   id: string;
   name: string;
   token: string;
+  avatar: string;
   connected: boolean;
   /** spot index, "out" = sat out, null = not chosen (counts as out) */
   spot: number | "out" | null;
@@ -156,6 +159,7 @@ function join(s: S, ev: Extract<RoomEvent, { e: "join" }>, out: Out[]) {
       id: ev.newId,
       name: uniqueName(name, s.players.map((x) => x.name)),
       token: ev.newToken,
+      avatar: cleanAvatar(ev.avatar ?? ""),
       connected: true,
       spot: null,
       inRound: s.phase === "lobby" || s.phase === "hiding",
@@ -192,7 +196,7 @@ function hostView(s: S): PickerHostView {
     locked: s.locked,
     settings: s.settings,
     round: s.round,
-    players: s.players.map((p) => ({ id: p.id, name: p.name, connected: p.connected })),
+    players: s.players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, connected: p.connected })),
     spots: s.spots,
     hidden: inRound.filter((p) => typeof p.spot === "number").length,
     sitOut: inRound.filter((p) => p.spot === "out").length,
@@ -216,7 +220,7 @@ function playerView(s: S, playerId: string): PickerPlayerView | null {
     mode: "picker",
     phase: s.phase,
     round: s.round,
-    me: { id: p.id, name: p.name },
+    me: { id: p.id, name: p.name, avatar: p.avatar },
     spots: s.spots,
     mine: p.spot,
     inRound: p.inRound,
@@ -236,6 +240,9 @@ function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
   switch (ev.e) {
     case "join":
       join(s, ev, out);
+      break;
+    case "avatar":
+      setAvatar(s, ev, out);
       break;
     case "leave": {
       const p = s.players.find((x) => x.id === ev.playerId);

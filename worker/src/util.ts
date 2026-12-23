@@ -22,6 +22,13 @@ export async function sha256(s: string): Promise<string> {
   return HEX(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))));
 }
 
+/** HMAC-SHA-256, first 128 bits as hex. */
+export async function hmac(key: string, text: string): Promise<string> {
+  const enc = new TextEncoder();
+  const k = await crypto.subtle.importKey("raw", enc.encode(key || "-"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return HEX(new Uint8Array(await crypto.subtle.sign("HMAC", k, enc.encode(text)))).slice(0, 32);
+}
+
 export function json(data: unknown, status = 200, headers: HeadersInit = {}): Response {
   return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", ...headers } });
 }

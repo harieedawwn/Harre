@@ -5,7 +5,7 @@ import type { AnswerValue } from "../scoring.js";
 
 /** Events the shell feeds into the reducer. Random values (ids, tokens) come from the shell so reducers stay pure. */
 export type RoomEvent =
-  | { e: "join"; name: string; token?: string; newId: string; newToken: string }
+  | { e: "join"; name: string; token?: string; newId: string; newToken: string; avatar?: string; last?: RestoredAnswer }
   | { e: "leave"; playerId: string }
   | { e: "rtt"; playerId: string; rtt: number }
   | { e: "answer"; playerId: string; qid: string; value: AnswerValue; elapsed: number }
@@ -14,7 +14,22 @@ export type RoomEvent =
   | { e: "post"; playerId: string; text: string }
   | { e: "team"; playerId: string; team: number }
   | { e: "host"; cmd: HostCmd }
+  | { e: "avatar"; playerId: string; avatar: string }
+  | { e: "guess"; playerId: string; qid: string; band: number }
+  /** the object was rebuilt from storage: merge what sockets kept. restarted = no socket survived */
+  | { e: "wake"; online: string[]; soft: Soft[]; restarted: boolean }
+  /** who is really connected, some seconds after a restart */
+  | { e: "presence"; online: string[] }
   | { e: "tick" };
+
+/** An answer the server already acked, proven by its receipt. */
+export interface RestoredAnswer {
+  qid: string;
+  value: AnswerValue;
+  elapsed: number;
+}
+/** Small per-player data that lives in the socket attachment until the next save (Mode.soft). Plain JSON. */
+export type Soft = { id: string } & Record<string, unknown>;
 
 export type Target = "self" | "host" | "players" | { player: string };
 
@@ -22,22 +37,32 @@ export type Out =
   /** send msg; close = close that socket afterwards */
   | { to: Target; msg: ServerMsg; close?: boolean }
   /** views changed: shell sends host view to the host and each player its own view */
-  | { to: "views" };
+  | { to: "views" }
+  /** only the host view changed; the shell may throttle it */
+  | { to: "hostView" };
 
 export interface Step<S> {
   state: S;
   out: Out[];
   /** next deadline (epoch ms) or null; the shell keeps exactly one storage alarm */
   alarmAt: number | null;
-  /** false = nothing worth persisting (e.g. rtt sample); default true */
-  persist?: boolean;
+  /** like alarmAt without cosmetic flushes; when set, the shell uses it and lets the host ask for the flush */
+  hardAlarmAt?: number | null;
+  /** false = nothing worth persisting (e.g. rtt sample); "soft" = kept in the player's socket until the next save; default true */
+  persist?: boolean | "soft";
 }
 
 export interface InitParams {
   code: string;
   quiz: Quiz;
-  settings?: Partial<Settings> | Partial<PickerSettings> | Partial<TeamConfig>;
+  settings?: Partial<Settings> | Partial<PickerSettings> | Partial<TeamConfig> | Record<string, unknown>;
   now: number;
+}
+
+/** structuredClone without copying the quiz (large, never changes during a game). */
+export function cloneState<S extends { quiz: Quiz }>(state: S): S {
+  const { quiz, ...rest } = state;
+  return { ...structuredClone(rest), quiz } as S;
 }
 
 export interface Mode<S, H extends AnyHostView = AnyHostView, P extends AnyPlayerView = AnyPlayerView> {
@@ -48,4 +73,6 @@ export interface Mode<S, H extends AnyHostView = AnyHostView, P extends AnyPlaye
   /** null when the player doesn't exist (kicked) */
   playerView(state: S, playerId: string): P | null;
   alarmAt(state: S): number | null;
+  /** what a soft step must keep for this player */
+  soft?(state: S, playerId: string): Soft | null;
 }

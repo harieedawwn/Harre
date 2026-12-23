@@ -7,7 +7,7 @@ import type { WallDisplay, WallHostView, WallPhase, WallPlayerView } from "../..
 import { WALL_MAX, WALL_MAX_POSTS, WALL_POST_GAP_MS } from "../../protocol.js";
 import { cleanText } from "../../text-normalize.js";
 import type { InitParams, Mode, Out, RoomEvent, Step } from "../types.js";
-import { joinPlayer, kickPlayer, roster, views, type BasePlayer } from "../poll/common.js";
+import { joinPlayer, kickPlayer, roster, setAvatar, views, type BasePlayer } from "../poll/common.js";
 
 export interface WallPlayer extends BasePlayer {
   sent: number;
@@ -133,7 +133,7 @@ function playerView(s: S, playerId: string): WallPlayerView | null {
     mode: "wall",
     phase: s.phase,
     round: s.round,
-    me: { id: p.id, name: p.name },
+    me: { id: p.id, name: p.name, avatar: p.avatar },
     left: Math.max(0, s.perPlayer - p.sent),
     nextAt: p.lastPostAt ? p.lastPostAt + WALL_POST_GAP_MS : 0,
     approve: s.approve,
@@ -150,6 +150,9 @@ function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
       if (p) out.push({ to: "self", msg: { t: "welcome", playerId: p.id, token: p.token, view: playerView(s, p.id)! } }, views);
       break;
     }
+    case "avatar":
+      setAvatar(s, ev, out);
+      break;
     case "leave": {
       const p = s.players.find((x) => x.id === ev.playerId);
       if (p) {

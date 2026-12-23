@@ -1,6 +1,7 @@
 /**
  * Routes (docs/spec/architecture.md "Routing"):
- *   POST /api/rooms            {quizId? | quiz?, settings?, mode?: "classic"|"picker"|"poll"|"wall"|"team"|"split"} → {code, hostKey, warn}
+ *   POST /api/rooms            {quizId? | quiz?, settings?, mode?: any id in core modes} → {code, hostKey, warn}
+ *   GET  /api/rooms/<code>     → {ok} | 404 | 503: why a WebSocket could not open
  *   GET  /ws/<code>?role=host&key=<hostKey> | ?role=play  → RoomDO WebSocket
  *   POST /api/quiz             quiz JSON → {id, editKey}
  *   GET  /api/quiz/<id>        → quiz
@@ -12,10 +13,10 @@
  *   GET  /m/<quizId>/<hash>/<file>  one image of the pack (phone pinpoint only)
  * Static assets of apps/web are served by the assets binding (P02).
  */
-import { parseQuiz, type Quiz, type Settings } from "@harre/core";
+import { modes, parseQuiz, type Quiz } from "@harre/core";
 import sample from "@harre/core/quiz/samples/sample-vi.json";
 import type { Env } from "./env.js";
-import { quizStub } from "./quiz/QuizDO.js";
+import { loadQuiz, quizStub } from "./quiz/QuizDO.js";
 import { roomStub } from "./room/RoomDO.js";
 import { usageStub } from "./usage.js";
 import { isOverload, json, randomCode, randomId, randomKey, sha256 } from "./util.js";
@@ -56,15 +57,14 @@ function sampleQuiz(): Quiz {
 }
 
 async function createRoom(req: Request, env: Env): Promise<Response> {
-  const body = ((await readJson(req)) ?? {}) as { quizId?: unknown; quiz?: unknown; settings?: Partial<Settings>; mode?: unknown };
-  const mode = typeof body.mode === "string" && ["picker", "poll", "wall", "team", "split"].includes(body.mode) ? body.mode : "classic";
+  const body = ((await readJson(req)) ?? {}) as { quizId?: unknown; quiz?: unknown; settings?: Record<string, unknown>; mode?: unknown };
+  const mode = typeof body.mode === "string" && Object.hasOwn(modes, body.mode) ? body.mode : "classic";
   let quiz: Quiz;
   if (typeof body.quizId === "string") {
     if (!QUIZ_ID.test(body.quizId)) throw new HttpError(400, "bad_id");
-    const q = await quizStub(env, body.quizId).read();
+    const q = await loadQuiz(env, body.quizId);
     if (!q) throw new HttpError(404, "no_quiz");
-    const hash = await quizStub(env, body.quizId).mediaHash();
-    quiz = hash ? { ...q, pack: `/m/${body.quizId}/${hash}` } : q;
+    quiz = q;
   } else if (body.quiz !== undefined) {
     const r = parseQuiz(body.quiz);
     if (!r.ok) throw new HttpError(400, "invalid_quiz", { issues: r.issues });
@@ -72,12 +72,13 @@ async function createRoom(req: Request, env: Env): Promise<Response> {
   } else {
     quiz = sampleQuiz();
   }
+  const usage = await usageStub(env).hit();
+  if (usage.full) throw new HttpError(503, "overloaded");
   const hostKey = randomKey();
   const settings = body.settings && typeof body.settings === "object" ? body.settings : undefined;
   for (let i = 0; i < 8; i++) {
     const code = randomCode();
     if (await roomStub(env, code).init({ code, quiz, hostKey, settings, mode })) {
-      const usage = await usageStub(env).hit();
       return json({ code, hostKey, warn: usage.warn }, 201);
     }
   }
@@ -173,6 +174,8 @@ export default {
         return await roomStub(env, ws[1]!).fetch(req);
       }
       if (path === "/api/rooms" && req.method === "POST") return await createRoom(req, env);
+      const rm = path.match(/^\/api\/rooms\/(\d{6})$/);
+      if (rm && req.method === "GET") return (await roomStub(env, rm[1]!).exists()) ? json({ ok: true }) : json({ error: "no_room" }, 404);
       const qm = path.match(/^\/api\/quiz(?:\/([^/]+))?$/);
       if (qm) return await quizRoutes(req, env, qm[1] ?? null);
       const qs = path.match(/^\/api\/quiz\/([^/]+)\/(img|media)$/);

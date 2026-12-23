@@ -13,7 +13,9 @@ import {
   type TeamPlayerView,
 } from "../../protocol.js";
 import { assignTeams, rankScores, rebalance, seededRng, smallestTeam, teamAverage, teamSizes } from "../../teams.js";
-import type { InitParams, Mode, Out, RoomEvent, Step } from "../types.js";
+import { cloneState, type InitParams, type Mode, type Out, type RoomEvent, type Soft, type Step } from "../types.js";
+import { patchOut } from "../classic/extend.js";
+import { computeAwards } from "../classic/fun.js";
 import { classic, type ClassicState } from "../classic/reducer.js";
 
 export interface TeamState extends Omit<ClassicState, "mode"> {
@@ -39,7 +41,7 @@ const rows = (s: S) => {
     score,
     delta: s.teamDelta[index] ?? 0,
     rank: ranks[index]!,
-    members: s.players.filter((p) => s.teamOf[p.id] === index).map((p) => ({ id: p.id, name: p.name, connected: p.connected })),
+    members: s.players.filter((p) => s.teamOf[p.id] === index).map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, connected: p.connected })),
   }));
 };
 
@@ -120,7 +122,7 @@ function scoreTeams(s: S) {
 }
 
 function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
-  const s: S = structuredClone(state);
+  const s: S = cloneState(state);
   const own: Out[] = [];
   if (ev.e === "team") {
     pickTeam(s, ev, own);
@@ -133,6 +135,7 @@ function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
     if (s.phase !== "lobby" || Object.keys(s.teamOf).length === 0) return { state: s, out: [], alarmAt: classic.alarmAt(asClassic(s)), persist: false };
     if (s.cfg.device === "person") rebalance(s.teamOf, ids(s), s.cfg.count);
   }
+  if (ev.e === "wake") for (const x of ev.soft) if (typeof x.team === "number") s.teamOf[x.id] ??= x.team;
   const before = s.phase;
   const step = classic.reduce(asClassic(s), ev, now);
   const n = step.state as unknown as S;
@@ -141,15 +144,16 @@ function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
   if (n.phase === "open" && before !== "open") n.present = n.players.filter((p) => p.connected && p.fromQi <= n.qi && n.teamOf[p.id] !== undefined).map((p) => p.id);
   if (before === "open" && n.phase === "closed") scoreTeams(n);
   if (ev.e === "host" && ev.cmd.t === "kick" && n.phase === "lobby" && n.cfg.device === "person") rebalance(n.teamOf, ids(n), n.cfg.count);
+  if (n.phase === "awards" && before !== "awards")
+    n.awards = computeAwards(asClassic(n), n.cfg.device === "person" ? { pillar: n.players.filter((p) => p.score > 0).map((p) => ({ id: p.id, v: p.score, value: p.score })) } : {});
   // the welcome frame must already carry team + cfg (a plain classic view would flash the wrong screen on a phone)
-  const out = (step.out as Out[]).map((o) => {
-    if ("msg" in o && o.msg.t === "welcome") {
-      const pv = playerView(n, o.msg.playerId);
-      if (pv) return { ...o, msg: { ...o.msg, view: pv } };
-    }
-    return o;
-  });
-  return { state: n, out, alarmAt: step.alarmAt, persist: step.persist };
+  return { ...step, state: n, out: patchOut(step.out, (id) => playerView(n, id)) };
+}
+
+/** Classic's unsaved data plus the team, so a phone keeps its team when the object sleeps in the lobby. */
+function soft(s: S, id: string): Soft | null {
+  const x = classic.soft!(asClassic(s), id);
+  return x && s.teamOf[id] !== undefined ? { ...x, team: s.teamOf[id] } : x;
 }
 
 function hostView(s: S): TeamHostView {
@@ -191,4 +195,5 @@ export const team: Mode<TeamState, TeamHostView, TeamPlayerView> = {
   hostView,
   playerView,
   alarmAt: (s) => classic.alarmAt(asClassic(s)),
+  soft,
 };

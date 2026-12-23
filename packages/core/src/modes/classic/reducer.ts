@@ -15,16 +15,20 @@ import {
   type Settings,
   type You,
 } from "../../protocol.js";
+import { cleanAvatar } from "../../avatar.js";
 import { orderCorrect, orderShown, seedQuiz } from "../../quiz/order.js";
 import { CHOICE_IDS, type Question, type Quiz } from "../../quiz/schema.js";
 import { acceptedElapsed, judge, lateGrace, parsePoint, streakBonus, type AnswerValue } from "../../scoring.js";
 import { cleanName, normalizeAnswer, uniqueName } from "../../text-normalize.js";
-import type { InitParams, Mode, Out, RoomEvent, Step } from "../types.js";
+import { cloneState, type InitParams, type Mode, type Out, type RestoredAnswer, type RoomEvent, type Soft, type Step } from "../types.js";
+import { computeAwards, pickMoment } from "./fun.js";
 
 /** ms between the `open` broadcast and pads enabling, so slow phones get the message in time */
 export const OPEN_LEAD_MS = 400;
 export const PROGRESS_EVERY_MS = 250;
 export const DEFAULT_RTT = 200;
+/** after a server restart an open question waits at least this long for phones to come back with their answers */
+export const RECOVER_MS = 8000;
 const BOARD_TOP = 5;
 const CLIMBERS = 3;
 const MAX_TAPS = 300;
@@ -49,7 +53,19 @@ export interface Player {
   worstRank: number;
   boardRank: number;
   you: You | null;
+  avatar: string;
+  /** sum of elapsed over every scored question; a miss counts the whole time */
+  timeSum: number;
+  /** class guesses: summed error in % and how many */
+  guessErr: number;
+  guessN: number;
+  /** sum of rank changes, and places gained on the latest scored question */
+  swing: number;
+  lastClimb: number;
+  /** only watches (cup, losers "out"): never asked for an answer */
+  out: boolean;
 }
+const FRESH = { score: 0, streak: 0, bestStreak: 0, correct: 0, answerable: 0, answered: 0, fastSum: 0, worstRank: 0, boardRank: 0, you: null, avatar: "00000000", timeSum: 0, guessErr: 0, guessN: 0, swing: 0, lastClimb: 0, out: false };
 
 export interface Answer {
   value: AnswerValue;
@@ -77,6 +93,16 @@ export interface ClassicState {
   reveal: HostView["reveal"];
   board: HostView["board"];
   awards: HostView["awards"];
+  /** class guesses for the current question: player id → band 0–4 */
+  guesses: Record<string, number>;
+  moment: HostView["moment"];
+  lastMoment: string | null;
+  /** sole leader at the previous board */
+  leader: string | null;
+  /** question the fewest got right: how many, and the quickest of them */
+  hardest: { n: number; ids: string[] } | null;
+  /** a mode decided the game: the podium comes after this question */
+  finish: boolean;
   progressSentAt: number;
   progressDirty: boolean;
   lastActivity: number;
@@ -86,9 +112,9 @@ type S = ClassicState;
 
 // ---------- helpers ----------
 const q = (s: S): Question | null => s.quiz.questions[s.qi] ?? null;
-const isLast = (s: S) => s.qi >= s.quiz.questions.length - 1;
-const eligible = (s: S, p: Player) => p.fromQi <= s.qi;
-const scored = (qq: Question) => qq.type !== "info" && qq.points !== "none";
+const isLast = (s: S) => s.finish || s.qi >= s.quiz.questions.length - 1;
+const eligible = (s: S, p: Player) => !p.out && p.fromQi <= s.qi;
+export const scored = (qq: Question) => qq.type !== "info" && qq.points !== "none";
 const boardHidden = (s: S) => s.settings.hideBoardBeforeFinal && s.qi >= s.quiz.questions.length - 3;
 
 /** order: the items shuffled under letters (the shuffle is part of the question, the answer is not) */
@@ -143,6 +169,8 @@ function enterIntro(s: S, qi: number, now: number, out: Out[]) {
   s.phase = "intro";
   s.phaseAt = now;
   s.answers = {};
+  s.guesses = {};
+  s.moment = null;
   s.reveal = null;
   s.board = null;
   s.openAt = 0;
@@ -174,11 +202,13 @@ function enterClosed(s: S, now: number, out: Out[]) {
   s.phase = "closed";
   s.phaseAt = now;
   if (scored(qq)) {
+    const before = new Map(ranking(s.players).map(({ p, rank }) => [p.id, rank]));
     for (const p of s.players) {
       if (!eligible(s, p)) continue;
       const a = s.answers[p.id];
       p.answerable++;
       let gained = 0;
+      p.timeSum += a ? a.elapsed : qq.timeMs;
       if (a) p.answered++;
       if (a?.correct) {
         p.streak++;
@@ -193,7 +223,13 @@ function enterClosed(s: S, now: number, out: Out[]) {
       p.score += gained;
       p.you = { qid: qq.qid, correct: a ? a.correct : false, points: gained, total: p.score, rank: null, streak: p.streak };
     }
-    for (const { p, rank } of ranking(s.players)) p.worstRank = Math.max(p.worstRank, rank);
+    for (const { p, rank } of ranking(s.players)) {
+      p.worstRank = Math.max(p.worstRank, rank);
+      p.lastClimb = before.get(p.id)! - rank;
+      p.swing += Math.abs(p.lastClimb);
+    }
+    const right = Object.entries(s.answers).filter(([, a]) => a.correct).sort((a, b) => a[1].elapsed - b[1].elapsed);
+    if (right.length && (!s.hardest || right.length < s.hardest.n)) s.hardest = { n: right.length, ids: right.slice(0, 3).map(([id]) => id) };
   }
   s.reveal = computeReveal(s, qq);
   out.push({ to: "views" }, progressMsg(s));
@@ -229,7 +265,27 @@ function computeReveal(s: S, qq: Question): NonNullable<HostView["reveal"]> {
     distribution,
     correctCount: answers.filter((a) => a.correct).length,
     answered: answers.length,
+    guess: null,
   };
+}
+
+/** closed → reveal: the class's guess next to the real share of right answers among those present */
+function enterReveal(s: S, now: number, out: Out[]) {
+  s.phase = "reveal";
+  s.phaseAt = now;
+  const bands = Object.entries(s.guesses);
+  if (bands.length && s.reveal) {
+    const present = s.players.filter((p) => eligible(s, p) && (p.connected || s.answers[p.id])).length;
+    const real = (100 * s.reveal.correctCount) / Math.max(1, present, s.reveal.answered);
+    for (const [id, band] of bands) {
+      const p = s.players.find((x) => x.id === id);
+      if (!p) continue;
+      p.guessErr += Math.abs(band * 20 + 10 - real);
+      p.guessN++;
+    }
+    s.reveal.guess = { avg: Math.round(bands.reduce((a, [, b]) => a + b * 20 + 10, 0) / bands.length), real: Math.round(real), n: bands.length };
+  }
+  out.push({ to: "views" });
 }
 
 function enterBoard(s: S, now: number, out: Out[]) {
@@ -249,6 +305,12 @@ function enterBoard(s: S, now: number, out: Out[]) {
     top: hidden ? [] : ranked.slice(0, BOARD_TOP).map(({ p, rank }) => ({ id: p.id, name: p.name, score: p.score, rank, delta: delta(p) })),
     climbers: hidden ? [] : climbers,
   };
+  const lead = ranked[0] && ranked[0].p.score > 0 && ranked[1]?.rank !== 1 ? ranked[0].p : null;
+  // modes with their own ranking, and a hidden board, must not announce the score leader
+  const showLead = !hidden && ((s.mode as string) === "classic" || (s.mode as string) === "team");
+  s.moment = pickMoment(s, showLead && lead && s.leader && lead.id !== s.leader ? lead : null);
+  s.lastMoment = s.moment?.id ?? null;
+  if (lead) s.leader = lead.id;
   for (const { p, rank } of ranked) {
     p.boardRank = rank;
     if (p.you?.qid === qid) p.you = { ...p.you, rank: hidden ? null : rank, total: p.score };
@@ -259,41 +321,17 @@ function enterBoard(s: S, now: number, out: Out[]) {
   }
 }
 
-function enterPodium(s: S, now: number, out: Out[]) {
+export function enterPodium(s: S, now: number, out: Out[]) {
   s.phase = "podium";
   s.phaseAt = now;
   s.reveal = null;
   s.board = null;
+  s.moment = null;
   for (const { p, rank } of ranking(s.players)) {
     p.you = { qid: null, correct: null, points: 0, total: p.score, rank, streak: p.streak };
     if (s.settings.phoneResult === "atBoard") out.push({ to: { player: p.id }, msg: { t: "you", ...p.you } });
   }
   out.unshift({ to: "views" });
-}
-
-function computeAwards(s: S): NonNullable<HostView["awards"]> {
-  const awards: NonNullable<HostView["awards"]> = [];
-  const best = (score: (p: Player) => number | null) => {
-    let top: { p: Player; v: number } | null = null;
-    for (const p of s.players) {
-      const v = score(p);
-      if (v !== null && (top === null || v > top.v || (v === top.v && p.score > top.p.score))) top = { p, v };
-    }
-    return top;
-  };
-  const final = new Map(ranking(s.players).map(({ p, rank }) => [p.id, rank]));
-  const fastest = best((p) => (p.correct > 0 ? -p.fastSum / p.correct : null));
-  if (fastest) awards.push({ id: "fastest", playerId: fastest.p.id, name: fastest.p.name, value: Math.round(-fastest.v) });
-  const streak = best((p) => (p.bestStreak >= 2 ? p.bestStreak : null));
-  if (streak) awards.push({ id: "streak", playerId: streak.p.id, name: streak.p.name, value: streak.v });
-  const comeback = best((p) => {
-    const d = p.worstRank - (final.get(p.id) ?? p.worstRank);
-    return d > 0 ? d : null;
-  });
-  if (comeback) awards.push({ id: "comeback", playerId: comeback.p.id, name: comeback.p.name, value: comeback.v });
-  const accurate = best((p) => (p.answerable > 0 && p.correct > 0 ? Math.round((100 * p.correct) / p.answerable) : null));
-  if (accurate) awards.push({ id: "accurate", playerId: accurate.p.id, name: accurate.p.name, value: accurate.v });
-  return awards;
 }
 
 function enterEnded(s: S, now: number, out: Out[]) {
@@ -313,9 +351,7 @@ function advance(s: S, now: number, out: Out[]) {
     case "open":
       return enterClosed(s, now, out);
     case "closed":
-      s.phase = "reveal";
-      s.phaseAt = now;
-      return void out.push({ to: "views" });
+      return enterReveal(s, now, out);
     case "reveal":
       if (qq!.explain) {
         s.phase = "explain";
@@ -365,6 +401,7 @@ function hostCmd(s: S, cmd: HostCmd, now: number, out: Out[]) {
       s.players = s.players.filter((x) => x !== p);
       s.banned.push(p.token);
       delete s.answers[p.id];
+      delete s.guesses[p.id];
       out.push({ to: { player: p.id }, msg: { t: "kicked" }, close: true }, { to: "views" });
       return maybeAllAnswered(s, now, out);
     }
@@ -383,9 +420,11 @@ function maybeAllAnswered(s: S, now: number, out: Out[]) {
   if (s.phase === "open" && connectedEligible(s) > 0 && waiting(s).length === 0) enterClosed(s, now, out);
 }
 
-function join(s: S, ev: Extract<RoomEvent, { e: "join" }>, out: Out[]) {
-  const err = (code: "locked" | "full" | "kicked" | "ended" | "started" | "name") =>
+function join(s: S, ev: Extract<RoomEvent, { e: "join" }>, now: number, out: Out[]): Step<S>["persist"] {
+  const err = (code: "locked" | "full" | "kicked" | "ended" | "started" | "name") => {
     out.push({ to: "self", msg: { t: "error", code }, close: code !== "name" });
+    return false;
+  };
   if (ev.token && s.banned.includes(ev.token)) return err("kicked");
   const known = ev.token ? s.players.find((p) => p.token === ev.token) : undefined;
   let p = known;
@@ -397,49 +436,106 @@ function join(s: S, ev: Extract<RoomEvent, { e: "join" }>, out: Out[]) {
     const name = cleanName(ev.name);
     if (!name) return err("name");
     p = {
+      ...FRESH,
       id: ev.newId,
       name: uniqueName(name, s.players.map((x) => x.name)),
-      token: ev.newToken,
-      score: 0,
-      streak: 0,
-      bestStreak: 0,
-      correct: 0,
-      answerable: 0,
-      answered: 0,
-      fastSum: 0,
+      // in the lobby a phone may keep the token of a join that was lost with a server restart
+      token: s.phase === "lobby" && /^[0-9a-f]{32}$/.test(ev.token ?? "") ? ev.token! : ev.newToken,
+      avatar: cleanAvatar(ev.avatar ?? ""),
       connected: true,
       rtt: DEFAULT_RTT,
       fromQi: s.phase === "lobby" ? 0 : s.phase === "intro" ? s.qi : s.qi + 1,
-      worstRank: 0,
-      boardRank: 0,
-      you: null,
     };
     s.players.push(p);
   }
   p.connected = true;
-  out.push({ to: "self", msg: { t: "welcome", playerId: p.id, token: p.token, view: playerView(s, p.id)! } });
-  out.push({ to: "views" });
+  if (known && ev.last) restore(s, p, ev.last);
+  out.push({ to: "self", msg: { t: "welcome", playerId: p.id, token: p.token, view: playerView(s, p.id)! } }, { to: "hostView" });
+  maybeAllAnswered(s, now, out);
+  return known || s.phase === "lobby" ? "soft" : true;
 }
 
-function answer(s: S, ev: Extract<RoomEvent, { e: "answer" }>, now: number, out: Out[]) {
-  const reject = (reason: "closed" | "stale" | "late" | "dup" | "invalid" | "lateJoin") =>
+const judgeOpts = (s: S) => ({ partial: s.settings.partial, ignoreDiacritics: s.settings.ignoreDiacritics });
+/** elapsed used for points: with the speed setting off everyone counts as instant */
+const pointsElapsed = (s: S, elapsed: number) => (s.settings.speed ? elapsed : 0);
+
+/** Put back an answer that was already acked (receipt or socket attachment): no clock checks. */
+function restore(s: S, p: Player, a: { qid: string; value: AnswerValue; elapsed: number }) {
+  const qq = q(s);
+  if (!qq || qq.qid !== a.qid || s.phase !== "open" || !eligible(s, p) || s.answers[p.id]) return;
+  const j = judge(qq, a.value, pointsElapsed(s, a.elapsed), judgeOpts(s));
+  if (j) s.answers[p.id] = { value: a.value, elapsed: a.elapsed, correct: j.correct, points: j.points };
+}
+
+function wake(s: S, ev: Extract<RoomEvent, { e: "wake" }>, now: number) {
+  // rooms saved by an older version lack newer fields
+  s.settings = { ...DEFAULT_SETTINGS, ...s.settings };
+  s.guesses ??= {};
+  s.moment ??= null;
+  s.lastMoment ??= null;
+  s.leader ??= null;
+  s.hardest ??= null;
+  s.finish ??= false;
+  s.players = s.players.map((p) => ({ ...FRESH, ...p }));
+  for (const x of ev.soft) {
+    let p = s.players.find((y) => y.id === x.id);
+    const kept = x.p as Player | undefined;
+    if (kept && s.phase === "lobby" && !s.banned.includes(kept.token)) {
+      if (p) p.avatar = kept.avatar;
+      else s.players.push((p = kept));
+    }
+    if (!p) continue;
+    if (x.a) restore(s, p, x.a as RestoredAnswer);
+    const g = x.g as { qid: string; band: number } | undefined;
+    if (g && g.qid === q(s)?.qid && (s.phase === "open" || s.phase === "closed")) s.guesses[p.id] ??= g.band;
+  }
+  if (!ev.restarted) presence(s, ev.online);
+  else if (s.phase === "open") s.closeAt = Math.max(s.closeAt, now + RECOVER_MS);
+}
+function presence(s: S, online: readonly string[]) {
+  const on = new Set(online);
+  for (const p of s.players) p.connected = on.has(p.id);
+}
+
+/** Everything about this player that a soft step leaves out of storage. */
+function soft(s: S, playerId: string): Soft | null {
+  const p = s.players.find((x) => x.id === playerId);
+  if (!p) return null;
+  const qid = q(s)?.qid;
+  const a = s.answers[p.id];
+  const g = s.guesses[p.id];
+  return { id: p.id, ...(s.phase === "lobby" ? { p } : {}), ...(a ? { a: { qid, value: a.value, elapsed: a.elapsed } } : {}), ...(g !== undefined ? { g: { qid, band: g } } : {}) };
+}
+
+function guess(s: S, ev: Extract<RoomEvent, { e: "guess" }>): boolean {
+  if (!guessOn(s) || q(s)?.qid !== ev.qid || !s.answers[ev.playerId]) return false;
+  s.guesses[ev.playerId] = ev.band;
+  return true;
+}
+const guessOn = (s: S) => s.settings.guess && (s.mode as string) !== "cup" && (s.phase === "open" || s.phase === "closed") && q(s)?.type !== "info";
+
+function answer(s: S, ev: Extract<RoomEvent, { e: "answer" }>, now: number, out: Out[]): Step<S>["persist"] {
+  const reject = (reason: "closed" | "stale" | "late" | "dup" | "invalid" | "lateJoin") => {
     out.push({ to: "self", msg: { t: "rejected", qid: ev.qid, reason } });
+    return false;
+  };
   const p = s.players.find((x) => x.id === ev.playerId);
   const qq = q(s);
-  if (!p || !qq) return;
+  if (!p || !qq) return false;
   if (qq.qid !== ev.qid) return reject("stale");
   if (s.phase !== "open") return reject("closed");
   if (!eligible(s, p)) return reject("lateJoin");
   if (s.answers[p.id]) return reject("dup");
   if (now > s.closesAt + lateGrace(p.rtt)) return reject("late");
   const elapsed = acceptedElapsed(ev.elapsed, now, s.openAt, p.rtt, qq.timeMs);
-  const j = judge(qq, ev.value, elapsed, { partial: s.settings.partial, ignoreDiacritics: s.settings.ignoreDiacritics });
+  const j = judge(qq, ev.value, pointsElapsed(s, elapsed), judgeOpts(s));
   if (!j) return reject("invalid");
   s.answers[p.id] = { value: ev.value, elapsed, correct: j.correct, points: j.points };
   out.push({ to: "self", msg: { t: "locked", qid: qq.qid } });
   s.progressDirty = true;
   if (now - s.progressSentAt >= PROGRESS_EVERY_MS) flushProgress(s, now, out);
   maybeAllAnswered(s, now, out);
+  return "soft";
 }
 
 function flushProgress(s: S, now: number, out: Out[]) {
@@ -467,7 +563,7 @@ function hostView(s: S): HostView {
     pack: s.quiz.pack ?? null,
     locked: s.locked,
     settings: s.settings,
-    players: s.players.map((p) => ({ id: p.id, name: p.name, score: p.score, connected: p.connected })),
+    players: s.players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, score: p.score, connected: p.connected })),
     qi: s.qi,
     total: s.quiz.questions.length,
     question: showQ ? publicQuestion(qq) : null,
@@ -478,6 +574,7 @@ function hostView(s: S): HostView {
     reveal: s.phase === "reveal" || s.phase === "explain" ? s.reveal : null,
     explain: s.phase === "explain" ? (qq?.explain ?? null) : null,
     board: s.phase === "board" ? s.board : null,
+    moment: s.phase === "board" ? s.moment : null,
     podium:
       s.phase === "podium" || s.phase === "awards" || s.phase === "ended"
         ? ranking(s.players)
@@ -494,10 +591,11 @@ function playerView(s: S, playerId: string): PlayerView | null {
   const qq = q(s);
   const live = s.phase === "intro" || s.phase === "open" || s.phase === "closed";
   const showYou = s.settings.phoneResult === "atBoard" && (s.phase === "board" || s.phase === "podium" || s.phase === "awards" || s.phase === "ended");
+  const mine = live || s.phase === "reveal" || s.phase === "explain" ? s.answers[p.id] : undefined;
   return {
     role: "play",
     phase: s.phase,
-    title: s.quiz.title,
+    title: [...s.quiz.title].slice(0, 60).join(""),
     pack: s.quiz.pack ?? null,
     qi: s.qi,
     total: s.quiz.questions.length,
@@ -505,40 +603,47 @@ function playerView(s: S, playerId: string): PlayerView | null {
     openAt: s.openAt,
     closesAt: s.closesAt,
     // answers stay in the state until the next intro, so a phone that answered still knows it at reveal/explain
-    answered: (live || s.phase === "reveal" || s.phase === "explain") && !!s.answers[p.id],
+    answered: !!mine,
+    myAnswer: mine?.value ?? null,
+    canGuess: guessOn(s),
+    myGuess: s.guesses[p.id] ?? null,
     eligible: eligible(s, p),
-    me: { id: p.id, name: p.name },
+    me: { id: p.id, name: p.name, avatar: p.avatar },
     you: showYou ? p.you : null,
   };
 }
 
-function alarmAt(s: S): number | null {
+/** the real deadlines, without the progress flush */
+function deadline(s: S): number | null {
   const qq = q(s);
   const t: number[] = [];
   if (s.phase === "intro" && s.settings.introMs > 0 && qq?.type !== "info") t.push(s.phaseAt + s.settings.introMs);
-  if (s.phase === "open") {
-    t.push(s.closeAt);
-    if (s.progressDirty) t.push(s.progressSentAt + PROGRESS_EVERY_MS);
-  }
+  if (s.phase === "open") t.push(s.closeAt);
   if (s.phase === "closed" && s.settings.closedMs > 0) t.push(s.phaseAt + s.settings.closedMs);
   return t.length ? Math.min(...t) : null;
 }
+function alarmAt(s: S): number | null {
+  const d = deadline(s);
+  return s.phase === "open" && s.progressDirty ? Math.min(d!, s.progressSentAt + PROGRESS_EVERY_MS) : d;
+}
 
 function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
-  const s: S = structuredClone(state);
+  const s: S = cloneState(state);
   const out: Out[] = [];
-  let persist = true;
+  let persist: Step<S>["persist"] = true;
   switch (ev.e) {
     case "join":
-      join(s, ev, out);
+      persist = join(s, ev, now, out);
       break;
     case "leave": {
       const p = s.players.find((x) => x.id === ev.playerId);
       if (p) {
         p.connected = false;
-        out.push({ to: "views" });
+        out.push({ to: "hostView" });
         maybeAllAnswered(s, now, out);
       }
+      persist = false; // who is online is read from the sockets after a wake
+
       break;
     }
     case "rtt": {
@@ -548,25 +653,52 @@ function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
       break;
     }
     case "answer":
-      answer(s, ev, now, out);
+      persist = answer(s, ev, now, out);
+      break;
+    case "guess":
+      persist = guess(s, ev) ? "soft" : false;
+      break;
+    case "avatar": {
+      const p = s.phase === "lobby" ? s.players.find((x) => x.id === ev.playerId) : undefined;
+      if (p) {
+        p.avatar = cleanAvatar(ev.avatar);
+        out.push({ to: "self", msg: { t: "view", view: playerView(s, p.id)! } }, { to: "hostView" });
+      }
+      persist = p ? "soft" : false;
+      break;
+    }
+    case "wake":
+      wake(s, ev, now);
+      persist = false;
+      break;
+    case "presence":
+      presence(s, ev.online);
+      out.push({ to: "hostView" });
+      maybeAllAnswered(s, now, out);
+      persist = false;
       break;
     case "host":
       hostCmd(s, ev.cmd, now, out);
       break;
     case "tick":
       tick(s, now, out);
+      persist = false;
       break;
+    default:
+      persist = false;
   }
-  if (ev.e !== "tick" && ev.e !== "rtt") s.lastActivity = now;
-  return { state: s, out, alarmAt: alarmAt(s), persist };
+  if (s.phase !== state.phase || s.qi !== state.qi) persist = true; // every transition is saved
+  if (!["tick", "rtt", "wake", "presence"].includes(ev.e)) s.lastActivity = now;
+  return { state: s, out, alarmAt: alarmAt(s), hardAlarmAt: deadline(s), persist };
 }
 
 function init(p: InitParams): S {
+  const settings = SettingsSchema.safeParse({ ...DEFAULT_SETTINGS, ...p.settings });
   return {
     mode: "classic",
     code: p.code,
     quiz: seedQuiz(p.quiz, p.code),
-    settings: SettingsSchema.parse({ ...DEFAULT_SETTINGS, ...p.settings }),
+    settings: settings.success ? settings.data : DEFAULT_SETTINGS,
     phase: "lobby",
     phaseAt: p.now,
     qi: -1,
@@ -580,10 +712,16 @@ function init(p: InitParams): S {
     reveal: null,
     board: null,
     awards: null,
+    guesses: {},
+    moment: null,
+    lastMoment: null,
+    leader: null,
+    hardest: null,
+    finish: false,
     progressSentAt: 0,
     progressDirty: false,
     lastActivity: p.now,
   };
 }
 
-export const classic: Mode<ClassicState, HostView, PlayerView> = { id: "classic", init, reduce, hostView, playerView, alarmAt };
+export const classic: Mode<ClassicState, HostView, PlayerView> = { id: "classic", init, reduce, hostView, playerView, alarmAt, soft };

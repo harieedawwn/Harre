@@ -24,7 +24,7 @@ export function App() {
   const [err, setErr] = useState<TextKey | null>(null);
   const [view, setView] = useState<AnyPlayerView | null>(null);
   const [you, setYou] = useState<You | null>(null);
-  const [down, setDown] = useState(false);
+  const [down, setDown] = useState<TextKey | null>(null);
   const [taken, setTaken] = useState(false);
   const [rej, setRej] = useState<{ qid: string; reason: string } | null>(null);
   const conn = useRef<Conn | null>(null);
@@ -47,11 +47,11 @@ export function App() {
       joined.current = false;
       conn.current = new Conn({
         url: () => `/ws/${c}?role=play`,
-        onFirstFail: () => {
-          setErr("join.errNoRoom");
+        onFirstFail: (why) => {
+          setErr(why === "overloaded" ? "net.overloaded" : "join.errNoRoom");
           setStage("code");
         },
-        onStatus: (st) => setDown(st !== "open"),
+        onStatus: (st) => setDown((d) => (st === "open" ? null : st === "overloaded" || d === "net.overloaded" ? "net.overloaded" : "net.reconnecting")),
         onOpen: () => {
           if (ident.current.name || ident.current.token) doJoin(); // hash-only token (storage wiped): the server knows the name
           else setStage((p) => (p === "connecting" ? "name" : p));
@@ -148,7 +148,7 @@ export function App() {
     );
   if (!view) return null;
   return (
-    <Shell banner={down ? t("net.reconnecting") : null} me={view.me.name}>
+    <Shell banner={down ? t(down) : null} me={view.me.name}>
       {"mode" in view && (view.mode === "picker" || view.mode === "poll" || view.mode === "wall") ? (
         <ModePlay view={view} send={(m) => conn.current?.send(m)} now={() => conn.current?.now() ?? Date.now()} />
       ) : "mode" in view && view.mode === "split" ? (

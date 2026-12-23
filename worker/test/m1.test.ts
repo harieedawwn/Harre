@@ -145,10 +145,10 @@ describe("M1 invariants (worker)", () => {
     expect((await other.wait((m) => m.t === "you")) as { points: number }).toMatchObject({ points: 0 });
   });
 
-  it("room cap 80: the 81st phone gets `full`, an existing one can still rejoin", async () => {
+  it("room cap 200: the 201st phone gets `full`, an existing one can still rejoin", async () => {
     const { code } = await createRoom({ settings: { introMs: 0 } });
     const ps: Client[] = [];
-    for (let i = 0; i < 80; i++) ps.push(await joinPlayer(code, `P${i}`));
+    for (let i = 0; i < 200; i++) ps.push(await joinPlayer(code, `P${i}`));
     const extra = await joinPlayer(code, "Thừa");
     expect(extra.msgs[0]).toEqual({ t: "error", code: "full" });
     ps[5]!.close();

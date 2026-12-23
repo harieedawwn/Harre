@@ -7,7 +7,7 @@ import type { PollHostView, PollPhase, PollPlayerView } from "../../protocol.js"
 import { POLL_MAX_OPTIONS, POLL_MIN_OPTIONS } from "../../protocol.js";
 import { cleanText } from "../../text-normalize.js";
 import type { InitParams, Mode, Out, RoomEvent, Step } from "../types.js";
-import { joinPlayer, kickPlayer, roster, views, type BasePlayer } from "./common.js";
+import { joinPlayer, kickPlayer, roster, setAvatar, views, type BasePlayer } from "./common.js";
 
 export const HOST_PUSH_MS = 250;
 
@@ -112,7 +112,7 @@ function hostView(s: S): PollHostView {
 function playerView(s: S, playerId: string): PollPlayerView | null {
   const p = s.players.find((x) => x.id === playerId);
   if (!p) return null;
-  return { role: "play", mode: "poll", phase: s.phase, round: s.round, me: { id: p.id, name: p.name }, options: s.options.length, multi: s.multi, mine: p.vote };
+  return { role: "play", mode: "poll", phase: s.phase, round: s.round, me: { id: p.id, name: p.name, avatar: p.avatar }, options: s.options.length, multi: s.multi, mine: p.vote };
 }
 
 const alarmAt = (s: S): number | null => (s.phase === "open" && s.dirty ? s.hostPushAt + HOST_PUSH_MS : null);
@@ -127,6 +127,9 @@ function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
       if (p) out.push({ to: "self", msg: { t: "welcome", playerId: p.id, token: p.token, view: playerView(s, p.id)! } }, views);
       break;
     }
+    case "avatar":
+      setAvatar(s, ev, out);
+      break;
     case "leave": {
       const p = s.players.find((x) => x.id === ev.playerId);
       if (p) {
@@ -147,12 +150,13 @@ function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
         s.hostPushAt = now;
         out.push(hostMsg(s));
       }
+      persist = false; // only a host update
       break;
     default:
       persist = false;
   }
   if (ev.e !== "tick" && ev.e !== "rtt") s.lastActivity = now;
-  return { state: s, out, alarmAt: alarmAt(s), persist };
+  return { state: s, out, alarmAt: alarmAt(s), hardAlarmAt: null, persist };
 }
 
 function init(p: InitParams): S {

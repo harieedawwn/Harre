@@ -188,8 +188,8 @@ describe("classic reducer", () => {
     r.join("C");
     expect(r.msgs()).toContainEqual({ t: "error", code: "locked" });
     r.host({ t: "lockRoom", on: false });
-    for (let i = 0; i < 90; i++) r.ev({ e: "join", name: `Học sinh ${i}`, newId: `x${i}`, newToken: `t${i}` });
-    expect(r.s.players).toHaveLength(80);
+    for (let i = 0; i < 210; i++) r.ev({ e: "join", name: `Học sinh ${i}`, newId: `x${i}`, newToken: `t${i}` });
+    expect(r.s.players).toHaveLength(200);
     expect(r.msgs()).toContainEqual({ t: "error", code: "full" });
   });
 

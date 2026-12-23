@@ -11,6 +11,7 @@ export class Client {
   view: AnyHostView | AnyPlayerView | null = null;
   playerId: string | null = null;
   token: string | null = null;
+  receipt: Extract<ServerMsg, { t: "locked" }> | null = null;
 
   private constructor(
     public who: string,
@@ -27,6 +28,8 @@ export class Client {
         this.playerId = m.playerId;
         this.token = m.token;
       }
+      if (m.t === "more") setTimeout(() => this.ws.readyState === 1 && this.send({ t: "flush" }), m.ms); // as net/socket.ts does
+      if (m.t === "locked") this.receipt = m;
       this.msgs.push(m);
       this.waiters = this.waiters.filter((w) => {
         if (this.msgs.length - 1 >= w.from && w.pred(m)) {
@@ -83,9 +86,9 @@ export async function createRoom(body: unknown = {}): Promise<{ code: string; ho
   return res.json();
 }
 
-export async function joinPlayer(code: string, name: string, token?: string): Promise<Client> {
+export async function joinPlayer(code: string, name: string, token?: string, last?: unknown): Promise<Client> {
   const c = await Client.connect(name, code, "play");
-  c.send({ t: "join", name, ...(token ? { token } : {}) });
+  c.send({ t: "join", name, ...(token ? { token } : {}), ...(last ? { last } : {}) });
   await c.wait((m) => m.t === "welcome" || m.t === "error");
   return c;
 }

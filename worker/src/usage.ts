@@ -5,31 +5,43 @@
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "./env.js";
 
-/** ~100k DO requests/day ÷ ~150 per 42-player game, rounded down for safety */
-export const ROOMS_PER_DAY_BUDGET = 500;
+/**
+ * A 42 × 20 classic game writes ≤ 250 rows (worker/test/load.test.ts) of the 100,000 a day. At the limit every write
+ * fails, for running games too, so new rooms are refused first.
+ */
+export const ROOMS_PER_DAY_BUDGET = 400;
 export const WARN_RATIO = 0.7;
 
 export interface Usage {
   day: string;
   rooms: number;
   warn: boolean;
+  /** the day's budget is spent: no new rooms */
+  full: boolean;
 }
+const usage = (day: string, rooms: number): Usage => ({ day, rooms, warn: rooms >= ROOMS_PER_DAY_BUDGET * WARN_RATIO, full: rooms >= ROOMS_PER_DAY_BUDGET });
 
 const today = () => new Date().toISOString().slice(0, 10);
 
 export class UsageDO extends DurableObject<Env> {
-  async hit(): Promise<Usage> {
+  private u: { day: string; rooms: number } | null = null;
+  private async today() {
+    this.u ??= (await this.ctx.storage.get<{ day: string; rooms: number }>("u")) ?? null;
     const day = today();
-    const prev = (await this.ctx.storage.get<{ day: string; rooms: number }>("u")) ?? { day, rooms: 0 };
-    const cur = prev.day === day ? { day, rooms: prev.rooms + 1 } : { day, rooms: 1 };
-    await this.ctx.storage.put("u", cur);
-    return { ...cur, warn: cur.rooms >= ROOMS_PER_DAY_BUDGET * WARN_RATIO };
+    return this.u?.day === day ? this.u : { day, rooms: 0 };
+  }
+  /** Counts one room; when the budget is spent nothing is counted and `full` is true. */
+  async hit(): Promise<Usage> {
+    const cur = await this.today();
+    const now = usage(cur.day, cur.rooms);
+    if (now.full) return now;
+    this.u = { day: cur.day, rooms: cur.rooms + 1 };
+    await this.ctx.storage.put("u", this.u);
+    return { ...usage(this.u.day, this.u.rooms), full: false };
   }
   async read(): Promise<Usage> {
-    const day = today();
-    const cur = (await this.ctx.storage.get<{ day: string; rooms: number }>("u")) ?? { day, rooms: 0 };
-    const rooms = cur.day === day ? cur.rooms : 0;
-    return { day, rooms, warn: rooms >= ROOMS_PER_DAY_BUDGET * WARN_RATIO };
+    const cur = await this.today();
+    return usage(cur.day, cur.rooms);
   }
 }
 

@@ -12,9 +12,14 @@ interface Stored {
 
 export const MAX_IMAGE_BYTES = 1024 * 1024;
 export const MAX_IMAGES = 120;
+const MAX_CACHED_PACK = 32 * 1024 * 1024;
 const TYPES = new Set(["image/webp", "image/png", "image/jpeg", "image/gif"]);
 
 export class QuizDO extends DurableObject<Env> {
+  /** built once per content hash and kept while the object lives (a big pack is not held) */
+  private cached: { hash: string | null; pack: ArrayBuffer | null } | null = null;
+  /** changes with every write, so a hash computed meanwhile is not cached */
+  private version = 0;
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS images (path TEXT PRIMARY KEY, hash TEXT NOT NULL, type TEXT NOT NULL, bytes BLOB NOT NULL)");
@@ -36,6 +41,8 @@ export class QuizDO extends DurableObject<Env> {
     if (cur.editHash !== editHash) return "forbidden";
     await this.ctx.storage.put("q", { ...cur, quiz, updatedAt: Date.now() } satisfies Stored);
     this.dropUnused(quiz);
+    this.cached = null;
+    this.version++;
     return "ok";
   }
   private dropUnused(quiz: Quiz) {
@@ -54,10 +61,19 @@ export class QuizDO extends DurableObject<Env> {
     if (count >= MAX_IMAGES) return "too_many";
     const hash = (await sha256Hex(new Uint8Array(bytes))).slice(0, 16);
     this.ctx.storage.sql.exec("INSERT OR REPLACE INTO images (path, hash, type, bytes) VALUES (?, ?, ?, ?)", path, hash, type, bytes);
+    this.cached = null;
+    this.version++;
     return "ok";
   }
   /** Content hash of the images the quiz references, or null when it has none. Changes whenever any image changes. */
   async mediaHash(): Promise<string | null> {
+    if (this.cached) return this.cached.hash;
+    const version = this.version;
+    const hash = await this.computeHash();
+    if (version === this.version) this.cached = { hash, pack: null };
+    return hash;
+  }
+  private async computeHash(): Promise<string | null> {
     const q = (await this.ctx.storage.get<Stored>("q"))?.quiz;
     if (!q) return null;
     const used = new Set(imageRefs(q).map(([, p]) => p));
@@ -76,6 +92,7 @@ export class QuizDO extends DurableObject<Env> {
   /** The media pack for `hash`, or null if the quiz changed since (or has no images). */
   async pack(hash: string): Promise<ArrayBuffer | null> {
     if ((await this.mediaHash()) !== hash) return null;
+    if (this.cached?.pack) return this.cached.pack;
     const q = (await this.ctx.storage.get<Stored>("q"))!.quiz;
     const used = new Set(imageRefs(q).map(([, p]) => p));
     const inputs: PackInput[] = this.ctx.storage.sql
@@ -84,10 +101,19 @@ export class QuizDO extends DurableObject<Env> {
       .filter((r) => used.has(r.path))
       .map((r) => ({ path: r.path, type: r.type, bytes: new Uint8Array(r.bytes) }));
     const out = buildPack(inputs);
-    return out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength) as ArrayBuffer;
+    const pack = out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength) as ArrayBuffer;
+    if (this.cached?.hash === hash && pack.byteLength <= MAX_CACHED_PACK) this.cached.pack = pack;
+    return pack;
   }
 }
 
 export function quizStub(env: Env, id: string) {
   return env.QUIZ.get(env.QUIZ.idFromName(`quiz:${id}`), { locationHint: "apac" });
+}
+
+/** A quiz ready for a room: with the path of its media pack when it has images. */
+export async function loadQuiz(env: Env, id: string): Promise<Quiz | null> {
+  const stub = quizStub(env, id);
+  const [q, hash] = await Promise.all([stub.read(), stub.mediaHash()]);
+  return q && hash ? { ...q, pack: `/m/${id}/${hash}` } : q;
 }

@@ -1,3 +1,4 @@
+export * from "./avatar.js";
 export * from "./protocol.js";
 export * from "./scoring.js";
 export * from "./text-normalize.js";

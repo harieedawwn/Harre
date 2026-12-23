@@ -496,6 +496,8 @@ function QuestionForm({ i, n, q, img, onPatch, setQ, drop, onType, onMove, onDel
           <label className={s.field}>{t("editor.points")}<select value={q.points} onChange={(e) => onPatch({ points: e.target.value })}>
             <option value="standard">{t("editor.pointsStandard")}</option>
             <option value="double">{t("editor.pointsDouble")}</option>
+            <option value="triple">{t("editor.pointsTriple")}</option>
+            <option value="quadruple">{t("editor.pointsQuadruple")}</option>
             <option value="none">{t("editor.pointsNone")}</option>
           </select></label>
         </div>

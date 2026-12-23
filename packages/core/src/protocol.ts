@@ -4,6 +4,7 @@
  * (zod too, so tests can validate every outgoing frame).
  */
 import { z } from "zod";
+import { THEME_COLORS, THEME_GROUNDS } from "./theme.js";
 
 export const ROOM_CAP = 200;
 export const ANSWER_MAX = 80;
@@ -14,14 +15,14 @@ export const KEEPALIVE_PING = "p";
 export const KEEPALIVE_PONG = "q";
 
 // ---------- shared shapes ----------
-export const Phase = z.enum(["lobby", "intro", "open", "closed", "reveal", "explain", "board", "podium", "awards", "ended"]);
+export const Phase = z.enum(["lobby", "boost", "intro", "open", "closed", "reveal", "explain", "board", "podium", "awards", "ended"]);
 export type Phase = z.infer<typeof Phase>;
 
 export const Settings = z.object({
   /** when phones get their personal result */
   phoneResult: z.enum(["atBoard", "never"]),
-  /** hide the leaderboard for the last 3 questions */
-  hideBoardBeforeFinal: z.boolean(),
+  /** hide the leaderboard for the last 3, 4 or 5 questions, never more than half the quiz (0 = never) */
+  hideBoardLast: z.union([z.literal(0), z.literal(3), z.literal(4), z.literal(5)]),
   /** false = every correct answer gets full points, however slow */
   speed: z.boolean(),
   /** phones may guess the share of the class that is right while they wait */
@@ -41,7 +42,7 @@ export type Settings = z.infer<typeof Settings>;
 
 export const DEFAULT_SETTINGS: Settings = {
   phoneResult: "atBoard",
-  hideBoardBeforeFinal: false,
+  hideBoardLast: 0,
   speed: true,
   guess: true,
   partial: false,
@@ -50,6 +51,23 @@ export const DEFAULT_SETTINGS: Settings = {
   introMs: 3000,
   closedMs: 1500,
 };
+
+/** Settings as an older version saved them: `hideBoardBeforeFinal: true` meant the last 3. */
+export function upgradeSettings<T extends object>(s: T): T {
+  const old = s as { hideBoardBeforeFinal?: unknown; hideBoardLast?: unknown };
+  if (old.hideBoardBeforeFinal === undefined) return s;
+  const { hideBoardBeforeFinal: on, ...rest } = old;
+  return { hideBoardLast: on === true ? 3 : 0, ...rest } as unknown as T;
+}
+
+/** length of the ×2 / ×3 / ×4 step before the intro */
+export const BOOST_MS = 3000;
+const BoostX = z.union([z.literal(2), z.literal(3), z.literal(4)]);
+export type BoostX = z.infer<typeof BoostX>;
+/** which card turns over, and when the step began (server ms), so a reload lands in the right place */
+export const Boost = z.object({ x: BoostX, at: z.number() });
+export type Boost = z.infer<typeof Boost>;
+const ThemeShape = z.object({ color: z.enum(THEME_COLORS), ground: z.enum(THEME_GROUNDS) });
 
 export const AnswerValueSchema = z.union([
   z.string().max(ANSWER_MAX),
@@ -64,7 +82,7 @@ export const PublicQuestion = z.object({
   media: z.string().nullable(),
   choices: z.array(z.object({ id: z.string(), text: z.string(), image: z.string().nullable() })),
   timeMs: z.number(),
-  points: z.enum(["standard", "double", "none"]),
+  points: z.enum(["standard", "double", "triple", "quadruple", "none"]),
   body: z.string().optional(),
 });
 export type PublicQuestion = z.infer<typeof PublicQuestion>;
@@ -99,6 +117,7 @@ export const HostView = z.object({
   phase: Phase,
   code: z.string(),
   title: z.string(),
+  theme: ThemeShape,
   pack: z.string().nullable().default(null),
   locked: z.boolean(),
   settings: Settings,
@@ -106,6 +125,10 @@ export const HostView = z.object({
   qi: z.number(),
   total: z.number(),
   question: PublicQuestion.nullable(),
+  /** only at `boost` (where `question` is still null) */
+  boost: Boost.nullable(),
+  /** projector only: the card to have ready for the next question; says nothing else about it */
+  nextBoost: BoostX.nullable(),
   openAt: z.number(),
   closesAt: z.number(),
   answered: z.number(),
@@ -145,10 +168,12 @@ export const PlayerView = z.object({
   role: z.literal("play"),
   phase: Phase,
   title: z.string(),
+  theme: ThemeShape,
   pack: z.string().nullable().default(null),
   qi: z.number(),
   total: z.number(),
   question: PublicQuestion.nullable(),
+  boost: Boost.nullable(),
   openAt: z.number(),
   closesAt: z.number(),
   /** this player already answered the current question (locked screen) */

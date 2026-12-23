@@ -46,7 +46,7 @@ export function RoomMenu({ v, cmd, onClose, onEnd }: { v: AnyHostView; cmd: (c: 
   const quiz = "settings" in v && "qi" in v ? (v as HostView) : null;
   const rs = quiz?.settings as (RoomSettings & { speed?: boolean; guess?: boolean }) | undefined;
   const canSkip = quiz?.question && quiz.question.type !== "info" && (v.phase === "intro" || v.phase === "open");
-  const flag = (key: "hideBoardBeforeFinal" | "speed" | "guess", label: TextKey) =>
+  const flag = (key: "speed" | "guess", label: TextKey) =>
     rs && typeof rs[key] === "boolean" && <Switch key={key} label={t(label)} on={rs[key] as boolean} onChange={(on) => cmd({ t: "settings", settings: { [key]: on } })} />;
   return (
     <>
@@ -62,7 +62,11 @@ export function RoomMenu({ v, cmd, onClose, onEnd }: { v: AnyHostView; cmd: (c: 
           <h2>{t("host.gameOptions")}</h2>
           {flag("speed", "settings.speed")}
           {!("mode" in v && v.mode === "cup") && flag("guess", "guess.setting")}
-          {flag("hideBoardBeforeFinal", "settings.hideBoard")}
+          {/* the track and the bracket are the game there, not a ranking */}
+          {!("mode" in v && (v.mode === "race" || v.mode === "cup" || v.mode === "tug")) && (
+            <Seg label={t("settings.hideBoard")} value={String(rs.hideBoardLast)} onChange={(n) => cmd({ t: "settings", settings: { hideBoardLast: Number(n) } })}
+              options={[["0", t("settings.hideBoard0")], ["3", t("settings.hideBoardN", { n: 3 })], ["4", t("settings.hideBoardN", { n: 4 })], ["5", t("settings.hideBoardN", { n: 5 })]]} />
+          )}
           <Switch label={t("settings.phoneResult")} on={rs.phoneResult === "atBoard"} onChange={(on) => cmd({ t: "settings", settings: { phoneResult: on ? "atBoard" : "never" } })} />
         </section>
       )}

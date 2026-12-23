@@ -3,7 +3,7 @@ import type { Browser, BrowserContext, Page } from "@playwright/test";
 
 const LONG = ["Nguyễn Thị Thuỳ Dương", "Trần Hoàng Phương Uyên", "Lê Ngọc Khánh Quỳnh", "Phạm Đức Minh Trường", "Huỳnh Nguyễn Bảo Trân", "Đặng Vũ Thiên Phước", "Bùi Gia Huy", "Vũ An", "Đỗ Quỳnh Như"];
 export const people = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `pl${i}x${i * 7}`, name: `${LONG[i % LONG.length]!.slice(0, 18)}${i >= LONG.length ? ` ${i}` : ""}`.slice(0, 20), score: Math.max(0, 14850 - i * 391), connected: i % 11 !== 5 }));
-const settings = { phoneResult: "atBoard", hideBoardBeforeFinal: false, partial: false, ignoreDiacritics: false, lateJoin: true, introMs: 3000, closedMs: 1500, speed: true, guess: true };
+const settings = { phoneResult: "atBoard", hideBoardLast: 0, partial: false, ignoreDiacritics: false, lateJoin: true, introMs: 3000, closedMs: 1500, speed: true, guess: true };
 const TITLE = "Ôn tập giữa kì Lịch sử và Địa lí lớp 8: từ khởi nghĩa Lam Sơn đến phong trào Tây Sơn";
 const PROMPT = "Nguyên nhân nào quan trọng nhất dẫn đến thắng lợi của cuộc khởi nghĩa Lam Sơn (1418 – 1427) do Lê Lợi và Nguyễn Trãi lãnh đạo?";
 const CH = ["Tinh thần yêu nước, đoàn kết chiến đấu của toàn dân và đường lối đúng đắn của bộ tham mưu nghĩa quân", "Quân Minh thiếu lương thực và không quen khí hậu", "Sự giúp đỡ của các nước láng giềng", "Địa hình rừng núi hiểm trở"];

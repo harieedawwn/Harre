@@ -157,7 +157,7 @@ function pickBack(s: S, ev: Extract<RoomEvent, { e: "back" }>, out: Out[]): bool
   return true;
 }
 const canBack = (s: S, id: string) =>
-  s.cfg.losers === "cheer" && s.stage === "round" && s.asked === 0 && (s.phase === "board" || s.phase === "intro") && s.players.some((p) => p.id === id) && !sides(current(s)).some((x) => x.id === id);
+  s.cfg.losers === "cheer" && s.stage === "round" && s.asked === 0 && (s.phase === "board" || s.phase === "boost" || s.phase === "intro") && s.players.some((p) => p.id === id) && !sides(current(s)).some((x) => x.id === id);
 
 function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
   if (ev.e === "back" || (ev.e === "host" && ev.cmd.t === "cupSettings")) {
@@ -184,7 +184,7 @@ function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
   }
   const qq = leftQuestion(asClassic(state), asClassic(n));
   if (qq) settle(n, state, qq.qid, qq.timeMs);
-  const more = n.quiz.questions.slice(n.qi + (n.phase === "intro" ? 0 : 1)).some(scored);
+  const more = n.quiz.questions.slice(n.qi + (n.phase === "intro" || n.phase === "boost" ? 0 : 1)).some(scored);
   if (n.stage !== "over" && n.qi >= 0 && ((qq && !more) || ["podium", "awards", "ended"].includes(n.phase))) closeOut(n);
   step = stopIfFinished(asClassic(n), step as unknown as Step<ClassicState>, now) as unknown as Step<S>;
   if (n.phase === "awards" && state.phase !== "awards")

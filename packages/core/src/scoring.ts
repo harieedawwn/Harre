@@ -8,7 +8,7 @@ export const STREAK_START = 3;
 export const STREAK_STEP = 100;
 export const STREAK_CAP = 500;
 
-const MULT: Record<PointsMode, number> = { standard: 1, double: 2, none: 0 };
+export const MULT: Record<PointsMode, number> = { standard: 1, double: 2, triple: 3, quadruple: 4, none: 0 };
 
 /** round(1000 × (1 − (elapsed/timeMs)/2)) × multiplier; elapsed clamped to [0, timeMs]. */
 export function timePoints(elapsed: number, timeMs: number, mode: PointsMode = "standard"): number {

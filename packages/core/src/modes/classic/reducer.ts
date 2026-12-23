@@ -1,12 +1,15 @@
 /**
  * Classic quiz mode (docs/spec/protocol.md "Classic phases"):
- * lobby → intro → open → closed → reveal → explain? → board → (next) … → podium → awards → ended.
+ * lobby → boost? → intro → open → closed → reveal → explain? → board → (next) … → podium → awards → ended.
  * Pure: (state, event, now) => { state, out, alarmAt }. State is plain JSON (persisted as one row by the shell).
  */
 import {
+  BOOST_MS,
   DEFAULT_SETTINGS,
   ROOM_CAP,
   Settings as SettingsSchema,
+  upgradeSettings,
+  type BoostX,
   type HostCmd,
   type HostView,
   type Phase,
@@ -18,8 +21,9 @@ import {
 import { cleanAvatar } from "../../avatar.js";
 import { orderCorrect, orderShown, seedQuiz } from "../../quiz/order.js";
 import { CHOICE_IDS, type Question, type Quiz } from "../../quiz/schema.js";
-import { acceptedElapsed, judge, lateGrace, parsePoint, streakBonus, type AnswerValue } from "../../scoring.js";
+import { acceptedElapsed, judge, lateGrace, MULT, parsePoint, streakBonus, type AnswerValue } from "../../scoring.js";
 import { cleanName, normalizeAnswer, uniqueName } from "../../text-normalize.js";
+import { resolveTheme } from "../../theme.js";
 import { cloneState, type InitParams, type Mode, type Out, type RestoredAnswer, type RoomEvent, type Soft, type Step } from "../types.js";
 import { computeAwards, pickMoment } from "./fun.js";
 
@@ -115,7 +119,14 @@ const q = (s: S): Question | null => s.quiz.questions[s.qi] ?? null;
 const isLast = (s: S) => s.finish || s.qi >= s.quiz.questions.length - 1;
 const eligible = (s: S, p: Player) => !p.out && p.fromQi <= s.qi;
 export const scored = (qq: Question) => qq.type !== "info" && qq.points !== "none";
-const boardHidden = (s: S) => s.settings.hideBoardBeforeFinal && s.qi >= s.quiz.questions.length - 3;
+const boardHidden = (s: S) => {
+  const n = s.quiz.questions.length;
+  return s.qi >= n - Math.min(s.settings.hideBoardLast, Math.floor(n / 2));
+};
+/** ×2, ×3 or ×4 of a scored question, else null */
+const boostOf = (qq: Question | null | undefined): BoostX | null => (qq && scored(qq) && MULT[qq.points] > 1 ? (MULT[qq.points] as BoostX) : null);
+/** before the first pad: nobody has answered yet, whoever joins now plays this question */
+const starting = (s: S) => s.phase === "boost" || s.phase === "intro";
 
 /** order: the items shuffled under letters (the shuffle is part of the question, the answer is not) */
 function publicChoices(qq: Question): PublicQuestion["choices"] {
@@ -164,9 +175,10 @@ function progressMsg(s: S): Out {
 }
 
 // ---------- phase entries (mutate the draft s, push to out) ----------
-function enterIntro(s: S, qi: number, now: number, out: Out[]) {
+/** A boosted question starts with its card; the intro follows by itself or on `next`. */
+function enterQuestion(s: S, qi: number, now: number, out: Out[]) {
   s.qi = qi;
-  s.phase = "intro";
+  s.phase = boostOf(q(s)) ? "boost" : "intro";
   s.phaseAt = now;
   s.answers = {};
   s.guesses = {};
@@ -181,7 +193,13 @@ function enterIntro(s: S, qi: number, now: number, out: Out[]) {
 
 function nextQuestion(s: S, now: number, out: Out[]) {
   if (isLast(s)) enterPodium(s, now, out);
-  else enterIntro(s, s.qi + 1, now, out);
+  else enterQuestion(s, s.qi + 1, now, out);
+}
+
+function enterIntro(s: S, now: number, out: Out[]) {
+  s.phase = "intro";
+  s.phaseAt = now;
+  out.push({ to: "views" });
 }
 
 function enterOpen(s: S, now: number, out: Out[]) {
@@ -345,7 +363,9 @@ function advance(s: S, now: number, out: Out[]) {
   const qq = q(s);
   switch (s.phase) {
     case "lobby":
-      return enterIntro(s, 0, now, out);
+      return enterQuestion(s, 0, now, out);
+    case "boost":
+      return enterIntro(s, now, out);
     case "intro":
       return qq!.type === "info" ? nextQuestion(s, now, out) : enterOpen(s, now, out);
     case "open":
@@ -378,7 +398,7 @@ function advance(s: S, now: number, out: Out[]) {
 function hostCmd(s: S, cmd: HostCmd, now: number, out: Out[]) {
   switch (cmd.t) {
     case "start":
-      if (s.phase === "lobby") enterIntro(s, 0, now, out);
+      if (s.phase === "lobby") enterQuestion(s, 0, now, out);
       return;
     case "next":
       return advance(s, now, out);
@@ -386,7 +406,7 @@ function hostCmd(s: S, cmd: HostCmd, now: number, out: Out[]) {
       if (s.phase === "open") enterClosed(s, now, out);
       return;
     case "skip":
-      if (s.phase === "intro" || s.phase === "open" || s.phase === "closed") {
+      if (starting(s) || s.phase === "open" || s.phase === "closed") {
         // closed already scored: keep scores, just move on; intro/open: discard answers
         s.answers = {};
         nextQuestion(s, now, out);
@@ -406,7 +426,7 @@ function hostCmd(s: S, cmd: HostCmd, now: number, out: Out[]) {
       return maybeAllAnswered(s, now, out);
     }
     case "settings": {
-      const merged = SettingsSchema.safeParse({ ...s.settings, ...cmd.settings });
+      const merged = SettingsSchema.safeParse({ ...s.settings, ...upgradeSettings(cmd.settings) });
       if (merged.success) s.settings = merged.data;
       return void out.push({ to: "views" });
     }
@@ -444,7 +464,7 @@ function join(s: S, ev: Extract<RoomEvent, { e: "join" }>, now: number, out: Out
       avatar: cleanAvatar(ev.avatar ?? ""),
       connected: true,
       rtt: DEFAULT_RTT,
-      fromQi: s.phase === "lobby" ? 0 : s.phase === "intro" ? s.qi : s.qi + 1,
+      fromQi: s.phase === "lobby" ? 0 : starting(s) ? s.qi : s.qi + 1,
     };
     s.players.push(p);
   }
@@ -469,7 +489,7 @@ function restore(s: S, p: Player, a: { qid: string; value: AnswerValue; elapsed:
 
 function wake(s: S, ev: Extract<RoomEvent, { e: "wake" }>, now: number) {
   // rooms saved by an older version lack newer fields
-  s.settings = { ...DEFAULT_SETTINGS, ...s.settings };
+  s.settings = { ...DEFAULT_SETTINGS, ...upgradeSettings(s.settings) };
   s.guesses ??= {};
   s.moment ??= null;
   s.lastMoment ??= null;
@@ -545,21 +565,30 @@ function flushProgress(s: S, now: number, out: Out[]) {
 }
 
 function tick(s: S, now: number, out: Out[]) {
-  if (s.phase === "intro" && s.settings.introMs > 0 && q(s)?.type !== "info" && now >= s.phaseAt + s.settings.introMs) enterOpen(s, now, out);
+  if (s.phase === "boost" && now >= s.phaseAt + BOOST_MS) enterIntro(s, now, out);
+  else if (s.phase === "intro" && s.settings.introMs > 0 && q(s)?.type !== "info" && now >= s.phaseAt + s.settings.introMs) enterOpen(s, now, out);
   else if (s.phase === "open" && now >= s.closeAt) enterClosed(s, now, out);
   else if (s.phase === "closed" && s.settings.closedMs > 0 && now >= s.phaseAt + s.settings.closedMs) advance(s, now, out);
   if (s.phase === "open" && s.progressDirty && now >= s.progressSentAt + PROGRESS_EVERY_MS) flushProgress(s, now, out);
 }
 
 // ---------- views ----------
+const OVER: ReadonlySet<Phase> = new Set(["podium", "awards", "ended"]);
+/** the Worker resolves the colour by quiz id when the room opens; a quiz without an id goes by its title */
+const theme = (s: S) => resolveTheme(s.quiz.theme, s.quiz.title);
+const boost = (s: S): HostView["boost"] => {
+  const x = s.phase === "boost" ? boostOf(q(s)) : null;
+  return x && { x, at: s.phaseAt };
+};
 function hostView(s: S): HostView {
   const qq = q(s);
-  const showQ = qq && s.phase !== "lobby" && s.phase !== "podium" && s.phase !== "awards" && s.phase !== "ended";
+  const showQ = qq && s.phase !== "lobby" && s.phase !== "boost" && s.phase !== "podium" && s.phase !== "awards" && s.phase !== "ended";
   return {
     role: "host",
     phase: s.phase,
     code: s.code,
     title: s.quiz.title,
+    theme: theme(s),
     pack: s.quiz.pack ?? null,
     locked: s.locked,
     settings: s.settings,
@@ -567,6 +596,8 @@ function hostView(s: S): HostView {
     qi: s.qi,
     total: s.quiz.questions.length,
     question: showQ ? publicQuestion(qq) : null,
+    boost: boost(s),
+    nextBoost: OVER.has(s.phase) || isLast(s) ? null : boostOf(s.quiz.questions[s.qi + 1]),
     openAt: s.openAt,
     closesAt: s.closesAt,
     answered: Object.keys(s.answers).length,
@@ -596,10 +627,12 @@ function playerView(s: S, playerId: string): PlayerView | null {
     role: "play",
     phase: s.phase,
     title: [...s.quiz.title].slice(0, 60).join(""),
+    theme: theme(s),
     pack: s.quiz.pack ?? null,
     qi: s.qi,
     total: s.quiz.questions.length,
     question: live && qq ? phoneQuestion(qq) : null,
+    boost: boost(s),
     openAt: s.openAt,
     closesAt: s.closesAt,
     // answers stay in the state until the next intro, so a phone that answered still knows it at reveal/explain
@@ -617,6 +650,7 @@ function playerView(s: S, playerId: string): PlayerView | null {
 function deadline(s: S): number | null {
   const qq = q(s);
   const t: number[] = [];
+  if (s.phase === "boost") t.push(s.phaseAt + BOOST_MS);
   if (s.phase === "intro" && s.settings.introMs > 0 && qq?.type !== "info") t.push(s.phaseAt + s.settings.introMs);
   if (s.phase === "open") t.push(s.closeAt);
   if (s.phase === "closed" && s.settings.closedMs > 0) t.push(s.phaseAt + s.settings.closedMs);
@@ -693,7 +727,7 @@ function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
 }
 
 function init(p: InitParams): S {
-  const settings = SettingsSchema.safeParse({ ...DEFAULT_SETTINGS, ...p.settings });
+  const settings = SettingsSchema.safeParse({ ...DEFAULT_SETTINGS, ...upgradeSettings(p.settings ?? {}) });
   return {
     mode: "classic",
     code: p.code,

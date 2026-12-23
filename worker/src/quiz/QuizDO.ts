@@ -1,5 +1,5 @@
 /** One saved quiz per object (name = "quiz:<id>"): JSON + editKey hash + image rows (SQLite) + media pack builder. */
-import { buildPack, imageRefs, sha256Hex, type PackInput, type Quiz } from "@harre/core";
+import { buildPack, imageRefs, resolveTheme, sha256Hex, type PackInput, type Quiz } from "@harre/core";
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "../env.js";
 
@@ -111,9 +111,9 @@ export function quizStub(env: Env, id: string) {
   return env.QUIZ.get(env.QUIZ.idFromName(`quiz:${id}`), { locationHint: "apac" });
 }
 
-/** A quiz ready for a room: with the path of its media pack when it has images. */
+/** A quiz ready for a room: its theme settled (by id when the author chose none) and the path of its media pack when it has images. */
 export async function loadQuiz(env: Env, id: string): Promise<Quiz | null> {
   const stub = quizStub(env, id);
   const [q, hash] = await Promise.all([stub.read(), stub.mediaHash()]);
-  return q && hash ? { ...q, pack: `/m/${id}/${hash}` } : q;
+  return q && { ...q, theme: resolveTheme(q.theme, id), ...(hash ? { pack: `/m/${id}/${hash}` } : {}) };
 }

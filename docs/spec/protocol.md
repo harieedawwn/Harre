@@ -22,15 +22,16 @@ JSON messages over one WebSocket per client, shape `{ t: "<type>", ... }`. Unkno
 - Class guess `{t:"guess", qid, band: 0–4}` after answering, until reveal: kept secret like answers; `reveal.guess = {avg, real, n}` in %.
 
 ## Classic phases (reducer in core/modes/classic)
-`lobby → intro → open → closed → reveal → explain? → board → (next question) … → podium → awards → ended`
+`lobby → boost? → intro → open → closed → reveal → explain? → board → (next question) … → podium → awards → ended`
+- `boost` only before a scored question worth ×2, ×3 or ×4, in every quiz mode: 3.0 s (`BOOST_MS`, storage alarm), then `intro`; host `next` goes to `intro` at once, `skip` drops the question. Views carry `boost {x, at}` (`at` = server ms when it began, so a reload lands in the right place) and `question: null`. The host view also has `nextBoost` (2, 3, 4 or null) from the screen before, so the projector can prepare the card.
 - `explain` only if the question has `explain`; the projector flips to it, host advances.
-- `board`: leaderboard top 5 + biggest climbers; `settings.hideBoardBeforeFinal` hides it for the last 3 questions (Kahoot-style suspense).
+- `board`: leaderboard top 5 + biggest climbers; `settings.hideBoardLast` (0, 3, 4 or 5) hides it for the last questions, never more than half the quiz. While hidden: `board {hidden: true}` without rows, no `leadChange` moment, `you.rank: null`. An old `hideBoardBeforeFinal: true` reads as 3.
 - `podium`: top 3 reveal 3rd → 2nd → 1st. `awards`: host toggles fun titles computed from stats (fastest average, longest streak, biggest comeback, most accurate). Titles' text comes from vi.json.
 `HostView.moment` at `board` and up to 6 `awards`: rules in modes.md.
 Host commands: `switch{mode, quizId?, settings?}` (between games only; unknown quiz → `error noQuiz`), `start`, `next`, `endQuestion`, `skip`, `lockRoom{on}`, `kick{playerId}`, `settings{…}`, `end`.
 
 ## Scoring defaults (all configurable per game)
-- Standard question: correct → round(1000 × (1 − (elapsed/timeMs)/2)); wrong/none → 0. `points: "double"` ×2, `"none"` 0 (info/poll-like).
+- Standard question: correct → round(1000 × (1 − (elapsed/timeMs)/2)); wrong/none → 0. `points: "double"` ×2, `"triple"` ×3, `"quadruple"` ×4, `"none"` 0 (info/poll-like).
 - Streak: from the 3rd consecutive correct, +100 per extra step, cap +500. A wrong or missed answer resets.
 - Checkboxes: all-or-nothing by default; `partial` setting gives points × (correctPicked − wrongPicked)/correctTotal, floor 0.
 - Type answer: match after normalize (NFC, lowercase, trim, collapse spaces, strip trailing punctuation); `ignoreDiacritics` setting (default off) also strips Vietnamese marks; question may list several accepted answers.
@@ -72,12 +73,12 @@ They wrap the classic (tug: the team) reducer through `modes/classic/extend.ts` 
 - Host → `{t:"cupSettings", settings}` (lobby only). Tug takes `teamSettings` and `reshuffle`; its team count stays 2.
 - Phone → `{t:"back", seed}` at `board` or `intro` before the first question of a round, supporters only. Kept like an answer ("Saving", soft). With more than 8 people left, `options` carry the last word of each name to keep the frame small.
 - When a mode is decided early (|pos| = 100, three finishers, a champion) the game goes to `podium` after the current board.
-- Race and cup ignore `hideBoardBeforeFinal`; cup has no class guess.
+- Race, tug and cup ignore `hideBoardLast` (track, rope and bracket are the game); cup has no class guess.
 - `switch` starts question ids over: a phone drops everything it remembers about the last game when it sees `lobby`.
 
 ## As built in P01 (packages/core/src/protocol.ts is the source of truth; deviations from the text above, with reasons)
 - Phones get pads only (P06): `PlayerView.question` keeps qid, type, timeMs, points and one empty-text choice per pad; prompt, choice text, images and info body are projector-only.
-- Views instead of per-phase messages: every phase change sends the host `{t:"host", view: HostView}` and each player `{t:"view", view: PlayerView}` (full snapshot, role-specific). `welcome` carries the same PlayerView. Reason: one shape for live updates and reconnects; no client-side state machine to drift. `reveal` data lives in `HostView.reveal` (`correct` choice ids, `accept` list, `distribution`, `correctCount`), present only in phases reveal/explain. PlayerView never contains correctness; personal results only via `you` (and `PlayerView.you` from board on).
+- Views instead of per-phase messages: every phase change sends the host `{t:"host", view: HostView}` and each player `{t:"view", view: PlayerView}` (full snapshot, role-specific). `welcome` carries the same PlayerView. Quiz modes put `theme {color, ground}` in both views from the lobby on, resolved by the Worker from the quiz or its id. Reason: one shape for live updates and reconnects; no client-side state machine to drift. `reveal` data lives in `HostView.reveal` (`correct` choice ids, `accept` list, `distribution`, `correctCount`), present only in phases reveal/explain. PlayerView never contains correctness; personal results only via `you` (and `PlayerView.you` from board on).
 - Host auth: `GET /ws/<code>?role=host&key=<hostKey>` (checked before the upgrade, SHA-256 compare). Room creation: `POST /api/rooms {quizId? | quiz?, settings?}` → `{code, hostKey, warn}`; no quiz = built-in sample.
 - Client `sync` may carry `rtt` (the phone's best measured rtt): the server cannot measure rtt itself from a single sync, and needs it for the elapsed clamp and late grace. Default 200 ms until reported; kept in memory, saved with the next transition.
 - Phase timing: `intro → open` is automatic after `settings.introMs` (default 3000, 0 = host only); `open` sets `openAt = now + 400 ms` so slow phones get the message before pads enable; `closed → reveal` is automatic after `settings.closedMs` (default 1500). The question really closes at `closesAt + min(1500, 500 + maxRtt/2)` of connected players so in-grace answers still count; info questions have no open phase (`next` goes to the next question).
@@ -86,7 +87,7 @@ They wrap the classic (tug: the team) reducer through `modes/classic/extend.ts` 
 - Room state holds only the current question's answers plus per-player aggregates (score, streak, best streak, correct, answered, fastest sum, worst rank). No `answers` table: awards need only aggregates.
 - Ended rooms still accept sockets (players see the final result) until 2 h after last activity; then the alarm deletes all storage.
 - Host messages are rate-limited at 40/s (phones 10/s).
-- Settings (all optional in `settings{}`): speed (false = full points for every right answer), guess, phoneResult, hideBoardBeforeFinal, partial, ignoreDiacritics, lateJoin, introMs, closedMs.
+- Settings (all optional in `settings{}`): speed (false = full points for every right answer), guess, phoneResult, hideBoardLast, partial, ignoreDiacritics, lateJoin, introMs, closedMs.
 
 ## As built in P09 (order + pinpoint)
 - `PublicQuestion.type` adds `order` and `pinpoint`. `order`: `choices` are the items shuffled, ids a–f by display position; the correct sequence is secret until reveal (`reveal.correct` = letter ids in the right order, `distribution[letter]` = players who placed it right). Phones get empty-text pads. Answer value = all letters in tapped order.

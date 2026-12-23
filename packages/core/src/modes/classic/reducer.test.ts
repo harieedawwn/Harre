@@ -41,6 +41,7 @@ class Room {
   }
   /** advance to the open phase of the current question */
   open() {
+    if (this.s.phase === "boost") this.host({ t: "next" });
     this.host({ t: "next" });
     expect(this.s.phase).toBe("open");
     this.now = this.s.openAt;
@@ -193,8 +194,8 @@ describe("classic reducer", () => {
     expect(r.msgs()).toContainEqual({ t: "error", code: "full" });
   });
 
-  it("hideBoardBeforeFinal hides board and ranks for the last 3 questions; never mode sends no result", () => {
-    const r = new Room({ hideBoardBeforeFinal: true, phoneResult: "never" });
+  it("hideBoardLast hides board and ranks for the last 3 questions; never mode sends no result", () => {
+    const r = new Room({ hideBoardLast: 3, phoneResult: "never" });
     r.join("A");
     r.host({ t: "start" });
     r.s.qi = 6; // q7 intro

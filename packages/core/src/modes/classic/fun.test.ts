@@ -62,7 +62,7 @@ describe("moments", () => {
   });
   it("leadChange names the new sole leader; a hidden board never does", () => {
     for (const hide of [false, true]) {
-      const r = new Room(3, 2, { hideBoardBeforeFinal: hide });
+      const r = new Room(3, 2, { hideBoardLast: hide ? 3 : 0 });
       r.ask([1, 2, 3]);
       const m = r.ask([2, 3], [1]).moment;
       if (hide) expect(m?.id).not.toBe("leadChange");

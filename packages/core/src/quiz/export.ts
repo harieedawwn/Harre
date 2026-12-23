@@ -20,5 +20,5 @@ export function quizToInput(quiz: Quiz): Record<string, unknown> {
     else if (q.type === "pinpoint") base.regions = q.regions.map((r) => ({ x: r.x, y: r.y, w: r.w, h: r.h }));
     return base;
   });
-  return { harre: 1, title: quiz.title, lang: "vi", questions };
+  return { harre: 1, title: quiz.title, lang: "vi", ...(quiz.theme ? { theme: quiz.theme } : {}), questions };
 }

@@ -6,6 +6,7 @@
  */
 import { z } from "zod";
 import { cleanText } from "../text-normalize.js";
+import { THEME_COLORS, THEME_GROUNDS, type QuizTheme } from "../theme.js";
 
 export const LIMITS = {
   title: 120,
@@ -24,7 +25,7 @@ export const LIMITS = {
   timeSecMax: 240,
 } as const;
 
-const POINTS = ["standard", "double", "none"] as const;
+const POINTS = ["standard", "double", "triple", "quadruple", "none"] as const;
 export type PointsMode = (typeof POINTS)[number];
 
 const str = (max: number, code: string) =>
@@ -120,6 +121,11 @@ const quizInput = z.object({
   defaults: z
     .object({ timeSec: timeSec.default(20), points: z.enum(POINTS, { error: "points_invalid" }).default("standard") })
     .default({ timeSec: 20, points: "standard" }),
+  /** a colour or ground this version doesn't know is dropped, never an error */
+  theme: z
+    .object({ color: z.enum(THEME_COLORS).optional().catch(undefined), ground: z.enum(THEME_GROUNDS).optional().catch(undefined) })
+    .optional()
+    .catch(undefined),
   questions: z.array(question, { error: "questions_missing" }).min(1, { error: "questions_count" }).max(LIMITS.questions, { error: "questions_count" }),
 });
 
@@ -177,6 +183,8 @@ export interface Quiz {
   harre: 1;
   title: string;
   lang: "vi";
+  /** only what the author chose; screens use resolveTheme() */
+  theme?: QuizTheme;
   questions: Question[];
   /** Set by the Worker when a room is created from a saved quiz with images: "/m/<id>/<hash>". Never part of the file format. */
   pack?: string | null;
@@ -315,7 +323,8 @@ export function parseQuiz(raw: unknown, opts: ParseOptions = {}): ParseResult {
         return { ...base, type: "pinpoint", regions: q.regions.map((r) => ({ x: r.x, y: r.y, w: r.w, h: r.h })) };
     }
   });
-  const quiz: Quiz = { harre: 1, title: d.title, lang: "vi", questions };
+  const theme: QuizTheme = { ...(d.theme?.color ? { color: d.theme.color } : {}), ...(d.theme?.ground ? { ground: d.theme.ground } : {}) };
+  const quiz: Quiz = { harre: 1, title: d.title, lang: "vi", ...(Object.keys(theme).length ? { theme } : {}), questions };
   if (opts.files) {
     for (const [path, img] of imageRefs(quiz)) {
       if (!opts.files.has(img)) issues.push({ path, code: "image_missing", message: `${ENGLISH.image_missing}: ${img}` });

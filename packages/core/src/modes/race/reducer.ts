@@ -3,7 +3,8 @@
  * Positions change when the question is left behind, never earlier.
  */
 import type { HostView, RaceHostView, RacePlayerView } from "../../protocol.js";
-import type { Quiz } from "../../quiz/schema.js";
+import type { PointsMode, Question, Quiz } from "../../quiz/schema.js";
+import { MULT } from "../../scoring.js";
 import { leftQuestion, patchOut, stopIfFinished } from "../classic/extend.js";
 import { classic, scored, type ClassicState } from "../classic/reducer.js";
 import type { InitParams, Mode, RoomEvent, Step } from "../types.js";
@@ -33,9 +34,10 @@ const runOf = (s: S, id: string): Run => s.runs[id] ?? START;
 export function raceStep(quiz: Quiz): number {
   return RACE_END / Math.max(3, 0.75 * quiz.questions.filter(scored).length);
 }
-/** what one right answer is worth */
-export function stride(step: number, points: number): number {
-  return step * (0.7 + 0.3 * Math.max(0, Math.min(1, points / 1000)));
+/** what one right answer is worth: speed comes from the points before ×2, ×3 or ×4, then the whole step is multiplied */
+export function stride(step: number, points: number, mode: PointsMode = "standard"): number {
+  const x = MULT[mode];
+  return x * step * (0.7 + 0.3 * Math.max(0, Math.min(1, points / x / 1000)));
 }
 
 /** By question of finish, then exact progress, then lower total time; only identical runs share a place. */
@@ -47,7 +49,7 @@ export function places(s: S): { id: string; name: string; run: Run; place: numbe
   return rows;
 }
 
-function move(n: S, prev: S, timeMs: number) {
+function move(n: S, prev: S, qq: Question) {
   const step = raceStep(n.quiz);
   for (const p of n.players) {
     const r = { ...runOf(n, p.id) };
@@ -55,8 +57,8 @@ function move(n: S, prev: S, timeMs: number) {
     r.from = r.pos;
     if (r.done !== null) continue;
     const a = prev.answers[p.id];
-    if (p.fromQi <= prev.qi) r.time += a ? a.elapsed : timeMs;
-    if (a?.correct) r.pos += stride(step, a.points);
+    if (p.fromQi <= prev.qi) r.time += a ? a.elapsed : qq.timeMs;
+    if (a?.correct) r.pos += stride(step, a.points, qq.points);
     if (r.pos >= RACE_END - 1e-9) r.done = prev.qi;
   }
   const home = n.players.filter((p) => runOf(n, p.id).done !== null).length;
@@ -67,7 +69,7 @@ function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
   let step = classic.reduce(asClassic(state), ev, now) as unknown as Step<S>;
   const n = step.state;
   const qq = leftQuestion(asClassic(state), asClassic(n));
-  if (qq) move(n, state, qq.timeMs);
+  if (qq) move(n, state, qq);
   step = stopIfFinished(asClassic(n), step as unknown as Step<ClassicState>, now) as unknown as Step<S>;
   return { ...step, out: patchOut(step.out, (id) => playerView(n, id)) };
 }

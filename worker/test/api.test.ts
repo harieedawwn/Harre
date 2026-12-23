@@ -1,6 +1,6 @@
 import { SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
-import { openPack } from "@harre/core";
+import { openPack, resolveTheme } from "@harre/core";
 import { Client, joinPlayer } from "./client.js";
 
 const base = "http://harre.test";
@@ -26,6 +26,20 @@ describe("HTTP API", () => {
     expect(v.t === "host" && "title" in v.view && v.view.title).toBe("Mới");
     const p = await joinPlayer(room.code, "An");
     expect(p.msgs[0]!.t).toBe("welcome");
+  });
+
+  it("the theme survives saving and sharing; without one the room takes the colour of the quiz id", async () => {
+    for (const theme of [{ color: "wine", ground: "track" }, undefined]) {
+      const made = await SELF.fetch(`${base}/api/quiz`, { method: "POST", body: JSON.stringify({ ...quiz, theme }) });
+      const { id } = await made.json<{ id: string }>();
+      const shared = await (await SELF.fetch(`${base}/api/quiz/${id}`)).json<{ theme?: object }>();
+      expect(shared.theme).toEqual(theme);
+      const room = await (await SELF.fetch(`${base}/api/rooms`, { method: "POST", body: JSON.stringify({ quizId: id }) })).json<{ code: string; hostKey: string }>();
+      const v = await (await Client.connect("host", room.code, "host", room.hostKey)).waitPhase("lobby");
+      const want = theme ?? resolveTheme(undefined, id);
+      expect(v.t === "host" && v.view).toMatchObject({ theme: want });
+      expect((await joinPlayer(room.code, "An")).msgs[0]).toMatchObject({ t: "welcome", view: { theme: want } });
+    }
   });
 
   it("invalid quiz returns path + code issues", async () => {

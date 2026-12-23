@@ -6,13 +6,13 @@ All quiz modes reuse the classic question flow, secrecy, clock, scoring and phon
 
 ## tug · Kéo co
 Two teams (balanced shuffle, reshuffle in the lobby; supports one device per team like `team`). Rope position p from −100 to 100, start 0.
-- WHEN a question closes THE SYSTEM SHALL move p toward the stronger team by `40 × (avgA − avgB) / 1000`, where avg is the team's mean points for that question over members present at open (missed = 0), clamped to ±40.
+- WHEN a question closes THE SYSTEM SHALL move p toward the stronger team by `40 × (avgA − avgB) / 1000`, where avg is the team's mean points for that question over members present at open (missed = 0), clamped to ±40 (a boosted question too).
 - |p| ≥ 100 wins at once; otherwise the side p leans to wins after the last question; p = 0 is a draw.
 - During `open` the rope only shows how many have answered, never who is right.
 
 ## race · Đường đua
 Everyone runs toward a finish line; progress 0–100, never backwards.
-- WHEN an answer is correct THE SYSTEM SHALL add `step × (0.7 + 0.3 × speed)`, with speed = points/1000 in 0–1 and `step = 100 / max(3, 0.75 × scored questions)`; wrong or missed adds 0. Streak adds nothing here.
+- WHEN an answer is correct THE SYSTEM SHALL add `step × (0.7 + 0.3 × speed)`, with speed = points before ×2, ×3 or ×4, over 1000, in 0–1 and `step = 100 / max(3, 0.75 × scored questions)`; a boosted question multiplies the whole step, the finish stays at 100; wrong or missed adds 0. Streak adds nothing here.
 - Finish order: by question, then by overshoot (exact progress), then by lower total time. The race ends when 3 have finished and the question is over, or after the last question.
 - Projector: the 12 leaders as runners in lanes, the rest as a pack with a count; every phone shows its own place and distance.
 

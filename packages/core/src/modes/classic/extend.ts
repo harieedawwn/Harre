@@ -32,7 +32,7 @@ export function leftQuestion(prev: ClassicState, next: ClassicState): Question |
 
 /** The mode decided the game on a skipped question: go to the podium instead of the next intro. */
 export function stopIfFinished(n: ClassicState, step: Step<ClassicState>, now: number): Step<ClassicState> {
-  if (!n.finish || n.phase !== "intro") return step;
+  if (!n.finish || (n.phase !== "intro" && n.phase !== "boost")) return step;
   const out: Out[] = [];
   enterPodium(n, now, out);
   return { ...step, out, alarmAt: null, hardAlarmAt: null };

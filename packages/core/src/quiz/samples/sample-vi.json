@@ -2,6 +2,7 @@
   "harre": 1,
   "title": "Ôn tập tổng hợp: Lịch sử, Địa lí, Hoá học và Toán — bộ câu hỏi mẫu có công thức",
   "lang": "vi",
+  "theme": { "color": "bronze", "ground": "class" },
   "defaults": { "timeSec": 20, "points": "standard" },
   "questions": [
     {
@@ -67,7 +68,8 @@
       "type": "choice",
       "prompt": "Sông nào dài nhất chảy qua lãnh thổ Việt Nam?",
       "choices": ["Sông Hồng", "Sông Mê Kông", "Sông Đà", "Sông Đồng Nai"],
-      "answer": "B"
+      "answer": "B",
+      "points": "triple"
     }
   ]
 }

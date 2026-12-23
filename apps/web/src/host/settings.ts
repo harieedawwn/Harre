@@ -4,10 +4,9 @@ export interface HostPrefs {
   textScale: number;
   motion: "high" | "medium" | "low" | "off";
   theme: "light" | "dark";
-  sound: boolean;
 }
 const KEY = "harre.host.prefs";
-const DEFAULTS: HostPrefs = { textScale: 1, motion: "high", theme: "light", sound: false };
+const DEFAULTS: HostPrefs = { textScale: 1, motion: "high", theme: "light" };
 
 export function usePrefs(): [HostPrefs, (p: Partial<HostPrefs>) => void] {
   const [p, setP] = useState<HostPrefs>(() => {

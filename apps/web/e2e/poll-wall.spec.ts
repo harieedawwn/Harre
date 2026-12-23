@@ -43,9 +43,9 @@ test("poll: 3 phones vote, host sees live bars and the final", async ({ browser 
   await form.getByRole("button", { name: vi["poll.open"] }).click();
   await expect(host.getByTestId("poll-row")).toHaveCount(4);
 
-  await ps[0]!.getByRole("button", { name: "A" }).click();
-  await ps[1]!.getByRole("button", { name: "A" }).click();
-  await ps[2]!.getByRole("button", { name: "B" }).click();
+  await ps[0]!.getByRole("button", { name: "A", exact: true }).click();
+  await ps[1]!.getByRole("button", { name: "A", exact: true }).click();
+  await ps[2]!.getByRole("button", { name: "B", exact: true }).click();
   await expect(ps[0]!.getByText(vi["poll.phoneDone"])).toBeVisible();
   await expect(host.getByTestId("poll-count")).toHaveText(["2", "1", "0", "0"]);
   await assertNoOverflowOrClip(ps[0]!);

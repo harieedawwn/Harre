@@ -1,0 +1,55 @@
+import { useEffect, useRef } from "react";
+import type { AnyHostView } from "@harre/core";
+import { sfx, type Group, type Stop } from "./engine";
+import { hostCues } from "./viewCues";
+
+const GROUPS: Record<string, Group[]> = { classic: ["quiz", "crowd", "end"], team: ["quiz", "crowd", "end"], picker: ["quiz", "picker"], poll: ["quiz", "tools"], wall: ["quiz", "tools"], split: ["quiz", "tools"], tug: ["quiz", "crowd", "end", "modes"], race: ["quiz", "crowd", "end", "modes"], cup: ["quiz", "crowd", "end", "modes"] };
+const motion = () => ({ high: 1, medium: 0.85 })[document.documentElement.dataset.motion as "high"] ?? (document.documentElement.dataset.motion ? 0 : 1);
+const LAST = 5; // seconds
+
+/** Projector: plays the right cues when the room's view changes. One line in host/App.tsx. */
+export function useViewSounds(view: AnyHostView | null, now: () => number): void {
+  const prev = useRef<AnyHostView | null>(null);
+  const pending = useRef<Stop[]>([]);
+  const clock = useRef(now);
+  clock.current = now;
+
+  // primary buttons get a soft press; every other click stays silent
+  useEffect(() => {
+    void sfx.load("quiz");
+    const f = (e: Event) => {
+      const b = (e.target as Element | null)?.closest?.("button:enabled, a");
+      if (b && (b.hasAttribute("data-primary") || /(^|\s)_btn_/.test(b.className))) sfx.play("ui.press");
+    };
+    document.addEventListener("click", f, true);
+    return () => document.removeEventListener("click", f, true);
+  }, []);
+
+  const mode = !view ? null : "mode" in view ? (view.mode as string) : "classic";
+  useEffect(() => { if (mode) for (const g of GROUPS[mode] ?? []) void sfx.load(g); }, [mode]);
+
+  useEffect(() => {
+    const p = prev.current;
+    prev.current = view;
+    if (!view) return;
+    if (p && p.phase !== view.phase && view.phase !== "open") { pending.current.forEach((stop) => stop()); pending.current = []; } // the show moved on
+    for (const { id, ...o } of hostCues(p, view, motion())) {
+      const stop = sfx.play(id, o);
+      if (o.delay) pending.current.push(stop);
+    }
+  }, [view]);
+
+  // the last five seconds: one sound that ends exactly at the bell, cut short when the question closes early
+  const q = view && "question" in view && view.phase === "open" && view.question && view.question.type !== "info" && view.question.timeMs > (LAST + 2) * 1000 ? view : null;
+  const closesAt = q?.closesAt ?? 0;
+  useEffect(() => {
+    if (!closesAt) return;
+    let stop: Stop | null = null;
+    const wait = closesAt - clock.current() - LAST * 1000;
+    const id = window.setTimeout(() => {
+      const late = Math.max(0, LAST - (closesAt - clock.current()) / 1000);
+      if (late < LAST - 0.5) stop = sfx.play("q.last", { offset: late });
+    }, Math.max(0, wait));
+    return () => { clearTimeout(id); stop?.(0.08); };
+  }, [closesAt]);
+}

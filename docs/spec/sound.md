@@ -19,7 +19,7 @@ Ids live in `apps/web/src/sound/cues.json` (generated). Groups load on demand.
 | Group | Ids | Played by |
 |---|---|---|
 | quiz | `lobby.land` `ui.press` `q.number` `q.open` (loudest 0.45 s in) `q.last` `q.timeup` `q.reveal` `q.bars` `explain.page` `board.shuffle` `board.lead` `moment.none` | `useViewSounds` |
-| end | `end.step` `end.place3` `end.place2` `end.place1` `end.winner` (beats at 0.56, 0.92, 1.32 s) `end.award` | places, winner and award by `useViewSounds`; steps by the cutscene |
+| end | `end.step` `end.place3` `end.place2` `end.place1` `end.winner` (beats at 0.56, 0.92, 1.32 s) `end.award` | the ending film on the contact frame (steps, the pose at the mark, the cup), `ui.press` as its shutter; without a film places and winner by `useViewSounds`; award by `useViewSounds` |
 | modes | `tug.creak` `tug.strain` `tug.tumble` `race.step` `race.run` `race.finish` `cup.flip` `cup.win` | the 3D scene on the contact frame; on flat screens `useViewSounds`, timed to `host/settle.ts` |
 | picker | `pick.count` `pick.scatter` `pick.step.stone/grass/wood` `pick.stop` `pick.bush` `pick.car` `pick.cupboard` `pick.fake` `pick.catch` (contact 0.34 s in) `pick.sack` | the hide-and-seek scene |
 | tools | `poll.vote` `wall.pin` `split.deal` | `useViewSounds` |

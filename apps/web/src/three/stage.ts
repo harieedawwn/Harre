@@ -14,6 +14,10 @@ export interface StageOptions {
   area?: { x: number; z: number; size: number };
   /** no sky and no cast shadows: the page's own ground shows through */
   clear?: boolean;
+  /** cast shadows on a clear stage too (something in the scene must catch them) */
+  shadows?: boolean;
+  /** the hour before sunset: low warm light, long shadows, an apricot sky */
+  golden?: boolean;
 }
 
 export const hasWebGL2 = (): boolean => {
@@ -62,7 +66,8 @@ export class Stage3D {
   constructor(el: HTMLElement, opt: StageOptions = {}) {
     this.el = el;
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: !!opt.clear, powerPreference: "high-performance", stencil: false }));
-    r.shadowMap.enabled = !opt.clear;
+    const cast = !opt.clear || !!opt.shadows;
+    r.shadowMap.enabled = cast;
     r.shadowMap.type = THREE.PCFShadowMap;
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.NoToneMapping; // the palette is the design: nothing bends it
@@ -78,9 +83,17 @@ export class Stage3D {
     const a = opt.area ?? { x: 0.4, z: 0, size: 12.5 };
     const l = lights(a.size, a.x, a.z);
     this.sun = l.sun;
-    l.sun.castShadow = !opt.clear;
+    l.sun.castShadow = cast;
+    if (opt.golden) {
+      l.sun.color.set(0xffc98f);
+      l.sun.intensity = 2.7;
+      l.sun.position.set(a.x - 15, 9.5, a.z + 11);
+      l.fill.color.set(0xffdcc4);
+      l.fill.groundColor.set(0xe9a57c);
+      l.fill.intensity = 1.6;
+    }
     this.scene.add(l.sun, l.sun.target, l.fill);
-    if (!opt.clear) this.scene.add(sky());
+    if (!opt.clear) this.scene.add(sky(opt.golden));
     this.director = new Director(this.camera);
     // start in the middle: strong machines climb, weak ones step down, both at the next cut
     this.level = (navigator.hardwareConcurrency || 4) >= 8 ? 1 : 2;
@@ -210,18 +223,21 @@ export class Stage3D {
   }
 }
 
-/** Sky: pale blue above, warm cream below the floating base, a few soft clouds. One draw call. */
-function sky(): THREE.Mesh {
+/** Sky: pale blue above, warm cream below the floating base; in the golden hour dusty blue over apricot. One draw call. */
+function sky(golden = false): THREE.Mesh {
+  const [top, mid, low] = golden ? [[0.52, 0.62, 0.84], [1, 0.8, 0.58], [1, 0.72, 0.48]] : [[0.5, 0.78, 0.95], [0.78, 0.92, 0.98], [0.99, 0.94, 0.84]];
   const m = new THREE.ShaderMaterial({
+    uniforms: { top: { value: top }, mid: { value: mid }, low: { value: low }, rise: { value: golden ? 0.42 : 0.7 } },
     side: THREE.BackSide,
     depthWrite: false,
     vertexShader: "varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * mat4( mat3( modelViewMatrix ) ) * vec4( position, 1.0 ); gl_Position = p.xyww; }",
     fragmentShader: /* glsl */ `
       varying vec3 d;
+      uniform vec3 top, mid, low;
+      uniform float rise;
       void main(){
         vec3 n = normalize( d );
-        vec3 top = vec3( 0.50, 0.78, 0.95 ), mid = vec3( 0.78, 0.92, 0.98 ), low = vec3( 0.99, 0.94, 0.84 );
-        vec3 c = mix( mid, top, smoothstep( 0.0, 0.7, n.y ) );
+        vec3 c = mix( mid, top, smoothstep( 0.0, rise, n.y ) );
         c = mix( c, low, smoothstep( 0.05, -0.75, n.y ) );
         gl_FragColor = vec4( c, 1.0 );
       }`,

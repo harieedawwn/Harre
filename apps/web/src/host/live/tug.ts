@@ -2,12 +2,13 @@
 import * as THREE from "three";
 import type { Avatar } from "../../three/avatars";
 import { ContactShadows } from "../../three/fx";
+import { pride } from "../../three/habits";
 import { shortNames } from "../names";
 import type { RopeState } from "../tug/state";
 import { CHALK, cssColor, GRASS, Paint, SAND, surroundings } from "./field";
 import type { Ctx, Scene } from "./scenes";
 
-export type TugScene = RopeState & { code: (id: string) => string };
+export type TugScene = RopeState & { code: (id: string) => string; /** after the film: everybody is back on their feet */ settled?: boolean };
 
 /** metres: how far the rope travels to a win, the first puller from the flag, the gap between pullers */
 const REACH = 1.7, FIRST = 1, STEP = 0.88;
@@ -68,7 +69,21 @@ export class Tug implements Scene<TugScene> {
     if (!again) this.cast(s);
     this.x = (s.from / 100) * REACH;
     this.layout();
-    if (this.c.still) {
+    if (s.settled && s.winner !== null) {
+      this.x = (s.winner === "draw" ? 0 : (s.winner ? 1 : -1) * 1.12) * REACH;
+      this.stage = 2;
+      this.t = 99;
+      this.creak = -1;
+      this.pose(0);
+      this.fell = true;
+      for (const m of this.men) {
+        const won = s.winner === m.side;
+        m.av.setExpr(won ? "laugh" : "smile");
+        m.av.face3(0);
+        if (won) pride(m.av);
+        else m.av.play("Good_Sport", { fade: 0, hold: true });
+      }
+    } else if (this.c.still) {
       this.x = (s.to / 100) * REACH;
       this.stage = 2;
       if (s.winner !== null) this.finish(s.winner);

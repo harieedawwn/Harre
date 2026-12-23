@@ -10,6 +10,7 @@ const GIVEN = "Bảo An,Quỳnh Anh,Minh Châu,Đức Duy,Thuỳ Dương,Tiến 
 const FAMILY = "Nguyễn,Trần,Lê,Phạm,Huỳnh,Võ,Đặng,Bùi".split(",");
 const pupils = (n) => people(n).map((p, i) => ({ ...p, name: `${FAMILY[i % 8]} ${GIVEN[i % 45]}` }));
 const crowd = (n) => () => ({ ...HOST.lobby(), players: pupils(n) });
+export { HOST, pupils };
 const { CASES } = await import("./scenes-cases.mjs");
 export const cases = CASES({ HOST, people, pupils, crowd, W, N, P });
 export const browser = browse;
@@ -20,21 +21,27 @@ export async function openCase(browser, c, { scale = 1, size } = {}) {
   const [width, height] = size ?? c.size ?? W;
   const ctx = await context(browser, { width, height, dpr: scale, motion: c.motion ?? "high", theme: c.theme ?? "dark" }, true);
   try {
-    // a rare moment leaves by itself after 2.5 s: here it waits for the picture
-    if (c.hold) await ctx.addInitScript(() => { const st = window.setTimeout; window.setTimeout = (f, ms, ...a) => (ms === 2500 ? 0 : st(f, ms, ...a)); });
-    const { page, push } = await open(ctx, "host", c.from ?? c.view, "?gl");
-    if (c.from) {
-      await page.waitForTimeout(c.settle ?? 900);
-      push(c.view());
+    // a rare moment leaves by itself after 2.5 s, a film that does not start after 4 s: here they wait for the picture
+    if (c.hold) await ctx.addInitScript(() => { const st = window.setTimeout; window.setTimeout = (f, ms, ...a) => (ms === 2500 || ms === 4000 ? 0 : st(f, ms, ...a)); });
+    // `from` = the view before, or a list of them
+    const before = c.from ? [c.from].flat() : [];
+    const { page, push } = await open(ctx, "host", before[0] ?? c.view, "?gl");
+    if (before.length) {
+      await page.locator("[data-primary]").first().waitFor(); // the room is connected: a push before that would be lost
+      for (const v of [...before.slice(1), c.view]) {
+        await page.waitForTimeout(c.settle ?? 900);
+        push(v());
+      }
     }
     await page.waitForFunction((k) => window.live?.kind === k, c.kind, { timeout: 60_000 });
     await page.evaluate(() => {
       window.live.stage.run(false);
       if (devicePixelRatio > 2) window.live.stage.renderer.setPixelRatio(devicePixelRatio); // the stage itself stops at its own limit
-      window.liveStep = (dt) => {
+      window.liveStep = (dt, draw = true) => {
         const st = window.live.stage;
         for (let i = 0, n = Math.round(dt * 30); i < n; i++) st.time += 1 / 30, st.hooks.forEach((f) => f(1 / 30, st.time)), st.director.update(1 / 30);
-        st.step(0); // draw once
+        if (draw) st.step(0); // draw once
+        else st.hooks.forEach((f) => f(0, st.time)), st.director.update(0);
       };
     });
     await page.waitForTimeout(c.dom ?? 500);

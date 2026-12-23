@@ -154,6 +154,8 @@ export class Avatar {
   v = 0;
   /** 0 = itself, 1 = anonymous shadow */
   shade = 0;
+  /** no blinking: a close-up of the eyes */
+  stare = false;
   onGround: (x: number, z: number) => number = () => 0;
   private rig: THREE.Object3D;
   private mixer: THREE.AnimationMixer;
@@ -181,6 +183,9 @@ export class Avatar {
   private lookP = 0;
   private lean = 0;
   private tilt = 0;
+  /** head tipped toward a shoulder, radians */
+  cock = 0;
+  private cockNow = 0;
   private bones: { head: THREE.Object3D; chest: THREE.Object3D };
   private saved = [new THREE.Quaternion(), new THREE.Quaternion()];
   private dirty = false;
@@ -452,6 +457,7 @@ export class Avatar {
     } else if (this.v > 0.2) ty = THREE.MathUtils.clamp(w * 0.12, -0.5, 0.5);
     this.lookY = damp(this.lookY, ty, 8, dt);
     this.lookP = damp(this.lookP, tp, 8, dt);
+    this.cockNow = damp(this.cockNow, this.cock, 6, dt);
     this.saved[0]!.copy(head.quaternion);
     this.saved[1]!.copy(chest.quaternion);
     this.dirty = true;
@@ -460,13 +466,15 @@ export class Avatar {
       head.quaternion.multiply(qa.setFromAxisAngle(va.set(0, 1, 0), this.lookY * 0.62)).multiply(qb.setFromAxisAngle(va.set(1, 0, 0), this.lookP));
     }
 
+    if (Math.abs(this.cockNow) > 0.002) head.quaternion.multiply(qa.setFromAxisAngle(va.set(0, 0, 1), this.cockNow));
+
     // blinks every 2–6 s, now and then a double one
     if (this.time > this.exprUntil) {
       this.expr = this.exprBase;
       this.exprUntil = Infinity;
       this.face(false);
     }
-    if (this.time > this.blinkAt) {
+    if (this.time > this.blinkAt && !this.stare) {
       this.blinkEnd = this.time + 0.11;
       this.blinkAt = this.time + (this.rnd() < 0.15 ? 0.26 : 2 + this.rnd() * 4);
       this.face(true);

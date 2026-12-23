@@ -10,11 +10,11 @@ import { Rope } from "./Rope";
 import { ropeState } from "./state";
 import s from "./tug.module.css";
 
-export function TugBoard({ v }: { v: TugHostView }) {
+export function TugBoard({ v, settled }: { v: TugHostView; settled?: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   const [three, onReady] = use3D();
   const r = ropeState(v);
-  const scene = useMemo(() => ({ ...r, code: (id: string) => v.players.find((p) => p.id === id)?.avatar ?? "" }), [r.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const scene = useMemo(() => ({ ...r, code: (id: string) => v.players.find((p) => p.id === id)?.avatar ?? "", settled }), [r.key]); // eslint-disable-line react-hooks/exhaustive-deps
   useRefit(root, () => {
     root.current?.querySelectorAll<HTMLElement>("[data-list]").forEach((el) => { el.style.visibility = fitText(el, el.clientHeight, 28, 22) && el.scrollHeight > el.clientHeight + 1 ? "hidden" : ""; });
   }, [r.sides.map((x) => x.members.map((m) => m.name).join("|")).join("#")]);

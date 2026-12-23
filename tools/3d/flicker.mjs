@@ -16,8 +16,10 @@ const views = [
   ["yard-close", "view=at&map=yard&n=45&at=0,0.6,0.5&d=7&el=26", 0.3], ["home-close", "view=at&map=home&n=45&at=1,0.6,-0.5&d=7&el=26", 0.3],
   ["planted z-fight", "view=wide&map=yard&zfight", 1, true],
 ];
-/** the quiz scenes, as scenes.mjs shows them: [case, seconds, mm per frame] */
-const live = [["lobby-45", 1, 1], ["podium", 4, 0.5], ["tug-even", 2, 0.5], ["race-mid", 1.4, 0.5], ["race-end", 7, 0.3], ["rare-allRight", 2, 0.5], ["rare-solo", 2.2, 0.3]];
+/** the quiz scenes, as scenes.mjs shows them: [case, seconds, mm per frame]; people are twice as large as in the wide shot, so half a millimetre is the same 0.06 px */
+const live = [["lobby-45", 1, 0.5], ["podium", 4, 0.5], ["tug-even", 2, 0.5], ["race-mid", 1.4, 0.5], ["race-end", 7, 0.3], ["rare-allRight", 2, 0.5], ["rare-solo", 2.2, 0.3]];
+/** moments of the film: [story of film-cases.mjs, seconds, mm per frame]; three faces fill the picture in film-team (0.72 px per mm), so less there */
+const film = [["film-classic", 12.4, 0.3], ["film-close", 18, 0.5], ["film-team", 10.5, 0.2], ["film-tug", 16, 0.5]];
 const only = process.argv[2] ?? "";
 let bad = 0;
 function judge(name, files, broken) {
@@ -53,14 +55,15 @@ await Promise.all([[views[0], views[3]], [views[1], views[2]], [views[4]]].filte
     await p.close();
   }
 }));
-const todo = live.filter(([n]) => n.includes(only));
+const todo = [...live, ...film].filter(([n]) => n.includes(only));
 if (todo.length) {
   const { openCase, browser } = await import("./scenes-open.mjs");
+  const { FILMS } = await import("./film-cases.mjs");
   const b = await browser();
   await Promise.all([0, 1].map(async () => {
     for (let c; (c = todo.shift()); ) {
       const [name, sec, mm] = c;
-      const { page, close } = await openCase(b, name, { scale: 3, size: [960, 540] });
+      const { page, close } = await openCase(b, name.startsWith("film-") ? { name, kind: "film", hold: true, settle: 350, ...FILMS[name.slice(5)][0](45) } : name, { scale: 3, size: [960, 540] });
       await page.evaluate((sec) => window.liveStep(sec), sec);
       // only the 3D layer is judged: the page around it has animations of its own
       await page.addStyleTag({ content: "body *{visibility:hidden!important}[data-live] canvas{visibility:visible!important}" });

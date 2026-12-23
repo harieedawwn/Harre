@@ -4,7 +4,7 @@ import { Loiter, pride } from "../../three/habits";
 import type { CueId } from "../../sound";
 import type { Ctx, Scene } from "./scenes";
 
-export interface PodiumState { figs: readonly { id: string; code: string; place: 1 | 2 | 3 }[] }
+export interface PodiumState { /** after the film: they already stand there */ settled?: boolean; figs: readonly { id: string; code: string; place: 1 | 2 | 3 }[] }
 
 /** metres of a person's box, hat included; the page gives the box in px */
 const TALL = 1.62;
@@ -29,6 +29,7 @@ export class PodiumPeople implements Scene<PodiumState> {
     this.t = 0;
     const { f, stage, still, k } = this.c;
     stage.director.cut({ at: this.c.vec(0, VIEW / 2, 0), az: 0, el: 0, d: VIEW / 2 / Math.tan((FOV * Math.PI) / 360), fov: FOV });
+    const up = still || !!s.settled;
     const seen = new Map<number, number>();
     for (const p of s.figs) {
       const el = document.querySelector<HTMLElement>(`[data-fig="${CSS.escape(p.id)}"]`);
@@ -37,8 +38,8 @@ export class PodiumPeople implements Scene<PodiumState> {
       seen.set(p.place, i + 1);
       const av = f.spawn(p.code, "", { id: p.id });
       stage.scene.add(av.root);
-      const o: One = { av, el, place: p.place, lift: still ? 0 : 4, v: 0, at: RISEN[p.place] * k - 0.6 + i * 0.12, loiter: new Loiter(av, [3, 6]), down: still, s: 1 };
-      if (still) this.pose(o);
+      const o: One = { av, el, place: p.place, lift: up ? 0 : 4, v: 0, at: RISEN[p.place] * k - 0.6 + i * 0.12, loiter: new Loiter(av, [3, 6]), down: up, s: 1 };
+      if (up) this.pose(o);
       else av.play("Jump_Air", { fade: 0 });
       this.ones.push(o);
     }

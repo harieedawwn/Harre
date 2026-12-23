@@ -112,9 +112,9 @@ export function TeamBoard({ v }: { v: TeamHostView }) {
 }
 
 /** Podium of teams: up to three members cheer on the step, all names small on the plate. */
-export function TeamPodium({ v }: { v: TeamHostView }) {
+export function TeamPodium({ v, settled }: { v: TeamHostView; settled?: boolean }) {
   const [three, onReady] = use3D();
-  const figs = useMemo(() => ({ figs: v.teams.filter((x) => x.rank <= 3).flatMap((x) => x.members.slice(0, 3).map((m) => ({ id: m.id, code: v.players.find((p) => p.id === m.id)?.avatar ?? "", place: x.rank as 1 | 2 | 3 }))) }), [v.teams]); // eslint-disable-line react-hooks/exhaustive-deps
+  const figs = useMemo(() => ({ settled, figs: v.teams.filter((x) => x.rank <= 3).flatMap((x) => x.members.slice(0, 3).map((m) => ({ id: m.id, code: v.players.find((p) => p.id === m.id)?.avatar ?? "", place: x.rank as 1 | 2 | 3 }))) }), [v.teams]); // eslint-disable-line react-hooks/exhaustive-deps
   const places = [2, 1, 3].map((n) => ({
     n,
     rows: sorted(v).filter((x) => x.rank === n).map((x) => ({
@@ -133,7 +133,7 @@ export function TeamPodium({ v }: { v: TeamHostView }) {
     <>
       <Scene />
       {three && <Live kind="podium" state={figs} flat={null} onReady={onReady} />}
-      <Stage fluid bg={false}><h1 className={hs.sceneTitle}>{t("podium.title")}</h1><Podiums places={places} /></Stage>
+      <Stage fluid bg={false}><h1 className={hs.sceneTitle}>{t("podium.title")}</h1><Podiums places={places} settled={settled} /></Stage>
     </>
   );
 }

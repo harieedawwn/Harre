@@ -74,11 +74,17 @@ test("five games in a row: memory and GPU resources stay flat", async ({ browser
       await host.waitForTimeout(200);
     }
     await expect.poll(async () => { await look(); return host.evaluate(() => (window as unknown as Win).live?.kind ?? ""); }, { timeout: 30_000 }).not.toBe("crowd");
+    // the film (after the last pull of the rope), then the results it settles into
+    if (mode === "tug") await host.waitForTimeout(6500);
+    await expect.poll(async () => { await look(); return host.evaluate(() => (window as unknown as Win).live?.kind ?? ""); }, { timeout: 30_000 }).toBe("film");
+    await host.waitForTimeout(3000);
+    await host.keyboard.press("Space");
+    await expect.poll(async () => { await look(); return host.evaluate(() => (window as unknown as Win).live?.kind ?? ""); }, { timeout: 30_000 }).toBe(mode === "tug" ? "tug" : "podium");
     await cmd({ t: "switch", mode: "classic" });
     at.push(await lobby());
   }
   console.log(at.map((x) => `${x.heap.toFixed(1)} MB, ${x.geometries} geometries, ${x.textures} textures`).join("\n"), `\nscenes: ${[...seen].join(" ")}; contexts alive at most ${most}`);
-  expect([...seen].sort()).toEqual(expect.arrayContaining(["crowd", "moment", "podium", "race", "tug"]));
+  expect([...seen].sort()).toEqual(expect.arrayContaining(["crowd", "film", "podium", "race", "tug"]));
   expect(most).toBeLessThanOrEqual(1);
   for (const k of ["heap", "geometries", "textures"] as const) expect(Math.abs(at[7]![k] / at[2]![k] - 1), k).toBeLessThan(0.1);
   for (const b of bots) b.close();

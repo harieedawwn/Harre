@@ -14,7 +14,7 @@ import s from "./rare.module.css";
 const SHOW = 2500, WAIT = 1200;
 
 /** the name as called in class, one word per line: "Gia / Huy"; longer when two people share it */
-function lines(name: string, all: readonly { name: string }[]): string[] {
+export function lines(name: string, all: readonly { name: string }[]): string[] {
   const w = name.trim().split(/\s+/);
   for (let k = Math.min(2, w.length); k < w.length; k++) {
     const tail = w.slice(-k).join(" ");

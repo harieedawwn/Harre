@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-23T10:47Z
 Needs: none
 Touches: apps/web/src/host/App.tsx, apps/web/src/host/home/**, apps/web/src/host/shell/**, apps/web/src/host/Screens.tsx, apps/web/src/host/Question.tsx, apps/web/src/host/Pin.tsx, apps/web/src/host/host.module.css, apps/web/src/host/motion.ts, apps/web/src/host/settings.ts, apps/web/src/host/team/**, apps/web/src/host/split/**, apps/web/src/host/poll/**, apps/web/src/host/wall/**, apps/web/src/play/App.tsx, apps/web/src/play/play.module.css, apps/web/src/play/team/**, apps/web/src/play/split/**, apps/web/src/play/poll/**, apps/web/src/play/wall/**, apps/web/src/editor/**, apps/web/src/ui/**, apps/web/index.html, apps/web/host.html, apps/web/public/icon.svg
 Model: Opus 5.6 · medium — first-time look for most screens and the whole flow, with a locked design language

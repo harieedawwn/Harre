@@ -2,7 +2,7 @@
 """bash tools/sfx/fetch.sh RAW && python3 tools/sfx/build.py RAW [cue ...]
 Builds every sound of the app from real recordings (CC0, listed in sources.txt and assets/CREDITS.md).
 Writes apps/web/public/sfx/<id>[-n].{webm,mp3}, the unshipped second candidates in public/sfx/alt/, and
-apps/web/src/sound/cues.json (what exists, how many takes). Needs ffmpeg, numpy, scipy.
+cues.json (what exists, how many takes) for the app and for the audition page /sfx.html. Needs ffmpeg, numpy, scipy.
 Each cue below is a timeline of contacts: m.add(recording, at seconds, level dB, pan). Every recording is
 loudness-normalised when loaded, so the dB numbers compare directly."""
 import json, os, subprocess, sys
@@ -465,8 +465,8 @@ def main():
     with ThreadPoolExecutor(8) as ex: list(ex.map(lambda j: encode(*j), jobs))
     for c in CUES.values():
         if c['alt']: out[c['id']]['alt'] = True
-    p = os.path.join(ROOT, 'apps/web/src/sound/cues.json'); os.makedirs(os.path.dirname(p), exist_ok=True)
-    open(p, 'w').write('{\n' + ',\n'.join(f'  {json.dumps(k)}: {json.dumps(v)}' for k, v in out.items()) + '\n}\n')
+    for p in ('apps/web/src/sound/cues.json', 'apps/web/public/sfx/cues.json'):   # the app; the audition page
+        open(os.path.join(ROOT, p), 'w').write('{\n' + ',\n'.join(f'  {json.dumps(k)}: {json.dumps(v)}' for k, v in out.items()) + '\n}\n')
     size = lambda ext, ph: sum(os.path.getsize(f'{OUT}/{f}') for f in os.listdir(OUT) if f.endswith(ext) and f.startswith('ph.') == ph) / 1024
     print(f'{len(jobs)} files. projector {size(".webm", False):.0f} KB opus / {size(".mp3", False):.0f} KB mp3 (max 900); phone {size(".webm", True):.0f} / {size(".mp3", True):.0f} KB (max 60)')
 if __name__ == '__main__': main()

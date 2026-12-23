@@ -44,12 +44,15 @@ let ext = new Audio().canPlayType('audio/webm; codecs="opus"') ? "webm" : "mp3";
 const log: { id: string; at: number; end: number }[] = [];
 (window as unknown as { __sfx: typeof log }).__sfx = log;
 
-const names = (id: string) => (DEFS[id].takes > 1 ? Array.from({ length: DEFS[id].takes }, (_, i) => `${id}-${i + 1}`) : [id]);
+const names = (id: string): string[] => {
+  const n = DEFS[id]?.takes ?? 0;
+  return n > 1 ? Array.from({ length: n }, (_, i) => `${id}-${i + 1}`) : n ? [id] : [];
+};
 
 /** Encoders add a few ms of silence in front; skip it so contacts land on time. */
 function lead(b: AudioBuffer): number {
   const d = b.getChannelData(0), n = Math.min(d.length, b.sampleRate * 0.08);
-  for (let i = 0; i < n; i++) if (Math.abs(d[i]) > 0.002) return Math.max(0, i / b.sampleRate - 0.001);
+  for (let i = 0; i < n; i++) if (Math.abs(d[i]!) > 0.002) return Math.max(0, i / b.sampleRate - 0.001);
   return 0;
 }
 
@@ -114,7 +117,7 @@ function load(g: Group): Promise<void> {
   if (!c) return Promise.resolve();
   let p = groups.get(g);
   if (!p) {
-    p = Promise.all(Object.keys(DEFS).filter((id) => DEFS[id].group === g).flatMap(names).map((n) => loadFile(c, n))).then(() => {});
+    p = Promise.all(Object.keys(DEFS).filter((id) => DEFS[id]!.group === g).flatMap(names).map((n) => loadFile(c, n))).then(() => {});
     groups.set(g, p);
   }
   return p;
@@ -127,7 +130,7 @@ function play(id: CueId, o: PlayOpts = {}): Stop {
   if (!c || c.state !== "running") return NOOP;
   let take = Math.floor(Math.random() * d.takes);
   if (d.takes > 1 && take === lastTake.get(id)) take = (take + 1) % d.takes; // never the same recording twice in a row
-  const b = bufs.get(names(id)[take]);
+  const b = bufs.get(names(id)[take]!);
   if (!b) {
     void load(d.group as Group);
     return NOOP;

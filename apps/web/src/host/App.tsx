@@ -7,6 +7,7 @@ import { loadGsap } from "./motion";
 import { Question } from "./Question";
 import { Board, Explain, Lobby, Podium } from "./Screens";
 import { usePrefs, type HostPrefs } from "./settings";
+import { useSound, useViewSounds } from "../sound";
 import s from "./host.module.css";
 
 /** Saved quizzes from the editor's list (same key as editor/store.ts; inlined so the host home doesn't pull the editor bundle). */
@@ -36,6 +37,7 @@ export function App() {
   const [prog, setProg] = useState<{ answered: number; connected: number } | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const conn = useRef<Conn | null>(null);
+  useViewSounds(view, () => conn.current?.now() ?? Date.now());
 
   const connect = useCallback((code: string, key: string) => {
     conn.current?.close();
@@ -140,6 +142,7 @@ export function App() {
 }
 
 function Settings({ prefs, set }: { prefs: HostPrefs; set: (p: Partial<HostPrefs>) => void }) {
+  const [sound, setSound] = useSound();
   return (
     <section className={s.settings} aria-label={t("settings.title")}>
       <label>{t("settings.textScale")}
@@ -159,7 +162,10 @@ function Settings({ prefs, set }: { prefs: HostPrefs; set: (p: Partial<HostPrefs
           <option value="dark">{t("settings.themeDark")}</option>
         </select>
       </label>
-      <label><input type="checkbox" checked={prefs.sound} onChange={(e) => set({ sound: e.target.checked })} /> {t("settings.sound")}</label>
+      <label><input type="checkbox" checked={sound.on} onChange={(e) => setSound({ on: e.target.checked })} /> {t("settings.sound")}</label>
+      <label>{t("settings.volume")}
+        <input type="range" min="0.1" max="1" step="0.1" value={sound.volume} disabled={!sound.on} onChange={(e) => setSound({ volume: Number(e.target.value) })} />
+      </label>
     </section>
   );
 }

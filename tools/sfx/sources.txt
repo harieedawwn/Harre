@@ -7,8 +7,6 @@
 242223|dev|ehohnke|EndApplause3.wav
 127555|dev|romulofs|Leather.wav
 128331|dev|Plexant|Yogamat.7.wav
-128332|dev|Plexant|Yogamat.6.wav
-128316|dev|Plexant|Yogamat.10.wav
 159645|dev|rightpurdy|CHAIR,_WOODEN_SQUEAKS2.wav
 104006|dev|RutgerMuller|Wood_Scrape_Soft_Close.aif
 106130|dev|j1987|leafpilehit.wav

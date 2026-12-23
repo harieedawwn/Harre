@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { AnyPlayerView, PlayerView, TeamPlayerView, You } from "@harre/core";
 import { Conn } from "../net/socket";
 import { loadSaved, parseHash, save } from "../net/token";
@@ -12,6 +12,7 @@ import { PinPad } from "./pin/Pin";
 import { TeamBadge, TeamChip, TeamPick } from "./team/Team";
 import s from "./play.module.css";
 
+const PhoneSound = lazy(() => import("../sound/PhoneSound"));
 type Stage = "code" | "connecting" | "name" | "game" | "error";
 type Msg = Record<string, unknown> & { t: string };
 const inApp = /Zalo|FBAN|FBAV/i.test(navigator.userAgent);
@@ -148,6 +149,8 @@ export function App() {
     );
   if (!view) return null;
   return (
+    <>
+    <Suspense fallback={null}><PhoneSound view={view} you={you} /></Suspense>
     <Shell banner={down ? t(down) : null} me={view.me.name}>
       {"mode" in view && (view.mode === "picker" || view.mode === "poll" || view.mode === "wall") ? (
         <ModePlay view={view} send={(m) => conn.current?.send(m)} now={() => conn.current?.now() ?? Date.now()} />
@@ -159,6 +162,7 @@ export function App() {
         <Game view={view as PlayerView} team={"mode" in view && view.mode === "team" ? (view as TeamPlayerView).team : undefined} you={you} conn={conn} rej={rej} />
       )}
     </Shell>
+    </>
   );
 }
 

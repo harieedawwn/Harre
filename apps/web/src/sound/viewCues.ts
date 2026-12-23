@@ -58,7 +58,7 @@ function quizCues(p: Quiz, n: Quiz, k: number): Cue[] {
     case "explain":
       return [{ id: "explain.page" }];
     case "board":
-      return board(p, n);
+      return board(n);
     case "podium": {
       const has = (r: number) => (n.podium ?? []).some((x) => Math.min(x.rank, 3) === r);
       if (!k) return [{ id: "end.winner" }, { id: "crowd.cheer", delay: 0.5 }];
@@ -84,16 +84,9 @@ const MOMENT: Record<string, CueId[]> = {
   allRight: ["crowd.cheer"],
   streak: ["board.streak"],
 };
-/** last leader seen per room, to notice a change of the top place */
-let leader: { code: string; id: string } | null = null;
-function board(_p: Quiz, n: Quiz): Cue[] {
-  const teams = "teams" in n ? n.teams : null;
-  const top = teams ? teams.find((x) => x.rank === 1)?.index.toString() : n.board?.top[0]?.id;
-  const changed = !!top && leader?.code === n.code && leader.id !== top;
-  if (top) leader = { code: n.code, id: top };
+function board(n: Quiz): Cue[] {
   if (n.board?.hidden) return [];
-  const moment = (n as { moment?: { id: string } | null }).moment; // the room names the special moment when it knows one
-  const ids = moment ? MOMENT[moment.id] ?? [] : changed ? MOMENT.leadChange : [];
+  const ids = (n.moment && MOMENT[n.moment.id]) || [];
   return [{ id: "board.shuffle" }, ...ids.map((id, i) => ({ id, delay: 1.2 + i * 0.35 }))];
 }
 

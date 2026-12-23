@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import type { AnyHostView, HostView, TeamHostView } from "@harre/core";
 import { Conn } from "../net/socket";
 import { t } from "../text/t";
+import { MODES, viewMode, type ModeId } from "./modes";
 import { loadGsap } from "./motion";
 import { Question } from "./Question";
 import { Board, Explain, Lobby, Podium } from "./Screens";
@@ -19,14 +20,11 @@ const listSaved = (): { id: string; title: string }[] => {
 };
 
 const KEY = "harre.host.room";
-const PickerHost = lazy(() => import("./picker/Picker"));
-const PollHost = lazy(() => import("./poll/Poll"));
-const WallHost = lazy(() => import("./wall/Wall"));
-const SplitHost = lazy(() => import("./split/Split"));
+/** lazy screens of the modes that own the whole stage */
+const SCREENS = Object.fromEntries(MODES.filter((m) => m.load).map((m) => [m.id, lazy(m.load!)]));
 const TeamLobby = lazy(() => import("./team/Team").then((m) => ({ default: m.TeamLobby })));
 const TeamBoard = lazy(() => import("./team/Team").then((m) => ({ default: m.TeamBoard })));
 const TeamPodium = lazy(() => import("./team/Team").then((m) => ({ default: m.TeamPodium })));
-type Mode = "classic" | "team" | "split" | "picker" | "poll" | "wall";
 type Msg = Record<string, unknown> & { t: string };
 
 export function App() {
@@ -68,7 +66,7 @@ export function App() {
     return () => conn.current?.close();
   }, [connect]);
 
-  const create = async (mode: Mode = "classic", quizId?: string) => {
+  const create = async (mode: ModeId = "classic", quizId?: string) => {
     setBusy(true);
     setErr(null);
     try {
@@ -90,6 +88,8 @@ export function App() {
     localStorage.removeItem(KEY);
     setView(null);
   };
+
+  const Screen = view ? SCREENS[viewMode(view)] : undefined;
 
   return (
     <div className={s.root}>
@@ -124,23 +124,16 @@ export function App() {
           <section className={s.homeSec}>
             <h2 className={s.h2s}>{t("home.tools")}</h2>
             <div className={s.toolRow}>
-              <button className={s.btn2} onClick={() => create("poll")} disabled={busy}>{t("poll.hostCreate")}</button>
-              <button className={s.btn2} onClick={() => create("wall")} disabled={busy}>{t("wall.hostCreate")}</button>
-              <button className={s.btn2} onClick={() => create("split")} disabled={busy}>{t("split.hostCreate")}</button>
-              <button className={s.btn2} onClick={() => create("picker")} disabled={busy}>{t("picker.hostCreate")}</button>
+              {MODES.filter((m) => m.group === "tool").map((m) => (
+                <button key={m.id} className={s.btn2} onClick={() => create(m.id)} disabled={busy}>{t(`mode.${m.id}.name`)}</button>
+              ))}
             </div>
           </section>
         </main>
-      ) : "mode" in view && view.mode === "poll" ? (
-        <Suspense fallback={null}><PollHost v={view} cmd={cmd} onNew={newGame} /></Suspense>
-      ) : "mode" in view && view.mode === "wall" ? (
-        <Suspense fallback={null}><WallHost v={view} cmd={cmd} onNew={newGame} /></Suspense>
-      ) : "mode" in view && view.mode === "picker" ? (
-        <Suspense fallback={null}><PickerHost v={view} cmd={cmd} now={() => conn.current?.now() ?? Date.now()} onNew={newGame} /></Suspense>
-      ) : "mode" in view && view.mode === "split" ? (
-        <Suspense fallback={null}><SplitHost v={view} cmd={cmd} onNew={newGame} /></Suspense>
+      ) : Screen ? (
+        <Suspense fallback={null}><Screen v={view} cmd={cmd} now={() => conn.current?.now() ?? Date.now()} onNew={newGame} /></Suspense>
       ) : (
-        <Game view={view} prog={prog} cmd={cmd} now={() => conn.current?.now() ?? Date.now()} onNew={newGame} scale={prefs.textScale} />
+        <Game view={view as HostView | TeamHostView} prog={prog} cmd={cmd} now={() => conn.current?.now() ?? Date.now()} onNew={newGame} scale={prefs.textScale} />
       )}
     </div>
   );

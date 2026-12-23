@@ -1,0 +1,31 @@
+/** Host mode registry (docs/spec/modes.md#Registry): home, the mode chooser and routing read from here. One line per mode. */
+import type { ComponentType } from "react";
+import { modes as core, type AnyHostView } from "@harre/core";
+
+/** Props every mode screen gets. `now` is the server-corrected clock; `onNew` leaves the room. */
+export interface ModeScreenProps { v: any; cmd: (c: object) => void; now: () => number; onNew: () => void }
+export interface ModeDef {
+  /** names and descriptions: `mode.<id>.name` / `mode.<id>.desc` in vi.json */
+  id: "classic" | "team" | "tug" | "race" | "cup" | "picker" | "poll" | "wall" | "split";
+  group: "quiz" | "tool";
+  needsQuiz: boolean;
+  /** screen that takes over the whole stage; without it the mode runs in the shared question flow (App.tsx Game) */
+  load?: () => Promise<{ default: ComponentType<any> }>;
+}
+export type ModeId = ModeDef["id"];
+
+const ALL: ModeDef[] = [
+  { id: "classic", group: "quiz", needsQuiz: true },
+  { id: "team", group: "quiz", needsQuiz: true },
+  { id: "tug", group: "quiz", needsQuiz: true },
+  { id: "race", group: "quiz", needsQuiz: true },
+  { id: "cup", group: "quiz", needsQuiz: true },
+  { id: "picker", group: "tool", needsQuiz: false, load: () => import("./picker/Picker") },
+  { id: "poll", group: "tool", needsQuiz: false, load: () => import("./poll/Poll") },
+  { id: "wall", group: "tool", needsQuiz: false, load: () => import("./wall/Wall") },
+  { id: "split", group: "tool", needsQuiz: false, load: () => import("./split/Split") },
+];
+/** Modes whose core entry doesn't exist yet stay hidden. */
+export const MODES = ALL.filter((m) => m.id in core);
+export const modeOf = (id: string) => MODES.find((m) => m.id === id);
+export const viewMode = (v: AnyHostView): ModeId => ("mode" in v ? (v.mode as ModeId) : "classic");

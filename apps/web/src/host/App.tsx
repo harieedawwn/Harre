@@ -3,17 +3,20 @@ import type { AnyHostView, CupHostView, HostView, RaceHostView, TeamHostView, Tu
 import { Conn } from "../net/socket";
 import { t, type TextKey } from "../text/t";
 import { Icon } from "../ui/Icon";
+import { Boost } from "./boost/Boost";
 import { chunk } from "./chunk";
 import { Chooser, Home, QuizPicker, sampleItem } from "./home/Home";
 import { library, markPlayed, type LibraryItem } from "./home/library";
 import { MODES, modeOf, viewMode, type ModeId } from "./modes";
 import { loadGsap } from "./motion";
 import { Question } from "./Question";
-import { Board, Explain, Lobby, Podium } from "./Screens";
+import { Board, Explain, Invite, Lobby, Podium } from "./Screens";
 import { usePrefs } from "./settings";
 import { Prefs, RoomMenu } from "./shell/Menu";
 import { Ctl, Sec, Shell } from "./shell/Shell";
 import { vt } from "./shell/vt";
+import { Stage } from "../ui/base";
+import { useTheme } from "../ui/theme";
 import { useViewSounds } from "../sound";
 import s from "./host.module.css";
 
@@ -50,7 +53,6 @@ export function App() {
   const [note, setNote] = useState<TextKey | null>(null);
   const [prog, setProg] = useState<{ answered: number; connected: number } | null>(null);
   const [menu, setMenu] = useState(false);
-  const [sel, setSel] = useState("");
   const conn = useRef<Conn | null>(null);
   useViewSounds(view, () => conn.current?.now() ?? Date.now());
   const latest = useRef<AnyHostView | null>(null);
@@ -107,7 +109,7 @@ export function App() {
       if (!res.ok) throw new Error("host.errCreate");
       const r = (await res.json()) as Room;
       saveRoom({ code: r.code, hostKey: r.hostKey, quizId });
-      if (modeOf(mode)?.needsQuiz) markPlayed(quizId ?? "");
+      if (modeOf(mode)?.needsQuiz) markPlayed(quizId ?? "", mode);
       connect(r.code, r.hostKey); // `busy` ends with the first view
     } catch (e) {
       const m = (e as Error).message;
@@ -129,6 +131,7 @@ export function App() {
     setBusy(true);
     if (!same && !quizId) return void create(mode); // the built-in quiz has no id: a room can only keep it, not switch to it
     cmd({ t: "switch", mode, ...(same ? {} : { quizId }) });
+    markPlayed(quizId ?? r?.quizId ?? "", mode);
     if (r && quizId !== undefined) saveRoom({ ...r, quizId: quizId || undefined });
     setTimeout(() => {
       if (latest.current?.phase === "lobby") { setBusy(false); return; }
@@ -137,16 +140,21 @@ export function App() {
     }, 1500);
   };
   const playing = itemOf(readRoom()?.quizId ?? "");
+  const over = view && (view.phase === "podium" || view.phase === "awards" || view.phase === "ended");
+  const inRoom = view && !(over && page.p !== "home");
+  useTheme(inRoom ? ("theme" in view ? view.theme : null) : page.p === "mode" ? page.quiz.theme : null);
 
   let body: ReactNode, strip: ReactNode = null;
-  const over = view && (view.phase === "podium" || view.phase === "awards" || view.phase === "ended");
-  if (view && !(over && page.p !== "home")) {
+  if (inRoom) {
     const Screen = SCREENS[viewMode(view)];
     body = Screen ? (
       <Suspense fallback={null}><Screen v={view} cmd={cmd} now={now} onNew={leave} /></Suspense>
     ) : (
-      <Game view={view as QuizView} prog={prog} cmd={cmd} now={now} busy={busy} scale={prefs.textScale} onAgain={() => next(viewMode(view))}
-        onMode={() => vt(() => setPage({ p: "mode", quiz: playing }))} onQuiz={() => vt(() => setPage({ p: "quiz" }))} />
+      <>
+        <Game view={view as QuizView} prog={prog} cmd={cmd} now={now} busy={busy} scale={prefs.textScale} onAgain={() => next(viewMode(view))}
+          onMode={() => vt(() => setPage({ p: "mode", quiz: playing }))} onQuiz={() => vt(() => setPage({ p: "quiz" }))} />
+        <Boost step={(view as QuizView).boost} next={(view as QuizView).nextBoost} now={now} onDone={() => cmd({ t: "next" })} />
+      </>
     );
     if (view.phase !== "lobby") strip = <><b style={{ viewTransitionName: "code" }} aria-label={`${t("join.codeLabel")} ${view.code}`}>{view.code}</b><span data-wide>{location.host}</span>{view.locked && <Icon n="lock" />}</>;
   } else if (page.p === "mode") {
@@ -155,8 +163,7 @@ export function App() {
   } else if (page.p === "quiz" && view) {
     body = <QuizPicker busy={busy} onBack={() => vt(() => setPage({ p: "home" }))} onPick={(x) => next(viewMode(view), x.id)} />;
   } else {
-    body = <Home busy={busy} err={err} onSel={setSel} onQuiz={(quiz) => { setErr(null); vt(() => setPage({ p: "mode", quiz })); }} onTool={(m) => void create(m)} />;
-    strip = <strong>{sel}</strong>;
+    body = <Home busy={busy} err={err} onQuiz={(quiz) => { setErr(null); vt(() => setPage({ p: "mode", quiz })); }} onTool={(m) => void create(m)} />;
   }
 
   return (
@@ -210,16 +217,17 @@ function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz }:
     return (
       <>
         {screen}
-        <Ctl primary={{ label: t("lobby.hostStart"), onClick: () => cmd({ t: "start" }), disabled: v.players.length === 0 }} />
+        <Ctl primary={{ label: t("lobby.hostStart"), onClick: () => cmd({ t: "start" }), disabled: v.players.length === 0 }}><Invite code={v.code} /></Ctl>
       </>
     );
   if (q && (v.phase === "intro" || v.phase === "open" || v.phase === "closed" || v.phase === "reveal"))
     return (
       <>
-        <Question key={q.qid} v={v} left={Math.ceil(msLeft / 1000)} frac={msLeft / q.timeMs} answered={prog?.answered ?? v.answered} connected={prog?.connected ?? v.connected} scale={scale} />
+        <Question key={q.qid} v={v} left={Math.ceil(msLeft / 1000)} answered={prog?.answered ?? v.answered} connected={prog?.connected ?? v.connected} scale={scale} />
         {v.phase === "open" && q.type !== "info" ? <Ctl primary={{ label: t("q.hostEndQuestion"), onClick: () => cmd({ t: "endQuestion" }) }} /> : v.phase !== "closed" || v.settings.closedMs === 0 ? next : null}
       </>
     );
+  if (v.phase === "boost") return <><Stage fluid>{null}</Stage>{next}</>;
   if (v.phase === "explain") return <><Explain v={v} />{next}</>;
   if (v.phase === "board") return <>{screen}{next}</>;
   return (

@@ -1,0 +1,5 @@
+# pictures shown again on every board and result: no round trip each time
+/3d/cut/*
+  Cache-Control: public, max-age=86400
+/ground/*
+  Cache-Control: public, max-age=86400

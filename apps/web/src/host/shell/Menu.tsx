@@ -1,7 +1,7 @@
 /** The one menu: rare room controls (skip, lock, remove a player, close) and this computer's settings. */
 import type { AnyHostView, HostView, Settings as RoomSettings } from "@harre/core";
 import { t, type TextKey } from "../../text/t";
-import { Figure } from "../../ui/Figure";
+import { Avatar } from "../../ui/Avatar";
 import { Icon } from "../../ui/Icon";
 import { useSound } from "../../sound";
 import type { HostPrefs } from "../settings";
@@ -33,7 +33,7 @@ export function Prefs({ prefs, set }: { prefs: HostPrefs; set: (p: Partial<HostP
         <input type="range" min="0.8" max="1.5" step="0.1" value={prefs.textScale} onChange={(e) => set({ textScale: Number(e.target.value) })} />
       </label>
       <Seg label={t("settings.motion")} value={prefs.motion} onChange={(motion) => set({ motion })} options={[["high", t("settings.motionHigh")], ["medium", t("settings.motionMedium")], ["low", t("settings.motionLow")], ["off", t("settings.motionOff")]]} />
-      <Seg label={t("settings.theme")} value={prefs.theme} onChange={(theme) => set({ theme })} options={[["light", t("settings.themeLight")], ["dark", t("settings.themeDark")]]} />
+      <Seg label={t("settings.theme")} value={prefs.look} onChange={(look) => set({ look })} options={[["light", t("settings.themeLight")], ["dark", t("settings.themeDark")]]} />
       <Switch label={t("settings.sound")} on={sound.on} onChange={(on) => setSound({ on })} />
       <label className={s.range}><span>{t("settings.volume")}<b>{Math.round(sound.volume * 100)}%</b></span>
         <input type="range" min="0.1" max="1" step="0.05" value={sound.volume} disabled={!sound.on} onChange={(e) => setSound({ volume: Number(e.target.value) })} />
@@ -76,7 +76,7 @@ export function RoomMenu({ v, cmd, onClose, onEnd }: { v: AnyHostView; cmd: (c: 
           <ul className={s.people}>
             {v.players.map((p) => (
               <li key={p.id} data-offline={!p.connected || undefined}>
-                <Figure id={p.id} pose="head" size={26} /><span>{p.name}</span>
+                <Avatar id={p.id} bust className={s.face} /><span>{p.name}</span>
                 <button type="button" onClick={() => cmd({ t: "kick", playerId: p.id })} aria-label={`${t("host.kick")} ${p.name}`}>{t("host.kick")}</button>
               </li>
             ))}

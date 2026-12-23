@@ -69,7 +69,7 @@ test("cup: qualifying, bracket, a supporter's pick, champion", async ({ browser 
   // it never answers: the host ends each question once the scripted phones are done
   const hurry = async () => {
     const end = host.getByRole("button", { name: v["q.hostEndQuestion"]! });
-    if (await host.getByText(/^4\/5/).isVisible().catch(() => false)) await end.click({ timeout: 500 }).catch(() => {});
+    if (await host.getByText(/^4 \/ 5/).isVisible().catch(() => false)) await end.click({ timeout: 500 }).catch(() => {});
   };
   await clickNextUntil(host, () => host.getByText(v["cup.qualify"]!).isVisible(), 40_000, hurry);
   await clickNextUntil(host, () => host.getByTestId("bracket").isVisible(), 40_000, hurry);

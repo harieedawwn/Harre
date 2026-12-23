@@ -4,13 +4,17 @@ import type { Browser, BrowserContext, Page } from "@playwright/test";
 const LONG = ["Nguyễn Thị Thuỳ Dương", "Trần Hoàng Phương Uyên", "Lê Ngọc Khánh Quỳnh", "Phạm Đức Minh Trường", "Huỳnh Nguyễn Bảo Trân", "Đặng Vũ Thiên Phước", "Bùi Gia Huy", "Vũ An", "Đỗ Quỳnh Như"];
 export const people = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `pl${i}x${i * 7}`, name: `${LONG[i % LONG.length]!.slice(0, 18)}${i >= LONG.length ? ` ${i}` : ""}`.slice(0, 20), score: Math.max(0, 14850 - i * 391), connected: i % 11 !== 5 }));
 const settings = { phoneResult: "atBoard", hideBoardLast: 0, partial: false, ignoreDiacritics: false, lateJoin: true, introMs: 3000, closedMs: 1500, speed: true, guess: true };
+const COLORS = ["ink", "sea", "emerald", "moss", "bronze", "brick", "wine", "plum"], GROUNDS = ["silk", "blocks", "class", "hill", "track"];
+/** every state gets its own colour and ground, so the sweep walks through them */
+let turn = 0;
+const theme = () => ({ color: COLORS[turn % 8]!, ground: GROUNDS[turn++ % 5]! });
 const TITLE = "Ôn tập giữa kì Lịch sử và Địa lí lớp 8: từ khởi nghĩa Lam Sơn đến phong trào Tây Sơn";
 const PROMPT = "Nguyên nhân nào quan trọng nhất dẫn đến thắng lợi của cuộc khởi nghĩa Lam Sơn (1418 – 1427) do Lê Lợi và Nguyễn Trãi lãnh đạo?";
 const CH = ["Tinh thần yêu nước, đoàn kết chiến đấu của toàn dân và đường lối đúng đắn của bộ tham mưu nghĩa quân", "Quân Minh thiếu lương thực và không quen khí hậu", "Sự giúp đỡ của các nước láng giềng", "Địa hình rừng núi hiểm trở"];
 const q = (type: string, n = 4) => ({ qid: "q3", type, prompt: PROMPT, media: null, choices: ["choice", "multi", "order"].includes(type) ? Array.from({ length: n }, (_, i) => ({ id: "abcdef"[i]!, text: CH[i % 4]!, image: null })) : [], timeMs: 20000, points: "standard" });
 
 function hostBase(phase: string, n = 45, x: object = {}) {
-  return { role: "host", phase, code: "482951", title: TITLE, pack: null, locked: false, settings, players: people(n), qi: 2, total: 12, question: null, openAt: Date.now(), closesAt: Date.now() + 14000, answered: 31, connected: n, reveal: null, explain: null, board: null, podium: null, awards: null, ...x };
+  return { role: "host", phase, code: "482951", title: TITLE, theme: theme(), boost: null, nextBoost: null, pack: null, locked: false, settings, players: people(n), qi: 2, total: 12, question: null, openAt: Date.now(), closesAt: Date.now() + 14000, answered: 31, connected: n, reveal: null, explain: null, board: null, podium: null, awards: null, ...x };
 }
 const rows = (n: number) => people(n).map((p, i) => ({ id: p.id, name: p.name, score: p.score, rank: i + 1, delta: [980, 0, 1240, 0, 870, 1900, 640, 0][i % 8]! }));
 const reveal = (correct: string[], extra: object = {}) => ({ correct, accept: [], regions: [], taps: [], distribution: { a: 24, b: 9, c: 3, d: 6 }, correctCount: 24, answered: 42, ...extra });
@@ -32,6 +36,7 @@ export const HOST: Record<string, () => object> = {
   lobbyFew: () => hostBase("lobby", 7),
   lobby: () => hostBase("lobby"),
   open: () => hostBase("open", 45, { question: q("choice") }),
+  openX: () => hostBase("open", 45, { question: { ...q("choice"), points: "quadruple" } }),
   open6: () => hostBase("open", 45, { question: q("multi", 6) }),
   reveal: () => hostBase("reveal", 45, { question: q("choice"), reveal: reveal(["a"]) }),
   revealOrder: () => hostBase("reveal", 45, { question: q("order"), reveal: reveal(["c", "a", "d", "b"]) }),
@@ -69,13 +74,15 @@ export const HOST: Record<string, () => object> = {
 const me = { id: people(1)[0]!.id, name: people(1)[0]!.name };
 const you = (x: object = {}) => ({ qid: "q3", correct: true, points: 1240, total: 8430, rank: 12, streak: 4, ...x });
 const pq = (type: string, n = 4) => ({ ...q(type, n), prompt: "", choices: q(type, n).choices.map((c) => ({ ...c, text: "" })) });
-const playBase = (phase: string, x: object = {}) => ({ role: "play", phase, title: TITLE, pack: null, qi: 2, total: 12, question: null, openAt: Date.now() - 500, closesAt: Date.now() + 14000, answered: false, eligible: true, me, you: null, ...x });
+const playBase = (phase: string, x: object = {}) => ({ role: "play", phase, title: TITLE, theme: theme(), boost: null, pack: null, qi: 2, total: 12, question: null, openAt: Date.now() - 500, closesAt: Date.now() + 14000, answered: false, eligible: true, me, you: null, ...x });
 const tugP = { mode: "tug", cfg: { count: 2, device: "person", allowSecond: false }, taken: [], pos: 24, move: 6, winner: null };
 const cupP = { mode: "cup", stage: "round", size: 8, status: "in", rival: { name: people(2)[1]!.name, seed: 2 }, backing: null, options: [], fanPoints: 0 };
 const pt = (mode: string, phase: string, x: object) => ({ role: "play", mode, phase, round: 1, me, ...x });
 export const PLAY: Record<string, () => object> = {
   lobby: () => playBase("lobby"),
   pads: () => playBase("open", { question: pq("choice") }),
+  boost: () => playBase("boost", { boost: { x: 3, at: Date.now() } }),
+  padsX: () => playBase("open", { question: { ...pq("choice"), points: "double" } }),
   pads6: () => playBase("open", { question: pq("multi", 6) }),
   order: () => playBase("open", { question: pq("order") }),
   text: () => playBase("open", { question: pq("text") }),
@@ -120,13 +127,13 @@ const quizJson = { harre: 1, title: TITLE, lang: "vi", questions: [
 ] };
 export interface Opt { theme?: "light" | "dark"; motion?: string; textScale?: number; width: number; height: number; dpr?: number }
 export async function context(browser: Browser, o: Opt, host: boolean, full = true): Promise<BrowserContext> {
-  const ctx = await browser.newContext({ viewport: { width: o.width, height: o.height }, deviceScaleFactor: o.dpr ?? 1, colorScheme: o.theme ?? "light" });
+  const ctx = await browser.newContext({ viewport: { width: o.width, height: o.height }, deviceScaleFactor: o.dpr ?? 1, colorScheme: o.theme ?? "dark" });
   await ctx.route("**/api/quiz/**", (r) => r.fulfill({ json: r.request().url().endsWith("/media") ? { hash: null } : quizJson }));
   await ctx.addInitScript(([prefs, room, quizzes, full]) => {
     localStorage.setItem("harre.host.prefs", prefs as string);
     if (room) localStorage.setItem("harre.host.room", room as string);
     if (full) { localStorage.setItem("harre.quizzes", quizzes as string); localStorage.setItem("harre.played", JSON.stringify({ quiz0abc: 1766000000000 })); }
-  }, [JSON.stringify({ motion: o.motion ?? "off", theme: o.theme ?? "light", textScale: o.textScale ?? 1 }), host ? JSON.stringify({ code: "482951", hostKey: "k" }) : "", QUIZZES, full] as const);
+  }, [JSON.stringify({ motion: o.motion ?? "off", look: o.theme ?? "dark", textScale: o.textScale ?? 1 }), host ? JSON.stringify({ code: "482951", hostKey: "k" }) : "", QUIZZES, full] as const);
   return ctx;
 }
 /** Opens a page whose room socket always answers with `view()`; returns a function that pushes another view. */

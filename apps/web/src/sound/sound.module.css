@@ -1,6 +1,4 @@
-/* sits in the empty strip beside the player's name */
-.btn{position:fixed;z-index:4;right:max(4px,calc(50vw - 306px));bottom:env(safe-area-inset-bottom);width:44px;height:44px;display:grid;place-items:center;border:0;background:none;color:var(--muted);padding:0;touch-action:manipulation}
-.btn[aria-pressed=true]{color:var(--ink)}
-.btn:focus-visible{outline:2px solid var(--c2);outline-offset:-4px;border-radius:var(--r-ctl)}
-@media (orientation:landscape) and (max-height:520px){.btn{right:max(4px,calc(50vw - 476px))}} /* same widths as play.module.css .shell */
-@media (min-width:700px) and (min-height:700px){.btn{right:max(4px,calc(50vw - 396px))}} /* same widths as play.module.css .shell */
+/* sits in the empty strip beside the player's name; same side padding as play.module.css .shell */
+.btn{position:fixed;z-index:4;right:calc(clamp(14px,3vw,48px) - 10px);bottom:env(safe-area-inset-bottom);width:44px;height:44px;display:grid;place-items:center;border:0;background:none;color:#fff;padding:0;touch-action:manipulation}
+.btn:focus-visible{outline:2px solid var(--ring);outline-offset:-4px;border-radius:var(--r-ctl)}
+@media (min-width:700px) and (min-height:600px){.btn{bottom:calc(8px + env(safe-area-inset-bottom))}}

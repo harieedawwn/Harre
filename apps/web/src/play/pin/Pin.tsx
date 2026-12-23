@@ -28,7 +28,7 @@ export function PinPad({ src, off, locked, mine, onSubmit }: { src: string | nul
         )}
       </div>
       {!locked && (
-        <button className={s.btn} disabled={off || !pt} onClick={() => pt && onSubmit(`${pt[0].toFixed(4)},${pt[1].toFixed(4)}`)}>
+        <button className={s.btn} data-confirm disabled={off || !pt} onClick={() => pt && onSubmit(`${pt[0].toFixed(4)},${pt[1].toFixed(4)}`)}>
           {t("q.pinSubmit")}
         </button>
       )}

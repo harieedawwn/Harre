@@ -1,11 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { AnyPlayerView, PlayerView, TeamPlayerView, TugPlayerView, You } from "@harre/core";
 import { Conn } from "../net/socket";
-import { loadSaved, parseHash, save } from "../net/token";
+import { keepName, lastName, loadSaved, parseHash, save } from "../net/token";
 import { t, type TextKey } from "../text/t";
 import { Pad } from "../ui/base";
-import { Figure } from "../ui/Figure";
+import { Avatar, type Look } from "../ui/Avatar";
 import { Icon } from "../ui/Icon";
+import { timesOf, useTheme } from "../ui/theme";
+import { usePadKeys } from "./keys";
 import { PickerPlay } from "./picker/Picker";
 import { PollPlay } from "./poll/Poll";
 import { WallPlay } from "./wall/Wall";
@@ -25,7 +27,7 @@ const FATAL: Record<string, TextKey> = { locked: "join.errLocked", full: "join.e
 export function App() {
   const [stage, setStage] = useState<Stage>("code");
   const [code, setCode] = useState("");
-  const [name, setName] = useState("");
+  const [name, setName] = useState(lastName);
   const [err, setErr] = useState<TextKey | null>(null);
   const [view, setView] = useState<AnyPlayerView | null>(null);
   const [you, setYou] = useState<You | null>(null);
@@ -66,6 +68,7 @@ export function App() {
         url: () => `/ws/${c}?role=play`,
         onFirstFail: (why) => {
           setErr(why === "overloaded" ? "net.overloaded" : "join.errNoRoom");
+          history.replaceState(null, "", "/"); // a dead invite must not come back on reload
           setStage("code");
         },
         onStatus: (st) => setDown((d) => (st === "open" ? null : st === "overloaded" || d === "net.overloaded" ? "net.overloaded" : "net.reconnecting")),
@@ -78,6 +81,7 @@ export function App() {
             ident.current.token = m.token as string;
             ident.current.name = (m.view as AnyPlayerView).me.name;
             save(c, { token: ident.current.token, name: ident.current.name });
+            keepName(ident.current.name);
             joined.current = true;
             show(m.view as AnyPlayerView);
             setStage("game");
@@ -115,9 +119,12 @@ export function App() {
     return () => conn.current?.close();
   }, [connect]);
 
+  useTheme(stage === "game" && view && "theme" in view ? view.theme : null);
+  usePadKeys();
+
   if (stage === "code")
     return (
-      <Shell inApp front>
+      <Shell inApp front="king">
         <form
           className={s.form}
           onSubmit={(e) => {
@@ -138,7 +145,7 @@ export function App() {
   if (stage === "connecting") return <Shell><p className={s.note}>{t("net.reconnecting")}</p></Shell>;
   if (stage === "name")
     return (
-      <Shell inApp front>
+      <Shell inApp front="bomber" room={code}>
         <form
           className={s.form}
           onSubmit={(e) => {
@@ -162,7 +169,7 @@ export function App() {
       <Shell>
         <div className={s.mid}>
           <p role="alert" className={s.big}>{err ? t(err) : ""}</p>
-          <button className={s.btn} type="button" onClick={() => { history.replaceState(null, "", "/"); setErr(null); setCode(""); setStage("code"); }}>{t("join.codeAgain")}</button>
+          <button className={s.btn} type="button" onClick={() => { history.replaceState(null, "", "/"); if (innerWidth >= 900) return location.reload(); setErr(null); setCode(""); setStage("code"); }}>{t("join.codeAgain")}</button>
         </div>
       </Shell>
     );
@@ -170,7 +177,7 @@ export function App() {
   return (
     <>
     <Suspense fallback={null}><PhoneSound view={view} you={you} /></Suspense>
-    <Shell down={down ? t(down) : null} me={view.me}>
+    <Shell down={down ? t(down) : null} me={view.me} score={view.phase === "lobby" || !("you" in view) ? undefined : (you ?? view.you)?.total}>
       {"mode" in view && (view.mode === "picker" || view.mode === "poll" || view.mode === "wall") ? (
         <ModePlay view={view} send={(m) => conn.current?.send(m)} now={() => conn.current?.now() ?? Date.now()} />
       ) : "mode" in view && view.mode === "split" ? (
@@ -191,18 +198,19 @@ function ModePlay({ view, send, now }: { view: Extract<AnyPlayerView, { mode: "p
   return <PickerPlay view={view} send={send} />;
 }
 
-/** Every phone screen: content, then one line with who you are and the state of the connection. `front` = before joining. */
-function Shell({ children, down, me, inApp: showHint, front }: { children: React.ReactNode; down?: string | null; me?: { id: string; name: string }; inApp?: boolean; front?: boolean }) {
+/** Every phone screen: content, then one line with who you are and the state of the connection. `front` = before joining, with a model to look at. */
+function Shell({ children, down, me, score, inApp: showHint, front, room }: { children: React.ReactNode; down?: string | null; me?: { id: string; name: string }; score?: number; inApp?: boolean; front?: Look; room?: string }) {
   return (
-    <main className={s.shell} data-front={front || undefined}>
-      {front && <header className={s.brand}><img src="/icon.svg" alt="" width="36" height="36" /><h1>{t("app.name")}</h1></header>}
+    <main className={`${s.shell} gr`} data-front={front}>
+      <div className={`${s.dim} dim`} />
+      {front && (room ? <p className={s.room}>{t("join.room", { code: room })}</p> : <header className={s.brand}><img src="/icon.svg" alt="" width="36" height="36" /><h1>{t("app.name")}</h1></header>)}
+      {front && <Avatar look={front} className={s.model} />}
       <div className={s.screen}>{children}</div>
-      {front && <div className={s.lawn} aria-hidden="true">{["a1", "k9", "u8", "q7"].map((id, i) => <Figure key={id} id={id} pose={i === 2 ? "cheer" : "stand"} color={`var(--t${i + 1})`} size={52} />)}</div>}
       {showHint && inApp && <p className={s.hint}>{t("join.inAppHint")}</p>}
       {me && (
         <footer className={s.me} data-down={down || undefined}>
-          <Figure id={me.id} pose="head" size={24} />
           <span>{me.name}</span>
+          {score !== undefined && !down && <b data-testid="score">{score.toLocaleString("vi-VN").replace(/\./g, " ")}</b>}
           <span className={s.net} role="status" aria-label={down ? undefined : t("net.connected")}>{down}<Icon n={down ? "offline" : "signal"} size={18} /></span>
         </footer>
       )}
@@ -267,11 +275,13 @@ function Game({ view, team, you, conn, rej }: { view: PlayerView; team?: number 
     conn.current?.send({ t: "answer", qid: q.qid, value, elapsed: Math.max(0, Math.round(performance.now() - t0.current)) });
   };
   const secs = Math.max(0, Math.ceil((view.closesAt - (conn.current?.now() ?? Date.now())) / 1000));
+  const times = q ? timesOf(q) : undefined;
   const bar = (
     <header className={s.top}>
       {q && view.total > 0 && view.phase !== "lobby" ? <Count i={view.qi + 1} n={view.total} /> : <span />}
       {team !== undefined && <TeamChip team={team} />}
       <ModeChip view={view} />
+      {times && <img className={s.times} src={`/3d/cut/x${times}.webp`} alt={`×${times}`} />}
       {view.phase === "open" && q?.type !== "info" && <b className={s.sec} data-low={secs <= 5 || undefined}>{secs}</b>}
     </header>
   );
@@ -280,19 +290,20 @@ function Game({ view, team, you, conn, rej }: { view: PlayerView; team?: number 
   const ids = mine && mine.qid === q?.qid ? mine.ids : echo == null ? [] : Array.isArray(echo) ? echo : [echo];
 
   const send = (m: object) => conn.current?.send(m);
+  if (view.boost)
+    return <div className={s.boost} data-x={view.boost.x} data-testid="boost"><img src={`/3d/cut/x${view.boost.x}.webp`} alt={`×${view.boost.x}`} width="455" height="640" /></div>;
   const special = modeScreen(view, send);
   if (special) return <>{bar}{special}</>;
-  const side = team ?? ("mode" in view && view.mode === "tug" ? (view as unknown as TugPlayerView).team : null);
   if (view.phase === "lobby")
     return (
       <Center>
-        <Figure id={view.me.id} size={104} color={side != null ? `var(--c${(side % 6) + 1})` : undefined} />
+        <Avatar id={view.me.id} className={s.me3d} />
         {team != null && <TeamBadge team={team} />}
         <ModeLine view={view} />
         <p className={s.big}>{t("lobby.phoneWaiting")}</p>
       </Center>
     );
-  if (onlyWatches(view) && ["intro", "open", "closed", "reveal", "explain", "board"].includes(view.phase)) return <>{bar}<Center><Figure id={view.me.id} size={92} /><ModeLine view={view} /></Center></>;
+  if (onlyWatches(view) && ["intro", "open", "closed", "reveal", "explain", "board"].includes(view.phase)) return <>{bar}<Center><Avatar id={view.me.id} className={s.me3d} /><ModeLine view={view} /></Center></>;
   if (q && q.type !== "info" && (view.phase === "intro" || view.phase === "open" || ((view.phase === "closed" || view.phase === "reveal" || view.phase === "explain") && view.answered))) {
     const off = !enabled || !view.eligible || view.phase !== "open";
     const done = locked || view.phase !== "open";
@@ -314,7 +325,7 @@ function Game({ view, team, you, conn, rej }: { view: PlayerView; team?: number 
                 <p className={s.big} aria-live="polite" data-testid="order-seq">{picked.map((id) => id.toUpperCase()).join(" ")}</p>
               </>
             )}
-            <div className={s.pads}>
+            <div className={s.pads} data-n={q.choices.length}>
               {q.choices.map((c, i) => (
                 <Pad
                   key={c.id}
@@ -335,8 +346,8 @@ function Game({ view, team, you, conn, rej }: { view: PlayerView; team?: number 
                 />
               ))}
             </div>
-            {q.type === "multi" && !locked && <button className={s.btn} disabled={off || !picked.length} onClick={() => submit(picked)}>{t("q.multiSubmit")}</button>}
-            {q.type === "order" && !locked && <button className={s.btn} disabled={off || picked.length !== q.choices.length} onClick={() => submit(picked)}>{t("q.orderSubmit")}</button>}
+            {q.type === "multi" && !locked && <button className={s.btn} data-confirm disabled={off || !picked.length} onClick={() => submit(picked)}>{t("q.multiSubmit")}</button>}
+            {q.type === "order" && !locked && <button className={s.btn} data-confirm disabled={off || picked.length !== q.choices.length} onClick={() => submit(picked)}>{t("q.orderSubmit")}</button>}
           </>
         )}
         <Guess view={view} locked={locked} send={send} />
@@ -348,18 +359,20 @@ function Game({ view, team, you, conn, rej }: { view: PlayerView; team?: number 
     return <>{bar}<Center>{view.answered ? t("q.phoneLookUp") : t("q.phoneTooLate")}</Center></>;
   if (view.phase === "board") {
     const y = you ?? view.you;
+    const won = !!y && y.points > 0;
     return (
       <>
-        {bar}
-        <div className={`${s.mid} ${s.res}`} data-miss={!(y && y.points > 0) || undefined}>
-          {y ? (
-            <>
-              <Figure id={view.me.id} pose={y.points > 0 ? "cheer" : "stand"} size={92} />
-              {y.points > 0 ? <p className={s.pts}>{t("you.points", { points: y.points })}</p> : <p className={s.big}>{t("you.missed")}</p>}
-              {y.rank != null && <p className={s.sub}>{t("you.rank", { rank: y.rank })}</p>}
-              {y.streak >= 2 && <p className={s.sub}>{t("you.streak", { n: y.streak })}</p>}
-            </>
-          ) : null}
+        {won && <i className={s.wash} />}
+        <header className={s.top}>
+          {view.total > 0 ? <Count i={view.qi + 1} n={view.total} /> : <span />}
+          {team !== undefined && <TeamChip team={team} />}
+          <ModeChip view={view} />
+          {y?.rank != null && <span className={s.rank}>{t("you.rank", { rank: y.rank })}</span>}
+        </header>
+        <div className={s.res} data-testid="result">
+          <Avatar id={view.me.id} className={s.me3d} />
+          {y && (won ? <p className={s.pts}>{t("you.points", { points: y.points })}</p> : <p className={s.big}>{t("you.missed")}</p>)}
+          {y && y.streak >= 2 && <p className={s.streak}>{t("you.streak", { n: y.streak })}</p>}
           <ModeLine view={view} />
         </div>
       </>
@@ -370,8 +383,8 @@ function Game({ view, team, you, conn, rej }: { view: PlayerView; team?: number 
     <>
       {bar}
       <Center>
-        <Figure id={view.me.id} pose="cheer" size={y?.rank != null && y.rank <= 3 ? 132 : 100} />
-        {y?.rank != null && <p className={s.big}>{t("you.rank", { rank: y.rank })}</p>}
+        <Avatar id={view.me.id} className={s.me3d} />
+        {y?.rank != null && <p className={s.pts}>{t("you.rank", { rank: y.rank })}</p>}
         <ModeLine view={view} />
         {view.phase === "ended" && <p className={s.sub}>{t("podium.phoneEnded")}</p>}
       </Center>

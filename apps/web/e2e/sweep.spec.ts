@@ -6,7 +6,7 @@ import { watch } from "./m1.helpers";
 import { HOST, PAGES, PLAY, context, open } from "./states";
 
 test.describe.configure({ mode: "parallel" });
-const SIZES = [[1600, 900], [1024, 768], [360, 640], [640, 360], [390, 844]] as const;
+const SIZES = [[1920, 1080], [1600, 900], [1366, 768], [1024, 768], [820, 1180], [320, 568], [360, 640], [640, 360], [390, 844]] as const;
 
 /** text cut by a box that clips it, or painted outside the screen with no way to scroll to it */
 const cut = (page: Page) =>

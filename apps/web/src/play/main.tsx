@@ -4,7 +4,10 @@ if (share) location.replace(`/host?view=${share[1]}`);
 
 import { createRoot } from "react-dom/client";
 import "../ui/plain.css";
-import "../ui/fonts-play";
+import "../ui/fonts.css";
+import { parseHash } from "../net/token";
 import { App } from "./App";
 
-createRoot(document.getElementById("root")!).render(<App />);
+// a wide window without an invite gets the home page here too (quizzes, class tools, a code field); phones never load it
+if (!share && innerWidth >= 900 && !parseHash(location.hash)) void import("../host/main");
+else createRoot(document.getElementById("root")!).render(<App />);

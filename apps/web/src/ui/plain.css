@@ -1,6 +1,6 @@
 /* Global base on the locked tokens. Legacy names (--fg, --accent, --c0..c3) are kept for the editor. */
 @import "./tokens.css";
-:root { --fg:var(--ink); --accent:var(--c2); --on-accent:#fff; --err:var(--c1);
+:root { --fg:var(--ink); --accent:var(--ink); --on-accent:var(--bg); --err:var(--low);
   --scale:1; font-family:var(--font-body); }
 *,*::before,*::after { box-sizing:border-box; }
 html,body { margin:0; background:var(--page); color:var(--ink); min-height:100%; }
@@ -8,7 +8,7 @@ body { font-size:17px; line-height:1.45; -webkit-text-size-adjust:100%; font-fam
 button,input,select,textarea { font:inherit; color:inherit; }
 button { cursor:pointer; -webkit-tap-highlight-color:transparent; }
 button:disabled { opacity:.5; cursor:default; }
-:focus-visible { outline:3px solid var(--c2); outline-offset:2px; }
+:focus-visible { outline:3px solid var(--ring); outline-offset:2px; }
 @media (prefers-reduced-motion: reduce) { * { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
 :root[data-motion=off] * { animation:none !important; transition:none !important; }
 /* words of the projector prompt (intro masks) */

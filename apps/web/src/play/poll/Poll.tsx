@@ -18,7 +18,7 @@ export function PollPlay({ view, send }: { view: PollPlayerView; send: (m: objec
     <>
       {done && <p className={ps.note}>{t("poll.phoneDone")}</p>}
       {view.phase === "closed" && !done && <p className={ps.note}>{t("poll.phoneClosed")}</p>}
-      <div className={ps.pads} data-testid="poll-pads">
+      <div className={ps.pads} data-n={view.options} data-testid="poll-pads">
         {Array.from({ length: view.options }, (_, i) => (
           <Pad
             key={i}
@@ -32,7 +32,7 @@ export function PollPlay({ view, send }: { view: PollPlayerView; send: (m: objec
           />
         ))}
       </div>
-      {view.multi && !done && view.phase === "open" && <button className={ps.btn} disabled={!picked.length} onClick={() => vote(picked)}>{t("poll.phoneSend")}</button>}
+      {view.multi && !done && view.phase === "open" && <button className={ps.btn} data-confirm disabled={!picked.length} onClick={() => vote(picked)}>{t("poll.phoneSend")}</button>}
     </>
   );
 }

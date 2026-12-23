@@ -3,6 +3,6 @@
 :global(:root[data-motion=off]) .guess{animation:none}
 .guess p{margin:0 0 8px;text-align:center;font:600 16px/1.3 var(--font-body)}
 .guess div{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
-.guess button{min-height:48px;padding:0;border:0;border-radius:var(--r-ctl);background:var(--surf);box-shadow:inset 0 0 0 2px var(--line);color:var(--ink);font:600 15px var(--font-body);font-variant-numeric:tabular-nums;transition:transform .12s}
+.guess button{min-height:48px;padding:0;border:0;border-radius:var(--r-ctl);background:var(--g2);color:var(--ink);font:600 15px var(--font-body);font-variant-numeric:tabular-nums;transition:transform .12s}
 .guess button:active{transform:scale(.96)}
-.guess button[aria-pressed=true]{background:var(--ink);color:var(--bg);box-shadow:none}
+.guess button[aria-pressed=true]{background:#fff;color:oklch(.2 .01 262)}

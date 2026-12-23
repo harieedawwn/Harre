@@ -84,13 +84,13 @@ test("a full classic game: every cue once at its phase, none over itself, mute i
   const hits = await read(host);
   const t0 = phases[0]!.at, sec = (x: number) => ((x - t0) / 1000).toFixed(2);
   if (process.env.SHOTS) console.log(phases.map((x) => `${sec(x.at)} ${x.phase}/${x.qid}/${x.type}`).join("\n"), "\n", hits.map((h) => `${sec(h.at)} ${h.id}`).join("\n"));
-  const expected: Record<string, string[]> = { closed: ["q.timeup"], reveal: ["q.reveal"], explain: ["explain.page"], board: ["board.shuffle"], podium: ["end.place1", "end.winner"] };
+  const expected: Record<string, string[]> = { boost: ["q.open", "q.reveal"], closed: ["q.timeup"], reveal: ["q.reveal"], explain: ["explain.page"], board: ["board.shuffle"], podium: ["end.place1", "end.winner"] };
   phases.forEach((ph, i) => {
     const until = phases[i + 1]?.at ?? Infinity;
     const want = ph.phase === "intro" ? (ph.type === "info" ? ["q.number"] : ["q.number", "q.open"]) : ph.phase === "closed" && ph.type === "info" ? [] : expected[ph.phase] ?? [];
     for (const id of want) expect(hits.filter((h) => h.id === id && h.at >= ph.at - 60 && h.at < until).length, `${id} in ${ph.phase} #${i}`).toBe(1);
   });
-  for (const [id, phase] of Object.entries({ "q.timeup": "closed", "q.reveal": "reveal", "board.shuffle": "board", "explain.page": "explain" })) expect(hits.filter((h) => h.id === id).length, id).toBe(phases.filter((x) => x.phase === phase && x.type !== "info").length);
+  for (const [id, phase] of Object.entries({ "q.timeup": "closed", "q.reveal": "reveal", "board.shuffle": "board", "explain.page": "explain" })) expect(hits.filter((h) => h.id === id).length, id).toBe(phases.filter((x) => (x.phase === phase && x.type !== "info") || (id === "q.reveal" && x.phase === "boost")).length); // the ×2 card lands with the same solid contact
   // the last five seconds: once, for the question that ran out, ending at the bell
   const open = phases.find((x) => x.phase === "open" && x.qid === firstQ)!, bell = open.at + open.left;
   const last = hits.filter((h) => h.id === "q.last");

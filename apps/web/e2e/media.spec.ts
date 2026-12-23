@@ -55,7 +55,7 @@ test("zip with images imports, saves, plays; phones make no media request, host 
     if (await next.isVisible()) await next.click().catch(() => {});
     await host.waitForTimeout(150);
   }
-  await expect(host.locator("img")).toHaveCount(0); // object URLs released after leaving the question
+  await expect(host.locator('img[src^="blob:"]')).toHaveCount(0); // quiz pictures are gone (the models of the board are plain files): object URLs released after leaving the question
   for (const list of media) expect(list).toHaveLength(0); // P04: phones show letter pads only, so they never load the media pack
   expect(hostMedia.length).toBeLessThanOrEqual(1);
   expect(errors).toEqual([]);

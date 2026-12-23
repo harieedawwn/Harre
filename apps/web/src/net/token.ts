@@ -46,3 +46,12 @@ export function save(code: string, s: Saved): void {
   }
   history.replaceState(null, "", `#${code}.${s.token}`);
 }
+
+/** the last name used on this device, offered in the next room */
+const NAME = "harre.name";
+export function lastName(): string {
+  try { return localStorage.getItem(NAME) ?? ""; } catch { return ""; }
+}
+export function keepName(name: string): void {
+  try { localStorage.setItem(NAME, name); } catch { /* blocked */ }
+}

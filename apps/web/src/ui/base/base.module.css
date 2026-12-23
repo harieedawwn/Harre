@@ -1,76 +1,62 @@
-/* Base components of the locked design (P00 prototype, "Sân khấu"). All sizes are in stage px (1600x900 and up). */
+/* Base components of the locked design (docs/design/lookbook). All sizes are in stage px (1600x900 and up). */
 .frame{position:absolute;inset:0;overflow:hidden}
+.ground{position:absolute;inset:0}
 .stage{position:absolute;left:0;top:0;width:1600px;height:900px;transform-origin:0 0;overflow:hidden;color:var(--ink);font-family:var(--font-body)}
 .shake{position:absolute;inset:0}
 
-/* header counter */
-.hd{position:absolute;left:64px;right:64px;top:40px;display:flex;align-items:center;gap:24px;font-size:26px}
-.cnt{display:flex;align-items:baseline;gap:12px}
-.cw{font:600 30px/1 var(--font-body);color:var(--ink-2)}
-.cn{font:800 44px/1 var(--font-display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.cof{font:600 32px/1 var(--font-display);color:var(--ink-2);letter-spacing:-.02em}
-.ans{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--muted)}
-.ans b{color:var(--ink);font-weight:600}
-.tm{font:800 56px/1 var(--font-display);font-variant-numeric:tabular-nums;min-width:2.2ch;text-align:center;display:inline-block}
-.tm[data-low]{color:var(--c1)}
+/* header: counter left, answered in the middle, seconds right */
+.hd{position:absolute;left:64px;right:64px;top:36px;min-height:68px;display:flex;align-items:center;gap:24px;font:700 27px/1.3 var(--font-body)}
+.hd>*{flex:1 1 0;display:flex;align-items:center;gap:22px;min-width:0}
+.hd>:nth-child(2){flex:0 1 auto;justify-content:center;text-align:center}
+.hd>:last-child{justify-content:flex-end}
+.cnt{display:flex;align-items:baseline;gap:9px;white-space:nowrap}
+.cn{font-variant-numeric:tabular-nums}
+.ans{font-variant-numeric:tabular-nums;white-space:nowrap}
+.tm{font:800 64px/1 var(--font-display);letter-spacing:-.025em;font-variant-numeric:tabular-nums;min-width:1.6ch;text-align:right;display:inline-block;transform-origin:100% 50%}
+.tm[data-low]{color:var(--low)}
 
-/* timer track: scaleX only; frozen (no transition) outside the open phase, so hitstop never moves it */
-.track{position:absolute;left:64px;right:64px;top:112px;height:8px;border-radius:8px;background:var(--line);overflow:hidden}
-.track i{position:absolute;inset:0;background:var(--ink);transform-origin:0 50%;transform:scaleX(var(--t,1));transition:transform .25s linear}
-.track[data-low] i{background:var(--c1)}
-.track[data-paused] i{transition:none}
-
-/* answer tile: idle = tint + inset outline; the fill spreads in from the inner edge */
-.tile{position:relative;z-index:0;display:flex;align-items:center;gap:24px;padding:22px 28px 36px;border-radius:var(--r-tile);color:var(--ink);font:600 32px/1.28 var(--font-body);
- background:color-mix(in oklab,var(--cc) 16%,var(--bg));box-shadow:inset 0 0 0 3px var(--cc);
- transition:transform calc(.55s*var(--k)) var(--ease-spring),box-shadow calc(.5s*var(--k)) var(--ease-out),opacity calc(.5s*var(--k)) var(--ease-out),filter calc(.5s*var(--k)) var(--ease-out)}
-.tile[data-i="0"]{--cc:var(--c1);--o:100% 50%}.tile[data-i="1"]{--cc:var(--c2);--o:0% 50%}.tile[data-i="2"]{--cc:var(--c3);--o:100% 50%;--tc:var(--on3)}.tile[data-i="3"]{--cc:var(--c4);--o:0% 50%;--tc:var(--on4)}
-.tile[data-i="4"]{--cc:var(--c1);--o:100% 50%}.tile[data-i="5"]{--cc:var(--c2);--o:0% 50%}
-.fill{position:absolute;inset:0;border-radius:inherit;background:var(--cc);box-shadow:var(--shade);clip-path:circle(0% at var(--o));pointer-events:none}
+/* answer tile: a solid block of its colour with the letter on a darker field. Idle and wrong = drained, only the letter keeps the colour */
+.tile{position:relative;z-index:0;display:flex;align-items:center;gap:28px;padding:0 28px 0 0;border-radius:var(--r-tile);overflow:hidden;color:var(--ink);background:var(--g1);font:700 34px/1.3 var(--font-body);
+ transition:opacity calc(.5s*var(--k)) var(--ease-out),filter calc(.5s*var(--k)) var(--ease-out)}
+.tile[data-i="0"]{--cc:var(--c1);--o:0% 50%}.tile[data-i="1"]{--cc:var(--c2);--o:0% 50%}.tile[data-i="2"]{--cc:var(--c3);--o:0% 50%;--tc:var(--on3)}.tile[data-i="3"]{--cc:var(--c4);--o:0% 50%}
+.tile[data-i="4"]{--cc:var(--c5);--o:0% 50%}.tile[data-i="5"]{--cc:var(--c6);--o:0% 50%}
+.fill{position:absolute;inset:0;background:var(--cc);clip-path:circle(0% at var(--o));pointer-events:none}
 .tile[data-lit] .fill{clip-path:circle(160% at var(--o))}
 .tile>*:not(.fill){position:relative}
-.lt{flex:none;display:grid;place-items:center;width:68px;height:68px;border-radius:var(--r-badge);background:var(--cc);color:#fff;font:800 34px/1 var(--font-display)}
-.tile .lt{color:var(--tc,#fff)}
+.lt{flex:none;align-self:stretch;display:grid;place-items:center;width:118px;background:linear-gradient(oklch(0 0 0/.2),oklch(0 0 0/.2)),var(--cc);color:var(--tc,#fff);font:800 64px/1 var(--font-display)}
 .tx{flex:1;min-width:0;text-wrap:pretty;overflow-wrap:anywhere;transition:color .3s ease;max-height:100%}
 .tile[data-lit] .tx{color:var(--tc,#fff)}
-.tile[data-lit] .lt{background:oklch(1 0 0 / .22)}.tile[data-lit][data-i="2"] .lt{background:oklch(1 0 0 / .4)}
-/* wrong: fill drained, then gently dimmed with a light inset shade */
-.tile[data-out]{filter:brightness(.82) saturate(.7);box-shadow:inset 0 0 0 3px var(--cc),inset 0 6px 18px oklch(0 0 0 / .12)}
-/* correct: lifted, never scaled (nothing crosses the gap); the light ring stays inside the tile */
-.tile[data-win]{z-index:1;transform:translateY(-3px);box-shadow:0 10px 24px oklch(0 0 0 / .18)}
-.tile::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 3px oklch(1 0 0 / .8);opacity:0;pointer-events:none;transition:opacity calc(.5s*var(--k)) var(--ease-out)}
+.tile[data-out] .lt{filter:saturate(.45) brightness(.75);color:#fff}
+.tile::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 5px var(--ring);opacity:0;pointer-events:none;transition:opacity calc(.5s*var(--k)) var(--ease-out)}
 .tile[data-win]::after{opacity:1}
-/* the tag straddles the top edge; 17px above the tile at most, so it stays inside the 22px grid gap */
-.tag{position:absolute !important;left:24px;top:-14px;font:600 18px/1.3 var(--font-body);padding:4px 14px;border-radius:10px;background:color-mix(in oklch,var(--win) 70%,black);color:#fff;z-index:4;opacity:0;transform:translateY(8px) scale(.9);transition:opacity .3s ease calc(.55s*var(--k)),transform calc(.45s*var(--k)) var(--ease-spring) calc(.55s*var(--k))}
-.tile[data-win] .tag{opacity:1;transform:none}
-.bar{position:absolute !important;left:28px;right:92px;bottom:20px;height:10px;border-radius:6px;background:oklch(0 0 0 / .18);opacity:0}
-.bar i{position:absolute;inset:0;border-radius:6px;background:currentColor;transform-origin:0 50%;transform:scaleX(var(--p,0))}
-.n{position:absolute !important;right:28px;bottom:10px;font:800 30px/1 var(--font-display);font-variant-numeric:tabular-nums;opacity:0}
+.tag{position:absolute !important;right:0;top:0;font:700 18px/1.3 var(--font-body);padding:7px 18px 5px;border-radius:0 0 0 var(--r-badge);background:var(--ring);color:var(--bg);z-index:4;opacity:0;transition:opacity .3s ease calc(.4s*var(--k))}
+.tile[data-win] .tag{opacity:1}
+.bar{position:absolute !important;left:146px;right:104px;bottom:14px;height:8px;border-radius:4px;background:oklch(0 0 0 / .22);opacity:0}
+.bar i{position:absolute;inset:0;border-radius:4px;background:currentColor;transform-origin:0 50%;transform:scaleX(var(--p,0))}
+.n{position:absolute !important;right:26px;bottom:8px;font:800 30px/1 var(--font-display);font-variant-numeric:tabular-nums;opacity:0}
 .tile[data-rv] .bar,.tile[data-rv] .n{opacity:1}
-.tile[data-rv] .bar{color:var(--ink)}
 .tile[data-lit] .bar,.tile[data-lit] .n{color:var(--tc,#fff)}
 
 /* phone-side pad (letters only) */
-.pad{position:relative;overflow:hidden;border:0;border-radius:var(--r-tile);background:var(--cc);color:#fff;display:grid;place-items:center;font:800 clamp(36px,min(17vw,13vh),84px)/1 var(--font-display);box-shadow:var(--shade);touch-action:manipulation;
+.pad{position:relative;overflow:hidden;border:0;border-radius:var(--r-tile);background:var(--cc);color:#fff;display:grid;place-items:center;font:800 clamp(36px,min(17vw,15vh),170px)/1 var(--font-display);touch-action:manipulation;
  transition:transform 120ms ease,opacity 200ms ease,filter 200ms ease}
-.pad[data-i="0"]{--cc:var(--c1)}.pad[data-i="1"]{--cc:var(--c2)}.pad[data-i="2"]{--cc:var(--c3);color:var(--on3)}.pad[data-i="3"]{--cc:var(--c4);color:var(--on4)}.pad[data-i="4"]{--cc:var(--c1)}.pad[data-i="5"]{--cc:var(--c2)}
-.pad:active:not(:disabled){transform:scale(.96)}
+.pad[data-i="0"]{--cc:var(--c1)}.pad[data-i="1"]{--cc:var(--c2)}.pad[data-i="2"]{--cc:var(--c3);color:var(--on3)}.pad[data-i="3"]{--cc:var(--c4)}.pad[data-i="4"]{--cc:var(--c5)}.pad[data-i="5"]{--cc:var(--c6)}
+.pad:active:not(:disabled){transform:scale(.97)}
 .pad:disabled{opacity:1}
 .pad[data-off]{opacity:.55}
-.pad[data-dim]{opacity:.35;filter:saturate(.5)}
-.pad[data-me]{opacity:1;filter:none;transform:scale(1.02);box-shadow:var(--shade),0 0 0 4px var(--bg),0 0 0 8px var(--cc)}
-.pad[aria-pressed="true"]{box-shadow:var(--shade),0 0 0 4px var(--bg),0 0 0 8px var(--cc);transform:scale(1.02)}
+.pad[data-dim]{opacity:.3;filter:saturate(.5)}
+.pad[data-me],.pad[aria-pressed="true"]{opacity:1;filter:none;box-shadow:inset 0 0 0 6px var(--ring)}
 .rp{position:absolute;width:400px;height:400px;margin:-200px 0 0 -200px;border-radius:50%;background:oklch(1 0 0 / .28);transform:scale(.05);opacity:1;transition:transform .45s var(--ease-out),opacity .45s ease .1s;pointer-events:none}
 .rp[data-go]{transform:scale(1);opacity:0}
 
 /* motion "Ít": fades only; states change instantly */
 :global(:root[data-motion=low]) .tile{transition:opacity .18s linear,filter .18s linear}
-:global(:root[data-motion=low]) .tile[data-win]{transform:none}
-:global(:root[data-motion=low]) .tile::after{transition:opacity .18s linear}
-:global(:root[data-motion=low]) .tag{transform:none;transition:opacity .18s linear}
+:global(:root[data-motion=low]) .tile::after,:global(:root[data-motion=low]) .tag{transition:opacity .18s linear}
 :global(:root[data-motion=low]) .tx{transition:none}
 
 /* upright phone running a room: 760-wide canvas */
-[data-portrait] .hd{left:32px;right:32px;gap:18px;font-size:24px}
-[data-portrait] .cn{font-size:40px}[data-portrait] .cw,[data-portrait] .cof{font-size:28px}[data-portrait] .tm{font-size:48px}
-[data-portrait] .track{left:32px;right:32px}
+[data-portrait] .hd{left:32px;right:32px;gap:14px;font-size:24px}
+[data-portrait] .hd>:first-child{flex:none}
+[data-portrait] .tm{font-size:54px}
+[data-portrait] .lt{width:92px;font-size:50px}
+[data-portrait] .bar{left:116px}

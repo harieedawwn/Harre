@@ -1,5 +1,5 @@
-.title{position:absolute;left:64px;right:64px;top:84px;margin:0;font:800 52px/1.2 var(--font-display);letter-spacing:-.02em}
-.track{position:absolute;left:64px;right:64px;top:166px;bottom:44px;margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px}
+.title{position:absolute;left:64px;right:64px;top:44px;margin:0;font:800 54px/1.2 var(--font-display);letter-spacing:-.025em}
+.track{position:absolute;left:64px;right:64px;top:126px;bottom:44px;margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px}
 /* start line and chequered finish */
 .track::before{content:"";position:absolute;left:52px;top:0;bottom:0;width:5px;background:var(--line);z-index:1}
 .track::after{content:"";position:absolute;right:24px;top:0;bottom:0;width:28px;z-index:1;background:repeating-conic-gradient(var(--ink) 0 25%,var(--surf) 0 50%) 0 0/28px 28px;opacity:.85} /* slop-ok: hard edges, nothing blends */
@@ -11,7 +11,6 @@
 .dot[data-i="2"]{color:var(--on3)}
 .name{position:absolute;top:50%;left:calc(min(44cqh,32px) + 12px);transform:translateY(-50%);white-space:nowrap;font:600 min(58cqh,34px)/1.2 var(--font-body)}
 .runner[data-flip] .name{left:auto;right:calc(min(44cqh,32px) + 12px)}
-.done{position:absolute;left:84px;top:50%;transform:translateY(-50%);font:800 min(46cqh,28px)/1 var(--font-display);color:var(--muted)}
 .crowd{position:absolute;top:50%;left:0;display:flex;transform:translate(-50%,-50%)}
 .crowd i{width:min(60cqh,40px);aspect-ratio:1;margin:0 -8px;border-radius:50%;background:var(--c2);box-shadow:0 0 0 3px var(--bg)}
 .crowd i:nth-child(2){background:var(--c4)}.crowd i:nth-child(3){background:var(--c1)}.crowd i:nth-child(4){background:var(--c5)}.crowd i:nth-child(5){background:var(--c6)}

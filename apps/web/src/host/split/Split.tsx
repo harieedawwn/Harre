@@ -2,11 +2,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { teamColorVar, type SplitHostView, type SplitParams } from "@harre/core";
 import { t } from "../../text/t";
-import { Figure } from "../../ui/Figure";
+import { Avatar } from "../../ui/Avatar";
 import { Stage } from "../../ui/base";
 import { fitText, useRefit } from "../fit";
 import { kOf, level, loadGsap } from "../motion";
-import { JoinCard } from "../Screens";
+import { Invite, JoinCard, Scene } from "../Screens";
 import { Ctl, Sec } from "../shell/Shell";
 import hs from "../host.module.css";
 import s from "./split.module.css";
@@ -42,7 +42,8 @@ function Setup({ v, cmd }: { v: SplitHostView; cmd: (c: object) => void }) {
   const whoKey = { all: "split.whoAll", some: "split.whoSome", random: "split.whoRandom" } as const;
   return (
     <>
-      <Stage fluid>
+      <Scene />
+      <Stage fluid bg={false}>
         <div className={hs.lobby}>
           <JoinCard code={v.code} count={v.players.length} title={t("mode.split.name")} side={
             <div className={s.by}>
@@ -65,7 +66,7 @@ function Setup({ v, cmd }: { v: SplitHostView; cmd: (c: object) => void }) {
               <ul ref={list} className={s.people} tabIndex={0} data-no-clip data-fit>
                 {v.players.length === 0 && <li className={s.none}>{t("lobby.hostEmpty")}</li>}
                 {v.players.map((p) => {
-                  const body = <><Figure id={p.id} pose="head" className={s.fig} /><span>{p.name}</span></>;
+                  const body = <><Avatar id={p.id} bust className={s.fig} /><span>{p.name}</span></>;
                   return (
                     <li key={p.id} className={s.chip} data-offline={!p.connected || undefined} data-on={who !== "some" || ticked.has(p.id) || undefined}>
                       {who === "some" ? <label><input type="checkbox" checked={ticked.has(p.id)} onChange={(e) => setTicked((o) => { const x = new Set(o); if (e.target.checked) x.add(p.id); else x.delete(p.id); return x; })} />{body}</label> : body}
@@ -78,7 +79,7 @@ function Setup({ v, cmd }: { v: SplitHostView; cmd: (c: object) => void }) {
           </div>
         </div>
       </Stage>
-      <Ctl primary={{ label: `${t("split.go")} (${total})`, onClick: go, disabled: total < 2 }} />
+      <Ctl primary={{ label: `${t("split.go")} (${total})`, onClick: go, disabled: total < 2 }}><Invite code={v.code} /></Ctl>
     </>
   );
 }

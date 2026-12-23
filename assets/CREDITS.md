@@ -4,8 +4,8 @@
 | Mascot rabbit (source PNGs) | made by the project owner with Gemini | owner's | assets/brand/source |
 | Skills gsap-core/react/timeline/performance | github.com/greensock/gsap-skills | MIT (GreenSock) | .claude/skills/gsap-* |
 | Skills emil-animate/improve-animations/remove-animations/gestures | github.com/emilkowalski/skills | MIT (Emil Kowalski) | .claude/skills/emil-* |
-| Font Unbounded 600/800 (npm @fontsource/unbounded) | Google Fonts / Fontsource | SIL OFL 1.1 | apps/web (self-hosted) |
-| Font Lexend 400/600 (npm @fontsource/lexend) | Google Fonts / Fontsource | SIL OFL 1.1 | apps/web (self-hosted) |
+| Font Archivo, static cuts of the variable font by `tools/fonts.py` (npm @fontsource-variable/archivo) | Google Fonts / Fontsource | SIL OFL 1.1 | apps/web (self-hosted) |
+| Font Unbounded (npm @fontsource/unbounded) | Google Fonts / Fontsource | SIL OFL 1.1 | signs in the 3D maps only (tools/3d/signs.html) |
 | Skeleton and clips in apps/web/public/3d/map/standin.glb | KayKit Character Pack Adventures 1.0 (Kay Lousberg), commit 672074b | CC0 | hide-and-seek 3D |
 | Car, sofa, standing lamp in apps/web/public/3d/map/{yard,home}.glb (recoloured; everything else in the maps is our own code) | KayKit City Builder Bits 6397691, Furniture Bits 96d5930 | CC0 | hide-and-seek 3D |
 | three.js 0.188 (npm three), host only; three-mesh-bvh (map builder) | three.js authors; Garrett Johnson | MIT | apps/web host, tools/3d |

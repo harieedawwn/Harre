@@ -111,7 +111,7 @@ export default function PickerHost({ v, cmd, now, onNew }: Props) {
   );
 }
 
-const ON = ["#fff", "#fff", "var(--on3)", "var(--on4)"];
+const ON = ["#fff", "#fff", "var(--on3)", "#fff"];
 /** The name fills the screen: sized to its length, never cut. */
 function Band({ names }: { names: { id: string; name: string; spot: number }[] }) {
   const longest = Math.max(...names.map((n) => n.name.length));
@@ -136,7 +136,7 @@ function Panel({ v, cmd, openList }: { v: PickerHostView; cmd: (c: object) => vo
       <h1>{t("picker.title")}</h1>
       <div className={s.join}>
         <div className={s.qr}><Qr text={`${location.origin}/#${v.code}`} size={0} /></div>
-        <p>{t("lobby.hostJoinAt")} <b>{location.host}</b></p>
+        <p>{t("lobby.hostJoinAt", { host: location.host })}</p>
         <p className={s.code} data-testid="code">{v.code}</p>
       </div>
       <div className={s.who}>

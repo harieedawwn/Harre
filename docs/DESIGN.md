@@ -11,50 +11,49 @@
 | Player (phone, tablet, laptop) | the quiz's hue, one thing per screen, no 3D engine; the pads take all the space there is |
 
 ## Fonts
-- **Archivo** for everything (OFL, Vietnamese verified). Display, numbers, letters: wdth 118, wght 850, letter-spacing -0.025em, line-height ≥ 1.12. Text: wdth 100, wght 400–700. No round or bubbly face anywhere.
+- **Archivo** for everything (OFL, Vietnamese verified). Display, numbers, letters: wdth 118, wght 850 (`--font-display`, cut as its own family "Archivo Wide"), letter-spacing -0.025em, line-height ≥ 1.12. Text: wdth 100, wght 400 and 700. `tools/fonts.py` makes the static Latin and Vietnamese files, 54 KB in all on the phone. No round or bubbly face anywhere.
 - Formulas: KaTeX + mhchem, with the text parts inheriting the host font and weight:
   `.katex{font:inherit;letter-spacing:0;white-space:nowrap} .katex .mathrm,.katex .textrm{font-family:inherit;font-weight:inherit}`
 - Changing numbers use `font-variant-numeric: tabular-nums`.
 
-## Palette (OKLCH; exact values in the preview's :root)
-- One ramp `--g0…--g5` built from `--h` and `--c`, re-declared by the class `t`, so any part of a page can carry another quiz's colour. g0 darkest ground and dark ink, g1 quiet controls, g2 page, g3 surfaces and bars, g4 selected, g5 light tint. White is the primary button, the leader's row and the text.
+## Palette (OKLCH; exact values in `ui/tokens.css`)
+- One ramp `--g0…--g5` built from `--h` and `--c`. `data-color` and `data-ground` on `:root` (`useTheme`) paint the window; on any box they give that part another quiz's colour. g0 page, sheet and dark ink, g1 quiet controls and tiles, g2 raised or pressed, g3 bars, g4 strong, g5 light tint. White is the primary button, the leader's row and the text.
 - App: 262 / .014 (charcoal). Quizzes: ink 258/.105, sea 222/.08, emerald 172/.072, moss 132/.07, bronze 62/.075, brick 34/.095, wine 8/.105, plum 318/.09.
-- **Grounds** `silk blocks class hill track`: grey pictures in `/ground/`, painted by the class `gr` (screen with g0, multiply with the hue). Made by `tools/ground.py`: silk and blocks from code, the other three from the user's Gemini pictures. Behind text they get the `dim` layer.
-- Answers: A red (hue 25), B blue (262), C amber (78), D green (156), deeper than before; dark text on amber, white on the others, 4.5:1 at any size. Teams add teal (205) and orange (45–50).
-- Deep is the default. The light theme is a switch for weak projectors: question, reveal, board and explain on a near-white sheet of the hue with dark ink.
+- **Grounds** `silk blocks class hill track`: grey pictures in `/ground/`, painted by the class `gr` (screen with g0, multiply with the hue); an upright phone gets the `-m` cut. Made by `tools/ground.py`: silk and blocks from code, the other three from the user's Gemini pictures. Behind text they get the `dim` layer.
+- Answers: A red (hue 25), B blue (262), C amber (78), D green (156), E teal (205), F orange-brown (50); dark text on amber, white on the others, 4.5:1 at any size. Teams use the same six.
+- Deep is the default. The light theme is a menu switch for weak projectors: question, reveal, board and explain on a near-white sheet of the hue with dark ink (`.lite`), the ground stays around it. Home, lobby, podium and phones are always deep.
+- `tools/contrast.mjs` reads real pixels in 8 colours × 5 grounds; run it after touching a token or a ground.
 - A score bar ends before the score column; only the leader's fills the row. A line never starts with a dash (`nb()` in `host/Words`). Posts waiting for approval are a number on the stage; their text shows only when the teacher opens the list.
 
 ## Layout
 Host frame (`host/shell`): the screen on top, one bar below. In the bar: menu left, room code, actions right; the primary button is always the bottom-right one. Forms and editor share it.
 Projector canvas (`Stage fluid`): at least 1600×900 and as wide or tall as the box, so 4:3 and 16:10 projectors have no dead bands; a phone held upright gets a 760-wide portrait canvas with one column of answers. The picker fills the screen above the bar with the 3D world.
+Home: name, code field, "new quiz"; the latest quiz as one wide cover with two models, four more beside it, the rest in rows; class tools below. Chooser: five posters, a click opens the lobby, the last mode is marked. Lobby: code 200px, QR 256px at the right, up to 12 players as full models in a row, more as busts with names.
 Question screen at 1600×900:
-- Header at top 40px: "Câu" (Archivo 650 30px, ink 82%), the number (Archivo display 44px, ink), "/12" (Archivo display 32px, ink 82%), all baseline-aligned; on the right, "x/42 đã trả lời", then the timer (Archivo display 56px, turning red with a 1.25→1 pulse in the last 5 s).
-- Timer track: 8px, at top 112px.
-- Question block from top 150px, height 250px: Archivo display 54px.
-- Answers: a 2×2 grid, gap 18px, radius 11px, a full-height letter block 118px wide, text weight 700 33px.
+- Header at top: "Câu 3 / 12" 27px left, "31 / 45 đã trả lời" in the middle, the timer (display 64px, red with a pulse in the last 5 s) right. A ×2, ×3 or ×4 question keeps its small card beside the timer.
+- Question: display 58px, 34px lines for the choices.
+- Answers: a 2×2 grid, gap 18px, radius 11px, a full-height letter block 118px wide, text weight 700 34px.
 
-Phone: body 15–16px, titles 20–24, controls 46–48 high, 10px gaps; only the pads are big (2×2 letters, Archivo display, 36–84px with the space). Counter top-left, seconds top-right, own name and connection state in one line at the bottom. Sideways, the width goes to the pads. No helper sentences. After a reload the chosen pad is ringed again.
-Editor: question list, form, projector tile live beside it (the real component); under 1180px the tile moves above the form, under 760px the list becomes a row of numbers.
+Player (`play/`): the ground fills the window, side padding 14–48px with the width. Counter top-left, seconds top-right, name and score at the bottom. Fields and buttons are white blocks, 56 and 52px high; a model stands above the field before joining and on the lobby, result and end screens. The result fills the screen green with the points at 54px. Pads take all the space left: 2×2, five or six pads three in a row when wider than tall. From 700 px everything grows with the window; there is no phone-shaped column. Keys 1–6 and A–F press pads, Enter sends. No helper sentences. After a reload the chosen pad is ringed again.
+Editor: question list, form, and beside it the projector tile live (the real component) with the points as picture cards, 8 colour tiles and 5 ground tiles under it, no names; under 1180px these move above the form, under 760px the list becomes a row of numbers.
 
 ## Tile states
-- Idle (before the fill): a tint of 16% colour mixed into bg, a 3px inset outline in the tile colour, ink text, and a solid badge.
-- Filled: the solid colour plus an inset bottom shade (`inset 0 -8px 0 oklch(0 0 0/.2)`) and white text (--on3 on amber, --on4 on green).
-- Wrong after reveal: the fill drained back to idle, then dimmed gently: brightness(.82) saturate(.7), opacity 1, a light inset shade.
-- Correct: never scaled and no outer ring. It keeps the fill, lifts 3px with a soft shadow (0 10px 24px oklch(0 0 0/.18)) and gets an inset 3px light ring. The "Đáp án đúng" tag straddles the top-left edge and stays inside the grid gap.
-- Distribution bar along the bottom with the count bottom-right (Archivo display 30px).
+- Before the fill, and wrong after reveal: drained to g1; only the letter block keeps the (muted) colour.
+- Filled: the solid colour, white text (`--on3` on amber).
+- Correct: never scaled, no shadow. It keeps the fill and gets a 5px inset ring in the ink colour, with the "Đáp án đúng" tag in its top-right corner.
+- Distribution bar along the bottom with the count bottom-right (display 30px).
 
 ## Motion (GSAP on the projector only; times at level high; medium ×0.85)
 Intro "Loang màu", about 2.1 s:
-- Four soft colour pools (each answer colour at 42% fading to transparent, 1400px) grow from the four corners: scale .2→1, 1.1 s power2.out, stagger .08.
 - A giant question number (display 420px) appears as an outline (an SVG filter on the solid glyph, never text-stroke; .5 s expo.out at .12), fills from the bottom with `clip-path inset` (.75 s power3.inOut at .38), and the outline fades at 1.1.
-- The number flies onto the header counter number: x/y plus scale 44/420, .8 s expo.inOut at 1.25. It swaps for the real header number at 2.05. The pools fade out over .7 s from 1.3.
+- The number flies onto the header counter number: x/y plus scale to the header's size, .8 s expo.inOut at 1.25. It swaps for the real header number at 2.05.
 - The question starts at 1.35: words go from blur(12px) y18 to sharp, .7 s power3.out, stagger .035. The other header parts come in from y -14 at +.55.
-- Tiles fade from scale .96 (.45 s, stagger .06). At +.55 all four fills spread at once: `clip-path circle(0→160%)`, starting from the inner edge (A and C at 100% 50%; B and D at 0% 50%), .95 s **expo.inOut** (slow, fast in the middle, soft landing). The text turns white at the midpoint.
+- Tiles fade from scale .96 (.45 s, stagger .06). At +.55 all four fills spread at once: `clip-path circle(0→160%)`, starting from the letter block (0% 50%), .95 s **expo.inOut** (slow, fast in the middle, soft landing). The text turns white at the midpoint.
 
 Reveal:
 - Hitstop 90 ms (medium 60, low 0).
-- Wrong fills drain back toward their inner edge: circle 160%→0, .8 s expo.inOut. Text returns to ink at +.4. The tiles dim to brightness .82 and saturate .7 over .5 s.
-- Correct tile: lifts 3px (spring .55 s), shadow and inner ring fade in .5 s. Tag pops with back.out(2) at +.55.
+- Wrong fills drain back into the letter block: circle 160%→0, .8 s expo.inOut. Text returns to ink at +.4.
+- Correct tile: the ring fades in over .5 s, the tag at +.4.
 - Screen shake of 6px with trauma², 380 ms, at level high only.
 - Bars: expo.out .8 s, stagger .06 at +.5. Counts roll .8 s power3.out. The phone result appears at +.75.
 
@@ -67,19 +66,19 @@ Levels:
 - off: instant.
 - prefers-reduced-motion maps to low.
 
-Between screens (View Transitions, `shell/vt.ts`; instant when motion is off): the old screen fades .16 s, the new one comes in .34 s, and shared elements travel .46 s ease-in-out: quiz cover home → chooser, mode cover → lobby backdrop, room code lobby → bar.
-Board: rows come in at last question's order, bars and numbers grow, then rows climb to their new rank. A moment (`HostView.moment`) is one line with the pupil's figure under the title, staged before the climb; never a pop-up.
+Between screens (View Transitions, `shell/vt.ts`; instant when motion is off): the old screen fades .16 s, the new one comes in .34 s, and shared elements travel .46 s ease-in-out: the quiz's ground home → chooser → lobby, room code lobby → bar.
+Board: rows come in at last question's order, bars and numbers grow, then rows climb to their new rank. A moment (`HostView.moment`) is one line with the pupil's portrait in the header, staged before the climb; never a pop-up.
 Podium: 3rd, 2nd, 1st rise in turn, confetti in the answer hues once, high level only.
 
-Phone (motion 2/5): a tap gives a white 28% ripple from the touch point (.45 s), the chosen tile gets a ring, and the others drop to .35 opacity with saturate .5. Screens crossfade 200 ms with scale .98→1.
+Phone (motion 2/5): a tap gives a white 28% ripple from the touch point (.45 s), the chosen tile gets a ring, and the others drop to .3 opacity with saturate .5. Screens fade in 200 ms.
 
 ## Screens that carry the flow (learned from Kahoot and similar; patterns, not their artwork)
-- One path: pick a quiz → pick a mode from illustrated cards with a one-line rule → lobby. Class tools skip the quiz step. Two clicks from home to a lobby.
+- One path: pick a quiz → pick a mode from five posters → lobby. Class tools skip the quiz step. Two clicks from home to a lobby.
 - The lobby shows QR, short link and code huge, readable from the last row; each new player drops in with their avatar and name. In every later phase a slim strip keeps the code visible while the room is open.
 - The host always has exactly one primary button, same corner on every screen; Space or → presses it. Rare controls (skip, kick, lock, settings) sit in one menu.
 - Game over offers three next steps: play again, another mode, another quiz, with the same players still in the room.
 - Remotes bounce: presses closer than 350 ms count once. The editor keeps Space and → for typing.
-- Library cards show cover, title, number of questions, last played. Empty library: one button to make a quiz, one to import.
+- Library covers show title, number of questions, last played. An empty library still has the sample quiz.
 - Transitions between screens share an element (code, number, avatar, card) instead of cutting to a new page.
 
 ## ×2 ×3 ×4 moment (3.0 s, before the intro)

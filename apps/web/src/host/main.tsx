@@ -1,7 +1,7 @@
 import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import "../ui/plain.css";
-import "../ui/fonts-host";
+import "../ui/fonts-host.css";
 import { App } from "./App";
 import { useSearch } from "./shell/nav";
 

@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import type { Quiz } from "@harre/core";
+import { resolveTheme, type Quiz } from "@harre/core";
 import { Cover } from "../host/home/Cover";
-import { quizCover } from "../host/home/Home";
 import { go } from "../host/shell/nav";
 import { Ctl, Sec, Shell } from "../host/shell/Shell";
 import { t } from "../text/t";
@@ -28,7 +27,7 @@ export function View({ quizId }: { quizId: string }) {
         {quiz === "none" && <h1 role="alert">{t("editor.errLoad")}</h1>}
         {ok && (
           <>
-            <div className={s.pic} style={{ viewTransitionName: "cover" }}><Cover id={quizCover(quizId)} /></div>
+            <div className={s.pic} style={{ viewTransitionName: "scene" }}><Cover id={quizId} theme={resolveTheme(quiz.theme, quizId)} two /></div>
             <h1>{quiz.title}</h1>
             <p>{t("editor.viewQuestions", { n: quiz.questions.length })}</p>
           </>

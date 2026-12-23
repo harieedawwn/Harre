@@ -1,6 +1,6 @@
 /** Quiz editor: question list, the edited question, and the projector tile as the class will see it. */
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
-import { CHOICE_IDS, type Choice, type Question, type Quiz, type QuizIssue, type Region } from "@harre/core";
+import { CHOICE_IDS, resolveTheme, THEME_COLORS, THEME_GROUNDS, type Choice, type Question, type Quiz, type QuizIssue, type Region, type Theme } from "@harre/core";
 import { importJsonText, importZip, issuesReport } from "@harre/core/quiz/import.js";
 import { MediaPack } from "../net/media";
 import { t, type TextKey } from "../text/t";
@@ -17,7 +17,8 @@ import s from "./editor.module.css";
 const Preview = lazy(() => import("./Preview").then((m) => ({ default: m.Preview })));
 
 type Kind = Question["type"];
-const blank = (): Quiz => ({ harre: 1, title: "", lang: "vi", questions: [newQ("choice", 1)] });
+/** a new quiz gets a colour of its own right away, so what the preview shows is what gets saved */
+const blank = (): Quiz => ({ harre: 1, title: "", lang: "vi", theme: { color: THEME_COLORS[Math.floor(Math.random() * THEME_COLORS.length)]!, ground: "silk" }, questions: [newQ("choice", 1)] });
 const mkChoices = (n: number): Choice[] => Array.from({ length: n }, (_, i) => ({ id: CHOICE_IDS[i]!, text: "", image: null, correct: i === 0 }));
 
 function newQ(type: Kind, n: number): Question {
@@ -199,7 +200,7 @@ export function Editor({ quizId, copy: asCopy = false }: { quizId: string | null
       });
       const old = quiz, oldImages = images;
       if (old.title || old.questions.some((q) => q.prompt)) setUndo({ text: t("editor.replaced"), back: () => old, images: oldImages });
-      setQuiz({ ...r.quiz, questions });
+      setQuiz({ ...r.quiz, theme: { ...old.theme, ...r.quiz.theme }, questions });
       setImages(m);
       setCur(0);
       setGuide(null);
@@ -238,7 +239,7 @@ export function Editor({ quizId, copy: asCopy = false }: { quizId: string | null
       }
       setId(res.id);
       setEditKey(res.editKey);
-      rememberSaved({ id: res.id, editKey: res.editKey, title: quiz.title, n: quiz.questions.length });
+      rememberSaved({ id: res.id, editKey: res.editKey, title: quiz.title, n: quiz.questions.length, theme: quiz.theme ?? {} });
       clean.current = quiz;
       loadedFrom.current = null;
       void dropDraft(draftKey);
@@ -261,7 +262,7 @@ export function Editor({ quizId, copy: asCopy = false }: { quizId: string | null
     const res = await fetch("/api/rooms", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ quizId: r.id }) });
     if (!res.ok) return setStatus(t("host.errCreate"));
     localStorage.setItem("harre.host.room", JSON.stringify({ ...((await res.json()) as object), quizId: r.id }));
-    markPlayed(r.id);
+    markPlayed(r.id, "classic");
     go("/host");
   };
   const share = async () => {
@@ -298,6 +299,7 @@ export function Editor({ quizId, copy: asCopy = false }: { quizId: string | null
   };
 
   const i = Math.min(cur, quiz.questions.length - 1), q = quiz.questions[i]!;
+  const theme = resolveTheme(quiz.theme, id ?? quizId ?? "");
   const noTitle = !quiz.title.trim();
   const onDrop = async (e: React.DragEvent) => {
     e.preventDefault();
@@ -368,7 +370,13 @@ export function Editor({ quizId, copy: asCopy = false }: { quizId: string | null
             </ol>
             <button type="button" className={s.addQ} onClick={add}><Icon n="plus" /><span>{t("editor.addQuestion")}</span></button>
           </nav>
-          <div className={s.side}><Suspense fallback={<div className={s.preview} />}><Preview q={q} i={i} total={quiz.questions.length} title={quiz.title} img={urlOf} /></Suspense></div>
+          <div className={s.side}>
+            <Suspense fallback={<div className={s.preview} />}><Preview q={q} i={i} total={quiz.questions.length} title={quiz.title} theme={theme} img={urlOf} /></Suspense>
+            <div className={s.look}>
+              {q.type !== "info" && <Points value={q.points} onChange={(points) => patch(i, { points })} />}
+              <ThemeTiles theme={theme} onChange={(th) => setQuiz((z) => ({ ...z, theme: th }))} />
+            </div>
+          </div>
           <QuestionForm key={i} i={i} q={q} n={quiz.questions.length} img={urlOf} onPatch={(p) => patch(i, p)} onType={(k) => setQ(i, (x) => convert(x, k))}
             onMove={(d) => step(i, d)} onDel={() => del(i)} onPick={addImage} setQ={(fn) => setQ(i, fn)} drop={(fn) => drop(i, fn)} />
         </div>
@@ -491,21 +499,38 @@ function QuestionForm({ i, n, q, img, onPatch, setQ, drop, onType, onMove, onDel
         </>
       )}
       {q.type !== "info" && (
-        <div className={s.pair}>
-          <label className={s.field}>{t("editor.time")}<Seconds ms={q.timeMs} onChange={(timeMs) => onPatch({ timeMs })} /></label>
-          <label className={s.field}>{t("editor.points")}<select value={q.points} onChange={(e) => onPatch({ points: e.target.value })}>
-            <option value="standard">{t("editor.pointsStandard")}</option>
-            <option value="double">{t("editor.pointsDouble")}</option>
-            <option value="triple">{t("editor.pointsTriple")}</option>
-            <option value="quadruple">{t("editor.pointsQuadruple")}</option>
-            <option value="none">{t("editor.pointsNone")}</option>
-          </select></label>
-        </div>
+        <label className={s.field}>{t("editor.time")}<Seconds ms={q.timeMs} onChange={(timeMs) => onPatch({ timeMs })} /></label>
       )}
       <label className={s.field}>{t("editor.explain")}
         <textarea rows={2} maxLength={1500} value={q.explain?.text ?? ""} onChange={(e) => onPatch({ explain: e.target.value || q.explain?.image ? { text: e.target.value, image: q.explain?.image ?? null } : null })} />
       </label>
     </section>
+  );
+}
+
+const POINTS: [Question["points"], TextKey, number?][] = [["standard", "editor.pointsStandard"], ["double", "editor.pointsDouble", 2], ["triple", "editor.pointsTriple", 3], ["quadruple", "editor.pointsQuadruple", 4], ["none", "editor.pointsNone"]];
+/** What the question is worth, as the cards the class will see. */
+function Points({ value, onChange }: { value: Question["points"]; onChange: (p: Question["points"]) => void }) {
+  return (
+    <div className={s.points} role="group" aria-label={t("editor.points")}>
+      {POINTS.map(([k, key, x]) => (
+        <button key={k} type="button" aria-pressed={value === k} aria-label={t(key)} title={t(key)} onClick={() => onChange(k)}>{x ? <img src={`/3d/cut/x${x}.webp`} alt="" /> : t(key)}</button>
+      ))}
+    </div>
+  );
+}
+
+/** Colour and ground as small live tiles: each colour on the chosen ground, each ground in the chosen colour. No names: the picture says it. */
+function ThemeTiles({ theme, onChange }: { theme: Theme; onChange: (t: Theme) => void }) {
+  return (
+    <>
+      <div className={s.swatches} role="group" aria-label={t("editor.color")}>
+        {THEME_COLORS.map((c, n) => <button key={c} type="button" className="gr" data-color={c} data-ground={theme.ground} aria-pressed={theme.color === c} aria-label={`${t("editor.color")} ${n + 1}`} onClick={() => onChange({ ...theme, color: c })} />)}
+      </div>
+      <div className={s.swatches} data-wide role="group" aria-label={t("editor.ground")}>
+        {THEME_GROUNDS.map((g, n) => <button key={g} type="button" className="gr" data-color={theme.color} data-ground={g} aria-pressed={theme.ground === g} aria-label={`${t("editor.ground")} ${n + 1}`} onClick={() => onChange({ ...theme, ground: g })} />)}
+      </div>
+    </>
   );
 }
 

@@ -7,13 +7,13 @@ export function layoutCloud(words: { word: string; count: number }[], W: number,
   const list = words.slice(0, maxWords);
   const max = list[0]?.count ?? 1;
   const out: Placed[] = [];
-  // real glyph widths: Unbounded is very wide, a per-character guess makes words overlap
+  // real glyph widths: the display face is wide, a per-character guess makes words overlap
   const ctx = document.createElement("canvas").getContext("2d")!;
   const area = Math.min(1, Math.sqrt((W * H) / (1472 * 600)));
   for (const { word, count } of list) {
     // a word that finds no room is tried smaller, so nobody's answer goes missing
     for (let size = Math.round((30 + 90 * Math.sqrt(count / max)) * area), done = false; !done && size >= 18; size = Math.round(size * 0.8)) {
-    ctx.font = `800 ${size}px Unbounded, sans-serif`;
+    ctx.font = `800 ${size}px "Archivo Wide", sans-serif`;
     const w = ctx.measureText(word).width + (count > 1 ? size * 0.3 : 0) + 16, h = size * 1.2;
     const ang0 = (hash(word) % 360) * (Math.PI / 180);
     for (let k = 0; k < 4000; k++) {

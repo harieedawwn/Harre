@@ -30,7 +30,7 @@ Worker: ~3 per phone (ws upgrade, media pack, join) + host ≈ 130. DO: 42 conne
 
 ## Routing (one Worker, `wrangler.jsonc`)
 - Static assets from `apps/web/dist`, `not_found_handling: single-page-application`, `run_worker_first: ["/api/*", "/ws/*", "/m/*"]`.
-- `/` player join page (lightest). `/#123456` = join code from QR (strip anything that isn't a digit; Zalo appends `?zarsrc=` even after `#`). `/host` projector app, `/host/edit/<quizId>` editor, `/q/<quizId>` share link (preview + "play" + "copy to edit").
+- `/` player join page (lightest); from 900 px without a code in the address it loads the home of `/host`. `/#123456` = join code from QR (strip anything that isn't a digit; Zalo appends `?zarsrc=` even after `#`). `/host` home and projector, `/host?edit=<quizId>` editor, `/q/<quizId>` share link (preview + "play" + "copy to edit").
 - `POST /api/rooms` → creates room code, returns `{code, hostKey}`. `GET /api/rooms/<code>` → 200 | 404 | 503. `GET /ws/<code>?role=host|play` → RoomDO. `POST/GET/PUT /api/quiz[/<id>]` → QuizDO (editKey in header for writes). `GET /m/<quizId>/<hash>` media pack, `Cache-Control: public, max-age=31536000, immutable`.
 
 ## Durable Objects

@@ -2,12 +2,11 @@
 import { useEffect, useRef, type CSSProperties } from "react";
 import { teamColorVar, type TeamHostView, type TeamRow, type TugHostView } from "@harre/core";
 import { t } from "../../text/t";
-import { Figure } from "../../ui/Figure";
+import { Avatar } from "../../ui/Avatar";
 import { Stage } from "../../ui/base";
 import { fitText, useRefit } from "../fit";
-import { Backdrop } from "../home/Cover";
 import { kOf, level, loadGsap, playBoard, playMoment } from "../motion";
-import { JoinCard, MomentLine, momentOf, Podiums } from "../Screens";
+import { JoinCard, MomentLine, momentOf, Podiums, Scene } from "../Screens";
 import { sideName } from "../tug/state";
 import hs from "../host.module.css";
 import s from "./team.module.css";
@@ -26,9 +25,11 @@ export function TeamLobby({ v, cmd }: { v: TeamHostView | TugHostView; cmd: (c: 
   }, [names, v.cfg.count]);
   const set = (settings: object) => cmd({ t: "teamSettings", settings });
   return (
-    <Stage fluid>
+    <>
+    <Scene />
+    <Stage fluid bg={false}>
       <div className={hs.lobby}>
-        <JoinCard code={v.code} count={v.teams.reduce((n, x) => n + x.members.length, 0)} title={v.title} side={
+        <JoinCard code={v.code} count={v.teams.reduce((n, x) => n + x.members.length, 0)} side={
           <div className={s.cfg}>
             {v.mode === "team" && <label><span>{t("team.count")}</span>
               <select value={v.cfg.count} onChange={(e) => set({ count: Number(e.target.value) })}>{[2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}</select>
@@ -48,13 +49,14 @@ export function TeamLobby({ v, cmd }: { v: TeamHostView | TugHostView; cmd: (c: 
               <h2 className={s.tname}>{v.mode === "tug" ? sideName(x.index) : teamName(x.index)}<small>{x.members.length}</small></h2>
               <ul className={s.list} data-list data-fit data-one={x.members.length <= 8 || undefined}>
                 {x.members.length === 0 && <li className={s.none}>{t("team.empty")}</li>}
-                {x.members.map((m) => <li key={m.id} className={s.chip} data-offline={!m.connected || undefined}><Figure id={m.id} pose="head" color={teamColorVar(x.index)} className={s.chipFig} /><span>{m.name}</span></li>)}
+                {x.members.map((m) => <li key={m.id} className={s.chip} data-offline={!m.connected || undefined}><Avatar id={m.id} bust className={s.chipFig} /><span>{m.name}</span></li>)}
               </ul>
             </section>
           ))}
         </div>
       </div>
     </Stage>
+    </>
   );
 }
 
@@ -83,7 +85,7 @@ export function TeamBoard({ v }: { v: TeamHostView }) {
     return () => { dead = true; if (list) list.style.visibility = ""; };
   }, [v.qi]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <Stage fluid>
+    <Stage fluid soft>
       <div ref={ref} className={hs.boardWrap}>
         <h1 className={hs.h2}>{t("board.title")}</h1>
         {m && <MomentLine m={m} id={v.players.find((p) => p.name === m.name)?.id ?? m.id} />}
@@ -113,7 +115,7 @@ export function TeamPodium({ v }: { v: TeamHostView }) {
     n,
     rows: sorted(v).filter((x) => x.rank === n).map((x) => ({
       key: x.index,
-      top: <span className={s.trio}>{x.members.slice(0, 3).map((m) => <Figure key={m.id} id={m.id} pose="cheer" color={teamColorVar(x.index)} className={s.tfig} />)}</span>,
+      top: <span className={s.trio}>{x.members.slice(0, 3).map((m) => <Avatar key={m.id} id={m.id} className={s.tfig} />)}</span>,
       node: (
         <div className={hs.plate} style={tcStyle(x.index)}>
           <div className={hs.pname}><i className={s.dot} />{teamName(x.index)}</div>
@@ -125,7 +127,7 @@ export function TeamPodium({ v }: { v: TeamHostView }) {
   }));
   return (
     <>
-      <div className={hs.scene}><Backdrop horizon={0.66} /></div>
+      <Scene />
       <Stage fluid bg={false}><h1 className={hs.sceneTitle}>{t("podium.title")}</h1><Podiums places={places} /></Stage>
     </>
   );

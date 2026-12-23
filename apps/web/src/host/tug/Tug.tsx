@@ -4,7 +4,6 @@ import type { TugHostView } from "@harre/core";
 import { t } from "../../text/t";
 import { Stage } from "../../ui/base";
 import { fitText, useRefit } from "../fit";
-import hs from "../host.module.css";
 import { Rope } from "./Rope";
 import { ropeState } from "./state";
 import s from "./tug.module.css";
@@ -18,7 +17,6 @@ export function TugBoard({ v }: { v: TugHostView }) {
   const title = r.winner === null ? t("mode.tug.name") : r.winner === "draw" ? t("tug.draw") : t("tug.win", { team: r.sides[r.winner].name });
   return (
     <Stage>
-      <div className={hs.top}><span className={hs.title}>{v.title}</span></div>
       <div ref={root} data-no-clip>
         <h1 className={s.title} data-team={r.winner ?? undefined}>{title}</h1>
         {r.sides.map((x, i) => (

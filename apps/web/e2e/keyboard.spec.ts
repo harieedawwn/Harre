@@ -7,7 +7,7 @@ test("keyboard only: home to podium, then another round in the same room", async
   watch(page, "host", errors);
   await page.goto("/host");
   const primary = page.locator("[data-primary]");
-  await expect(primary).toHaveText(vi["home.chooseMode"]);
+  await expect(primary).toHaveText(vi["home.play"]);
   await page.keyboard.press("ArrowRight");
   await expect(primary).toHaveText(vi["host.create"]);
   await page.waitForTimeout(400); // presses closer than 350 ms count as one (remotes bounce)

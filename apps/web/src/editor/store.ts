@@ -1,4 +1,4 @@
-import type { Quiz } from "@harre/core";
+import type { Quiz, QuizTheme } from "@harre/core";
 import { quizToInput } from "@harre/core";
 
 const KEY = "harre.quizzes";
@@ -8,6 +8,8 @@ export interface Saved {
   title: string;
   /** question count, shown at home */
   n?: number;
+  /** colour and ground as written in the quiz ({} = none chosen), for the covers at home */
+  theme?: QuizTheme;
 }
 
 export function listSaved(): Saved[] {
@@ -31,7 +33,7 @@ export function importSaved(text: string): number {
   if (v.harreQuizzes !== 1 || !Array.isArray(v.list)) throw new Error("bad_list");
   const have = new Set(listSaved().map((x) => x.id));
   const add = v.list.filter((x) => typeof x?.id === "string" && typeof x?.editKey === "string" && !have.has(x.id));
-  localStorage.setItem(KEY, JSON.stringify([...listSaved(), ...add.map((x) => ({ id: x.id, editKey: x.editKey, title: String(x.title ?? ""), ...(typeof x.n === "number" ? { n: x.n } : {}) }))]));
+  localStorage.setItem(KEY, JSON.stringify([...listSaved(), ...add.map((x) => ({ id: x.id, editKey: x.editKey, title: String(x.title ?? ""), ...(typeof x.n === "number" ? { n: x.n } : {}), ...(x.theme ? { theme: x.theme } : {}) }))]));
   return add.length;
 }
 

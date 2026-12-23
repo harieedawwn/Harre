@@ -3,7 +3,6 @@ import type { CSSProperties } from "react";
 import type { RaceHostView } from "@harre/core";
 import { t } from "../../text/t";
 import { Stage } from "../../ui/base";
-import hs from "../host.module.css";
 import { useSettle } from "../settle";
 import { trackState, type TrackState } from "./state";
 import s from "./race.module.css";
@@ -20,7 +19,6 @@ function Track({ r }: { r: TrackState }) {
           <span className={s.runner} data-flip={x.pos > 55 || undefined}>
             <b className={s.dot} data-i={i % 6}>{x.place}</b><span className={s.name}>{x.name}</span>
           </span>
-          {x.done && <span className={s.done}>{t("race.finish")}</span>}
         </li>
       ))}
       {r.crowd.n > 0 && (
@@ -38,7 +36,6 @@ function Track({ r }: { r: TrackState }) {
 export function RaceBoard({ v }: { v: RaceHostView }) {
   return (
     <Stage fluid>
-      <div className={hs.top}><span className={hs.title}>{v.title}</span></div>
       <h1 className={s.title}>{t("race.board")}</h1>
       <Track r={trackState(v)} />
     </Stage>

@@ -8,7 +8,7 @@ export const LETTERS = "ABCDEF";
  * `fluid`: at least 1600x900 and as tall or wide as the box, so 4:3 and 16:10 projectors have no dead bands; a phone held
  * upright gets a 760-wide portrait canvas (`data-portrait`). CSS reads the canvas size from --W / --H (px).
  */
-export function Stage({ children, stageRef, shakeRef, bg = true, fluid = false }: { children: ReactNode; stageRef?: Ref<HTMLDivElement>; shakeRef?: Ref<HTMLDivElement>; bg?: boolean; fluid?: boolean }) {
+export function Stage({ children, stageRef, shakeRef, bg = true, soft, fluid = false }: { children: ReactNode; stageRef?: Ref<HTMLDivElement>; shakeRef?: Ref<HTMLDivElement>; bg?: boolean; soft?: boolean; fluid?: boolean }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [f, setF] = useState({ s: 0.5, x: 0, y: 0, w: 1600, h: 900 });
   useLayoutEffect(() => {
@@ -28,7 +28,8 @@ export function Stage({ children, stageRef, shakeRef, bg = true, fluid = false }
     return () => ro.disconnect();
   }, [fluid]);
   return (
-    <div ref={wrap} className={`${s.frame}${bg ? " stage-bg" : ""}`}>
+    <div ref={wrap} className={`${s.frame}${bg ? " lite" : ""}`}>
+      {bg && <><div className={`gr ${s.ground}`} /><div className="dim" data-soft={soft || undefined} /></>}
       <div ref={stageRef} className={s.stage} data-stage data-portrait={f.w < f.h || undefined} style={{ width: f.w, height: f.h, transform: `translate(${f.x}px,${f.y}px) scale(${f.s})`, "--W": `${f.w}px`, "--H": `${f.h}px` } as CSSProperties}>
         <div ref={shakeRef} className={s.shake}>{children}</div>
       </div>
@@ -36,23 +37,9 @@ export function Stage({ children, stageRef, shakeRef, bg = true, fluid = false }
   );
 }
 
-/** "Câu 3 /12" header counter. Parts come from the single vi.json string split at the numbers. */
-export function Counter({ word, i, of, numRef, wordRef, ofRef }: { word: string; i: number; of: string; numRef?: Ref<HTMLSpanElement>; wordRef?: Ref<HTMLSpanElement>; ofRef?: Ref<HTMLSpanElement> }) {
-  return (
-    <span className={s.cnt}>
-      <span ref={wordRef} className={s.cw}>{word}</span>
-      <span ref={numRef} data-cn className={s.cn}>{i}</span>
-      <span ref={ofRef} className={s.cof}>{of}</span>
-    </span>
-  );
-}
-
-export function TimerTrack({ frac, low, paused }: { frac: number; low: boolean; paused: boolean }) {
-  return (
-    <div className={s.track} data-hd data-low={low || undefined} data-paused={paused || undefined}>
-      <i style={{ "--t": Math.max(0, Math.min(1, frac)) } as CSSProperties} />
-    </div>
-  );
+/** "Câu 3 / 12". Parts come from the single vi.json string split at the numbers. */
+export function Counter({ word, i, of }: { word: string; i: number; of: string }) {
+  return <span className={s.cnt}><span>{word}</span><span data-cn className={s.cn}>{i}</span><span>{of}</span></span>;
 }
 
 export function Header({ children }: { children: ReactNode }) {

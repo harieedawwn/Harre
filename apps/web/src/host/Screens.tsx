@@ -1,64 +1,79 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { HostView } from "@harre/core";
 import { t, type TextKey } from "../text/t";
-import { Figure } from "../ui/Figure";
+import { Avatar } from "../ui/Avatar";
 import { Rich } from "../ui/Rich";
 import { QImage } from "../ui/QImage";
 import { Stage } from "../ui/base";
 import { fitText, useRefit } from "./fit";
-import { Backdrop } from "./home/Cover";
 import { confetti, kOf, level, loadGsap, playBoard, playMoment } from "./motion";
 import { Qr } from "./Qr";
+import { Sec } from "./shell/Shell";
 import s from "./host.module.css";
 
 const scale = () => Number(document.documentElement.style.getPropertyValue("--scale")) || 1;
 /** shared element: the same person's row, column and name morph between board, podium and awards */
 const who = (id: string): CSSProperties => ({ viewTransitionName: `p-${id.replace(/[^\w-]/g, "")}` });
 
-/** The join card: QR, address and the code as big as it gets. Every lobby (quiz modes and tools) uses it. */
+/** The quiz's ground behind lobby, podium and awards, darker toward the bottom where the names are. */
+export const Scene = () => <div className={`gr ${s.scene}`}><i /></div>;
+
+const inviteUrl = (code: string) => `${location.origin}/#${code}`;
+/** "Chép link mời" in the bar of every lobby: the link opens the name field, no code to type. */
+export function Invite({ code }: { code: string }) {
+  const [msg, setMsg] = useState<TextKey>("lobby.invite");
+  useEffect(() => {
+    if (msg === "lobby.invite") return;
+    const id = setTimeout(() => setMsg("lobby.invite"), 2500);
+    return () => clearTimeout(id);
+  }, [msg]);
+  return <Sec onClick={() => void navigator.clipboard.writeText(inviteUrl(code)).then(() => setMsg("lobby.inviteCopied"), () => setMsg("editor.copyFailed"))}>{t(msg)}</Sec>;
+}
+
+/** Address, code as big as it gets, QR. Every lobby (quiz modes and tools) uses it. */
 export function JoinCard({ code, count, title, side }: { code: string; count: number; title?: string; side?: ReactNode }) {
   return (
     <div className={s.joinCard} data-side={side ? "" : undefined} data-many={count > 24 || undefined}>
-      <div className={s.qr}><Qr text={`${location.origin}/#${code}`} /></div>
       <div className={s.joinText}>
-        {title && <p className={s.joinTitle}>{title}</p>}
-        <p className={s.join}>{t("lobby.hostJoinAt")} <b>{location.host}</b></p>
-        <p className={s.code} data-testid="code" style={{ viewTransitionName: "code" }}>{code}</p>
-        <p className={s.count}>{t("lobby.hostPlayerCount", { count })}</p>
+        <p className={s.join}>{title && <b>{title}</b>}{t("lobby.hostJoinAt", { host: location.host })}</p>
+        <p className={s.code} data-testid="code" style={{ viewTransitionName: "code" }}><span>{code.slice(0, 3)}</span><span>{code.slice(3)}</span></p>
+        {side && <p className={s.count}>{t("lobby.hostPlayerCount", { count })}</p>}
       </div>
       {side && <div className={s.joinSide}>{side}</div>}
+      <div className={s.qr}><Qr text={inviteUrl(code)} /></div>
     </div>
   );
 }
 
-/** Everyone in the room, standing on the lawn: figures while there is space, compact name chips for a full class. */
+/** Everyone in the room: the models in a row while there is space, portraits with names for a full class. */
 export function Crowd({ players, className }: { players: HostView["players"] | { id: string; name: string; connected: boolean }[]; className?: string }) {
   const list = useRef<HTMLUListElement>(null);
   const few = players.length <= 12;
   useRefit(list, () => {
     const el = list.current!;
-    fitText(el, el.clientHeight, (few ? 26 : 28) * scale(), 12);
+    if (few) el.style.fontSize = ""; else fitText(el, el.clientHeight, 30 * scale(), 12);
   }, [players.length, players.map((p) => p.name).join("|"), className]);
   return (
-    <ul ref={list} className={`${s.players} ${className ?? ""}`} data-few={few || undefined} data-no-clip data-fit>
+    <ul ref={list} className={`${s.players} ${className ?? ""}`} data-few={few || undefined} data-no-clip data-fit style={{ "--n": Math.max(1, players.length) } as CSSProperties}>
       {players.length === 0 && <li className={s.empty}>{t("lobby.hostEmpty")}</li>}
       {players.map((p) => (
         <li key={p.id} className={s.player} data-offline={!p.connected || undefined}>
-          <Figure id={p.id} pose={few ? "stand" : "head"} className={s.pfig} /><span>{p.name}</span>
+          <Avatar id={p.id} bust={!few} className={s.pfig} /><span>{p.name}</span>
         </li>
       ))}
     </ul>
   );
 }
 
-export function Lobby({ v, side }: { v: Pick<HostView, "code" | "title" | "players">; side?: ReactNode; cmd?: (c: object) => void }) {
+export function Lobby({ v, title, side }: { v: Pick<HostView, "code" | "players">; title?: string; side?: ReactNode }) {
   return (
     <>
-      <div className={s.scene}><Backdrop horizon={0.56} /></div>
+      <Scene />
       <Stage fluid bg={false}>
         <div className={s.lobby}>
-          <JoinCard code={v.code} count={v.players.length} title={v.title} side={side} />
+          <JoinCard code={v.code} count={v.players.length} title={title} side={side} />
           <Crowd players={v.players} />
+          {!side && <p className={s.count}>{t("lobby.hostPlayerCount", { count: v.players.length })}</p>}
         </div>
       </Stage>
     </>
@@ -81,7 +96,6 @@ export function Explain({ v }: { v: HostView }) {
 
 /** What just happened in the class (HostView.moment, modes.md#Moments). At most one per board. */
 export interface Moment { id: string; name?: string; n?: number }
-const FACE: Record<string, "cheer" | "stand"> = { noneRight: "stand" };
 export const momentOf = (v: object): Moment | null => {
   const m = (v as { moment?: Moment | null }).moment;
   return m && ["solo", "noneRight", "allRight", "leadChange", "streak", "fastest"].includes(m.id) ? m : null;
@@ -89,7 +103,7 @@ export const momentOf = (v: object): Moment | null => {
 export function MomentLine({ m, id }: { m: Moment; id: string }) {
   return (
     <p className={s.moment} data-moment={m.id}>
-      <span className={s.mfig}><Figure id={id} pose={FACE[m.id] ?? "cheer"} size={58} /></span>
+      {m.name && <Avatar id={id} bust className={s.mfig} />}
       <span>{t(`moment.${m.id}` as TextKey, { name: m.name ?? "", n: m.n ?? 0 })}</span>
     </p>
   );
@@ -117,7 +131,7 @@ export function Board({ v, title }: { v: HostView; title?: string }) {
     return () => { dead = true; if (list) list.style.visibility = ""; };
   }, [v.qi]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <Stage fluid>
+    <Stage fluid soft>
       <div ref={root} className={s.boardWrap} data-m={m ? "" : undefined}>
         <h1 className={s.h2}>{title ?? t("board.title")}</h1>
         {m && <MomentLine m={m} id={v.players.find((p) => p.name === m.name)?.id ?? m.id} />}
@@ -131,7 +145,7 @@ export function Board({ v, title }: { v: HostView; title?: string }) {
                 <li key={r.id} className={s.row} data-row data-rank={r.rank} style={r.rank <= 3 ? who(r.id) : undefined}>
                   <i className={s.len} data-len style={{ "--p": r.score / lead } as CSSProperties} />
                   <span className={s.rk}>{r.rank}</span>
-                  <Figure id={r.id} pose="head" className={s.bfig} />
+                  <span className={s.bfig}><Avatar id={r.id} bust /></span>
                   <span className={s.nm}>{r.name}</span>
                   {c && <span className={s.up} data-gain>{t("board.climber", { n: c.from - c.to })}</span>}
                   <span className={s.sc} data-score={r.score}>{r.score}</span>
@@ -192,13 +206,13 @@ export function Podium({ v, score = String }: { v: HostView; score?: (n: number)
     n,
     rows: (v.podium ?? []).filter((r) => r.rank === n).map((r) => ({
       key: r.id, vt: r.id,
-      top: <Figure id={r.id} pose="cheer" className={s.pfigure} />,
+      top: <Avatar id={r.id} className={s.pfigure} />,
       node: <div className={s.plate}><div className={s.pname}>{r.name}</div><div className={s.pscore}>{score(r.score)}</div></div>,
     })),
   }));
   return (
     <>
-      <div className={s.scene}><Backdrop horizon={0.66} /></div>
+      <Scene />
       <Stage fluid bg={false}><h1 className={s.sceneTitle}>{t("podium.title")}</h1><Podiums places={places} /></Stage>
     </>
   );
@@ -218,13 +232,13 @@ function Awards({ v }: { v: HostView }) {
   }, []);
   return (
     <>
-      <div className={s.scene}><Backdrop horizon={0.66} /></div>
+      <Scene />
       <Stage fluid bg={false}>
         <h1 className={s.sceneTitle}>{t("awards.title")}</h1>
         <ul ref={ref} className={s.awards} data-n={list.length} data-no-clip>
-          {list.map((a, i) => (
-            <li key={a.id} className={s.award} style={{ "--cc": `var(--c${(i % 4) + 1})` } as CSSProperties}>
-              <Figure id={a.playerId} pose="cheer" className={s.afig} />
+          {list.map((a) => (
+            <li key={a.id} className={s.award}>
+              <Avatar id={a.playerId} className={s.afig} />
               <span><small>{t(`awards.${a.id}` as TextKey)}</small><b>{a.name}</b></span>
             </li>
           ))}

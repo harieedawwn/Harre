@@ -1,4 +1,4 @@
-.title{position:absolute;left:420px;right:420px;top:112px;margin:0;text-align:center;font:800 60px/1.15 var(--font-display);letter-spacing:-.02em;text-wrap:balance}
+.title{position:absolute;left:420px;right:420px;top:112px;margin:0;text-align:center;font:800 60px/1.15 var(--font-display);letter-spacing:-.025em;text-wrap:balance}
 [data-team="0"]{--tc:var(--c1)}[data-team="1"]{--tc:var(--c2)}
 .panel{position:absolute;top:116px;width:350px}
 .panel[data-team="0"]{left:64px}.panel[data-team="1"]{right:64px;text-align:right}

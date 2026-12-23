@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { wordCounts, type HostView, type WallHostView } from "@harre/core";
 import { t } from "../../text/t";
 import { Stage } from "../../ui/base";
-import { Lobby } from "../Screens";
+import { Invite, Lobby } from "../Screens";
 import { nb } from "../Words";
 import { fitText, useRefit } from "../fit";
 import { Switch } from "../shell/Menu";
@@ -41,7 +41,7 @@ export default function WallHost({ v, cmd, onNew }: Props) {
   const shown = v.posts.filter((p) => p.approved && !p.hidden);
   const pending = v.posts.filter((p) => !p.approved && !p.hidden);
   const [font, setFont] = useState(false);
-  useEffect(() => { void document.fonts.load("800 60px Unbounded", "Đại nội").then(() => setFont(true)); }, []); // widths are measured on a canvas
+  useEffect(() => { void document.fonts.load("800 60px 'Archivo Wide'", "Đại nội").then(() => setFont(true)); }, []); // widths are measured on a canvas
   const cloud = useMemo(() => (v.display === "cloud" ? layoutCloud(wordCounts(shown.map((p) => p.text)), innerWidth < innerHeight ? 712 : 1472, innerWidth < innerHeight ? 900 : 600) : []), [v.display, font, shown.map((p) => p.id).join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
   const other = v.display === "cards" ? "cloud" : "cards";
   const flip = <Sec onClick={() => cmd({ t: "wallDisplay", display: other })}>{t(`wall.${other}`)}</Sec>;
@@ -56,7 +56,7 @@ export default function WallHost({ v, cmd, onNew }: Props) {
   return (
     <>
       {v.phase === "lobby" ? (
-        <Lobby v={{ ...v, players: v.players as HostView["players"], title: t("wall.title") }} />
+        <Lobby v={{ ...v, players: v.players as HostView["players"] }} title={t("wall.title")} />
       ) : (
         <Stage fluid>
           <div className={s.wrap} data-testid="wall-stage" data-display={v.display}>
@@ -93,7 +93,7 @@ export default function WallHost({ v, cmd, onNew }: Props) {
           ))}</ul>
         </section>
       )}
-      {v.phase === "lobby" && <Ctl primary={{ label: t("wall.new"), onClick: () => setEditing(true) }} />}
+      {v.phase === "lobby" && <Ctl primary={{ label: t("wall.new"), onClick: () => setEditing(true) }}><Invite code={v.code} /></Ctl>}
       {v.phase === "open" && <Ctl primary={{ label: t("wall.close"), onClick: () => cmd({ t: "wallClose" }) }}>{check}{flip}</Ctl>}
       {v.phase === "closed" && <Ctl primary={{ label: t("wall.new"), onClick: () => setEditing(true) }}>{check}{flip}<Sec onClick={() => { cmd({ t: "end" }); onNew(); }}>{t("end.close")}</Sec></Ctl>}
       {v.phase === "ended" && <Ctl primary={{ label: t("host.newGame"), onClick: onNew }} />}

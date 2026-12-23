@@ -5,7 +5,7 @@ import { t } from "../../text/t";
 import { Stage } from "../../ui/base";
 import { Icon } from "../../ui/Icon";
 import { nb } from "../Words";
-import { Lobby } from "../Screens";
+import { Invite, Lobby } from "../Screens";
 import { Switch } from "../shell/Menu";
 import { Ctl, Sec } from "../shell/Shell";
 import { ToolSheet } from "../shell/ToolSheet";
@@ -34,7 +34,7 @@ function Form({ onOpen, onCancel }: { onOpen: (c: object) => void; onCancel: () 
         ))}
       </div>
       {opts.map((o, i) => (
-        <div key={i} className={ts.opt} data-i={i % 4}><b>{"ABCDEF"[i]}</b><input aria-label={t("poll.optionN", { n: i + 1 })} placeholder={t("poll.optionN", { n: i + 1 })} value={o} maxLength={80} onChange={(e) => setOpts(opts.map((x, j) => (j === i ? e.target.value : x)))} /></div>
+        <div key={i} className={ts.opt} data-i={i}><b>{"ABCDEF"[i]}</b><input aria-label={t("poll.optionN", { n: i + 1 })} placeholder={t("poll.optionN", { n: i + 1 })} value={o} maxLength={80} onChange={(e) => setOpts(opts.map((x, j) => (j === i ? e.target.value : x)))} /></div>
       ))}
       {opts.length < 6 && <button type="button" className={ts.preset} onClick={() => setOpts([...opts, ""])}><Icon n="plus" size={18} />{t("editor.addChoice")}</button>}
       <Switch label={t("poll.multi")} on={multi} onChange={setMulti} />
@@ -46,22 +46,23 @@ function Form({ onOpen, onCancel }: { onOpen: (c: object) => void; onCancel: () 
 export default function PollHost({ v, cmd, onNew }: Props) {
   const [editing, setEditing] = useState(false);
   const total = v.counts.reduce((a, b) => a + b, 0);
+  const long = v.options.some((o) => o.length > 40); // one size for the whole list
   const max = Math.max(1, ...v.counts);
   const close = <Sec onClick={() => { cmd({ t: "end" }); onNew(); }}>{t("end.close")}</Sec>;
   if (editing) return <ToolSheet title={t("poll.new")}><Form onCancel={() => setEditing(false)} onOpen={(c) => { cmd(c); setEditing(false); }} /></ToolSheet>;
   return (
     <>
       {v.phase === "lobby" ? (
-        <Lobby v={{ ...v, players: v.players as HostView["players"], title: t("poll.title") }} />
+        <Lobby v={{ ...v, players: v.players as HostView["players"] }} title={t("poll.title")} />
       ) : (
         <Stage fluid>
           <div className={s.wrap} data-testid="poll-stage" data-phase={v.phase}>
             <p className={s.q} data-long={v.prompt.length > 90 || undefined}>{nb(v.prompt)}</p>
             <ul className={s.rows} style={{ ["--n" as string]: v.options.length }}>
               {v.options.map((o, i) => (
-                <li key={i} className={s.row2} data-i={i % 4} style={{ ["--cc" as string]: `var(--c${(i % 4) + 1})` }} data-testid="poll-row">
+                <li key={i} className={s.row2} data-i={i} style={{ ["--cc" as string]: `var(--c${i + 1})` }} data-testid="poll-row">
                   <span className={s.letter}>{"ABCDEF"[i]}</span>
-                  <span className={s.otext} data-long={o.length > 40 || undefined}>{o}</span>
+                  <span className={s.otext} data-long={long || undefined}>{o}</span>
                   <span className={s.track}><i style={{ ["--p" as string]: (v.counts[i] ?? 0) / max }} /></span>
                   <b className={s.n} data-testid="poll-count">{v.counts[i]}</b>
                 </li>
@@ -71,7 +72,7 @@ export default function PollHost({ v, cmd, onNew }: Props) {
           </div>
         </Stage>
       )}
-      {v.phase === "lobby" && <Ctl primary={{ label: t("poll.new"), onClick: () => setEditing(true) }} />}
+      {v.phase === "lobby" && <Ctl primary={{ label: t("poll.new"), onClick: () => setEditing(true) }}><Invite code={v.code} /></Ctl>}
       {v.phase === "open" && <Ctl primary={{ label: t("poll.close"), onClick: () => cmd({ t: "pollClose" }) }} />}
       {v.phase === "closed" && <Ctl primary={{ label: t("poll.again"), onClick: () => setEditing(true) }}>{close}</Ctl>}
       {v.phase === "ended" && <Ctl primary={{ label: t("host.newGame"), onClick: onNew }} />}

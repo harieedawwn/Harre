@@ -1,10 +1,10 @@
 .wrap{position:absolute;inset:44px 64px 40px;display:flex;flex-direction:column;gap:26px}
-.q{margin:0;max-height:7.5em;font:800 56px/1.22 var(--font-display);letter-spacing:-.02em;text-wrap:balance;overflow-wrap:anywhere;overflow:hidden}
+.q{margin:0;max-height:7.5em;font:800 56px/1.22 var(--font-display);letter-spacing:-.025em;text-wrap:balance;overflow-wrap:anywhere;overflow:hidden}
 .q[data-long]{font-size:40px}
 .rows{flex:1;min-height:0;list-style:none;margin:0;padding:0;display:grid;grid-template-rows:repeat(var(--n),minmax(0,150px));align-content:center;gap:16px}
 /* one option = one full-width tile; the fill grows with its votes */
 .row2{position:relative;z-index:0;display:flex;align-items:center;gap:26px;min-height:0;padding:0 32px 0 22px;border-radius:var(--r-tile);background:color-mix(in oklab,var(--cc) 14%,var(--bg));overflow:hidden}
-.row2[data-i="2"]{--ton:var(--on3)}.row2[data-i="3"]{--ton:var(--on4)}
+.row2[data-i="2"]{--ton:var(--on3)}
 .track{position:absolute;inset:0;z-index:-1}
 .track i{display:block;height:100%;background:color-mix(in oklab,var(--cc) 42%,var(--bg));transform-origin:0 50%;transform:scaleX(var(--p,0));transition:transform .7s var(--ease-out)}
 :global(:root[data-motion=low]) .track i{transition:none}

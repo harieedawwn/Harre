@@ -1,51 +1,53 @@
-/* Harre design tokens. Theme via [data-theme] on :root; default follows the system. */
-:root{color-scheme:light dark;
- --page:light-dark(oklch(.975 .008 85),oklch(.17 .035 275));
- --bg:light-dark(oklch(.985 .007 85),oklch(.2 .045 275));
- --light:light-dark(oklch(.94 .03 85 / .6),oklch(.32 .06 280 / .55));
- --surf:light-dark(oklch(1 0 0),oklch(.26 .05 275));
- --ink:light-dark(oklch(.22 .03 275),oklch(.97 .01 275));
- --ink-2:color-mix(in oklch,var(--ink) 82%,transparent);
- --muted:light-dark(oklch(.45 .03 275),oklch(.78 .03 275));
- --line:light-dark(oklch(.22 .03 275 / .12),oklch(1 0 0 / .12));
- --c1:light-dark(oklch(.58 .21 25),oklch(.575 .19 25));
- --c2:light-dark(oklch(.52 .19 258),oklch(.555 .16 258));
- --c3:light-dark(oklch(.8 .16 78),oklch(.8 .14 78));
- --c4:light-dark(oklch(.62 .16 152),oklch(.66 .14 152));
- --c5:light-dark(oklch(.53 .1 205),oklch(.64 .1 205));
- --c6:light-dark(oklch(.55 .15 45),oklch(.68 .15 50));
- --on3:oklch(.25 .05 70);
- --on4:oklch(.2 .04 160); /* text on green (both themes) and on --c5/--c6 in the dark theme: white is below 4.5:1 there */
- --win-solid:color-mix(in oklch,var(--win) 70%,black);
- --soft:light-dark(oklch(.22 .03 275 / .07),oklch(1 0 0 / .1));
- --plate:light-dark(oklch(1 0 0),oklch(.17 .04 275)); /* text plates standing in the town */
- --lift:0 1px 2px oklch(.2 .04 275 / .08),0 8px 24px oklch(.2 .04 275 / .1);
- /* the toy town (covers, lobby, podium): answer hues softened, natural greens, warm wood; lit windows at night */
- --sky:light-dark(oklch(.925 .045 230),oklch(.29 .065 268));
- --cloud:light-dark(oklch(.985 .01 230),oklch(.36 .06 268));
- --grass:light-dark(oklch(.84 .12 138),oklch(.45 .085 152));
- --grass-2:light-dark(oklch(.76 .125 142),oklch(.38 .08 154));
- --leaf:light-dark(oklch(.68 .13 148),oklch(.52 .1 154));
- --wood:light-dark(oklch(.72 .085 62),oklch(.56 .07 58));
- --wall:light-dark(oklch(.975 .018 85),oklch(.74 .035 80));
- --pane:light-dark(oklch(.8 .06 232),oklch(.88 .12 92));
- --path:light-dark(oklch(.93 .035 82),oklch(.55 .04 80));
- --t1:light-dark(oklch(.7 .155 27),oklch(.64 .14 27));
- --t2:light-dark(oklch(.64 .125 255),oklch(.6 .115 255));
- --t3:light-dark(oklch(.84 .135 82),oklch(.79 .125 82));
- --t4:light-dark(oklch(.7 .13 160),oklch(.62 .11 160));
- --win:oklch(.62 .17 150);
- --font-display:Unbounded,system-ui,sans-serif;
- --font-body:Lexend,system-ui,sans-serif;
- --r-tile:22px;--r-badge:16px;--r-ctl:12px;
- --shade:inset 0 -8px 0 oklch(0 0 0 / .2);
+/* Harre design tokens (docs/DESIGN.md). Every colour comes from one ramp g0..g5 built from a hue --h and a chroma --c.
+   The app is charcoal; a quiz sets data-color and data-ground on :root or on any box and everything inside follows.
+   Dark is the design. `.lite` boxes turn into a near-white sheet of the same hue when the host picks the light theme. */
+:root{color-scheme:dark;--h:262;--c:.014;--gd:url(/ground/silk.webp)}
+[data-color=ink]{--h:258;--c:.105}[data-color=sea]{--h:222;--c:.08}[data-color=emerald]{--h:172;--c:.072}[data-color=moss]{--h:132;--c:.07}
+[data-color=bronze]{--h:62;--c:.075}[data-color=brick]{--h:34;--c:.095}[data-color=wine]{--h:8;--c:.105}[data-color=plum]{--h:318;--c:.09}
+[data-ground=silk]{--gd:url(/ground/silk.webp)}[data-ground=blocks]{--gd:url(/ground/blocks.webp)}[data-ground=class]{--gd:url(/ground/class.webp)}[data-ground=hill]{--gd:url(/ground/hill.webp)}[data-ground=track]{--gd:url(/ground/track.webp)}
+/* a phone held upright gets the tall, lighter cut */
+@media (orientation:portrait) and (max-width:899px){:root:not([data-ground]){--gd:url(/ground/silk-m.webp)}:root[data-ground=silk]{--gd:url(/ground/silk-m.webp)}:root[data-ground=blocks]{--gd:url(/ground/blocks-m.webp)}:root[data-ground=class]{--gd:url(/ground/class-m.webp)}:root[data-ground=hill]{--gd:url(/ground/hill-m.webp)}:root[data-ground=track]{--gd:url(/ground/track-m.webp)}}
+/* `.lite` and the ground inside it work the ramp out again: the build turns light-dark() into variables that only follow a color-scheme set on the same box */
+:root,[data-color],:root[data-theme=light] .lite,:root[data-theme=light] .lite .gr{
+ --g0:light-dark(oklch(.975 calc(var(--c)*.12) var(--h)),oklch(.17 calc(var(--c)*.5) var(--h)));
+ --g1:light-dark(oklch(.925 calc(var(--c)*.28) var(--h)),oklch(.24 calc(var(--c)*.7) var(--h)));
+ --g2:light-dark(oklch(.87 calc(var(--c)*.45) var(--h)),oklch(.33 calc(var(--c)*.95) var(--h)));
+ --g3:light-dark(oklch(.8 calc(var(--c)*.7) var(--h)),oklch(.45 var(--c) var(--h)));
+ --g4:light-dark(oklch(.5 var(--c) var(--h)),oklch(.66 calc(var(--c)*.9) var(--h)));
+ --g5:light-dark(oklch(.32 calc(var(--c)*.8) var(--h)),oklch(.92 calc(var(--c)*.3) var(--h)));
+ --gl:oklch(.45 var(--c) var(--h));
+ --ink:light-dark(oklch(.2 calc(var(--c)*.5) var(--h)),#fff);
+ --page:var(--g0);--bg:var(--g0);--surf:var(--g1);--soft:var(--g2);--plate:var(--g1);
+ --ink-2:var(--g5);
+ --muted:light-dark(oklch(.42 calc(var(--c)*.7) var(--h)),oklch(.82 calc(var(--c)*.4) var(--h)));
+ --line:light-dark(oklch(.2 .02 var(--h)/.14),oklch(1 0 0/.14));
+ --low:light-dark(oklch(.52 .2 25),oklch(.74 .15 25)); /* red as text: last seconds, errors */
+ --win:light-dark(oklch(.52 .125 156),oklch(.72 .15 156));
+ --ring:light-dark(oklch(.2 0 0),#fff)}
+:root{
+ /* answers: red, blue, amber, green; c5 and c6 only for teams five and six */
+ --c1:oklch(.54 .2 25);--c2:oklch(.52 .19 262);--c3:oklch(.8 .155 78);--c4:oklch(.52 .125 156);--c5:oklch(.5 .09 205);--c6:oklch(.53 .115 50);
+ --on3:oklch(.2 .04 70);
+ --win-solid:oklch(.52 .125 156);
+ --lift:0 12px 32px oklch(0 0 0/.3);
+ --font-display:"Archivo Wide",Archivo,system-ui,sans-serif;
+ --font-body:Archivo,system-ui,sans-serif;
+ --r-tile:11px;--r-badge:9px;--r-ctl:8px;
  --ease-out:cubic-bezier(.23,1,.32,1);
  --ease-move:cubic-bezier(.77,0,.175,1);
  --ease-spread:cubic-bezier(.87,0,.13,1); /* ≈ expo.inOut, for CSS-only fills */
  --ease-spring:cubic-bezier(.34,1.56,.64,1);
  --k:1}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 :root[data-motion=medium]{--k:.85}
-.stage-bg{background:radial-gradient(60% 45% at 50% -8% in oklch,var(--light),transparent 75%),var(--bg)}
+:root[data-theme=light] .lite{color-scheme:light;color:var(--ink)}
+
+/* a ground: grey picture painted by the ramp. Always dark, whatever the sheet above it does */
+.gr{color-scheme:dark;color:#fff;background:linear-gradient(var(--g0),var(--g0)),var(--gd) center/cover,var(--gl);background-blend-mode:screen,multiply,normal}
+/* the layer between a ground and text; in `.lite` it is the sheet itself */
+.dim{position:absolute;inset:0;background:color-mix(in oklch,var(--g0) 74%,transparent)}
+.dim[data-soft]{background:color-mix(in oklch,var(--g0) 46%,transparent)}
+:root[data-theme=light] .lite>.dim{inset:14px;border-radius:14px;background:var(--g0)}
+
+.x{font-family:var(--font-display);font-weight:800;letter-spacing:-.025em;line-height:1.12}
 .katex{font:inherit;letter-spacing:0;white-space:nowrap}
 .katex .mathrm,.katex .textrm{font-family:inherit;font-weight:inherit}

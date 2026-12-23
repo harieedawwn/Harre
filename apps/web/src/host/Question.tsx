@@ -1,9 +1,10 @@
+import { timesOf } from "../ui/theme";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { HostView } from "@harre/core";
 import { t, type TextKey } from "../text/t";
 import { QImage } from "../ui/QImage";
 import { Rich } from "../ui/Rich";
-import { Answered, Counter, Header, Stage, Tile, Timer, TimerTrack } from "../ui/base";
+import { Answered, Counter, Header, Stage, Tile, Timer } from "../ui/base";
 import { fitText, useRefit } from "./fit";
 import { kOf, level, loadGsap, playIntro, playReveal } from "./motion";
 import { PinStage } from "./Pin";
@@ -17,7 +18,7 @@ const HIT = { high: 90, medium: 60, low: 0, off: 0 } as const;
 const [cwRaw = "", cofRaw = ""] = t("q.counter", { i: "\u0000", n: "\u0001" }).split("\u0000");
 const cw = cwRaw.trim(), cof = cofRaw.replace("\u0001", "{n}");
 
-export function Question({ v, left, frac, answered, connected, scale }: { v: HostView; left: number; frac: number; answered: number; connected: number; scale: number }) {
+export function Question({ v, left, answered, connected, scale }: { v: HostView; left: number; answered: number; connected: number; scale: number }) {
   const q = v.question!;
   const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -27,9 +28,8 @@ export function Question({ v, left, frac, answered, connected, scale }: { v: Hos
   const [rv, setRv] = useState(v.phase === "reveal");
   const animReveal = useRef(false);
   const seenLive = useRef(v.phase !== "reveal");
-  const frozen = useRef(frac);
   const frozenLeft = useRef(left);
-  if (v.phase === "open") { frozen.current = frac; frozenLeft.current = left; }
+  if (v.phase === "open") frozenLeft.current = left;
   const winIdx = new Set(q.choices.map((c, i) => (v.reveal?.correct.includes(c.id) ? i : -1)).filter((i) => i >= 0));
   const lvl = level();
 
@@ -82,10 +82,10 @@ export function Question({ v, left, frac, answered, connected, scale }: { v: Hos
   useRefit(rootRef, () => {
     const root = rootRef.current!;
     const p = root.querySelector<HTMLElement>("[data-prompt]");
-    if (p) fitText(p, p.parentElement!.clientHeight, 54 * scale, 24);
+    if (p) fitText(p, p.parentElement!.clientHeight, 58 * scale, 24);
     const tx = [...root.querySelectorAll<HTMLElement>("[data-tx]")];
     if (!tx.length) return;
-    const sizes = tx.map((el) => fitText(el, (el.closest<HTMLElement>("[data-tile]")?.clientHeight ?? 200) - 64, 32 * scale, 16));
+    const sizes = tx.map((el) => fitText(el, (el.closest<HTMLElement>("[data-tile]")?.clientHeight ?? 200) - 60, 34 * scale, 16));
     const m = Math.min(...sizes);
     tx.forEach((el) => (el.style.fontSize = `${m}px`));
     const b = root.querySelector<HTMLElement>("[data-body]");
@@ -95,17 +95,23 @@ export function Question({ v, left, frac, answered, connected, scale }: { v: Hos
   const open = v.phase === "open";
   const closing = v.phase === "closed" || v.phase === "reveal";
   const info = q.type === "info";
+  const times = timesOf(q);
   const showTiles = q.choices.length > 0;
+  const hint = info ? v.title : v.reveal?.guess ? t("guess.result", { guess: Math.round(v.reveal.guess.avg), real: Math.round(v.reveal.guess.real) }) : HINT[q.type] ? t(HINT[q.type]!) : "";
   return (
     <Stage fluid stageRef={stageRef} shakeRef={shakeRef}>
       <div ref={rootRef} className={s.q} data-qtype={q.type}>
         <Header>
-          {!info && <span data-hd><Counter word={cw} i={v.qi + 1} of={cof.replace("{n}", String(v.total))} numRef={undefined} /></span>}
-          <span className={s.title} data-hd style={{ color: "var(--muted)" }}>{info ? v.title : v.reveal?.guess ? t("guess.result", { guess: Math.round(v.reveal.guess.avg), real: Math.round(v.reveal.guess.real) }) : HINT[q.type] ? t(HINT[q.type]!) : ""}</span>
-          {!info && <span data-hd style={{ marginLeft: "auto" }}><Answered html={<>{t("q.answeredCount", { answered: "\u0001", connected }).split("\u0001").flatMap((p, i) => (i === 0 ? [p] : [<b key="b">{answered}</b>, p]))}</>} /></span>}
-          {!info && <span data-hd><Timer value={open ? left : closing ? frozenLeft.current : Math.ceil(q.timeMs / 1000)} low={open && left <= 5} timerRef={timerRef} /></span>}
+          <span data-hd>
+            {!info && <Counter word={cw} i={v.qi + 1} of={cof.replace("{n}", String(v.total))} />}
+            {hint && <span className={s.hint}>{hint}</span>}
+          </span>
+          <span data-hd>{!info && <Answered html={t("q.answeredCount", { answered, connected })} />}</span>
+          <span data-hd>
+            {times && <img className={s.x} src={`/3d/cut/x${times}.webp`} alt={`×${times}`} />}
+            {!info && <Timer value={open ? left : closing ? frozenLeft.current : Math.ceil(q.timeMs / 1000)} low={open && left <= 5} timerRef={timerRef} />}
+          </span>
         </Header>
-        {!info && <TimerTrack frac={open ? frac : v.phase === "intro" ? 1 : frozen.current} low={open && left <= 5} paused={!open} />}
         <div className={s.qt}>
           <div className={s.qtext} data-prompt data-fit><Words text={q.prompt} /></div>
           {q.type !== "pinpoint" && <QImage pack={v.pack} path={q.media} className={s.qimg} max="100%" />}
@@ -139,7 +145,6 @@ export function Question({ v, left, frac, answered, connected, scale }: { v: Hos
           <div className={s.textans}><small>{t("q.revealCorrect")} ({v.reveal.correctCount}/{v.reveal.answered})</small>{v.reveal.accept.join(" / ")}</div>
         )}
         <div className={s.intro} data-intro>
-          <div className={s.pools} data-pools><i data-pool /><i data-pool /><i data-pool /><i data-pool /></div>
           <svg width="0" height="0" aria-hidden style={{ position: "absolute" }}>
             <filter id="numOutline" x="-10%" y="-10%" width="120%" height="120%">
               <feMorphology in="SourceGraphic" operator="dilate" radius="4" result="d" />

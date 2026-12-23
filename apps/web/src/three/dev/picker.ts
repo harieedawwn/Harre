@@ -75,7 +75,7 @@ export async function run(view: string, q: URLSearchParams): Promise<void> {
 /** window.game: `cmd(hostCmd)`, `hide()`, `go(ms, fps)` = play that long with fixed steps, then draw */
 async function game(q: URLSearchParams): Promise<void> {
   await import("../../ui/tokens.css");
-  await import("../../ui/fonts-host");
+  await import("../../ui/fonts-host.css");
   document.documentElement.dataset.motion = q.get("motion") ?? "high";
   document.documentElement.dataset.theme = "light";
   let clock = 1_000_000 + Number(q.get("seed") ?? 0) * 7919;

@@ -1,5 +1,4 @@
-.team{--tc:var(--c1);--ton:white;flex:1;display:grid;place-items:center;border-radius:var(--r-tile);background:var(--tc);color:var(--ton);box-shadow:var(--shade);animation:pop .35s var(--ease-out) both}
-.team[data-team="2"]{--ton:var(--on3)}.team[data-team="3"]{--ton:var(--on4)}
-:global(:root[data-theme=dark]) .team:is([data-team="4"],[data-team="5"]){--ton:var(--on4)}
-.name{margin:0;font:800 48px/1.2 var(--font-display);letter-spacing:-.02em;text-align:center;text-wrap:balance}
+.team{--tc:var(--c1);--ton:white;flex:1;display:grid;place-items:center;border-radius:var(--r-tile);background:var(--tc);color:var(--ton);animation:pop .35s var(--ease-out) both}
+.team[data-team="2"]{--ton:var(--on3)}
+.name{margin:0;font:800 48px/1.2 var(--font-display);letter-spacing:-.025em;text-align:center;text-wrap:balance}
 @keyframes pop{from{opacity:0;transform:scale(.96)}}

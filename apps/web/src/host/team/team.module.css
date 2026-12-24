@@ -67,8 +67,11 @@ button.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .tfig3d{height:calc(min(230px,(var(--H) - 560px)*.62));aspect-ratio:.56;margin:0 -6px}
 .tfig{width:calc(min(110px,(var(--H) - 560px)*.3));height:auto;margin:0 -8px}
 [data-portrait] .grid[data-n]:not([data-sheet]){grid-template-columns:repeat(2,minmax(0,1fr))}
-[data-portrait] .list,[data-portrait] .list[data-one]{padding:8px;flex-wrap:wrap}
-[data-portrait] .cfg select,[data-portrait] .cfg button{min-height:80px}
+[data-portrait] .list,[data-portrait] .list[data-one]{padding:4px 6px;flex-wrap:wrap}
+[data-portrait] .cfg{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}
+[data-portrait] .cfg:not(:has(>label:first-child select)){grid-template-columns:1fr}
+[data-portrait] .pair,[data-portrait] .chk{grid-column:1/-1}
+[data-portrait] .cfg select,[data-portrait] .cfg button{min-height:70px}
 [data-portrait] .size button{width:70px;height:70px}
 [data-portrait] .tname{padding:4px 6px 6px 14px !important;font-size:26px !important;gap:4px}
 [data-portrait] .len{right:150px}

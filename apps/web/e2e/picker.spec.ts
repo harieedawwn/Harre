@@ -111,6 +111,7 @@ for (const flat of [false, true])
     await expect(host.getByTestId("hidden")).toContainText("5/5");
     await host.getByRole("button", { name: vi["picker.hostSeek"] }).click();
     await expect(host.getByText(vi["picker.manualPrompt"])).toBeVisible({ timeout: 20_000 });
+    if (!flat) await expect(host.getByTestId("dark")).toHaveCSS("opacity", "0"); // the dark moment is over
     const mark = frames.length;
     if (flat) await host.getByRole("button", { name: vi["picker.shadow"].replace("{n}", "3") }).click();
     else {

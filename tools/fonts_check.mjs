@@ -58,9 +58,9 @@ const one = async ([kind, id]) => {
   } catch (e) { bad.set(`FAIL ${kind} ${id}`, { text: String(e).slice(0, 160), at: new Set() }); }
   await ctx.close();
 };
-// a pool of five: one slow 3D state does not hold up the others
+// a pool: one slow 3D state does not hold up the others; late files are mostly waiting
 const queue = [...names];
-await Promise.all(Array.from({ length: 5 }, async () => { for (let n = queue.shift(); n; n = queue.shift()) await one(n); }));
+await Promise.all(Array.from({ length: slow ? 9 : 5 }, async () => { for (let n = queue.shift(); n; n = queue.shift()) await one(n); }));
 await b.close();
 for (const [k, e] of bad) console.log(`${k}  "${e.text}"  [${[...e.at].slice(0, 4).join(" ")}${e.at.size > 4 ? ` +${e.at.size - 4}` : ""}]`);
 console.log(`${bad.size} wrong fonts in ${names.length} states`);

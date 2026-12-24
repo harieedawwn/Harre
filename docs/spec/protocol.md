@@ -29,7 +29,7 @@ JSON messages over one WebSocket per client, shape `{ t: "<type>", ... }`. Unkno
 - `board`: leaderboard top 5 + biggest climbers; `settings.hideBoardLast` (0, 3, 4 or 5) hides it for the last questions, never more than half the quiz. While hidden: `board {hidden: true}` without rows, no `leadChange` moment, `you.rank: null`. An old `hideBoardBeforeFinal: true` reads as 3.
 - `podium`: top 3 reveal 3rd → 2nd → 1st. `awards`: host toggles fun titles computed from stats (fastest average, longest streak, biggest comeback, most accurate). Titles' text comes from vi.json.
 `HostView.moment` at `board` and up to 6 `awards`: rules in modes.md.
-Host commands: `switch{mode, quizId?, settings?}` (between games only; unknown quiz → `error noQuiz`), `start`, `next`, `endQuestion`, `skip`, `lockRoom{on}`, `kick{playerId}`, `settings{…}`, `end`.
+Host commands: `switch{mode, quizId?, settings?, roster?, teams?}` (between games only; `quizId` "sample" = the built-in quiz; unknown quiz → `error noQuiz`; roster and teams: modes.md), `told` (podium: phones may say their place), `start`, `next`, `endQuestion`, `skip`, `lockRoom{on}`, `kick{playerId}`, `settings{…}`, `end`.
 
 ## Scoring defaults (all configurable per game)
 - Standard question: correct → round(1000 × (1 − (elapsed/timeMs)/2)); wrong/none → 0. `points: "double"` ×2, `"triple"` ×3, `"quadruple"` ×4, `"none"` 0 (info/poll-like).
@@ -75,7 +75,8 @@ They wrap the classic (tug: the team) reducer through `modes/classic/extend.ts` 
 | race | `runners` (12 leaders: `place`, `pos` 0–100, `from`, `done`), `crowd` (`n`, average `pos` and `from` of the rest); `podium[].score` is the distance in % | `place`, `pos`, `done` |
 | cup | `cfg {qual, per, losers}`, `stage` qual, round or over, `asked`/`of`, `size`, `rounds[].matches[]` (sides with `seed`, `pts` of that round, `fans`), `champion`, `supporters` (top 5) | `stage`, `size`, `status` qual, in, fan, out or champion, `rival`, `backing`, `options` (who can be backed now, as `"<seed> <name>"`; empty = not now), `fanPoints` |
 
-- Host → `{t:"cupSettings", settings}` (lobby only). Tug takes `teamSettings` and `reshuffle`; its team count stays 2.
+- Host → `{t:"cupSettings", settings}` (lobby only). Team and tug take `teamSettings`, `reshuffle`, `teamEven`, `teamSize{team, by: ±1}` and `teamMove{playerId, team}` in the lobby; the team count of tug stays 2. Phone → `pickTeam{team}` with one device per team or `cfg.self`; `free` in the player view = places nobody has chosen.
+- `HostView.watchers` lists the people who only watch; their `PlayerView` has `watch {top}`, `eligible: false` and no question. `held` and `watch` are left out when they say nothing.
 - Phone → `{t:"back", seed}` at `board` or `intro` before the first question of a round, supporters only. Kept like an answer ("Saving", soft). With more than 8 people left, `options` carry the last word of each name to keep the frame small.
 - When a mode is decided early (|pos| = 100, three finishers, a champion) the game goes to `podium` after the current board.
 - Race, tug and cup ignore `hideBoardLast` (track, rope and bracket are the game); cup has no class guess.

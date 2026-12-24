@@ -5,10 +5,15 @@ All quiz modes reuse the classic question flow, secrecy, clock, scoring and phon
 `apps/web/src/host/modes.ts`: one entry per mode `{ id, group: "quiz" | "tool", needsQuiz, load }`; names and descriptions are `mode.<id>.name` / `mode.<id>.desc` in vi.json. Home and the mode chooser render from it. Core registry: `packages/core/src/modes/index.ts`.
 
 ## tug · Kéo co
-Two teams (balanced shuffle, reshuffle in the lobby; supports one device per team like `team`). Rope position p from −100 to 100, start 0.
-- WHEN a question closes THE SYSTEM SHALL move p toward the stronger team by `40 × (avgA − avgB) / 1000`, where avg is the team's mean points for that question over members present at open (missed = 0), clamped to ±40 (a boosted question too).
+Two teams (see "Teams"; supports one device per team like `team`). Rope position p from −100 to 100, start 0.
+- WHEN a question closes THE SYSTEM SHALL move p toward the stronger team by `40 × (avgA − avgB) / 1000`, where avg is the team's mean points for that question (see "Teams"), clamped to ±40 (a boosted question too).
 - |p| ≥ 100 wins at once; otherwise the side p leans to wins after the last question; p = 0 is a draw.
 - During `open` the rope only shows how many have answered, never who is right.
+
+## Teams (team, tug)
+- **A team's points are per member who could answer**: the mean over its phones that were online when the question opened or answered it anyway (a miss = 0). One against five, all right on both sides, is a draw. Names without a phone stand in the team and count for nothing. The cup has no teams: every match is one against one.
+- Lobby, everyone on their own phone: the host has one panel with the number of teams, − and + per team, "Chia đều", "Xáo lại" (keeps the sizes the host made), and portraits that move by dragging or by press and press. − and + keep the total: the biggest other team gives, the smallest takes, none drops below 1. Sizes the host made are never levelled again, not by the start either.
+- `cfg.self` ("Cho học sinh tự đổi đội", off by default): everybody is dealt as usual, and a pupil may enter any place nobody has *chosen* yet; whoever was dealt there takes the place left behind. So sizes never change, and a team is full when all its places are chosen. The host may still move anyone.
 
 ## race · Đường đua
 Everyone runs toward a finish line; progress 0–100, never backwards.
@@ -38,12 +43,21 @@ Awards in addition to fastest, streak, comeback, accurate: `allAnswered` (no mis
 `settings.speed: false` gives full points to every correct answer regardless of time.
 
 ## Same room, next game
-Host command `{t:"switch", mode, quizId?, settings?}` from lobby, podium, awards or ended: the room keeps code, host key, players, tokens, avatars and bans, and opens the new mode's lobby. Phones follow without rejoining. Scores start fresh. Names typed for the picker have no phone, so they come along only to another picker.
+Host command `{t:"switch", mode, quizId?, settings?}` from lobby, podium, awards or ended: the room keeps code, host key, players, tokens, avatars and bans, and opens the new mode's lobby. Phones follow without rejoining. Scores start fresh.
+- `roster` (ids) says who plays a quiz mode, `teams` their team in the same order. Everybody else, and whoever joins later, **watches**: a watcher is not in `players` at all, so no count, ranking, moment, award, film or wait can include one. Their phone says so and follows the question number; the three leaders appear once the projector has shown them. The next switch has everybody again unless it brings a roster. Tools always have everybody.
+- Names typed by the host (picker, split) have no phone. They go along through every switch, stand in the teams of team and tug, and play only in the picker.
+- Minimum phones: team, tug and cup 2, the others 1 (`missingPlayers`); the start buttons say how many are missing.
+- "Cho vào trận" (`host/roster/Sheet.tsx`) opens from the caught list and from a finished split, whose teams come along.
+
+## The end on the phone
+At `podium` a phone keeps still (`held`, no `you`, no winner) until the host sends `told`: after the film, or when the podium stands. Without a host the reducer tells after 45 s (`TELL_MS`); `next` and `end` tell at once.
 
 ## picker additions
 - `seeker: "bot" | "manual"`. Manual: after hiding closes, hidden players appear on the map as identical anonymous shadows, one each, spaced so each can be clicked at 4:3 with 45 players; slots are shuffled so position doesn't reveal the spot chosen. The host clicks a shadow (`{t:"seekPick", slot}`), the seeker runs there with a sack and reveals that person. Until picked, no frame says who a shadow is.
 - Host can type names (one per line, remembered in this browser) for classes with few phones; typed names hide at random spots.
 - Two maps, `yard` and `home`, 12 spots each (6–12 in use). Geometry, obstacles and spots live in `core/modes/picker/maps.ts`; routes and speeds in `nav.ts`, shared by the reducer and the 3D world. Phones choose from numbered pictures of the real spots (`/3d/map/<id>-spots.webp`, one sheet per map).
 - The seeker's path is a list of stops (`glance search listen fake catch`); `listen` = it sets off, stops halfway and doubles back. The projector replays it from `seekAt`, so a reload lands in the right place.
-- What moves during hiding is staged by order of leaving, never by the spot a phone sent; the host receives only counts.
+- Hiding, computer seeker: it draws by itself (`planSeek`), so the host view carries the choices (`hides`) and every character runs to the place its owner chose, again after a change of mind; who has not chosen waits in the yard.
+- Hiding, manual seeker: the choice shows only on its owner's phone and `hides` is null. Everybody waits in the yard; when hiding ends all turn into the same shadow, scatter and vanish behind a short dark moment.
+- `bag`: everybody caught since the room opened or the host cleared the list, once each, over rounds and other games. It grows when a catch is shown, not before.
 - Fairness, durations, sit-out and secrecy stay as they are.

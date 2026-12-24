@@ -30,7 +30,7 @@
 ## Layout
 Host frame (`host/shell`): the screen on top, one bar below. In the bar: menu left, room code, actions right; the primary button is always the bottom-right one. Forms and editor share it.
 Projector canvas (`Stage fluid`): at least 1600×900 and as wide or tall as the box, so 4:3 and 16:10 projectors have no dead bands; a phone held upright gets a 760-wide portrait canvas with one column of answers. The picker fills the screen above the bar with the 3D world.
-Home: name, code field, "new quiz"; the latest quiz as one wide cover with two models, four more beside it, the rest in rows; class tools below. Chooser: five posters, a click opens the lobby, the last mode is marked. Lobby: code 200px, QR 256px at the right, up to 12 players as full models in a row, more as busts with names.
+Home: name, code field, "new quiz"; the latest quiz as one wide cover with two models, four more beside it, the rest in rows; class tools below. Chooser: five posters, a click opens the lobby, the last mode is marked. Lobby: code 200px, QR 256px at the right, up to 12 players as full models in a row, more as busts with names. Team lobbies: one column per team with − and + in its coloured head; pick up a portrait and every other team turns into one button in its colour.
 Question screen at 1600×900:
 - Header at top: "Câu 3 / 12" 27px left, "31 / 45 đã trả lời" in the middle, the timer (display 64px, red with a pulse in the last 5 s) right. A ×2, ×3 or ×4 question keeps its small card beside the timer.
 - Question: display 58px, 34px lines for the choices.

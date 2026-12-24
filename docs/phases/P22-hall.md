@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-24T03:07Z
 Needs: P20, P21
 Touches: packages/core/src/**, worker/src/**, apps/web/src/**, apps/web/public/3d/**, tools/3d/**, apps/web/e2e/**, assets/CREDITS.md, docs/**
 Model: Opus 5.6 · medium — a new living place on top of finished parts, with hard limits on traffic

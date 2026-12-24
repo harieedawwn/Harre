@@ -227,3 +227,8 @@
 [data-portrait] .winners{padding:28px 20px}[data-portrait] .winners h1{font-size:50px}[data-portrait] .winners>ul{grid-template-columns:repeat(min(var(--n),4),minmax(0,1fr))}[data-portrait] .winners>ul li{font-size:21px}
 
 :global(:root[data-motion=low]) .duel *,:global(:root[data-motion=off]) .duel :not(u){animation:none}
+/* five or six answers on an upright phone: low rows */
+[data-portrait] .tiles:is([data-n="5"],[data-n="6"]){gap:6px}
+[data-portrait] .tiles:is([data-n="5"],[data-n="6"]) [data-tile]>span:nth-child(2){font-size:28px}
+[data-portrait] .tiles:is([data-n="5"],[data-n="6"]) .pickFace{display:none}
+@media (max-height:480px){.side{overflow-y:auto}}

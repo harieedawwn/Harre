@@ -31,7 +31,7 @@ export function DuelStage({ v, now, cmd }: { v: CupHostView; now: Now; cmd: (c: 
   const over = v.phase === "podium" || v.phase === "ended";
   const many = over && v.champions.length > 1;
   // all pictures of the quiz are one file: here before the first question
-  useEffect(() => { const p = packFor(v.pack); void p?.load(); return () => p?.release(); }, [v.pack]);
+  useEffect(() => { void packFor(v.pack)?.load(); }, [v.pack]);
   // the first duel does not begin on a stage that is still being built
   const first = v.phase === "bracket" && v.rounds.length === 1 && v.cur === 0;
   useEffect(() => {

@@ -1,4 +1,4 @@
-Status: CLAIMED 2026-12-24T20:14Z
+Status: DONE
 Needs: none
 Touches: packages/core/src/modes/cup/**, packages/core/src/protocol.ts, packages/core/src/modes/{index,types}.ts, worker/src/room/**, apps/web/src/host/cup/**, apps/web/src/host/live/duel.ts, apps/web/src/host/live/scenes.ts, apps/web/src/play/cup/**, apps/web/src/sound/**, apps/web/public/sfx/**, apps/web/public/3d/**, apps/web/src/text/vi.json, apps/web/e2e/**, tools/**, docs/**
 Model: Opus 5.6 · medium — stage, rhythm and sound decide whether this mode is good
@@ -46,13 +46,21 @@ Load the sound-design skill. Cues: question in (a short, round, low "boop"), ans
 Reducer with tests → plain screens playable → stage → sound → polish. Push after each. Budget: 8 sheets, critic included; one duel as 8 frames on one sheet.
 
 ## Done when
-- [ ] core tests: odd refused, 2, 6, 8 and 32 fighters to a champion, best loser, both kinds of turns, every timing formula, minus and no minus, below zero, tie-break, offline, swap, pause in every step, skip, supporters, secrecy of answers and of the other's choice
-- [ ] `tools/class.mjs`: 42 phones, 8 fighters, to the champion, 0 errors; rows and requests written into architecture.md; 200 players in the room stay under 50 ms per event
-- [ ] e2e: a duel with two phones from the draw to the result; `slow.mjs` at 6×: no task over 200 ms inside a duel; step times on screen within 100 ms of the server's
-- [ ] sheets: draw, bracket, entrance, reading, answering, result, champion at 1600×900 and 1024×768, upright, phone; `critic` pass, defects fixed
-- [ ] modes.md, protocol.md, name and description in vi.json describe the new rules only; the old cup code and its bracket canvas are gone, and so is their note in INBOX
+- [x] core tests: odd refused, 2, 6, 8 and 32 fighters to a champion, best loser, both kinds of turns, every timing formula, minus and no minus, below zero, tie-break, offline, swap, pause in every step, skip, supporters, secrecy of answers and of the other's choice
+- [x] `tools/class.mjs`: 42 phones, 8 fighters, to the champion, 0 errors; rows and requests written into architecture.md; 200 players in the room stay under 50 ms per event
+- [x] e2e: a duel with two phones from the draw to the result; `slow.mjs` at 6×: no task over 200 ms inside a duel; step times on screen within 100 ms of the server's
+- [x] sheets: draw, bracket, entrance, reading, answering, result, champion at 1600×900 and 1024×768, upright, phone; `critic` pass, defects fixed
+- [x] modes.md, protocol.md, name and description in vi.json describe the new rules only; the old cup code and its bracket canvas are gone, and so is their note in INBOX
 
 ## Not now
 - spoken questions, buzzer, music
 
 ## Log
+### Built (2026-12-24)
+- The cup is a mode of its own now (`core/modes/cup/reducer.ts`, `timing.ts`), no longer a wrapper of the classic flow; a question is one phase whose steps are server times, so it costs 2 saves and the class gets no message per step. Host screens `host/cup/*`, scene `host/live/duel.ts`, phone `play/cup/Cup.tsx` (lazy). The old reducer, canvas, cues, award `supporter` and the INBOX note are gone.
+- Tools: `tools/3d/duel.mjs` (one duel as pictures, plus a check that no text meets a face), `tools/slow.mjs --only duel…`, `SWEEP=cup` for the layout sweep.
+- Numbers: core 43 cup tests; `class.mjs cup`: 42 phones, 7 duels, 0 problems, largest phone frame 537 B; 39 rows for a duel of 8 questions; 200 people: slowest event 2 ms; at 6×: longest task inside a duel under 200 ms; steps on screen < 100 ms after the server's time.
+- Pictures: 5 sheets opened by me, 1 by the critic (6 of 8). All 8 defects fixed; for the missing tag "Đáp án đúng" a tick on the letter block, because long answers fill the tile.
+- Chosen where the phase was open: the clock of the duel runs through reading and results; the ring's delay counts from the moment the answers stand; a deciding question goes to both also in "Lần lượt"; both absent = who stands first in the line goes on; "Dừng đấu" returns to the lobby with the same line; the lock of the first is shown and heard, the result never within 0.3 s of it; the cup has no ending film (nothing to load after the last duel).
+- Not tried: a real projector, a real phone in Zalo, and how the ten new sounds really sound. Least sure: `duel.ask` (the "boop"; a bubble boop was rejected before), then `duel.wrong` on small speakers.
+- No new file under /3d; the budget stays at 8 MB (7.95 used). Phone JS is at 89.7 of 90 KB: the next phase that adds to the phone must make something lazy.

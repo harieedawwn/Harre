@@ -54,7 +54,7 @@ for (const [width, height] of SIZES)
         test(`${kind} ${width}x${height} ${theme}${textScale > 1 ? " big text" : ""}`, async ({ browser }) => {
           const bad: string[] = [];
           const ctx = await context(browser, { width, height, theme, textScale }, kind === "host");
-          const names = Object.keys(views);
+          const names = Object.keys(views).filter((n) => n.startsWith(process.env.SWEEP ?? "")); // SWEEP=cup: only these states
           const { page, push } = await open(ctx, kind, views[names[0]!]!);
           watch(page, kind, bad);
           await page.waitForTimeout(700); // fonts and lazy screens

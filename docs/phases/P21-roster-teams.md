@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-24T01:48Z
 Needs: none
 Touches: packages/core/src/**, worker/src/**, apps/web/src/host/** (not home/), apps/web/src/play/** (not wardrobe/), apps/web/src/ui/**, apps/web/src/text/vi.json, apps/web/e2e/**, tools/**, docs/spec/**
 Model: Opus 5.6 · medium — rules that cross core, worker and both screens

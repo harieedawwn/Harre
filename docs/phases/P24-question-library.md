@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-24T10:58Z
 Needs: none
 Touches: apps/web/src/host/**, apps/web/src/editor/**, apps/web/src/text/vi.json, apps/web/e2e/**, packages/core/src/quiz/**, worker/src/**, docs/**
 Model: Opus 5.6 · medium — new storage, a small server contract and one new screen

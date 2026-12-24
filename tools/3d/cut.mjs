@@ -1,9 +1,8 @@
-// Avatar cut-outs as transparent WebP: npx vite --port 5199 (in apps/web, background), then node tools/3d/cut.mjs [id…]
+// Avatar cut-outs as transparent WebP: node tools/3d/cut.mjs [id…]
 // Add a line to CAST for a new picture. No need to look at each file: tile them with tools/contact_sheet.py.
-import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync, unlinkSync } from "node:fs";
-const { chromium } = createRequire(new URL("../../apps/web/package.json", import.meta.url))("@playwright/test");
+import { open } from "./page.mjs";
 const OUT = new URL("../../apps/web/public/3d/cut/", import.meta.url).pathname;
 // id, avatar code, clip, seconds into it, expression, heading
 const CAST = [
@@ -18,9 +17,7 @@ const CAST = [
 ];
 mkdirSync(OUT, { recursive: true });
 const only = process.argv.slice(2);
-const b = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
-const p = await b.newPage();
-p.on("pageerror", (e) => console.log(e.message));
+const b = await open({ width: 900, height: 1200 }), p = b.page;
 await p.goto("http://127.0.0.1:5199/src/three/dev/cut.html");
 await p.waitForFunction("window.ready", null, { timeout: 60000 });
 const jobs = CAST.flatMap((c) => [[c[0], c], [`${c[0]}-bust`, [c[0], c[1], "Idle", 0.6, c[4], c[5] * 0.6, true]]]);
@@ -31,3 +28,4 @@ for (const [name, a] of jobs.filter(([, c]) => !only.length || only.includes(c[0
   unlinkSync(png);
 }
 await b.close();
+process.exit(0);

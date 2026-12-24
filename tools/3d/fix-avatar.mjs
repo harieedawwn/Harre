@@ -26,7 +26,7 @@ const sub = (g, i) => [0, 1, 2].map((k) => g.pos[i * 3 + k] - CENTRE[k]);
 // ---------- scalp
 const head = parts.get("body_0");
 /** hairline height by angle from the face: forehead, temple, sideburn, over the ear, behind it, nape */
-const LINE = [[0, 0.957], [30, 0.952], [50, 0.94], [66, 0.918], [73, 0.882], [80, 0.876], [86, 0.897], [100, 0.893], [112, 0.862], [126, 0.815], [150, 0.782], [180, 0.774]];
+const LINE = [[0, 0.957], [30, 0.952], [50, 0.94], [66, 0.918], [73, 0.882], [80, 0.876], [86, 0.897], [100, 0.893], [112, 0.846], [126, 0.785], [150, 0.742], [180, 0.73]];
 const lineY = (az) => { const a = Math.abs(((az + 540) % 360) - 180); const i = Math.max(1, LINE.findIndex(([x]) => x >= a)); const [x0, y0] = LINE[i - 1], [x1, y1] = LINE[i]; const k = (a - x0) / (x1 - x0); return y0 + (y1 - y0) * k * k * (3 - 2 * k); };
 const inner = (() => { const g = join([parts.get("hair_05"), parts.get("hair_05_top")]), p = pieces(g); const c = p.list.findIndex((q) => q.n === 138); return filter(g, (t) => p.of[t] === c); })();
 const headOnly = filter(head, (t) => [0, 1, 2].every((k) => Math.abs(head.pos[head.idx[t * 3 + k] * 3]) < 0.274));
@@ -167,7 +167,7 @@ const steps = (a, b, s) => Array.from({ length: Math.floor((b - a) / s) + 1 }, (
 const MOVES = {
   11: () => steps(0, 104, 8).flatMap((t) => [0, 0.02, 0.045].map((d) => hang(rotX(-t * rad), [0, 1.1, -0.19], [0, 0, -d]))),
   12: (k) => steps(0, 120, 8).flatMap((t) => [0, 0.025, 0.05, 0.08].map((d) => hang(rotZ((k === 1 ? -t : t) * rad), [k === 1 ? 0.25 : -0.25, 1.05, -0.05], [k === 1 ? d : -d, 0, -d / 2]))),
-  14: () => steps(0, 136, 8).flatMap((t) => [0, 0.02, 0.04].map((d) => turn(rotX(-t * rad), [0, d * Math.cos(t * rad), -d * Math.sin(t * rad)]))),
+  14: (k, h) => steps(h === 12 || h === 15 ? 48 : 0, 136, 8).flatMap((t) => [-0.03, -0.015, 0, 0.02, 0.04].filter((d) => t > 60 || d >= 0).map((d) => turn(rotX(-t * rad), [0, d * Math.cos(t * rad), -d * Math.sin(t * rad)]))),
   15: (k) => steps(0, 112, 8).flatMap((t) => [0, 30, 60].flatMap((y) => [0, 0.02, 0.04].map((d) => { const s = k === 1 ? 1 : -1; return turn(mm(rotY(s * y * rad), rotZ(-s * t * rad)), [s * d * Math.cos(y * rad), 0, -d * Math.sin(y * rad)]); }))),
   16: () => steps(0, 0.16, 0.02).flatMap((y) => [0, 0.02, 0.04].map((d) => [1, 0, 0, d, 0, 1, 0, -y, 0, 0, 1, -d])),
   19: () => steps(0, 104, 8).flatMap((t) => [0, 0.02, 0.045].map((d) => hang(rotX(-t * rad), [0, 1.08, -0.18], [0, 0, -d]))),
@@ -179,7 +179,7 @@ for (const i of Object.keys(TAIL)) for (const k of [1, 2]) {
     if (h === HOOD) { (fits[h].slides[i] ??= {})[k] = []; continue; }
     const H = tris(hats[h]), shell = shellOf(hats[h], h), P = T.flatMap((t) => [...t, [0, 1, 2].map((a) => (t[0][a] + t[1][a] + t[2][a]) / 3)]);
     let best = null;
-    for (const m of MOVES[i](k)) {
+    for (const m of MOVES[i](k, h)) {
       let n = touches(T.map((t) => t.map((p) => app(m, p))), H);
       // under a hat that covers, a tail comes out below the brim, never through or above it
       if (covers(h) && (!best || n < best.n)) for (const p of P) { const d = minus(app(m, p), CENTRE), r = Math.hypot(...d); if (ray(shell, CENTRE, d.map((v) => v / r)) < r) n++; }

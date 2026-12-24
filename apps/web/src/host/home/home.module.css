@@ -44,17 +44,17 @@
 @media (hover:hover){.edit{opacity:0;transition:opacity .15s}.card:hover .edit,.edit:focus-visible,.card:focus-within .edit{opacity:1}}
 
 .tools{grid-template-columns:repeat(4,1fr);margin:max(20px,calc(2.4*var(--u))) 0 28px}
-.tools button{position:relative;display:block;width:100%;height:calc(13*var(--u));min-height:110px;padding:0;border:0;border-radius:12px;overflow:hidden;background:var(--g1);text-align:left;transition:background-color .15s}
+.tools button{position:relative;display:block;width:100%;height:calc(14*var(--u));min-height:110px;padding:0;border:0;border-radius:12px;overflow:hidden;background:var(--g1);text-align:left;transition:background-color .15s}
 @media (hover:hover){.tools button:hover{background:var(--g2)}}
 .tools span{position:absolute;left:calc(1.6*var(--u));top:calc(1.5*var(--u));font-size:max(17px,calc(1.75*var(--u)))}
-.tools img{position:absolute;right:calc(-1.2*var(--u));top:calc(1*var(--u));height:max(170px,calc(20*var(--u)));width:auto;transition:transform .35s var(--ease-out)}
+.tools img{position:absolute;right:0;bottom:0;height:74%;width:100%;object-fit:contain;object-position:100% 100%;transition:transform .35s var(--ease-out)}
 
 .chooser{position:absolute;inset:0;overflow:auto;container-type:size;display:flex;flex-direction:column;gap:clamp(14px,2.6cqh,30px);padding:clamp(16px,4.4cqh,48px) 4cqw}
 .chooser h1{margin:0;font-size:clamp(26px,3.4cqw,64px)}
 .posters{flex:1;min-height:0;grid-template-columns:repeat(5,1fr);gap:1cqw}
 .posters li{min-height:0}
 .posters button{position:relative;display:block;width:100%;height:100%;padding:0;border:0;border-radius:var(--r-tile);overflow:hidden;background:var(--g3);text-align:left;transition:background-color .2s}
-.posters img{position:absolute;left:50%;top:-6cqh;height:92cqh;width:auto;max-width:none;translate:-50% 0;transition:transform .35s var(--ease-out)}
+.posters img{position:absolute;inset:0;width:100%;height:calc(100% - 5cqh);object-fit:contain;object-position:50% 78%;transition:transform .35s var(--ease-out)}
 .posters b{position:absolute;left:0;right:0;bottom:0;padding:14cqh 1.3cqw 2cqh;font-size:clamp(16px,2.15cqw,42px);background:linear-gradient(in oklch,transparent,var(--g0) 82%)}
 .posters button[data-on]{background:var(--g4);box-shadow:0 0 0 max(4px,.4cqw) #fff}
 .posters button[data-on] img{transform:scale(1.05)}
@@ -73,7 +73,7 @@
  .card[data-big] .av{height:380px;top:16px;right:-20px}.card[data-big] .av2{height:320px;top:70px;right:24%}
  .card[data-big] h3{left:20px;top:20px;font-size:clamp(24px,5cqw,36px)}.card[data-big] p{left:20px;bottom:86px}
  .card[data-big]>.btn,.card[data-big]>.btn2{left:20px;bottom:18px}.card[data-big]>.btn2{left:158px}
- .tools{grid-template-columns:1fr 1fr}.tools button{height:130px}.tools span{left:16px;top:14px}.tools img{right:-10px;top:14px;height:200px}
+ .tools{grid-template-columns:1fr 1fr}.tools button{height:130px}.tools span{left:16px;top:14px}
 }
 @container (max-width:560px){
  .top{flex-wrap:wrap;gap:10px;padding:14px 0}
@@ -85,12 +85,12 @@
  .cv h3{left:12px;top:12px;width:72%;font-size:16px}.cv p{left:12px;bottom:10px}
  .card[data-big] .av2{display:none}.card[data-big] h3{width:62%}
  .edit{right:4px;bottom:4px;min-width:44px;padding:0 8px;font-size:15px}
- .tools button{height:112px;min-height:0}.tools span{left:12px;top:12px;width:60%;font-size:16px}.tools img{height:168px;right:-26px}
+ .tools button{height:112px;min-height:0}.tools span{left:12px;top:12px;width:60%;font-size:16px}
 }
 /* upright: posters become wide rows */
 @container (max-aspect-ratio:1/1){
  .posters{grid-template-columns:1fr;grid-auto-rows:minmax(96px,1fr);gap:10px}
- .posters img{left:auto;right:-2cqw;top:-2cqh;height:auto;width:44cqw;translate:none}
+ .posters img{inset:0 0 0 auto;width:48%;height:100%;object-fit:cover;object-position:50% 42%}
  .posters b,.posters button[data-on] b{top:0;right:auto;width:52%;padding:0 20px;display:flex;align-items:center;font-size:clamp(20px,4.6cqw,44px);background:none}
  .posters button[data-on] b{background:#fff}
 }

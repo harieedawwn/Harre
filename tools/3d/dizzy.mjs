@@ -22,15 +22,15 @@ function rope(g, bone, line, r, high, uv, red) {
   });
 }
 export function dizzyEyes(parts, head, bone, girl) {
-  const g = empty(`eyes_dizzy${girl}`), at = skinAt(head), R = 0.047, N = 28;
+  const g = empty(`eyes_dizzy${girl}`), at = skinAt(head), R = 0.054, N = 28;
   for (const side of [1, -1]) {
-    const cx = side * 0.094, cy = 0.832, mid = at(cx, cy), dome = (x, y) => { const q = at(x, y), d = Math.hypot(x - cx, y - cy) / R; return { p: add(q.p, q.n, 0.0065 * Math.sqrt(Math.max(0, 1 - d * d)) + 0.0005), n: q.n }; };
+    const cx = side * 0.094, cy = 0.829, mid = at(cx, cy), dome = (x, y) => { const q = at(x, y), d = Math.hypot(x - cx, y - cy) / R; return { p: add(q.p, q.n, 0.0065 * Math.sqrt(Math.max(0, 1 - d * d)) + 0.0005), n: q.n }; };
     // the eyeball: flat, pale, buried at its edge
     const c = push(g, bone, dome(cx, cy).p, mid.n, WHITE, 0), rings = [1].map((k) => Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * Math.PI * 2, q = dome(cx + Math.cos(a) * R * k * 1.05, cy + Math.sin(a) * R * k * 1.05); return push(g, bone, k === 1 ? add(q.p, q.n, -0.002) : q.p, q.n, WHITE, 0); }));
     for (let i = 0; i < 16; i++) g.idx.push(c, rings[0][i], rings[0][(i + 1) % 16]);
     // both turn the same way, as real dizziness does in cartoons
     const line = Array.from({ length: N }, (_, i) => { const t = Math.sqrt(i / (N - 1)), a = t * Math.PI * 4.3 + 0.6, r = 0.002 + t * (R - 0.0065); return dome(cx + Math.cos(a) * r, cy + Math.sin(a) * r); });
-    rope(g, bone, line, 0.0054, 0.0055, DARK, 0);
+    rope(g, bone, line, 0.006, 0.0055, DARK, 0);
   }
   return g;
 }

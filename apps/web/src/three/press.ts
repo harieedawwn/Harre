@@ -75,3 +75,12 @@ export function press(pos: Float32Array, nor: Float32Array, tail: ArrayLike<numb
   }
   return out;
 }
+
+/** how far back things on the back reach, metres; what is not here leaves the hair alone */
+const REAR: Record<number, number> = { 1: 0.29, 2: 0.24, 6: 0.35, 7: 0.23, 11: 0.26 };
+const ease = (a: number, b: number, v: number) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+/** Long hair falls over a rucksack instead of into it: below the neck the whole layer moves back and keeps its thickness. */
+export function drape(pos: Float32Array, back: number) {
+  const rear = REAR[back];
+  if (rear) for (let i = 0; i < pos.length; i += 3) if (pos[i + 2]! < 0) pos[i + 2]! -= (rear - 0.13) * (1 - ease(0.58, 0.71, pos[i + 1]!)) * (1 - ease(0.24, 0.36, Math.abs(pos[i]!))) * ease(0.02, 0.12, -pos[i + 2]!);
+}

@@ -5,8 +5,8 @@ import { Model, hash, LOOKS, type Look } from "../../ui/Avatar";
 import type { ModeId } from "../modes";
 import s from "./home.module.css";
 
-/** who poses for each mode and class tool */
-export const POSTER: Record<ModeId, Look> = { classic: "bomber", team: "hanbok", tug: "rock", race: "ninja", cup: "king", picker: "bomber", poll: "uncle", wall: "gam", split: "rock" };
+/** what the mode is, in one picture (tools/3d/covers.mjs): upright for the chooser, wide for the class tools */
+export const ModePic = ({ id }: { id: ModeId }) => <img src={`/3d/cut/mode-${id}.webp`} alt="" draggable={false} decoding="async" />;
 /** two different models, always the same ones for a quiz */
 export const looksOf = (id: string): [Look, Look] => {
   const h = hash(`cover:${id}`), a = h % LOOKS.length;

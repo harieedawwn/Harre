@@ -1,11 +1,10 @@
 /** Home: code field, the quizzes and the class tools. "Chơi" → mode → lobby; a tool opens its lobby at once. */
 import { useEffect, useRef, useState } from "react";
 import { t } from "../../text/t";
-import { Model } from "../../ui/Avatar";
 import { MODES, type ModeId } from "../modes";
 import { go, link } from "../shell/nav";
 import { Ctl, Sec } from "../shell/Shell";
-import { Cover, POSTER } from "./Cover";
+import { Cover, ModePic } from "./Cover";
 import { fillCounts, lastMode, library, type LibraryItem } from "./library";
 import s from "./home.module.css";
 
@@ -79,7 +78,7 @@ export function Home({ busy, err, onQuiz, onTool }: { busy: boolean; err: string
       <section aria-label={t("home.tools")}>
         <ul className={s.tools}>
           {MODES.filter((m) => m.group === "tool").map((m) => (
-            <li key={m.id}><button type="button" disabled={busy} onClick={() => onTool(m.id)} title={t(`mode.${m.id}.desc`)}><Model look={POSTER[m.id]} /><span className="x">{t(`mode.${m.id}.name`)}</span></button></li>
+            <li key={m.id}><button type="button" disabled={busy} onClick={() => onTool(m.id)} title={t(`mode.${m.id}.desc`)}><ModePic id={m.id} /><span className="x">{t(`mode.${m.id}.name`)}</span></button></li>
           ))}
         </ul>
       </section>
@@ -101,7 +100,7 @@ export function Chooser({ quiz, busy, err, onBack, onMode }: { quiz: LibraryItem
       <ul className={s.posters}>
         {list.map((m) => (
           <li key={m.id}><button ref={on === m.id ? mark : undefined} type="button" data-on={on === m.id || undefined} disabled={busy} title={t(`mode.${m.id}.desc`)} onFocus={() => setOn(m.id)} onClick={() => { setOn(m.id); onMode(m.id); }}>
-            <Model look={POSTER[m.id]} /><b className="x">{t(`mode.${m.id}.name`)}</b>
+            <ModePic id={m.id} /><b className="x">{t(`mode.${m.id}.name`)}</b>
           </button></li>
         ))}
       </ul>

@@ -44,6 +44,7 @@ Worker: ~3 per phone (ws upgrade, media pack, join) + host ≈ 130. DO: 42 conne
 - React 19 + Vite, TypeScript strict, CSS Modules + CSS custom-property tokens (docs/DESIGN.md). Router: tiny hand-rolled or wouter.
 - Host: GSAP (free incl. plugins) for timelines; View Transitions where they fit; plain three.js (no R3F) in a lazy chunk under `src/three/`, loaded only by screens that show the 3D world, with a 2D fallback when WebGL2 is missing.
 - Phone: CSS transitions/WAAPI only. Optimistic tap feedback < 50 ms (lock the pad locally before the server ack).
+- Wardrobe in 3D on the phone: loaded 1.2 s after the lobby is there and idle, only with WebGL2 on a real graphics card, motion on, no data saver and no earlier failure; ≤ 900 KB in all, 30 fps, disposed when the game starts. The sprite picture stays otherwise.
 - Math: KaTeX + mhchem, `trust: false`, loaded lazily only when a quiz contains `$`/`\ce{`; prefetch during lobby.
 - Budgets (gzip, checked in verify): phone initial JS ≤ 90 KB, phone CSS ≤ 25 KB, host initial JS ≤ 250 KB, 3D chunk ≤ 260 KB, 3D assets ≤ 8 MB in total (one map ≤ 3 MB), loaded progressively during the lobby, immutable cache.
 - 3D frame budget on an office laptop with integrated graphics: 45 avatars on the map, ≤ 350k triangles, ≤ 200 draw calls. The runtime measures frame time and lowers pixel ratio and shadow size first; geometry, avatars and animation never drop. The loop stops when nothing moves or the tab is hidden. `?perf` shows fps, calls, triangles.

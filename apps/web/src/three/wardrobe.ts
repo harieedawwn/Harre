@@ -1,7 +1,7 @@
 /** avatar.glb (P11): bodies, hair, clothes and sculpted faces by slot, prepared so that one avatar is one body mesh and one face mesh. */
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { press, readFits, type Fits } from "./press";
+import { drape, press, readFits, type Fits } from "./press";
 
 export const EXPRESSIONS = ["neutral", "smile", "laugh", "proud", "smug", "wink", "surprised", "worried", "sad", "cry_happy", "determined", "sleepy", "shy", "angry_cute", "kiss", "dizzy"] as const;
 export type Expression = (typeof EXPRESSIONS)[number];
@@ -102,17 +102,18 @@ export class Wardrobe {
     return g;
   }
 
-  /** scalp and hair of a style as they sit under a hat (0 = none) */
-  hair(style: number, hat: number): THREE.BufferGeometry[] {
+  /** scalp and hair of a style as they sit under a hat and over a thing on the back (0 = none) */
+  hair(style: number, hat: number, back = 0): THREE.BufferGeometry[] {
     const fit = this.fits.hats[two(hat)], name = `hair_${two(style)}`;
     return ["scalp", name].map((n) => {
       const g = this.parts.get(n)!;
-      if (!fit) return g;
+      if (!fit && (!back || n === "scalp")) return g;
       const o = g.clone(), pos = o.getAttribute("position").array as Float32Array, nor = o.getAttribute("normal").array as Float32Array;
       // hats.json is in metres, the parts are in the space of the rig, which is scaled
       const k = this.rig.scale.x;
       for (let i = 0; i < pos.length; i++) pos[i]! *= k;
-      o.setIndex(press(pos, nor, this.tails.get(n)!, g.index!.array, fit, this.fits.skull, fit.slides[two(style)]));
+      if (fit) o.setIndex(press(pos, nor, this.tails.get(n)!, g.index!.array, fit, this.fits.skull, fit.slides[two(style)]));
+      if (n !== "scalp") drape(pos, back);
       for (let i = 0; i < pos.length; i++) pos[i]! /= k;
       return o;
     });
@@ -120,7 +121,7 @@ export class Wardrobe {
   /** everything but the face, one geometry */
   body(code: string): THREE.BufferGeometry {
     const c = slots(code);
-    return mergeGeometries([...this.hair(c[2]! % 20, c[5]!), ...this.worn(c).flatMap((n) => this.parts.get(n) ?? [])])!;
+    return mergeGeometries([...this.hair(c[2]! % 20, c[5]!, c[7]), ...this.worn(c).flatMap((n) => this.parts.get(n) ?? [])])!;
   }
   /** some parts by name as one geometry (tools/3d/sprites.mjs) */
   pick(names: string[]): THREE.BufferGeometry | null {

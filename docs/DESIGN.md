@@ -8,7 +8,7 @@
 | Chooser, lobby, podium | the quiz's ground, large avatars, huge type |
 | Question, reveal, board, explain | the ground darkened, colour only in the four answers. No 3D behind text |
 | Picker, tug, race | the 3D yard is the screen; text sits on solid steps of the hue |
-| Player (phone, tablet, laptop) | the quiz's hue, one thing per screen, no 3D engine; the pads take all the space there is |
+| Player (phone, tablet, laptop) | the quiz's hue, one thing per screen, no 3D engine except the figure you turn in the wardrobe; the pads take all the space there is |
 
 ## Fonts
 - **Archivo** for everything (OFL, Vietnamese verified). Display, numbers, letters: wdth 118, wght 850 (`--font-display`, cut as its own family "Archivo Wide"), letter-spacing -0.025em, line-height ≥ 1.12. Text: wdth 100, wght 400 and 700. `tools/fonts.py` makes the static Latin and Vietnamese files, 54 KB in all on the phone. No round or bubbly face anywhere.
@@ -30,7 +30,7 @@
 ## Layout
 Host frame (`host/shell`): the screen on top, one bar below. In the bar: menu left, room code, actions right; the primary button is always the bottom-right one. Forms and editor share it.
 Projector canvas (`Stage fluid`): at least 1600×900 and as wide or tall as the box, so 4:3 and 16:10 projectors have no dead bands; a phone held upright gets a 760-wide portrait canvas with one column of answers. The picker fills the screen above the bar with the 3D world.
-Home: name, code field, "new quiz"; the latest quiz as one wide cover with two models, four more beside it, the rest in rows; class tools below. Chooser: five posters, a click opens the lobby, the last mode is marked. Lobby: code 200px, QR 256px at the right, up to 12 players as full models in a row, more as busts with names.
+Home: name, code field, "new quiz"; the latest quiz as one wide cover with two models, four more beside it, the rest in rows; class tools below. Chooser: five posters, each a render of what the mode is (`tools/3d/covers.mjs`; the class tools have a wide one below their name), a click opens the lobby, the last mode is marked. Lobby: code 200px, QR 256px at the right, up to 12 players as full models in a row, more as busts with names.
 Question screen at 1600×900:
 - Header at top: "Câu 3 / 12" 27px left, "31 / 45 đã trả lời" in the middle, the timer (display 64px, red with a pulse in the last 5 s) right. A ×2, ×3 or ×4 question keeps its small card beside the timer.
 - Question: display 58px, 34px lines for the choices.

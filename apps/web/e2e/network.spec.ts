@@ -41,7 +41,8 @@ test("the host's screen comes back within seconds after a sleep that left a dead
   const b = new Bot(room.code, "Đến lúc máy ngủ", "silent", 0);
   await b.connect();
   await host.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); // lid open
-  await expect(host.getByText("Đến lúc máy ngủ").first()).toBeVisible({ timeout: 12_000 });
+  await expect(host.locator("[data-person]").getByText("ngủ")) // the hall shows short names
+    .toBeVisible({ timeout: 12_000 });
   b.close();
 });
 

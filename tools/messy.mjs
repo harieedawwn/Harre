@@ -2,7 +2,7 @@
 /**
  * A messy class: 42 phones run the app's real socket client (apps/web/src/net/socket.ts); 13 of them sit on slow 4G that
  * dies every few seconds, half of the time without a close. Two share a name, one is all emoji, one has 20 characters.
- * The host's laptop sleeps for 60 s in the middle of a question. Scores are worked out here from the acks.
+ * It starts in the hall and goes on to a team battle of 25 against 13 while four watch. The host's laptop sleeps for 60 s in the middle of a question. Scores are worked out here from the acks.
  *   npm run dev   then   node --experimental-transform-types tools/messy.mjs     (about 2 minutes)
  */
 const HOST = "127.0.0.1:8787", N = 42, SLOW = 13, SLEEP = 60_000, QUESTIONS = 6, SEC = 8;
@@ -42,8 +42,10 @@ globalThis.WebSocket = Line;
 const { Conn } = await import("../apps/web/src/net/socket.ts");
 const connect = (r, o) => new Conn({ ...o, get url() { radio = r; return o.url; } });
 
+/** three of the good phones and one of the bad ones only watch */
+const SETTINGS = { introMs: 1500, closedMs: 500 }, WATCH = new Set([5, 6, 7, N - 1]);
 const quiz = { harre: 1, title: "Lớp lộn xộn", questions: Array.from({ length: QUESTIONS }, (_, i) => ({ type: "choice", prompt: `${i}`, timeSec: SEC, points: ["standard", "double", "triple", "quadruple"][i % 4], choices: [{ text: "a", correct: true }, { text: "b" }] })) };
-const room = await (await fetch(`http://${HOST}/api/rooms`, { method: "POST", body: JSON.stringify({ quiz, settings: { introMs: 1500, closedMs: 500 } }) })).json();
+const room = await (await fetch(`http://${HOST}/api/rooms`, { method: "POST", body: JSON.stringify({ quiz, mode: "hall", settings: SETTINGS }) })).json();
 const problems = [];
 const NAMES = ["Minh Anh", "Minh Anh", "🦊🐼🎉👩‍🚀🇻🇳😀😀😀😀😀😀😀", "Nguyễn Hoàng Phương T"];
 
@@ -106,6 +108,16 @@ const names = host.view.players.map((p) => p.name);
 if (new Set(names).size !== N) problems.push("two people with the same name on the projector");
 if (names.some((n) => !n || [...n].length > 20)) problems.push(`name too long or empty: ${names}`);
 console.log(names.slice(0, 4).join(" | "));
+// everybody sits in the hall, then all but four go into a team battle of 25 against 13
+host.conn.send({ t: "hallSit", on: true });
+await until((v) => v.hall?.seated, "the class seated");
+const inGame = phones.filter((p) => !WATCH.has(p.i));
+const ids = host.view.players.map((p) => p.id);
+await sleep(3000); // the slow ones have their token by now
+for (const p of phones) p.id ??= ids.find((id) => !phones.some((q) => q.id === id));
+host.conn.send({ t: "switch", mode: "team", settings: { ...SETTINGS, count: 2 }, roster: inGame.map((p) => p.id), teams: inGame.map((_, i) => (i < 25 ? 0 : 1)) });
+await until((v) => v.mode === "team" && v.phase === "lobby", "the game after the hall");
+if (host.view.teams.map((t) => t.members.length).join() !== "25,13" || host.view.watchers.length !== WATCH.size) problems.push(`teams ${host.view.teams.map((t) => t.members.length)}, ${host.view.watchers.length} watch`);
 host.conn.send({ t: "start" });
 const t0 = Date.now();
 for (let qi = 0; qi < QUESTIONS; qi++) {
@@ -133,7 +145,10 @@ host.conn.send({ t: "told" });
 over = true;
 await sleep(30_000); // the last lost phones come back
 let missed = 0, lost = 0;
-for (const p of phones) {
+for (const p of phones.filter((x) => WATCH.has(x.i))) {
+  if (p.answered.size || p.view?.eligible || p.view?.you || p.view?.phase !== "podium" || host.view.players.some((x) => x.id === p.id)) problems.push(`${p.name} only watches, but: ${JSON.stringify(p.view)?.slice(0, 160)}`);
+}
+for (const p of inGame) {
   let total = 0, streak = 0;
   for (let i = 0; i < QUESTIONS; i++) {
     const qid = `q${i + 1}`, e = p.acks[qid], ok = e !== undefined && p.right(qid);
@@ -149,5 +164,5 @@ for (const p of phones) {
   if (h?.score !== total) problems.push(`${p.name}${p.slow ? " (4G)" : ""}: ${h?.score} on the projector, ${total} by the acks`);
   if (p.view?.phase !== "podium" || p.view.you?.total !== total) problems.push(`${p.name}: phone shows ${p.view?.phase} ${p.view?.you?.total}, expected ${total}`);
 }
-console.log(`${QUESTIONS} questions, ${drops} drops (${silent} silent), ${missed} of ${N * QUESTIONS} answers missed (${lost} tapped on a dead line until time was up), ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+console.log(`${QUESTIONS} questions, ${drops} drops (${silent} silent), ${missed} of ${inGame.length * QUESTIONS} answers missed (${lost} tapped on a dead line until time was up), ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 finish();

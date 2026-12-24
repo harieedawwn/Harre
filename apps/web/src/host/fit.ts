@@ -38,7 +38,7 @@ export function useRefit(root: RefObject<HTMLElement | null>, fn: () => void, de
     run();
     const mo = new MutationObserver(run);
     el.querySelectorAll("[data-fit]").forEach((n) => mo.observe(n, { childList: true, subtree: true, characterData: true }));
-    if (document.fonts?.status !== "loaded") void document.fonts?.ready.then(run); // asked after the first layout: that is what starts a font
+    void document.fonts?.ready.then(run); // needed with every font here too: the stage takes its real size only after this effect
     return () => mo.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);

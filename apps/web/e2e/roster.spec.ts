@@ -69,6 +69,7 @@ test("computer seeker, three rounds: every character stands at the place its pho
   const bots = ["An", "Bình", "Chi", "Dũng", "Giang"].map((n, i) => new Bot(room.code, n, "silent", i));
   for (const b of bots) await b.connect();
   const host = await hostPage(browser, room, { motion: "high" }, { width: 640, height: 420 });
+  await host.goto("/host?gl");
   watch(host, "host", errors);
   await expect(host.locator("[data-ready=true]")).toBeVisible({ timeout: 30_000 });
   /** where the characters are: [player, place, metres from it, out of sight] */

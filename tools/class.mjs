@@ -4,6 +4,7 @@
  *   npm run dev   then   node tools/class.mjs [mode …]
  * 42 bots per room: answers on every question type and ×2 ×3 ×4, a lost and a dead connection, a late joiner, a kick,
  * a locked door, a host page that reloads at every question; then `switch` between every pair of modes.
+ * `roster`, `uneven`, `watch`: part of the class comes from the hall into a game, in teams of different size; the others watch.
  * `hall [seconds]`: 42 phones tapping wildly in the hall, and what ten minutes of that cost.
  * Every frame is read for answers, names behind shadows and authors that must not be on the wire yet. Exit code 1 on any problem.
  */
@@ -52,7 +53,7 @@ class Phone {
         if (m.t === "you" && !this.told) bad(this.name, "own result before the reveal");
         if (m.t === "welcome") Object.assign(this, { token: m.token, id: m.playerId });
         if (m.t === "locked") { this.acks[m.qid] = m.elapsed; this.last = { ...this.sent[m.qid], qid: m.qid, elapsed: m.elapsed, sig: m.sig }; }
-        if (m.t === "rejected") bad(this.name, `rejected ${m.qid} ${m.reason}`);
+        if (m.t === "rejected" && !this.watches) bad(this.name, `rejected ${m.qid} ${m.reason}`);
         if (m.t === "you" && m.qid) this.you[m.qid] = m;
         if (m.t === "error" || m.t === "kicked") { this.err = m.code ?? "kicked"; ok(null); }
         if (m.view) this.view = m.view;
@@ -103,9 +104,33 @@ async function fill(host, n = N) {
   return ps;
 }
 
-async function quizMode(mode) {
-  const host = await room(mode, { introMs: 300, closedMs: 200, ...(mode === "cup" ? { qual: 2, per: 2 } : {}) });
+/** `sizes` = these many of the 42 come from the hall into the game, in teams of these sizes; the others watch */
+async function quizMode(mode, sizes) {
+  const settings = { introMs: 300, closedMs: 200, ...(mode === "cup" ? { qual: 2, per: 2 } : {}) };
+  const host = await room(sizes ? "hall" : mode, settings);
   const ps = await fill(host);
+  let watchers = [];
+  if (sizes) {
+    host.send({ t: "hallSit", on: true });
+    await host.until((v) => v.hall?.seated, "the class seated");
+    ps[2].send({ t: "hand", up: true });
+    await host.until((v) => v.hall.hands.includes(ps[2].id), "a raised hand");
+    watchers = ps.splice(sizes.reduce((a, b) => a + b, 0));
+    for (const w of watchers) w.watches = true; // one of them tries to answer: refused
+    const teams = sizes.flatMap((n, i) => Array(n).fill(i));
+    host.send({ t: "switch", mode, settings: { ...settings, ...(mode === "team" ? { count: sizes.length } : {}) }, roster: ps.map((p) => p.id), ...(mode === "team" || mode === "tug" ? { teams } : {}) });
+    await host.until((v) => (v.mode ?? "classic") === mode && v.phase === "lobby", "the game after the hall");
+    eq(mode, "people in the game", host.view.players.map((p) => p.id).sort(), ps.map((p) => p.id).sort());
+    eq(mode, "people who watch", host.view.watchers.length, watchers.length);
+    if (host.view.teams) eq(mode, "team sizes", host.view.teams.map((t) => t.members.length), sizes);
+  }
+  /** a watcher is never asked, counted or ranked, and hears no answer */
+  const watch = (me) => {
+    if (!sizes) return;
+    eq(me, "phones counted", host.view.connected, ps.filter((p) => p !== kicked).length);
+    for (const w of watchers) if (w.view.eligible || w.view.question || w.view.you || Object.keys(w.you).length || host.view.players.some((p) => p.id === w.id)) bad(me, `${w.name} only watches, but takes part`);
+    if (host.view.phase === "open") watchers[0].send({ t: "answer", qid: host.view.question.qid, value: "a", elapsed: 5 });
+  };
   const teamOf = () => Object.fromEntries((host.view.teams ?? []).flatMap((t) => t.members.map((m) => [m.id, t.index])));
   let rope = 0, late = null, kicked = null, champion;
   const team = [0, 0, 0, 0, 0, 0], run = {}, ran = {}, finish = {}, sidePts = {};
@@ -119,8 +144,9 @@ async function quizMode(mode) {
     await host.until((v) => v.phase === "open", "open");
     const t = teamOf();
     const playing = ps.filter((p) => p !== kicked && p !== late?.p || (p === late?.p && qi > late.qi));
-    if (qi === 2) { late = { p: new Phone(host.room.code, 99), qi }; ps.push(late.p); late.p.name = "Đến muộn"; await late.p.open(); if (late.p.view.eligible) bad(me, "late joiner may answer the running question"); }
-    for (const p of ps) p.told = false;
+    if (qi === 2) { late = { p: new Phone(host.room.code, 99), qi }; late.p.name = "Đến muộn"; (sizes ? watchers : ps).push(late.p); await late.p.open(); if (late.p.view.eligible) bad(me, "late joiner may answer the running question"); }
+    for (const p of [...ps, ...watchers]) p.told = false;
+    watch(me);
     host.scores = Object.fromEntries(host.view.players.map((p) => [p.id, p.score]));
     host.teams = host.view.teams && JSON.stringify(host.view.teams.map((t) => t.score));
     await sleep(Math.max(0, host.view.openAt - Date.now()));
@@ -139,7 +165,8 @@ async function quizMode(mode) {
     await sleep(120);
     if (host.view.phase === "open") host.send({ t: "endQuestion" });
     await host.until((v) => v.phase === "reveal", "reveal");
-    for (const p of ps) p.told = true;
+    for (const p of [...ps, ...watchers]) p.told = true;
+    watch(me);
     host.scores = host.teams = null;
     eq(me, "right answers", host.view.reveal.correctCount, [...plan.values()].filter((a) => a.ok && !a.skip).length);
     // what everyone should have now
@@ -226,9 +253,11 @@ async function quizMode(mode) {
   if (!aw.length || aw.length > 6 || new Set(aw.map((a) => a.playerId)).size !== aw.length) bad(mode, `awards ${JSON.stringify(aw)}`);
   host.send({ t: "next" });
   await host.until((y) => y.phase === "ended", "the end");
-  const max = Math.max(...ps.map((p) => p.max));
+  watch(`${mode} end`);
+  const max = Math.max(...[...ps, ...watchers].map((p) => p.max));
   if (max > 1024) bad(mode, `a phone frame of ${max} bytes`);
   host.ws.close(); ps.forEach((p) => p.ws.close());
+  watchers.forEach((p) => p.ws.close());
   return `${v.qi + 1} questions, top ${v.podium.map((p) => p.score).join(" / ")}, largest phone frame ${max} B`;
 }
 
@@ -303,7 +332,7 @@ async function toolMode(mode) {
 
 /** every pair of modes, in both orders, with the same people; typed names of the picker must not follow into a quiz */
 async function switching() {
-  const all = [...QUIZZES, ...TOOLS, ...PLACES], host = await room("classic", { introMs: 300 }), ps = await fill(host, 6);
+  const all = [...QUIZZES, ...TOOLS, ...PLACES], host = await room("classic", { introMs: 300 }), ps = await fill(host, 6), order = host.view.players.map((p) => p.name); // who came first is up to the network
   let n = 0, prev = "classic";
   for (const a of all) for (const b of all) for (const mode of [a, b]) {
     if (mode === prev && mode === b && a !== b) continue;
@@ -312,7 +341,7 @@ async function switching() {
     host.view.old = true;
     host.send({ t: "switch", mode });
     await host.until((v) => !v.old && (v.mode ?? "classic") === mode && v.phase === "lobby", `switch ${prev} → ${mode}`, 4000);
-    eq("switch", `${prev} → ${mode} people`, host.view.players.map((p) => p.name).filter((x) => mode !== "picker" || x !== "Không Máy"), ps.map((p) => p.name));
+    eq("switch", `${prev} → ${mode} people`, host.view.players.map((p) => p.name).filter((x) => mode !== "picker" || x !== "Không Máy"), order);
     for (let k = 0; k < 100 && ps.some((p) => (p.view.mode ?? "classic") !== mode); k++) await sleep(10);
     if (ps.some((p) => (p.view.mode ?? "classic") !== mode || p.view.phase !== "lobby")) bad("switch", `${prev} → ${mode}: a phone stayed behind (${before[0]} → ${ps[0].frames} frames)`);
     prev = mode;
@@ -360,7 +389,9 @@ async function hall() {
   return `${HALL_S} s: ${sent} messages, ten minutes = ${billed} billed requests`;
 }
 
-const jobs = [...QUIZZES.map((m) => [m, quizMode]), ...TOOLS.map((m) => [m, toolMode]), ["switch", switching], ["hall", hall]].filter(([m]) => !only.length || only.includes(m));
+const jobs = [...QUIZZES.map((m) => [m, quizMode]), ...TOOLS.map((m) => [m, toolMode]), ["switch", switching], ["hall", hall],
+  // from the hall into a game with a roster and uneven teams
+  ["roster", () => quizMode("team", [15, 9, 4])], ["uneven", () => quizMode("tug", [21, 8])], ["watch", () => quizMode("race", [30])]].filter(([m]) => !only.length || only.includes(m));
 const t0 = Date.now();
 await Promise.all(jobs.map(async ([m, f]) => {
   const line = await f(m).catch((e) => (e.message === "stuck" || bad(m, e.stack), "FAILED"));

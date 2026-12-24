@@ -11,7 +11,7 @@ const b = await chromium.launch({ executablePath: process.env.CHROME_PATH || und
 const bad = new Map();
 const slow = process.argv.includes("--slow"), titles = process.argv.includes("--title");
 const LIVE = {
-  tags: { kind: "host", view: PANELS.pickerLobby.view, wait: "[data-ready=true]" },
+  tags: { kind: "host", view: PANELS.pickerLobby.view, query: "?gl", wait: "[data-ready=true]" },
   rare3d: { kind: "host", view: HOST.rare_solo, query: "?gl", wait: "[data-live][data-on]" },
   film: { kind: "host", view: HOST.lobby, then: HOST.podium, query: "?gl", wait: "[data-live=film][data-on]" },
   wardrobe: { kind: "play", view: PLAY.lobby, act: async (p) => { await p.getByRole("button", { name: "Đổi đồ" }).click(); for (const b of await p.getByRole("tab").all()) await b.click(); } },

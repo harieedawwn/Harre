@@ -7,6 +7,7 @@ import { QImage } from "../ui/QImage";
 import { Stage } from "../ui/base";
 import { fitText, useRefit } from "./fit";
 import { confetti, kOf, level, loadGsap, playBoard, playMoment } from "./motion";
+import { HallStage } from "./hall/HallStage";
 import { Live, use3D } from "./live/Live";
 import { Qr } from "./Qr";
 import { Sec } from "./shell/Shell";
@@ -68,23 +69,13 @@ export function Crowd({ players, className }: { players: HostView["players"] | {
   );
 }
 
-/** more people than this stay on flat portraits, where every name still has room */
-const MAX_3D = 60;
-export function Lobby({ v, title, side }: { v: Pick<HostView, "code" | "players"> & Partial<Pick<HostView, "watchers">>; title?: string; side?: ReactNode }) {
-  const [three, onReady] = use3D();
-  const deep = three && v.players.length <= MAX_3D;
-  const crowd = useMemo(() => ({ players: v.players }), [v.players]);
+/** The lobby of every mode with a crowd: the code on the wall of the hall, the class below it. */
+export function Lobby({ v, title, side, cmd }: { v: Pick<HostView, "code" | "players"> & Partial<Pick<HostView, "watchers" | "hall">>; title?: string; side?: ReactNode; cmd: (c: object) => void }) {
   return (
     <>
       <Scene />
-      {deep && <Live kind="crowd" state={crowd} area="[data-crowd]" flat={null} onReady={onReady} />}
-      <Stage fluid bg={false}>
-        <div className={s.lobby}>
-          <JoinCard code={v.code} count={v.players.length} watching={v.watchers?.length} title={title} side={side} />
-          {deep ? <div className={s.ground3d}><div data-crowd />{v.players.length === 0 && <p className={s.empty}>{t("lobby.hostEmpty")}</p>}</div> : <Crowd players={v.players} />}
-          {!side && <p className={s.count}>{headCount(v.players.length, v.watchers?.length ?? 0)}</p>}
-        </div>
-      </Stage>
+      <HallStage players={v.players} watchers={v.watchers} hall={v.hall} cmd={cmd} card={<JoinCard code={v.code} count={v.players.length} watching={v.watchers?.length} title={title} side={side} />}
+        count={side ? null : headCount(v.players.length, v.watchers?.length ?? 0)} />
     </>
   );
 }

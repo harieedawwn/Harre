@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Builds the picker maps from code: apps/web/public/3d/map/{yard,home}.glb and the shared sign texture signs.webp.
+ * Builds the picker maps from code: apps/web/public/3d/map/{yard,home,hall}.glb and the shared sign texture signs.webp.
  * One vertex-coloured mesh for the set, one per hiding spot (so it can shake), baked ambient occlusion in the colour's alpha.
- *   PACKS=<KayKit clones> node tools/3d/build-maps.mjs [yard|home] [--signs] [--fast]
+ *   PACKS=<KayKit clones> node tools/3d/build-maps.mjs [yard|home|hall] [--signs] [--fast]
  */
 import { statSync, writeFileSync, mkdtempSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -133,7 +133,7 @@ async function write(id, k, shots) {
     const c = new Uint8Array((b.c.length / 3) * 4);
     for (let i = 0; i < b.ao.length; i++) c.set([b.c[i * 3], b.c[i * 3 + 1], b.c[i * 3 + 2], b.ao[i]], i * 4);
     // a spot's origin sits on the floor at its centre, so it can rock
-    const spot = PICKER_MAPS[id].spots.find((s) => name.startsWith(`spot_${s.id}`));
+    const spot = PICKER_MAPS[id]?.spots.find((s) => name.startsWith(`spot_${s.id}`));
     const o = spot ? [spot.x, 0.08, spot.z] : [0, 0, 0];
     const acc = (t, a, norm = false) => doc.createAccessor().setType(t).setArray(a).setNormalized(norm).setBuffer(buf);
     const pr = doc.createPrimitive().setMaterial(signs ? sign : set).setIndices(acc("SCALAR", new Uint32Array(b.i)))
@@ -147,13 +147,13 @@ async function write(id, k, shots) {
   return statSync(out).size;
 }
 
-for (const id of ["yard", "home"]) {
+for (const id of ["yard", "home", "hall"]) {
   if (only.length && !only.includes(id)) continue;
   const t0 = Date.now();
   const k = new Kit();
   await (await import(`./${id}.mjs`)).build(k);
   const bvh = bakeAO(k);
-  const shots = survey(id, bvh, PICKER_MAPS[id]);
+  const shots = PICKER_MAPS[id] ? survey(id, bvh, PICKER_MAPS[id]) : [];
   const size = await write(id, k, shots);
   console.log(`${id}: ${Math.round(k.tris())} triangles, ${k.buckets.size} meshes, ${(size / 1024).toFixed(0)} KB, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   for (const s of shots) if (s.hidden < 1 || s.clear < 1) console.log(`  ${s.id}: hider covered ${Math.round(s.hidden * 100)}%, catch in view ${Math.round(s.clear * 100)}% (az ${s.az}, el ${s.el}) seen at ${s.holes.join(" ")}`);

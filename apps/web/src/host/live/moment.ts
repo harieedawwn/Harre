@@ -3,11 +3,23 @@ import * as THREE from "three";
 import type { Avatar } from "../../three/avatars";
 import { ContactShadows } from "../../three/fx";
 import { pride } from "../../three/habits";
-import { places } from "./crowd";
 import type { Ctx, Scene } from "./scenes";
 
 export type RareKind = "solo" | "streak" | "jump" | "lastUp" | "close" | "noneRight" | "allRight";
 export interface MomentState { id: RareKind; who: readonly { id: string; code: string; name: string }[] }
+/** Front row first and from the middle outwards; every second row stands in the gaps. */
+function places(n: number, rows: number, dx: number): { x: number; z: number }[] {
+  let c = 1;
+  while (rows * c - Math.floor(rows / 2) < n) c++;
+  const out: { x: number; z: number }[] = [];
+  for (let r = 0; r < rows; r++) {
+    const m = Math.min(c - (r % 2), n - out.length);
+    // the last row may be short: it stays on the grid of its row, so nobody ends up behind a head
+    const line = Array.from({ length: c - (r % 2) }, (_, i) => (i - (c - (r % 2) - 1) / 2) * dx).sort((a, b) => Math.abs(a) - Math.abs(b) || a - b).slice(0, m);
+    out.push(...line.map((x) => ({ x, z: -r * 2 })));
+  }
+  return out;
+}
 interface One { av: Avatar; y: number; v: number; at: number; down: boolean; land?: () => void }
 
 const FOV = 22;

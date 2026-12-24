@@ -23,6 +23,7 @@ import { ModeChip, ModeLine, modeScreen, onlyWatches } from "./extra";
 import s from "./play.module.css";
 
 const Wardrobe = lazy(() => import("./wardrobe/Wardrobe"));
+const HallPlay = lazy(() => import("./hall/HallPlay"));
 const PhoneSound = lazy(() => import("../sound/PhoneSound"));
 const OVER = new Set(["podium", "awards", "ended"]);
 type Stage = "code" | "connecting" | "name" | "game" | "error";
@@ -195,14 +196,16 @@ export function App() {
     <>
     <Suspense fallback={null}><PhoneSound view={view} you={you} /></Suspense>
     <Shell down={down ? t(down) : null} me={view.me} score={view.phase === "lobby" || !("you" in view) || view.watch ? undefined : (you ?? view.you)?.total}>
-      {"mode" in view && view.phase === "lobby" && (view.mode === "picker" || view.mode === "poll" || view.mode === "wall" || view.mode === "split") ? (
-        <Dress me={view.me} wait={view.mode === "poll" ? "poll.phoneWait" : view.mode === "wall" ? "wall.phoneWait" : undefined} send={(m) => conn.current?.send(m)} />
+      {"mode" in view && view.phase === "lobby" && (view.mode === "picker" || view.mode === "split") ? (
+        <Dress me={view.me} send={(m) => conn.current?.send(m)} />
+      ) : "mode" in view && (view.mode === "hall" || (view.phase === "lobby" && (view.mode === "poll" || view.mode === "wall"))) ? (
+        view.phase === "ended" ? <Center>{t("podium.phoneEnded")}</Center> : <InHall view={view} wait={view.mode === "poll" ? "poll.phoneWait" : view.mode === "wall" ? "wall.phoneWait" : "hall.phone"} send={(m) => conn.current?.send(m)} />
       ) : "mode" in view && (view.mode === "picker" || view.mode === "poll" || view.mode === "wall") ? (
         <ModePlay view={view} send={(m) => conn.current?.send(m)} now={() => conn.current?.now() ?? Date.now()} />
       ) : "mode" in view && view.mode === "split" ? (
         <SplitPlay view={view} />
       ) : "watch" in view && view.watch ? (
-        view.phase === "lobby" ? <Dress me={view.me} wait="watch.lobby" send={(m) => conn.current?.send(m)} /> : <Watch view={view} />
+        view.phase === "lobby" ? ("mode" in view && (view.mode === "team" || view.mode === "tug") ? <Dress me={view.me} wait="watch.lobby" send={(m) => conn.current?.send(m)} /> : <InHall view={view} wait="watch.lobby" send={(m) => conn.current?.send(m)} />) : <Watch view={view} />
       ) : "mode" in view && (view.mode === "team" || view.mode === "tug") && view.team === null && (view.phase === "lobby" || view.cfg.device === "team") ? (
         <TeamPick view={view} send={(m) => conn.current?.send(m)} taken={taken} />
       ) : (
@@ -214,7 +217,16 @@ export function App() {
   );
 }
 
-/** every lobby: what to wait for, and the wardrobe */
+/** lobbies whose projector shows the hall: walk, dance, listen; the wardrobe is one tap away */
+function InHall({ view, wait, send, children }: { view: AnyPlayerView; wait?: TextKey; send: (m: object) => void; children?: React.ReactNode }) {
+  const [wear, setWear] = useState(false);
+  const me = view.me;
+  if (wear && !view.hall) return <Dress me={me} send={send} wait={wait}><button type="button" className={s.toHall} onClick={() => setWear(false)}>{t("hall.toHall")}</button></Dress>;
+  const top = <><p className={s.wait}>{t(wait ?? "lobby.phoneWaiting")}</p>{children}</>;
+  return <Suspense fallback={<Center>{top}<Avatar code={me.avatar} className={s.me3d} /></Center>}><HallPlay key={me.id} me={me} hall={view.hall} send={send} onWear={() => setWear(true)}>{top}</HallPlay></Suspense>;
+}
+
+/** the other lobbies: what to wait for, and the wardrobe */
 function Dress({ me, wait = "lobby.phoneWaiting", send, children }: { me: { id: string; avatar: string }; wait?: TextKey; send: (m: object) => void; children?: React.ReactNode }) {
   useEffect(() => { if (!myAvatar()) keepAvatar(me.avatar); }, [me.avatar]);
   const top = <><p className={s.wait}>{t(wait)}</p>{children}</>;
@@ -324,7 +336,9 @@ function Game({ view, team, taken, you, conn, rej }: { view: PlayerView; team?: 
   const special = modeScreen(view, send);
   if (special) return <>{bar}{special}</>;
   if (view.phase === "lobby")
-    return (
+    return !("mode" in view) || (view.mode !== "team" && view.mode !== "tug") ? (
+      <InHall view={view} send={send}><ModeLine view={view} /></InHall>
+    ) : (
       <Dress me={view.me} send={send}>
         {"free" in view && view.free ? <TeamSwap view={view as TeamPlayerView | TugPlayerView} send={send} taken={taken} /> : <>{team != null && <TeamBadge team={team} />}<ModeLine view={view} /></>}
       </Dress>

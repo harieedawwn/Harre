@@ -8,7 +8,7 @@
  */
 import { statSync } from "node:fs";
 import { join } from "node:path";
-import { gltfIO, load, ROOT } from "./lib.mjs";
+import { gltfIO, load, ROOT, shortTurns, slim } from "./lib.mjs";
 import { readBvh } from "./bvh.mjs";
 import { DANCES } from "../../packages/core/src/modes/hall/pace.ts";
 
@@ -17,16 +17,16 @@ const io = await gltfIO();
 const AV = join(ROOT, "apps/web/public/3d/avatar");
 const OUT = join(AV, "dances.glb");
 const FPS = 30, SCALE = 0.52;
-/** take, seconds from the start, length (0 = the best loop between 2 and 6 s in `within`), how much bigger than life, and where short arms hold their hands compared with the dancer (out, up, forward) */
+/** take, seconds from the start, length (0 = the best loop between 2 and 6 s in `within`), how much bigger than life, and where short arms hold their hands compared with the dancer (out, up, forward); reach = how much wider the hands swing */
 const TAKES = {
-  twist: { take: "15_05", within: [109.5, 116.8], big: 1.25 },
-  chicken: { take: "20_01", from: 1.27, secs: 5.37, big: 1.15 },
-  egypt: { take: "15_05", within: [97.8, 104.5], min: 3.6, big: 1.1 },
-  cabbage: { take: "15_05", within: [116.8, 123.6], big: 1.15, arms: [0.06, -0.06, 0.16] },
+  twist: { take: "15_05", within: [109.5, 116.8], big: 1.3, reach: 0.4 },
+  chicken: { take: "20_01", from: 1.27, secs: 5.37, big: 1.3, reach: 0.5 },
+  egypt: { take: "15_05", within: [97.8, 104.5], min: 3.6, big: 1.2, reach: 0.2 },
+  cabbage: { take: "15_05", within: [116.8, 123.6], big: 1.3, arms: [0.08, -0.05, 0.2], reach: 0.7 },
   salsa: { take: "60_08", from: 5.73, secs: 4.83, big: 1.05, arms: [0.06, -0.04, 0.05] },
-  monkey: { take: "55_25", from: 4.33, secs: 2.4, big: 1.05 },
-  hippo: { take: "55_20", from: 28.07, secs: 5.13, big: 1.05 },
-  bear: { take: "55_12", from: 8.6, secs: 4.13, big: 1.15 },
+  monkey: { take: "55_25", from: 4.33, secs: 2.4, big: 1.15, reach: 0.25 },
+  hippo: { take: "55_20", from: 28.07, secs: 5.13, big: 1.15 },
+  bear: { take: "55_12", from: 8.6, secs: 4.13, big: 1.3, reach: 0.4 },
 };
 
 // ---------- our rig (rest pose of moves.glb, rig units) ----------
@@ -148,7 +148,7 @@ function findLoop(F, [t0, t1], min = 2) {
   return best;
 }
 
-function dance(name, { take, from, secs, within, min, big, arms = [0, 0, 0] }) {
+function dance(name, { take, from, secs, within, min, big, arms = [0, 0, 0], reach = 0 }) {
   const src = source(take), F = src.frames;
   let a, N;
   if (within) { const l = findLoop(F, within, min); a = l.a; N = l.L; } else { a = Math.round(from * FPS); N = Math.round(secs * FPS); }
@@ -200,8 +200,8 @@ function dance(name, { take, from, secs, within, min, big, arms = [0, 0, 0] }) {
   const k = LEG / legS, stand = src.rest.p.LeftUpLeg.y - src.rest.p.LeftToeBase.y;
   const hipOff = src.rest.p.Hips.y - src.rest.p.LeftUpLeg.y;
   const hc = S.reduce((x, y) => x.add(y.hips), V(0, 0, 0)).multiplyScalar(1 / N);
-  const hx = blur(S.map((x) => (x.hips.x - hc.x) * k * big * 1.15), 1.2), hz = blur(S.map((x) => (x.hips.z - hc.z) * k * big * 1.15), 1.2);
-  const hy = blur(S.map((x) => (x.hips.y - stand - hipOff) * k * 1.1), 1.2);
+  const hx = blur(S.map((x) => (x.hips.x - hc.x) * k * big * 1.35), 1.2), hz = blur(S.map((x) => (x.hips.z - hc.z) * k * big * 1.35), 1.2);
+  const hy = blur(S.map((x) => (x.hips.y - stand - hipOff) * k * 1.45), 1.2);
   const feet = {};
   for (const s of ["l", "r"]) {
     const side = s === "l" ? 1 : -1;
@@ -281,6 +281,10 @@ function dance(name, { take, from, secs, within, min, big, arms = [0, 0, 0] }) {
   // arms round head, hats and belly: the nearest clear place for the wrist, then smoothed, until nothing touches
   for (let i = 0; i < N; i++) pose(i);
   for (const s of ["l", "r"]) for (const c of ["x", "y", "z"]) blur(elbow[s].map((v) => v[c]), 2.5).forEach((v, i) => (elbow[s][i][c] = v));
+  if (reach) for (const s of ["l", "r"]) {
+    const rel = S.map((_, i) => (pose(i), pos(`wrist.${s}`).sub(pos("chest")).applyQuaternion(H(-soft[i])))), m = rel.reduce((a, v) => a.add(v), V(0, 0, 0)).multiplyScalar(1 / N);
+    rel.forEach((v, i) => push[s][i].add(v.sub(m).multiplyScalar(reach).applyQuaternion(H(soft[i]))));
+  }
   const DIRS = []; for (let i = 0; i < 60; i++) { const y = 1 - (2 * i + 1) / 60, r = Math.sqrt(1 - y * y), p = i * 2.39996; DIRS.push(V(Math.cos(p) * r, y, Math.sin(p) * r)); }
   for (let round = 0; round < 10; round++) {
     let bad = 0;
@@ -336,7 +340,7 @@ for (const s of ["l", "r"]) for (const b of ["upperarm", "lowerarm", "wrist"]) T
 // ---------- write ----------
 if (!process.argv.includes("--check")) {
   const { Document } = await load("@gltf-transform/core");
-  const { meshopt, resample } = await load("@gltf-transform/functions");
+  const { meshopt } = await load("@gltf-transform/functions");
   const { MeshoptEncoder } = await load("meshoptimizer");
   const doc = new Document();
   doc.getRoot().getAsset().extras = { source: "Motion capture from mocap.cs.cmu.edu (created with funding from NSF EIA-0196217), retargeted by tools/3d/build-dances.mjs" };
@@ -360,8 +364,10 @@ if (!process.argv.includes("--check")) {
     ch("hips", "translation", "VEC3", K.flatMap((x) => x.hips.p.toArray()));
     console.log(id.padEnd(8), `${take} from ${a.toFixed(2)} s, ${(f.length / FPS).toFixed(2)} s`);
   }
-  await doc.transform(resample({ tolerance: 1e-4 }), meshopt({ encoder: MeshoptEncoder, level: "medium" }));
+  shortTurns(doc);
+  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: "medium" }));
   await io.write(OUT, doc);
+  slim(OUT);
 }
 
 // ---------- measure the file that ships ----------

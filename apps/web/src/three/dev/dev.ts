@@ -47,5 +47,6 @@ async function avatars() {
 }
 const view = q.get("view") ?? "avatars";
 if (view === "avatars") await avatars();
+else if (view === "hall") await (await import("./hall")).run(q);
 else await (await import("./picker")).run(view, q);
 w.ready = true;

@@ -5,7 +5,7 @@ import { Fx } from "../../three/fx";
 import { Stage3D } from "../../three/stage";
 import { Tags } from "../../three/tags";
 import type { CueId, PlayOpts } from "../../sound";
-import { Crowd, type CrowdState } from "./crowd";
+import { Hall, loadHall, type HallState } from "./hall";
 import { Props } from "./field";
 import { Film, type FilmState } from "./film/film";
 import { MomentScene, type MomentState } from "./moment";
@@ -13,7 +13,7 @@ import { PodiumPeople, type PodiumState } from "./podium";
 import { Race, type RaceScene } from "./race";
 import { Tug, type TugScene } from "./tug";
 
-export interface SceneState { crowd: CrowdState; podium: PodiumState; tug: TugScene; race: RaceScene; moment: MomentState; film: FilmState }
+export interface SceneState { hall: HallState; podium: PodiumState; tug: TugScene; race: RaceScene; moment: MomentState; film: FilmState }
 export type SceneKind = keyof SceneState;
 export interface Runner<K extends SceneKind> { set(s: SceneState[K]): void; dispose(): void }
 export interface Env {
@@ -57,8 +57,8 @@ export interface Scene<S> {
 }
 type Area = { x: number; z: number; size: number };
 /** `field` = a world of its own on the sports ground; without it the page's ground shows through. `props` = needs yard.glb */
-const SCENES: { [K in SceneKind]: { make: (c: Ctx) => Scene<SceneState[K]>; field?: Area; props?: boolean; set?: (s: SceneState[K]) => { field?: Area; golden?: boolean; shadows?: boolean; area?: Area } } } = {
-  crowd: { make: (c) => new Crowd(c) },
+const SCENES: { [K in SceneKind]: { make: (c: Ctx, set: THREE.Group | null) => Scene<SceneState[K]>; field?: Area; props?: boolean; /** an indoor set of its own */ room?: Area; set?: (s: SceneState[K]) => { field?: Area; golden?: boolean; shadows?: boolean; area?: Area } } } = {
+  hall: { make: (c, set) => new Hall(c, set!), room: { x: 0, z: 0, size: 9 } },
   podium: { make: (c) => new PodiumPeople(c) },
   moment: { make: (c) => new MomentScene(c) },
   tug: { make: (c) => new Tug(c), field: { x: 0, z: -3, size: 17 } },
@@ -70,10 +70,11 @@ export const warm = (field: boolean) => Promise.all([AvatarFactory.load(), field
 
 export async function start<K extends SceneKind>(kind: K, el: HTMLElement, state: SceneState[K], env: Env): Promise<Runner<K> | null> {
   const S = SCENES[kind];
-  const [f, props] = await Promise.all([AvatarFactory.load(), S.field || S.props ? Props.load() : null]);
+  const [f, props, set] = await Promise.all([AvatarFactory.load(), S.field || S.props ? Props.load() : null, S.room ? loadHall() : null]);
+  if (S.room) await f.dances();
   if (env.dead()) return null;
   const { field, area, golden, shadows } = { field: S.field, ...S.set?.(state) } as ReturnType<NonNullable<typeof S.set>>;
-  const stage = new Stage3D(el, { onLost: env.onLost, clear: !field, area: field ?? area, golden, shadows, perf: new URLSearchParams(location.search).has("perf") });
+  const stage = new Stage3D(el, { onLost: env.onLost, clear: !field && !S.room, room: S.room && "#20242c", area: S.room ?? field ?? area, golden, shadows, perf: new URLSearchParams(location.search).has("perf") });
   stage.run(false);
   const layer = document.createElement("div");
   layer.style.cssText = "position:absolute;inset:0";
@@ -100,7 +101,7 @@ export async function start<K extends SceneKind>(kind: K, el: HTMLElement, state
     tags.remeasure();
   };
   measure();
-  const scene = S.make(ctx) as Scene<SceneState[K]>;
+  const scene = S.make(ctx, set) as Scene<SceneState[K]>;
   scene.set(state);
   const each = (dt: number) => {
     scene.update(dt);

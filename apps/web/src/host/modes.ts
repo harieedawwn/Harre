@@ -4,10 +4,10 @@ import { modes as core, type AnyHostView } from "@harre/core";
 import type { PickGame } from "./roster/Sheet";
 
 /** Props every mode screen gets. `now` is the server-corrected clock; `onNew` leaves the room. */
-export interface ModeScreenProps { v: any; cmd: (c: object) => void; now: () => number; onNew: () => void; /** the room's quiz ("" = the built-in one) */ quizId: string; /** the same room goes on with a game for the people picked here */ onGame: PickGame }
+export interface ModeScreenProps { v: any; cmd: (c: object) => void; now: () => number; onNew: () => void; /** the room's quiz ("" = the built-in one) */ quizId: string; /** the same room goes on with a game for the people picked here */ onGame: PickGame; /** the hall: choose what comes next */ onNext: () => void }
 export interface ModeDef {
   /** names and descriptions: `mode.<id>.name` / `mode.<id>.desc` in vi.json */
-  id: "classic" | "team" | "tug" | "race" | "cup" | "picker" | "poll" | "wall" | "split";
+  id: "classic" | "team" | "tug" | "race" | "cup" | "picker" | "poll" | "wall" | "split" | "hall";
   group: "quiz" | "tool";
   needsQuiz: boolean;
   /** screen that takes over the whole stage; without it the mode runs in the shared question flow (App.tsx Game) */
@@ -21,6 +21,7 @@ const ALL: ModeDef[] = [
   { id: "tug", group: "quiz", needsQuiz: true },
   { id: "race", group: "quiz", needsQuiz: true },
   { id: "cup", group: "quiz", needsQuiz: true },
+  { id: "hall", group: "tool", needsQuiz: false, load: () => import("./hall/Hall") },
   { id: "picker", group: "tool", needsQuiz: false, load: () => import("./picker/Picker") },
   { id: "poll", group: "tool", needsQuiz: false, load: () => import("./poll/Poll") },
   { id: "wall", group: "tool", needsQuiz: false, load: () => import("./wall/Wall") },

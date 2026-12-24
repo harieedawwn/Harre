@@ -93,6 +93,30 @@ export class AvatarFactory {
     const wardrobe = await Wardrobe.from(model.scene, base);
     return new AvatarFactory(wardrobe.rig, wardrobe, [clips.animations, moves.animations]);
   }
+  private danced: Promise<void> | null = null;
+  /** The dances of the hall (dances.glb), and what the upper body does on a seat: clapping and a raised hand. */
+  dances(base = "/3d"): Promise<void> {
+    return (this.danced ??= (async () => {
+      const g = await loadIfPresent(`${base}/avatar/dances.glb`);
+      for (const clip of g?.animations ?? []) this.clips.set(clip.name, { clip, speed: 0, loop: true });
+      const sit = this.clips.get("Sit_Floor")!.clip, arm = (t: THREE.KeyframeTrack, side = "[lr]") => new RegExp(`(upperarm|lowerarm|wrist|hand)\\.?${side}\\.`).test(t.name);
+      const put = (name: string, from: string, side: string, still?: number) => {
+        const src = this.clips.get(from)!.clip, dur = still === undefined ? src.duration : sit.duration;
+        const arms = src.tracks.filter((t) => arm(t, side)).map((t) => {
+          if (still === undefined) return t;
+          const v = (t as unknown as { createInterpolant(): THREE.Interpolant }).createInterpolant().evaluate(still) as ArrayLike<number>;
+          return new (t.constructor as new (n: string, t: number[], v: number[]) => THREE.KeyframeTrack)(t.name, [0], Array.from(v));
+        });
+        const names = new Set(arms.map((t) => t.name));
+        this.clips.set(name, { clip: new THREE.AnimationClip(name, dur, [...sit.tracks.filter((t) => !names.has(t.name)), ...arms]), speed: 0, loop: still !== undefined });
+      };
+      put("Sit_Clap", "Clap", "[lr]");
+      put("Sit_Hand", "Wave", "l", 0.9);
+    })().catch((e: unknown) => {
+      this.danced = null;
+      throw e;
+    }));
+  }
   /** The dressing room on a phone: skeleton, faces and a few clips; garments come one by one with `need`. */
   static async light(base = "/3d"): Promise<AvatarFactory> {
     const [model, clips] = await Promise.all(["base", "clips"].map((n) => loadIfPresent(`${base}/wear/${n}.glb`)));
@@ -171,6 +195,15 @@ export class Avatar {
   v = 0;
   /** 0 = itself, 1 = anonymous shadow */
   shade = 0;
+  /** hall: the hand is up (which clip a seat plays) */
+  raised = false;
+  /** the pose is worked out every so many frames (weak machines, small figures); walking itself stays smooth */
+  every = 1;
+  private skipped = Math.floor(Math.random() * 6);
+  private owed = 0;
+  /** seconds on a common clock: who dances the same nearby keeps step. null = own time */
+  beat: number | null = null;
+  private kept: THREE.AnimationAction | null = null;
   /** no blinking: a close-up of the eyes */
   stare = false;
   onGround: (x: number, z: number) => number = () => 0;
@@ -447,6 +480,15 @@ export class Avatar {
       a?.();
     }
 
+    this.root.rotation.set(0, this.h, 0);
+    // a crowd on a weak machine: the body follows on some frames only
+    this.owed += dt;
+    if (dt > 0 && ++this.skipped % this.every) return;
+    dt = this.owed;
+    this.owed = 0;
+    if (this.beat !== null) this.keepTime(this.beat);
+    else if (this.kept) (this.kept.timeScale = 1), (this.kept = null);
+
     // weights ease toward their targets and always add up to one
     let sum = 0;
     for (const l of this.layers.values()) {
@@ -512,6 +554,15 @@ export class Avatar {
       this.face(false);
     }
     this.material.u.uSil!.value = this.shade;
+  }
+
+  /** drifts into the common beat instead of jumping there */
+  private keepTime(clock: number) {
+    const a = this.layers.get(this.current)?.action;
+    if (!a || this.gait) return;
+    this.kept = a;
+    const d = a.getClip().duration, off = (((clock - a.time) / d) % 1 + 1.5) % 1 - 0.5;
+    a.timeScale = Math.abs(off) < 0.012 ? 1 : 1 + THREE.MathUtils.clamp(off * 4, -0.4, 0.5);
   }
 
   dispose() {

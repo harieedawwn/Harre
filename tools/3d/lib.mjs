@@ -47,3 +47,12 @@ export function slim(file) {
   head.writeUInt32LE(text.length, 12);
   writeFileSync(file, Buffer.concat([head, text, rest]));
 }
+
+/** rotations as 16-bit numbers (0.003°) instead of floats: half the file of every set of clips */
+export function shortTurns(doc) {
+  for (const a of doc.getRoot().listAnimations()) for (const c of a.listChannels()) {
+    const o = c.getSampler().getOutput();
+    if (c.getTargetPath() !== "rotation" || !(o.getArray() instanceof Float32Array)) continue;
+    o.setArray(Int16Array.from(o.getArray(), (v) => Math.round(Math.max(-1, Math.min(1, v)) * 32767))).setNormalized(true);
+  }
+}

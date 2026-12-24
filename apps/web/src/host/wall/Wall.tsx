@@ -56,7 +56,7 @@ export default function WallHost({ v, cmd, onNew }: Props) {
   return (
     <>
       {v.phase === "lobby" ? (
-        <Lobby v={{ ...v, players: v.players as HostView["players"] }} title={t("wall.title")} />
+        <Lobby v={{ ...v, players: v.players as HostView["players"] }} title={t("wall.title")} cmd={cmd} />
       ) : (
         <Stage fluid>
           <div className={s.wrap} data-testid="wall-stage" data-display={v.display}>

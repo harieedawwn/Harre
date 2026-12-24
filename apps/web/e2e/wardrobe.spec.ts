@@ -16,7 +16,8 @@ test("wardrobe: dress on the phone, the projector follows, the next room starts 
     if (r.url().includes("/3d/sprite/")) sprites += Number(r.headers()["content-length"] ?? 0) || (await r.body().catch(() => Buffer.alloc(0))).length;
   });
   await joinViaForm(p, room.code, "Lan");
-  const me = p.getByTestId("wardrobe").locator("canvas");
+  const me = p.getByTestId("wardrobe").locator("canvas"), wear = () => p.getByRole("button", { name: vi["hall.wear"] }).click();
+  await wear();
   await expect(me).toHaveAttribute("data-ready", /^[0-9a-z]{8}$/);
   await p.waitForLoadState("networkidle");
   expect(sprites, "pictures of the first look and the first tab").toBeLessThan(150 * 1024);
@@ -30,6 +31,7 @@ test("wardrobe: dress on the phone, the projector follows, the next room starts 
   const code = (await me.getAttribute("data-ready"))!;
   await expect(host.locator(`[data-avatar="${code}"]`).first()).toBeAttached();
   await p.reload();
+  await wear();
   await expect(me).toHaveAttribute("data-ready", code);
   await p.getByRole("button", { name: vi["avatar.random"] }).click();
   await expect(me).not.toHaveAttribute("data-ready", code);
@@ -37,6 +39,7 @@ test("wardrobe: dress on the phone, the projector follows, the next room starts 
 
   const next = await createRoom();
   await joinViaForm(p, next.code, "Lan");
+  await wear();
   await expect(me).toHaveAttribute("data-ready", last);
   expect(errors).toEqual([]);
 });
@@ -56,6 +59,7 @@ async function dress(browser: Browser, o: { init?: () => void; slow?: number } =
   await p.goto(`/?gl#${room.code}`);
   await p.getByLabel(vi["join.nameLabel"]).fill("Lan");
   await p.getByRole("button", { name: vi["join.nameSubmit"] }).click();
+  await p.getByRole("button", { name: vi["hall.wear"] }).click();
   await expect(p.getByTestId("wardrobe")).toBeVisible();
   return { room, ctx, p, got, turn: p.locator("[data-code]") };
 }

@@ -11,7 +11,7 @@ const only = process.argv.slice(2), p = await open({ width: 300, height: 300 });
 await p.page.goto("http://127.0.0.1:5199/src/three/dev/covers.html");
 await p.page.waitForFunction("window.ready", null, { timeout: 60000 });
 let sum = 0;
-for (const [id, w, h] of [...["classic", "team", "tug", "race", "cup"].map((m) => [m, 400, 840]), ...["picker", "poll", "wall", "split"].map((m) => [m, 560, 350])]) {
+for (const [id, w, h] of [...["classic", "team", "tug", "race", "cup"].map((m) => [m, 400, 840]), ...["hall", "picker", "poll", "wall", "split"].map((m) => [m, 560, 350])]) {
   if (only.length && !only.includes(id)) continue;
   const png = join(tmp, `${id}.png`), out = join(OUT, `mode-${id}.webp`);
   const { url, heads } = await p.page.evaluate((a) => window.cover(...a), [id, w, h]);

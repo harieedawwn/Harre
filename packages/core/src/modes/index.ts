@@ -42,3 +42,5 @@ export { race, raceStep, stride, places, type RaceState } from "./race/reducer.j
 export { cup, bracketSize, bracketOrder, type CupState } from "./cup/reducer.js";
 export { split, splitPeople, type SplitState } from "./split/reducer.js";
 export { hallOf, type HallState } from "./hall/hall.js";
+export { assignSeats, Flock, type Walker } from "./hall/flock.js";
+export { HALL, HALL_MIC, PICTURE, toPicture, fromPicture, STAGE, TIERS, BLOCK, LAMP, SPEAK_H, hallPoint, hallSeats, micPlaces, inside } from "./hall/map.js";

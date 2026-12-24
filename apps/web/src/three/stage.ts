@@ -16,6 +16,8 @@ export interface StageOptions {
   clear?: boolean;
   /** cast shadows on a clear stage too (something in the scene must catch them) */
   shadows?: boolean;
+  /** an indoor set: this colour instead of a sky, blob shadows instead of cast ones */
+  room?: string;
   /** the hour before sunset: low warm light, long shadows, an apricot sky */
   golden?: boolean;
 }
@@ -31,14 +33,16 @@ export const hasWebGL2 = (): boolean => {
   }
 };
 
-/** quality steps: pixel ratio cap and shadow map size; geometry, avatars and animation never drop */
+/** Quality steps: pixel ratio cap and shadow map size first; at the very end a crowd is posed on every 2nd or 3rd frame. People and geometry never drop. */
 const LEVELS = [
   { dpr: 1.75, shadow: 2048 },
   { dpr: 1.35, shadow: 2048 },
   { dpr: 1, shadow: 2048 },
   { dpr: 0.85, shadow: 1024 },
   { dpr: 0.7, shadow: 1024 },
-];
+  { dpr: 0.7, shadow: 1024, every: 2 },
+  { dpr: 0.6, shadow: 1024, every: 3 },
+] as readonly { dpr: number; shadow: number; every?: number }[];
 
 export class Stage3D {
   readonly scene = new THREE.Scene();
@@ -66,7 +70,7 @@ export class Stage3D {
   constructor(el: HTMLElement, opt: StageOptions = {}) {
     this.el = el;
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: !!opt.clear, powerPreference: "high-performance", stencil: false }));
-    const cast = !opt.clear || !!opt.shadows;
+    const cast = (!opt.clear && !opt.room) || !!opt.shadows;
     r.shadowMap.enabled = cast;
     r.shadowMap.type = THREE.PCFShadowMap;
     r.outputColorSpace = THREE.SRGBColorSpace;
@@ -93,7 +97,8 @@ export class Stage3D {
       l.fill.intensity = 1.6;
     }
     this.scene.add(l.sun, l.sun.target, l.fill);
-    if (!opt.clear) this.scene.add(sky(opt.golden));
+    if (opt.room) this.scene.background = new THREE.Color(opt.room);
+    else if (!opt.clear) this.scene.add(sky(opt.golden));
     this.director = new Director(this.camera);
     // start in the middle: strong machines climb, weak ones step down, both at the next cut
     this.level = (navigator.hardwareConcurrency || 4) >= 8 ? 1 : 2;
@@ -160,6 +165,15 @@ export class Stage3D {
     const i = this.renderer.info.render;
     const m = this.renderer.info.memory;
     return { calls: i.calls, triangles: i.triangles, ms: this.frameMs, level: this.level, geometries: m.geometries, textures: m.textures };
+  }
+
+  /** how often a crowd's bodies should be posed at this quality: every n-th frame */
+  get every() {
+    return LEVELS[this.level]!.every ?? 1;
+  }
+  /** the machine cannot keep up and something could still give way */
+  get late() {
+    return this.busy > 4 && this.busy > this.calm && this.level < LEVELS.length - 1;
   }
 
   /** Only at cuts and phase changes, and only after a few seconds of evidence: no visible pumping. */

@@ -77,6 +77,10 @@ export const HOST: Record<string, () => object> = {
   wallCloud: () => wall("closed", "cloud", 45),
   split: () => ({ ...tool("split", "lobby", { teams: null }) }),
   splitDone: () => tool("split", "done", { teams: Array.from({ length: 6 }, (_, i) => ({ index: i, members: people(45).filter((_, k) => k % 6 === i).map((p) => p.name), ids: people(45).filter((_, k) => k % 6 === i).map((p) => p.id) })) }),
+  hall: () => tool("hall", "lobby", {}, 20),
+  hallHands: () => hostBase("lobby", 45, { hall: { seated: true, hands: people(45).slice(4, 11).map((p) => p.id), speakers: [] } }),
+  hallSpeak: () => tool("hall", "lobby", { hall: { seated: true, hands: people(45).slice(4, 11).map((p) => p.id), speakers: [people(45)[2]!.id] } }),
+  hallSpeak4: () => tool("hall", "lobby", { hall: { seated: true, hands: [], speakers: people(4).map((p) => p.id) } }),
   lobbyWatch: () => hostBase("lobby", 16, { watchers: people(45).slice(16) }),
   teamSizes: () => team("lobby", 4, { players: people(16), teams: teams(4, 16), watchers: people(45).slice(16) }),
 };
@@ -129,6 +133,10 @@ export const PLAY: Record<string, () => object> = {
   pollDone: () => pt("poll", "open", { options: 4, multi: false, mine: [2] }),
   wall: () => pt("wall", "open", { left: 2, nextAt: 0, approve: false }),
   split: () => pt("split", "done", { team: 4 }),
+  hall: () => pt("hall", "lobby", {}),
+  hallQuiet: () => pt("hall", "lobby", { hall: { hand: false, mic: false } }),
+  hallHand: () => playBase("lobby", { hall: { hand: true, mic: false } }),
+  hallMic: () => playBase("lobby", { hall: { hand: false, mic: true } }),
 };
 /** Parts that open on a press: panels, dialogs, notes. `act` brings the page there. */
 const pickerV = (phase: string, x: object = {}) => tool("picker", phase, { settings: { spots: 0, catches: 1, pace: "fast", durationMs: 0, map: "yard", seeker: "bot" }, spots: 12, hidden: 38, sitOut: 2, seed: null, seekAt: 0, endsAt: 0, path: null, caught: null, manual: null, hides: null, bag: people(45).slice(4, 20).map((p) => p.id), ...x });

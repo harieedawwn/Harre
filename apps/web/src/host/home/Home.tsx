@@ -63,6 +63,14 @@ export function JoinField() {
   );
 }
 
+const Tools = ({ busy, onTool, but }: { busy: boolean; onTool: (id: ModeId) => void; but?: ModeId }) => (
+    <ul className={s.tools}>
+      {MODES.filter((m) => m.group === "tool" && m.id !== but).map((m) => (
+        <li key={m.id}><button type="button" disabled={busy} onClick={() => onTool(m.id)} title={t(`mode.${m.id}.desc`)}><ModePic id={m.id} /><span className="x">{t(`mode.${m.id}.name`)}</span></button></li>
+      ))}
+    </ul>
+);
+
 export function Home({ busy, err, onQuiz, onTool }: { busy: boolean; err: string | null; onQuiz: (x: LibraryItem) => void; onTool: (id: ModeId) => void }) {
   const file = useRef<HTMLInputElement>(null);
   return (
@@ -76,11 +84,7 @@ export function Home({ busy, err, onQuiz, onTool }: { busy: boolean; err: string
       <input ref={file} type="file" accept=".json,.zip,application/json,application/zip" hidden data-testid="home-file" onChange={(e) => { const f = e.target.files?.[0]; if (f) go("/host?edit", f); }} />
       <section aria-label={t("home.quizzes")}><Library onOpen={onQuiz} busy={busy} /></section>
       <section aria-label={t("home.tools")}>
-        <ul className={s.tools}>
-          {MODES.filter((m) => m.group === "tool").map((m) => (
-            <li key={m.id}><button type="button" disabled={busy} onClick={() => onTool(m.id)} title={t(`mode.${m.id}.desc`)}><ModePic id={m.id} /><span className="x">{t(`mode.${m.id}.name`)}</span></button></li>
-          ))}
-        </ul>
+        <Tools busy={busy} onTool={onTool} />
       </section>
       <Ctl><Sec onClick={() => file.current?.click()}>{t("home.import")}</Sec></Ctl>
     </main>
@@ -115,6 +119,18 @@ export function QuizPicker({ busy, onBack, onPick }: { busy: boolean; onBack: ()
     <main className={s.home}>
       <header className={s.top}><h1 className="x">{t("home.pickQuiz")}</h1></header>
       <section><Library onOpen={onPick} busy={busy} edit={false} /></section>
+      <Ctl><Sec onClick={onBack}>{t("editor.back")}</Sec></Ctl>
+    </main>
+  );
+}
+
+/** The hall goes on: a quiz (then its mode) or another class tool, with the same people. */
+export function NextUp({ busy, onBack, onQuiz, onTool }: { busy: boolean; onBack: () => void; onQuiz: (x: LibraryItem) => void; onTool: (id: ModeId) => void }) {
+  return (
+    <main className={s.home}>
+      <header className={s.top}><h1 className="x">{t("hall.next")}</h1></header>
+      <section aria-label={t("home.quizzes")}><Library onOpen={onQuiz} busy={busy} edit={false} /></section>
+      <section aria-label={t("home.tools")}><Tools busy={busy} onTool={onTool} but="hall" /></section>
       <Ctl><Sec onClick={onBack}>{t("editor.back")}</Sec></Ctl>
     </main>
   );

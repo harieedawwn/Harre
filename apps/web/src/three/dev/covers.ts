@@ -8,6 +8,7 @@ const SS = 2;
 const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
 r.setClearColor(0, 0);
 const [f, props] = await Promise.all([AvatarFactory.load(), Props.load()]);
+await f.dances();
 const RED = 0xc8434a, BLUE = 0x3f6fc4, AMBER = 0xe9b33e, GREEN = 0x3f9a68, WHITE = 0xffffff, CREAM = 0xfff6e6;
 
 /** a person: code, place, heading in degrees, clip, seconds into it, face; `to` = a point the head turns to, `up` = height in the air */
@@ -80,6 +81,16 @@ const SHOTS: Record<string, Shot> = {
     ],
   },
   // one peeks out from behind the tree, the seeker looks the other way
+  hall: {
+    eye: [0, 1.5, 7.4], at: [0, 0.66, 0], fov: 22.5,
+    who: [
+      { c: "0263c600", x: -0.98, z: 0.55, h: 14, clip: "Dance_egypt", t: 0.55, e: "laugh" },
+      { c: "11d3a000", x: 0, z: 0.75, h: 0, clip: "Dance_hippo", t: 1.6, e: "laugh" },
+      { c: "0101g700", x: 1, z: 0.55, h: -14, clip: "Dance_twist", t: 0.5, e: "smile" },
+      { c: "12f4b000", x: -0.52, z: -0.85, h: 8, clip: "Dance_salsa", t: 0.9, e: "smile" },
+      { c: "03418a00", x: 0.52, z: -0.85, h: -8, clip: "Dance_monkey", t: 0.7, e: "wink" },
+    ],
+  },
   picker: {
     eye: [0.2, 1.3, 7], at: [0.2, 0.86, 0], fov: 16,
     set: (s) => { prop(s, "tree_round", 0.6, -0.3, 0.4, 0.8); prop(s, "bush_big", 1.2, 0.1, 1, 0.42); },

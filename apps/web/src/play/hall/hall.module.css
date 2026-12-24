@@ -1,0 +1,39 @@
+.hall,.quiet{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
+.head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.head>div{min-width:0}
+.head p{text-align:left}
+.wear{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:var(--r-ctl);background:var(--g2);color:#fff;font:700 16px/1.2 var(--font-body)}
+/* the picture as large as the space allows, in its own shape */
+.mapBox{flex:1 1 0;min-height:120px;display:grid;place-items:center;container-type:size}
+.map{position:relative;display:block;width:min(100cqw,100cqh*var(--ar));padding:0;border:0;border-radius:var(--r-tile);background:none;overflow:hidden;touch-action:manipulation;isolation:isolate}
+.pic{position:absolute;inset:0;background:url(/3d/map/hall-map.webp) center/100% 100%,var(--gl);background-blend-mode:hard-light}
+.me{position:absolute;width:0;height:0;transition:left .7s var(--ease-move),top .7s var(--ease-move);pointer-events:none}
+.face{position:absolute;left:-28px;bottom:-6px;width:56px;height:56px}
+.ring{position:absolute;left:-24px;top:-10px;width:48px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 3px #fff;animation:ring .5s var(--ease-out) both}
+@keyframes ring{from{transform:scale(.3);opacity:1}to{transform:scale(1.4);opacity:0}}
+.emotes{flex:none;display:grid;grid-template-columns:repeat(6,1fr);gap:6px;width:100%;max-width:720px;margin-inline:auto}
+.emotes button{padding:0;border:0;border-radius:var(--r-ctl);background:var(--g2);transition:transform .12s var(--ease-out);overflow:hidden}
+.emotes button:active,.big:active,.wear:active{transform:scale(.96)}
+.emotes [aria-pressed=true]{background:#fff}
+.emotes i{display:block;aspect-ratio:144/164;max-height:92px;margin-inline:auto;background:url(/3d/map/emotes.webp) 0 0/1200% 100%}
+.quiet{align-items:center;text-align:center}
+.quiet p{font-size:clamp(36px,10vw,64px)}
+.two{flex:none;display:flex;gap:10px;width:100%;max-width:560px}
+.big{flex:1;min-height:96px;padding:10px;border:0;border-radius:var(--r-tile);background:var(--g2);color:#fff;font:800 22px/1.25 var(--font-body);transition:transform .12s var(--ease-out)}
+.big[aria-pressed=true]{background:#fff;color:oklch(.2 .01 262)}
+.big:disabled{opacity:1}
+@media (prefers-reduced-motion:reduce){.me{transition:none}.ring{display:none}}
+/* a phone on its side: picture left, buttons right */
+@media (orientation:landscape) and (max-height:520px){
+ .hall{display:grid;grid-template:auto 1fr/1.25fr 1fr;gap:6px 12px}
+ .head{grid-column:1/-1;min-height:40px}.wear{min-height:40px}
+ .mapBox{min-height:0}
+ .emotes{grid-template-columns:repeat(4,1fr);align-self:center}.emotes i{max-height:62px}
+ .big{min-height:64px}
+}
+@media (min-width:700px) and (min-height:600px){
+ .emotes{gap:10px;max-width:900px}.emotes i{max-height:120px}
+ .face{width:84px;height:84px;left:-42px}
+ .wear{font-size:20px;min-height:52px}
+}
+@media (max-height:600px) and (orientation:portrait){.emotes i{max-height:52px}}

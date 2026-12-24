@@ -34,7 +34,7 @@ export async function startQuiz(host: Page, mode: "classic" | "team" = "classic"
   return (await host.getByTestId("code").textContent())!.trim();
 }
 /** Home → class tool: its lobby opens at once. */
-export async function startTool(host: Page, id: "picker" | "poll" | "wall" | "split"): Promise<string> {
+export async function startTool(host: Page, id: "hall" | "picker" | "poll" | "wall" | "split"): Promise<string> {
   await host.getByRole("button", { name: vi[`mode.${id}.name`] }).click();
   return (await host.getByTestId("code").textContent())!.trim();
 }

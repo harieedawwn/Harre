@@ -53,7 +53,7 @@ export default function PollHost({ v, cmd, onNew }: Props) {
   return (
     <>
       {v.phase === "lobby" ? (
-        <Lobby v={{ ...v, players: v.players as HostView["players"] }} title={t("poll.title")} />
+        <Lobby v={{ ...v, players: v.players as HostView["players"] }} title={t("poll.title")} cmd={cmd} />
       ) : (
         <Stage fluid>
           <div className={s.wrap} data-testid="poll-stage" data-phase={v.phase}>

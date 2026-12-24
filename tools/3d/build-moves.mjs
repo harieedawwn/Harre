@@ -7,7 +7,7 @@
  */
 import { join } from "node:path";
 import { statSync } from "node:fs";
-import { gltfIO, load, pack, ROOT } from "./lib.mjs";
+import { gltfIO, load, pack, ROOT, shortTurns, slim } from "./lib.mjs";
 
 const T = await load("three");
 const io = await gltfIO();
@@ -356,7 +356,10 @@ for (const [name, c] of Object.entries(clips)) {
   ch("hips", "translation", "VEC3", F.flatMap((f) => f.hips.p.toArray()));
   console.log(name.padEnd(14), `${secs.toFixed(2)}s`, c.speed ? `speed ${c.speed.toFixed(2)} m/s, stride ${c.stride.toFixed(2)} m, foot drift ${c.drift.toFixed(1)} cm` : "");
 }
-await doc.transform(resample({ tolerance: 1e-4 }), meshopt({ encoder: MeshoptEncoder, level: "medium" }));
+await doc.transform(resample({ tolerance: 1e-4 }));
+shortTurns(doc);
+await doc.transform(meshopt({ encoder: MeshoptEncoder, level: "medium" }));
 const out = join(ROOT, "apps/web/public/3d/avatar/moves.glb");
 await io.write(out, doc);
+slim(out);
 console.log(out, (statSync(out).size / 1024).toFixed(0), "KB");

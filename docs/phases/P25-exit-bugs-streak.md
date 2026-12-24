@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-24T20:13Z
 Needs: none
 Touches: apps/web/src/** (not host/tug, host/cup, play/tug, play/cup), packages/core/src/** (not modes/tug, modes/cup), worker/src/**, apps/web/e2e/**, docs/**
 Model: Opus 5.6 · medium — many small fixes across core, worker and both screens; each has a clear check

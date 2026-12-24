@@ -12,6 +12,8 @@
 
 ## Fonts
 - **Archivo** for everything (OFL, Vietnamese verified). Display, numbers, letters: wdth 118, wght 850 (`--font-display`, cut as its own family "Archivo Wide"), letter-spacing -0.025em, line-height ≥ 1.12. Text: wdth 100, wght 400 and 700. `tools/fonts.py` makes the static Latin and Vietnamese files, 54 KB in all on the phone. No round or bubbly face anywhere.
+- **Who gets the display cut**: titles, numbers and letters. A title is the one line a screen or a card is about (its name, the question, the topic, a name on the podium, the line of the film). Never a sentence, a hint, a label of a field, a counter with words ("40/45 đã trốn") or a button: those are Archivo 700.
+- While the files load, text shows in a system face set to the same widths (`Archivo Fallback` in `ui/fonts.css`); the display cut waits for its file. Four files are preloaded. `tools/fonts_check.mjs` lists every glyph drawn by another font; text of ours never goes into a native `title` tooltip, which the system draws in its own font.
 - Formulas: KaTeX + mhchem, with the text parts inheriting the host font and weight:
   `.katex{font:inherit;letter-spacing:0;white-space:nowrap} .katex .mathrm,.katex .textrm{font-family:inherit;font-weight:inherit}`
 - Changing numbers use `font-variant-numeric: tabular-nums`.

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { AnyHostView, CupHostView, HostView, RaceHostView, TeamHostView, TugHostView } from "@harre/core";
+import { missingPlayers, type AnyHostView, type CupHostView, type HostView, type RaceHostView, type TeamHostView, type TugHostView } from "@harre/core";
 import { Conn } from "../net/socket";
 import { t, type TextKey } from "../text/t";
 import { Icon } from "../ui/Icon";
@@ -12,13 +12,14 @@ import { chunk } from "./chunk";
 import { Chooser, Home, QuizPicker, sampleItem } from "./home/Home";
 import { library, markPlayed, type LibraryItem } from "./home/library";
 import { MODES, modeOf, viewMode, type ModeId } from "./modes";
-import { loadGsap } from "./motion";
+import { kOf, level, loadGsap } from "./motion";
 import { Question } from "./Question";
 import { Rare } from "./rare/Rare";
 import { Board, Explain, Invite, Lobby, Podium } from "./Screens";
 import { usePrefs } from "./settings";
+import type { PickGame } from "./roster/Sheet";
 import { Prefs, RoomMenu } from "./shell/Menu";
-import { Ctl, Sec, Shell } from "./shell/Shell";
+import { Ctl, Need, Sec, Shell } from "./shell/Shell";
 import { vt } from "./shell/vt";
 import { Stage } from "../ui/base";
 import { useTheme } from "../ui/theme";
@@ -153,16 +154,16 @@ export function App() {
     show(null);
   };
   /** Same room, next game (modes.md). A server that doesn't know `switch` stays silent: open a new room instead. */
-  const next = (mode: ModeId, quizId?: string) => {
+  const next = (mode: ModeId, quizId?: string, pick?: Parameters<PickGame>[2]) => {
     const r = readRoom();
     const same = quizId === undefined || quizId === (r?.quizId ?? "");
     setBusy(true);
-    if (!same && !quizId) return void create(mode); // the built-in quiz has no id: a room can only keep it, not switch to it
-    cmd({ t: "switch", mode, ...(same ? {} : { quizId }) });
+    cmd({ t: "switch", mode, ...(same ? {} : { quizId: quizId || "sample" }), ...pick });
     markPlayed(quizId ?? r?.quizId ?? "", mode);
     if (r && quizId !== undefined) saveRoom({ ...r, quizId: quizId || undefined });
     setTimeout(() => {
-      if (latest.current?.phase === "lobby") { setBusy(false); return; }
+      if (latest.current?.phase === "lobby" && viewMode(latest.current) === mode) { setBusy(false); return; }
+      if (pick) { setBusy(false); setNote("roster.failed"); return; } // a new room would lose the people who were picked
       setNote("end.lost");
       void create(mode, (quizId ?? r?.quizId) || undefined);
     }, 1500);
@@ -177,7 +178,7 @@ export function App() {
   if (inRoom) {
     const Screen = SCREENS[viewMode(view)];
     body = Screen ? (
-      <Suspense fallback={null}><Screen v={view} cmd={cmd} now={now} onNew={leave} /></Suspense>
+      <Suspense fallback={null}><Screen v={view} cmd={cmd} now={now} onNew={leave} quizId={readRoom()?.quizId ?? ""} onGame={next} /></Suspense>
     ) : (
       <>
         <Game view={under!} prog={prog} cmd={cmd} now={now} busy={busy} scale={prefs.textScale} onAgain={() => next(viewMode(view))}
@@ -195,8 +196,10 @@ export function App() {
     body = <Home busy={busy} err={err} onQuiz={(quiz) => { setErr(null); vt(() => setPage({ p: "mode", quiz })); }} onTool={(m) => void create(m)} />;
   }
 
-  const looks = view?.players.map((p) => `${p.id}:${p.avatar}`).join() ?? "";
-  const codes = useMemo(() => new Map((view?.players ?? []).map((p) => [p.id, p.avatar])), [looks]); // eslint-disable-line react-hooks/exhaustive-deps
+  // everybody who can be on screen: players, watchers, and names without a phone in the teams
+  const seen = view ? [...view.players, ...("watchers" in view ? view.watchers : []), ...("cfg" in view && "teams" in view ? view.teams.flatMap((x) => x.members) : [])] : [];
+  const looks = seen.map((p) => `${p.id}:${p.avatar}`).join();
+  const codes = useMemo(() => new Map(seen.map((p) => [p.id, p.avatar])), [looks]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <Codes.Provider value={codes}>
@@ -271,6 +274,14 @@ function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz }:
     const id = setTimeout(roll, ROPE_MS);
     return () => clearTimeout(id);
   }, [rope, roll]);
+  // phones say their place once the projector has: after the film, or when the podium stands
+  const shown = v.phase === "podium" && !ending;
+  useEffect(() => {
+    if (!shown) return;
+    const id = setTimeout(() => cmd({ t: "told" }), film === "done" ? 300 : 2600 * kOf(level()));
+    return () => clearTimeout(id);
+  }, [shown, film, cmd]);
+  const missing = missingPlayers(viewMode(v), v.players.length);
   const screen = <Suspense fallback={null}><ModeScreen v={v} cmd={cmd} settled={v.phase === "podium" && film === "done"} /></Suspense>;
   const msLeft = Math.max(0, v.closesAt - now());
   const next = <Ctl primary={{ label: t("q.hostNext"), onClick: () => cmd({ t: "next" }) }} />;
@@ -278,7 +289,7 @@ function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz }:
     return (
       <>
         {screen}
-        <Ctl primary={{ label: t("lobby.hostStart"), onClick: () => cmd({ t: "start" }), disabled: v.players.length === 0 }}><Invite code={v.code} /></Ctl>
+        <Ctl primary={{ label: t("lobby.hostStart"), onClick: () => cmd({ t: "start" }), disabled: missing > 0 }}><Invite code={v.code} />{missing > 0 && v.players.length > 0 && <Need n={missing} />}</Ctl>
       </>
     );
   if (q && (v.phase === "intro" || v.phase === "open" || v.phase === "closed" || v.phase === "reveal"))

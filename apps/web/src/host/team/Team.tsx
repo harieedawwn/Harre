@@ -1,5 +1,6 @@
 /** Team battle on the projector: team lobby, team board, team podium. Lazy-loaded for team rooms only. */
 import { useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { TeamGrid } from "./TeamGrid";
 import { teamColorVar, type TeamHostView, type TeamRow, type TugHostView } from "@harre/core";
 import { t } from "../../text/t";
 import { Avatar } from "../../ui/Avatar";
@@ -30,7 +31,7 @@ export function TeamLobby({ v, cmd }: { v: TeamHostView | TugHostView; cmd: (c: 
     <Scene />
     <Stage fluid bg={false}>
       <div className={hs.lobby}>
-        <JoinCard code={v.code} count={v.teams.reduce((n, x) => n + x.members.length, 0)} side={
+        <JoinCard code={v.code} count={v.teams.reduce((n, x) => n + x.members.length, 0)} watching={v.watchers.length} side={
           <div className={s.cfg}>
             {v.mode === "team" && <label><span>{t("team.count")}</span>
               <select value={v.cfg.count} onChange={(e) => set({ count: Number(e.target.value) })}>{[2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}</select>
@@ -41,20 +42,18 @@ export function TeamLobby({ v, cmd }: { v: TeamHostView | TugHostView; cmd: (c: 
             </select>
             {v.cfg.device === "team" ? (
               <label className={s.chk}><input type="checkbox" checked={v.cfg.allowSecond} onChange={(e) => set({ allowSecond: e.target.checked })} /><span>{t("team.allowSecond")}</span></label>
-            ) : <button type="button" onClick={() => cmd({ t: "reshuffle" })}>{t("team.reshuffle")}</button>}
+            ) : <>
+              <div className={s.pair}>
+                <button type="button" onClick={() => cmd({ t: "teamEven" })}>{t("team.even")}</button>
+                <button type="button" onClick={() => cmd({ t: "reshuffle" })}>{t("team.reshuffle")}</button>
+              </div>
+              <label className={s.chk}><input type="checkbox" checked={v.cfg.self} onChange={(e) => set({ self: e.target.checked })} /><span>{t("team.self")}</span></label>
+            </>}
           </div>
         } />
-        <div ref={grid} className={s.grid} data-n={v.cfg.count} style={{ "--n": v.cfg.count } as CSSProperties} data-no-clip>
-          {v.teams.map((x) => (
-            <section key={x.index} className={s.team} style={tcStyle(x.index)} data-team={x.index}>
-              <h2 className={s.tname}>{v.mode === "tug" ? sideName(x.index) : teamName(x.index)}<small>{x.members.length}</small></h2>
-              <ul className={s.list} data-list data-fit data-one={x.members.length <= 8 || undefined}>
-                {x.members.length === 0 && <li className={s.none}>{t("team.empty")}</li>}
-                {x.members.map((m) => <li key={m.id} className={s.chip} data-offline={!m.connected || undefined}><Avatar id={m.id} bust className={s.chipFig} /><span>{m.name}</span></li>)}
-              </ul>
-            </section>
-          ))}
-        </div>
+        <TeamGrid gridRef={grid} teams={v.teams} name={v.mode === "tug" ? sideName : teamName}
+          onSize={v.cfg.device === "person" ? (team, by) => cmd({ t: "teamSize", team, by }) : undefined}
+          onMove={v.cfg.device === "person" ? (playerId, team) => cmd({ t: "teamMove", playerId, team }) : undefined} />
       </div>
     </Stage>
     </>

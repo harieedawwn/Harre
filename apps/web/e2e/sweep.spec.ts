@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { assertNoOverflowOrClip } from "../../../tools/qa-fixture";
 import { watch } from "./m1.helpers";
-import { HOST, PAGES, PLAY, context, open } from "./states";
+import { HOST, PAGES, PANELS, PLAY, context, open } from "./states";
 
 test.describe.configure({ mode: "parallel" });
 const SIZES = [[1920, 1080], [1600, 900], [1366, 768], [1024, 768], [820, 1180], [320, 568], [360, 640], [640, 360], [390, 844]] as const;
@@ -22,7 +22,7 @@ const cut = (page: Page) =>
       const r = range.getBoundingClientRect(), slack = r.height * 0.2 + 1; // line boxes are taller than the glyphs
       if (!r.width) continue;
       let box = { left: 0, top: 0, right: innerWidth, bottom: innerHeight }, ok = false;
-      for (let p: HTMLElement | null = el; p && !ok; p = p.parentElement) {
+      for (let p: HTMLElement | null = el; p && !ok; p = p.tagName === "DIALOG" ? null : p.parentElement) { // a dialog is in the top layer: nothing around it cuts it
         const cs = getComputedStyle(p);
         if (cs.textOverflow === "ellipsis" || cs.webkitLineClamp !== "none" || /auto|scroll/.test(cs.overflowX + cs.overflowY)) ok = true;
         else if (/hidden|clip/.test(cs.overflowX + cs.overflowY)) {
@@ -67,6 +67,24 @@ for (const [width, height] of SIZES)
           expect(bad).toEqual([]);
         });
     }
+
+// panels, dialogs and what a press opens; the picker plays its flat version here
+for (const [width, height] of [[1600, 900], [1366, 768], [1024, 768], [360, 640]] as const)
+  test(`panels ${width}x${height}`, async ({ browser }) => {
+    const bad: string[] = [];
+    for (const [n, x] of Object.entries(PANELS)) {
+      const ctx = await context(browser, { width, height }, x.kind === "host");
+      const { page } = await open(ctx, x.kind, x.view, "?flat");
+      page.setDefaultTimeout(6000);
+      watch(page, n, bad);
+      await page.waitForTimeout(500);
+      await x.act?.(page).catch((e: Error) => bad.push(`${n}: ${e.message.slice(0, 200)}`));
+      await page.waitForTimeout(200);
+      await check(page, n, bad);
+      await ctx.close();
+    }
+    expect(bad).toEqual([]);
+  });
 
 for (const [width, height] of SIZES)
   for (const theme of ["light", "dark"] as const)

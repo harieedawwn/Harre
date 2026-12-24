@@ -45,6 +45,7 @@ export function Prefs({ prefs, set }: { prefs: HostPrefs; set: (p: Partial<HostP
 export function RoomMenu({ v, cmd, onClose, onEnd }: { v: AnyHostView; cmd: (c: object) => void; onClose: () => void; onEnd: () => void }) {
   const quiz = "settings" in v && "qi" in v ? (v as HostView) : null;
   const rs = quiz?.settings as (RoomSettings & { speed?: boolean; guess?: boolean }) | undefined;
+  const everyone = [...v.players, ...("watchers" in v ? v.watchers : [])];
   const canSkip = quiz?.question && quiz.question.type !== "info" && (v.phase === "intro" || v.phase === "open");
   const flag = (key: "speed" | "guess", label: TextKey) =>
     rs && typeof rs[key] === "boolean" && <Switch key={key} label={t(label)} on={rs[key] as boolean} onChange={(on) => cmd({ t: "settings", settings: { [key]: on } })} />;
@@ -70,11 +71,11 @@ export function RoomMenu({ v, cmd, onClose, onEnd }: { v: AnyHostView; cmd: (c: 
           <Switch label={t("settings.phoneResult")} on={rs.phoneResult === "atBoard"} onChange={(on) => cmd({ t: "settings", settings: { phoneResult: on ? "atBoard" : "never" } })} />
         </section>
       )}
-      {v.players.length > 0 && (
+      {everyone.length > 0 && (
         <section className={s.sect}>
-          <h2>{t("lobby.hostPlayerCount", { count: v.players.length })}</h2>
+          <h2>{t("lobby.hostPlayerCount", { count: everyone.length })}</h2>
           <ul className={s.people}>
-            {v.players.map((p) => (
+            {everyone.map((p) => (
               <li key={p.id} data-offline={!p.connected || undefined}>
                 <Avatar id={p.id} bust className={s.face} /><span>{p.name}</span>
                 <button type="button" onClick={() => cmd({ t: "kick", playerId: p.id })} aria-label={`${t("host.kick")} ${p.name}`}>{t("host.kick")}</button>

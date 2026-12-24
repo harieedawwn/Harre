@@ -30,8 +30,8 @@
  --on3:oklch(.2 .04 70);
  --win-solid:oklch(.52 .125 156);
  --lift:0 12px 32px oklch(0 0 0/.3);
- --font-display:"Archivo Wide",Archivo,system-ui,sans-serif;
- --font-body:Archivo,system-ui,sans-serif;
+ --font-display:"Archivo Wide","Archivo Wide Fallback",Archivo,system-ui,sans-serif;
+ --font-body:Archivo,"Archivo Fallback",system-ui,sans-serif;
  --r-tile:11px;--r-badge:9px;--r-ctl:8px;
  --ease-out:cubic-bezier(.23,1,.32,1);
  --ease-move:cubic-bezier(.77,0,.175,1);

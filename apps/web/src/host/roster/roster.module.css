@@ -1,0 +1,53 @@
+/* the sheet; all in screen pixels */
+.dialog{width:min(1120px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:var(--r-tile);background:var(--g0);color:var(--ink);font:400 17px/1.4 var(--font-body);overflow:hidden}
+.dialog[open]{display:flex;flex-direction:column}
+.dialog::backdrop{background:oklch(0 0 0/.6)}
+.sheet{flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:22px;padding:20px 24px}
+.sheet h2,.game legend,.quiz>span{margin:0;padding:0;font:700 19px/1.35 var(--font-body)}
+.sheet header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:10px}
+.sheet header h2{margin-right:auto}
+.sheet button,.sheet select{min-height:44px;padding:6px 14px;border:0;border-radius:var(--r-ctl);background:var(--g1);color:var(--ink);font:600 16px/1.35 var(--font-body)}
+.sheet .link{padding-inline:4px;background:none;text-decoration:underline;text-underline-offset:4px}
+.people{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:6px}
+.people label{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 10px;border-radius:var(--r-ctl);background:var(--g1);font-weight:600;line-height:1.25;cursor:pointer}
+.people label:has(:not(:checked)){background:none;box-shadow:inset 0 0 0 2px var(--g1);color:var(--muted)}
+.people label:has(:not(:checked)) .face{opacity:.45}
+.people span{min-width:0;overflow-wrap:break-word}
+.people input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--ink)}
+.people li[data-offline] span{color:var(--muted)}
+.face{flex:none;width:40px;height:40px}
+.game{display:flex;flex-wrap:wrap;gap:16px 28px}
+.game fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.game legend{margin-bottom:8px}
+.game fieldset label{position:relative}
+.game input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.game fieldset span{display:grid;place-items:center;min-height:46px;padding:4px 16px;border-radius:var(--r-ctl);background:var(--g1);font-weight:600}
+.game input:checked+span{background:var(--ink);color:var(--bg)}
+.game input:focus-visible+span{outline:3px solid var(--ring);outline-offset:2px}
+.quiz{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:8px}
+.quiz select{width:100%;min-height:46px}
+.count{display:flex;align-items:center;gap:10px;font-weight:600}
+.foot{flex:none;display:flex;flex-direction:row-reverse;align-items:center;gap:10px;padding:12px 24px;background:var(--g1)}
+.foot p{flex:1;min-width:0;margin:0;font-weight:600;line-height:1.3}
+.go,.no{flex:none;min-height:48px;padding:8px 24px;border:0;border-radius:var(--r-ctl);font:700 18px/1.4 var(--font-body)}
+.go{background:var(--ink);color:var(--bg)}
+.no{background:var(--g2);color:var(--ink)}
+.go:active:not(:disabled),.no:active{transform:scale(.97)}
+
+/* everybody caught so far, over the yard */
+.pile{--w:max(200px,calc(330 * var(--u)));position:absolute;right:max(10px,calc(24 * var(--u)));top:max(10px,calc(24 * var(--u)));width:var(--w);padding:max(10px,calc(16 * var(--u)));display:flex;flex-direction:column;gap:max(8px,calc(12 * var(--u)));border-radius:var(--r-tile);background:var(--surf);pointer-events:auto}
+.pile header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px}
+.pile h2{margin:0;font:700 max(16px,calc(26 * var(--u)))/1.3 var(--font-body);font-variant-numeric:tabular-nums}
+.pile header button{padding:6px 0;border:0;background:none;font:600 max(13px,calc(16.5 * var(--u)))/1.4 var(--font-body);color:var(--ink-2);text-decoration:underline;text-underline-offset:.2em;cursor:pointer}
+.pile ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.pile li{display:grid;place-items:center;aspect-ratio:1;border-radius:var(--r-badge);background:var(--g2);overflow:hidden;font-weight:700;font-size:max(13px,calc(20 * var(--u)))}
+.pile li span{display:block;width:100%;height:100%}
+.pile li canvas{display:block;width:100%;height:100%}
+.pile .open{min-height:max(44px,calc(58 * var(--u)));border:0;border-radius:var(--r-ctl);background:var(--ink);color:var(--bg);font:700 max(16px,calc(23 * var(--u)))/1.3 var(--font-body);cursor:pointer}
+.pile .open:active{transform:scale(.98)}
+
+@media (max-width:720px){
+ .sheet{padding:14px 14px 18px;gap:18px}.foot{flex-wrap:wrap;padding:10px 14px}
+ .foot p:not(:empty){flex:1 0 100%}.foot p:empty{display:none}.foot .go{flex:1}
+ .people{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.people .face{display:none}
+}

@@ -1,7 +1,8 @@
 /**
  * Hide-and-seek in 3D. Plays whatever the host view says: the crowd in the lobby, the scatter, the bot's hunt
  * (rebuilt from the server's path), the manual shadows, the catch. It decides nothing about who is found.
- * Secrecy: the scatter and the scurrying are staged from the player count alone; real choices never arrive here.
+ * Hiding: with the computer seeker (it draws by itself, so nobody can use what they see) everyone runs to the place its
+ * owner chose. With a manual seeker the choices never arrive here: people wait in the yard and all vanish at once.
  */
 import * as THREE from "three";
 import { clearance, crowdSlots, manualLeg, route, sampleLeg, seekPlan, slotStand, type MapId, type P2, type PickerHostView, type SeekPlan } from "@harre/core";
@@ -27,6 +28,8 @@ export interface WorldOptions {
   perf?: boolean;
   css: { name: string; spot: string; bubble: string };
   text: { counting: string };
+  /** a dark moment over the picture, while everybody vanishes */
+  dark: (on: boolean) => void;
   /** share of the width under the lobby panel */
   panel: () => number;
 }
@@ -37,8 +40,12 @@ interface Actor {
   st: "drop" | "idle" | "walk" | "run" | "gone" | "found";
   lift: number;
   next: number;
-  /** when this one starts to run, hiding phase */
+  /** the place it is in or runs to, the one its owner asked for, and when it may set off */
+  spot: number | null;
+  want: number | null;
   runAt: number;
+  /** counts the runs: an older one that was overtaken by a new choice ends quietly */
+  go: number;
 }
 interface Cue {
   t: number;
@@ -74,7 +81,6 @@ export class PickerWorld {
   private legKey = "";
   private leg: { leg: ReturnType<typeof manualLeg>; slot: number; done: boolean; az: number } | null = null;
   private tweens: { t: number; d: number; f: (k: number) => void }[] = [];
-  private scurry = 3;
   private heroUntil = 0;
   private hero = false;
   private t = 0;
@@ -161,6 +167,14 @@ export class PickerWorld {
       this.key = key;
       this.enter(v, from);
     }
+    if (v.hides)
+      for (const p of v.players) {
+        const a = this.actors.get(p.id)!, want = v.hides[p.id] ?? null;
+        if (want === a.want) continue;
+        a.want = want;
+        a.runAt = p.typed ? this.t + rand(0.2, 1.8) : 0; // typed names have all chosen when hiding begins
+        if (!old && want !== null) this.hideAt(a, want, true);
+      }
   }
 
   private people(v: PickerHostView, first: boolean) {
@@ -196,11 +210,10 @@ export class PickerWorld {
       av.place(at.x, at.z, rand(-0.7, 0.7));
       av.setExpr(MOOD[av.personality]!);
       this.stage.scene.add(av.root);
-      const a: Actor = { id: p.id, av, slot, st: "idle", lift: 0, next: this.t + rand(0.5, 7), runAt: 0 };
+      const a: Actor = { id: p.id, av, slot, st: "idle", lift: 0, next: this.t + rand(0.5, 7), spot: null, want: null, runAt: 0, go: 0 };
       this.actors.set(p.id, a);
       if (v.phase !== "lobby" && v.phase !== "hiding") this.vanish(a);
       else if (!first && fresh.length < 12 && !this.o.still) this.drop(a);
-      if (v.phase === "hiding") a.runAt = this.t + rand(1.4, 2.4);
     }
     for (const p of v.players) this.tags.add(p.id, short.get(p.id)!, this.o.css.name).toggleAttribute("data-off", !p.connected);
   }
@@ -221,14 +234,9 @@ export class PickerWorld {
       if (cut || this.o.still) d.inset(0, 0, true);
       if (cut || this.o.still) d.cut(this.wide());
       else d.chase(this.wide(), 0.9);
-      let i = 0;
-      for (const a of this.actors.values()) {
-        if (cut || a.st === "gone" || a.st === "found") this.home(a);
-        a.runAt = this.t + (this.o.still ? 0 : cut ? 1.5 : 0.7) + (i++ / Math.max(6, this.actors.size)) * 1.9 + rand(0, 0.35);
-      }
+      for (const a of this.actors.values()) if (cut || a.st === "gone" || a.st === "found") this.home(a);
       this.count();
       this.badges(true);
-      this.emit("scatter", this.seeker.root.position, 1);
       this.stage.govern();
       return;
     }
@@ -239,7 +247,10 @@ export class PickerWorld {
     // the hunt; on a reload it starts from where the clock is
     if (v.path && !this.plan) {
       // whoever is still running is out of sight before the seeker takes the first step
-      for (const a of this.actors.values()) if (a.st !== "run" || from === "") this.vanish(a); else this.duck(a, 0.28, true);
+      for (const a of this.actors.values()) {
+        if (from === "" || this.o.still || a.st === "gone") this.vanish(a);
+        else this.duck(a, 0.28, true);
+      }
       this.plan = seekPlan(this.map.data, v.path);
       this.step = -1;
       this.seeker.rest(0.35);
@@ -283,7 +294,10 @@ export class PickerWorld {
     a.av.rest(0);
     a.av.lookAt(null);
     a.av.setExpr(MOOD[a.av.personality]!);
+    a.av.root.scale.setScalar(1);
     a.st = "idle";
+    a.spot = a.want = null;
+    a.go++;
     a.next = this.t + rand(0.5, 6);
     this.tags.show(a.id, true);
   }
@@ -293,7 +307,10 @@ export class PickerWorld {
     a.av.root.visible = false;
     a.av.root.scale.setScalar(1);
     a.av.shade = 1;
-    a.runAt = 0;
+    a.lift = 0;
+    a.go++;
+    const s = a.spot === null ? null : this.map.data.spots[a.spot]!;
+    if (s) a.av.place(s.hide.x, s.hide.z);
     this.tags.show(a.id, false);
   }
 
@@ -301,9 +318,12 @@ export class PickerWorld {
   private duck(a: Actor, d: number, open = false, to?: P2) {
     const p = a.av.root.position;
     const x = p.x, z = p.z;
+    const go = ++a.go;
+    a.st = "run";
+    this.tags.show(a.id, false);
     if (open) this.fx.dust(p.x, p.y, p.z, 7, 0.1);
     this.tween(d, (k) => {
-      if (a.st !== "run") return;
+      if (a.go !== go) return;
       a.av.root.scale.setScalar(Math.max(0.05, 1 - k * k));
       if (to) (p.x = x + (to.x - x) * k * 0.8), (p.z = z + (to.z - z) * k * 0.8);
       if (k === 1) this.vanish(a);
@@ -335,23 +355,51 @@ export class PickerWorld {
     if (Math.random() < 0.4) a.av.setExpr(pick(["smile", "laugh", "wink", "smug"] as Expression[]), rand(1.5, 3));
   }
 
-  /** turn into a shadow and run to a staged spot: chosen by order of leaving, never by what a phone sent */
-  private staged = 0;
-  private flee(a: Actor) {
-    a.runAt = 0;
-    const n = this.v!.spots;
-    const s = this.map.data.spots[(this.staged++ * 5 + this.v!.round) % n]!;
+  /** its owner chose a place: turn into a shadow, run there and out of sight. A new choice starts from the last place. */
+  private hideAt(a: Actor, i: number, now = false) {
+    const from = a.spot === null ? null : this.map.data.spots[a.spot]!;
+    const s = this.map.data.spots[i]!;
+    a.spot = i;
+    if (now || this.o.still) return this.vanish(a);
     this.tags.show(a.id, false);
-    if (this.o.still) return this.vanish(a);
-    a.st = "run";
     a.av.setExpr("surprised");
-    a.av.lookAt(null);
-    this.tween(0.45, (k) => (a.av.shade = k));
-    const p = a.av.root.position;
-    a.av.moveTo(route(this.map.data, { x: p.x, z: p.z }, s.stand), rand(2.6, 3.8), () => {
-      this.map.shake(this.map.data.spots.indexOf(s), 0.22);
+    this.setOff(a, from);
+    const shade = a.av.shade;
+    this.tween(0.45, (k) => { if (a.spot === i) a.av.shade = Math.max(shade, k); });
+    this.runTo(a, s.stand, () => {
+      this.map.shake(i, 0.22);
       this.duck(a, 0.26, false, s.hide);
     });
+  }
+  /** its owner sits this round out after all: back into the yard */
+  private comeOut(a: Actor) {
+    const from = a.spot === null ? null : this.map.data.spots[a.spot]!;
+    a.spot = null;
+    if (this.o.still) return this.home(a);
+    this.setOff(a, from);
+    this.tween(0.45, (k) => { if (a.spot === null) a.av.shade = 1 - k; });
+    this.runTo(a, this.slots[a.slot]!, () => {
+      a.st = "idle";
+      a.av.face3(rand(-0.6, 0.6));
+      a.av.setExpr(MOOD[a.av.personality]!);
+      a.next = this.t + rand(1, 5);
+      this.tags.show(a.id, true);
+    });
+  }
+  private setOff(a: Actor, from: { stand: P2 } | null) {
+    if (a.st === "gone" && from) {
+      a.av.root.visible = true;
+      a.av.rest(0);
+      a.av.place(from.stand.x, from.stand.z, 0);
+      const go = a.go + 1; // the run that starts now
+      this.tween(0.2, (k) => { if (a.go === go) a.av.root.scale.setScalar(Math.max(0.05, k)); });
+    } else a.av.root.scale.setScalar(1);
+    a.st = "run";
+    a.av.lookAt(null);
+  }
+  private runTo(a: Actor, to: P2, done: () => void) {
+    const p = a.av.root.position, go = ++a.go;
+    a.av.moveTo(route(this.map.data, { x: p.x, z: p.z }, to), rand(2.6, 3.8), () => a.go === go && done());
   }
   private count() {
     const b = this.map.data.base;
@@ -635,7 +683,24 @@ export class PickerWorld {
     const d = this.stage.director;
     if (!this.shadows.length) {
       const spots = this.map.data.spots;
-      for (const a of this.actors.values()) this.vanish(a);
+      // the end of hiding: everybody turns into the same shadow, scatters and is gone behind a dark moment
+      const veil = from === "hiding" && !this.o.still ? 0.55 : 0;
+      if (veil) {
+        this.emit("scatter", this.seeker.root.position, 1);
+        this.o.dark(true);
+        for (const a of this.actors.values()) {
+          this.tags.show(a.id, false);
+          a.st = "run";
+          a.av.lookAt(null);
+          a.av.setExpr("surprised");
+          this.tween(0.25, (k) => (a.av.shade = k));
+          this.runTo(a, pick(this.slots), () => {});
+        }
+        this.after(veil, () => {
+          for (const a of this.actors.values()) this.vanish(a);
+          this.o.dark(false);
+        });
+      } else for (const a of this.actors.values()) this.vanish(a);
       this.seeker.rest(0.3);
       const b = this.map.data.base;
       this.seeker.place(b.x, b.z, from === "" ? 0 : b.face);
@@ -653,7 +718,7 @@ export class PickerWorld {
         // they come out from everywhere: the spot a shadow leaves is drawn here, not known
         const o = spots[(i * 7 + v.round) % v.spots]!;
         s.root.visible = false;
-        this.after(0.25 + (i / m.count) * 1.6, () => {
+        this.after(veil + 0.25 + (i / m.count) * 1.6, () => {
           s.root.visible = true;
           s.place(o.stand.x, o.stand.z, 0);
           s.root.scale.setScalar(0.05); // grows as it steps out
@@ -835,21 +900,6 @@ export class PickerWorld {
     if (this.plan) this.hunt();
     else if (v.manual) this.manual();
 
-    if (v.phase === "hiding" && !this.o.still && (this.scurry -= dt) < 0) {
-      // now and then a shadow changes its mind: staged, so it says nothing
-      this.scurry = rand(1.6, 4);
-      const idle = [...this.actors.values()].filter((a) => a.st === "gone");
-      if (idle.length) {
-        const a = pick(idle);
-        const s = this.map.data.spots[Math.floor(rand(0, v.spots))]!;
-        a.av.root.visible = true;
-        a.av.rest(0);
-        a.av.place(s.stand.x, s.stand.z, 0);
-        this.tween(0.2, (k) => a.av.root.scale.setScalar(Math.max(0.05, k)));
-        this.flee(a);
-      }
-    }
-
     const step = this.o.frozen ? 0 : dt;
     if (this.shadows.length) this.stepAside(dt);
     this.discs.begin();
@@ -858,9 +908,12 @@ export class PickerWorld {
       this.discs.put(p.x, this.map.y(p.x, p.z), p.z, 0.66 * av.root.scale.x, lift);
     };
     for (const a of this.actors.values()) {
-      if (a.runAt && this.t >= a.runAt && a.st !== "drop") this.flee(a);
+      if (v.hides && a.want !== a.spot && a.st !== "drop" && this.t >= a.runAt) {
+        if (a.want === null) this.comeOut(a);
+        else this.hideAt(a, a.want);
+      }
       if (!a.av.root.visible) continue;
-      if (v.phase === "lobby" && this.t > a.next && !this.o.still) this.loiter(a);
+      if ((v.phase === "lobby" || v.phase === "hiding") && this.t > a.next && !this.o.still) this.loiter(a);
       a.av.update(step);
       const p = a.av.root.position;
       if (a.lift > 0) p.y = this.map.y(p.x, p.z) + a.lift;

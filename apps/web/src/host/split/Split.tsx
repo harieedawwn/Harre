@@ -1,5 +1,6 @@
 /** Group splitter on the projector: pick who, how many teams, deal; teams fill in colour and names stagger in. Lazy-loaded. */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import type { PickGame } from "../roster/Sheet";
 import { teamColorVar, type SplitHostView, type SplitParams } from "@harre/core";
 import { t } from "../../text/t";
 import { Avatar } from "../../ui/Avatar";
@@ -11,6 +12,7 @@ import { Ctl, Sec } from "../shell/Shell";
 import hs from "../host.module.css";
 import s from "./split.module.css";
 
+const Sheet = lazy(() => import("../roster/Sheet"));
 const MANUAL = "harre.split.manual";
 const readManual = () => {
   try { return localStorage.getItem(MANUAL) ?? ""; } catch { return ""; }
@@ -18,8 +20,9 @@ const readManual = () => {
 const lines = (text: string) => text.split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 200);
 const teamName = (i: number) => t("team.name", { n: i + 1 });
 
-export default function SplitHost({ v, cmd, onNew }: { v: SplitHostView; cmd: (c: object) => void; onNew: () => void }) {
-  return v.phase === "lobby" ? <Setup v={v} cmd={cmd} /> : <Reveal v={v} cmd={cmd} onNew={onNew} />;
+interface Props { v: SplitHostView; cmd: (c: object) => void; onNew: () => void; quizId: string; onGame: PickGame }
+export default function SplitHost({ v, cmd, ...x }: Props) {
+  return v.phase === "lobby" ? <Setup v={v} cmd={cmd} /> : <Reveal v={v} cmd={cmd} {...x} />;
 }
 
 function Setup({ v, cmd }: { v: SplitHostView; cmd: (c: object) => void }) {
@@ -84,7 +87,8 @@ function Setup({ v, cmd }: { v: SplitHostView; cmd: (c: object) => void }) {
   );
 }
 
-function Reveal({ v, cmd, onNew }: { v: SplitHostView; cmd: (c: object) => void; onNew: () => void }) {
+function Reveal({ v, cmd, onNew, quizId, onGame }: Props) {
+  const [pick, setPick] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const teams = v.teams ?? [];
   useRefit(root, () => {
@@ -123,7 +127,11 @@ function Reveal({ v, cmd, onNew }: { v: SplitHostView; cmd: (c: object) => void;
         ))}
       </div>
     </Stage>
-    <Ctl primary={{ label: t("split.back"), onClick: () => cmd({ t: "next" }) }}><Sec onClick={onNew}>{t("end.close")}</Sec></Ctl>
+    <Ctl primary={{ label: t("split.back"), onClick: () => cmd({ t: "next" }) }}><Sec onClick={() => setPick(true)}>{t("roster.go")}</Sec><Sec onClick={onNew}>{t("end.close")}</Sec></Ctl>
+    {pick && <Suspense fallback={null}><Sheet quizId={quizId} onGame={onGame} close={() => setPick(false)} people={people(v)} teams={Object.fromEntries(teams.flatMap((x) => x.ids.map((id) => [id, x.index])))} /></Suspense>}
     </>
   );
 }
+
+/** everybody in the split; whoever has no phone is known by name only */
+const people = (v: SplitHostView) => (v.teams ?? []).flatMap((x) => x.ids.map((id, i) => v.players.find((p) => p.id === id) ?? { id, name: x.members[i]!, typed: true }));

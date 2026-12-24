@@ -1,0 +1,9 @@
+.way{position:relative;width:100%;max-width:420px;padding-bottom:16px;font-size:17px}
+.way p{margin:0;display:flex;justify-content:space-between;gap:12px}
+.way::after,.way i{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;border-radius:3px;background:var(--g2)}
+.way i{z-index:1;background:#fff;transform-origin:0 50%;transition:transform .4s var(--ease-out)}
+.top{width:100%;max-width:420px;list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:17px}
+.top li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:42px;padding:4px 14px;border-radius:var(--r-ctl);background:var(--g1);text-align:left}
+.top li>span{min-width:0;overflow-wrap:anywhere}
+.top b{font-variant-numeric:tabular-nums}
+@media (min-width:700px) and (min-height:600px){.way,.top{max-width:620px;font-size:24px}.top li{min-height:58px}}

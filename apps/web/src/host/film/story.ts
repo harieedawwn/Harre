@@ -19,7 +19,7 @@ export function remember(past: Past, v: Quiz) {
 const TEAM = 3;
 export function storyOf(v: Quiz, past: Past): Story {
   const code = new Map(v.players.map((p) => [p.id, p.avatar]));
-  const person = (p: { id: string; name: string }): Person => ({ id: p.id, name: p.name, code: code.get(p.id) ?? "" });
+  const person = (p: { id: string; name: string; avatar?: string }): Person => ({ id: p.id, name: p.name, code: p.avatar ?? code.get(p.id) ?? "" });
   const mode = "mode" in v ? v.mode : "classic";
   const set = mode === "tug" || mode === "race" ? "yard" : "studio";
   const done = (id: StoryId, acts: Act[], line = "", draw = false): Story => {

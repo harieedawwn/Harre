@@ -47,3 +47,19 @@ export function TeamBadge({ team }: { team: number }) {
     </div>
   );
 }
+
+/** Lobby with "Cho học sinh tự đổi đội": one tap changes the team while it has places nobody has chosen. */
+export function TeamSwap({ view, send, taken }: { view: TeamPlayerView | TugPlayerView; send: (m: object) => void; taken: boolean }) {
+  const free = view.free ?? [];
+  return (
+    <div className={s.swap} data-n={free.length} role="group" aria-label={t("team.phoneYours")} data-testid="team-swap">
+      {free.map((n, i) => (
+        <button key={i} type="button" className={s.pick} data-team={i} aria-pressed={view.team === i} disabled={view.team !== i && n < 1} style={{ ["--tc" as string]: teamColorVar(i) }} onClick={() => send({ t: "pickTeam", team: i })}>
+          <b>{view.mode === "tug" ? t(i === 0 ? "tug.left" : "tug.right") : teamName(i)}</b>
+          <small>{view.team === i ? t("team.phoneYours") : n < 1 ? t("team.phoneFull") : t("team.phoneFree", { n })}</small>
+        </button>
+      ))}
+      {taken && <p role="alert" className={ps.err}>{t("team.full")}</p>}
+    </div>
+  );
+}

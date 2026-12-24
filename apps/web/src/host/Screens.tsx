@@ -31,14 +31,16 @@ export function Invite({ code }: { code: string }) {
   return <Sec onClick={() => void navigator.clipboard.writeText(inviteUrl(code)).then(() => setMsg("lobby.inviteCopied"), () => setMsg("editor.copyFailed"))}>{t(msg)}</Sec>;
 }
 
+export const headCount = (count: number, watching: number) => (watching ? t("lobby.playWatch", { n: count, m: watching }) : t("lobby.hostPlayerCount", { count }));
+
 /** Address, code as big as it gets, QR. Every lobby (quiz modes and tools) uses it. */
-export function JoinCard({ code, count, title, side }: { code: string; count: number; title?: string; side?: ReactNode }) {
+export function JoinCard({ code, count, watching = 0, title, side }: { code: string; count: number; watching?: number; title?: string; side?: ReactNode }) {
   return (
     <div className={s.joinCard} data-side={side ? "" : undefined} data-many={count > 24 || undefined}>
       <div className={s.joinText}>
         <p className={s.join}>{title && <b>{title}</b>}{t("lobby.hostJoinAt", { host: location.host })}</p>
         <p className={s.code} data-testid="code" style={{ viewTransitionName: "code" }}><span>{code.slice(0, 3)}</span><span>{code.slice(3)}</span></p>
-        {side && <p className={s.count}>{t("lobby.hostPlayerCount", { count })}</p>}
+        {side && <p className={s.count}>{headCount(count, watching)}</p>}
       </div>
       {side && <div className={s.joinSide}>{side}</div>}
       <div className={s.qr}><Qr text={inviteUrl(code)} /></div>
@@ -68,7 +70,7 @@ export function Crowd({ players, className }: { players: HostView["players"] | {
 
 /** more people than this stay on flat portraits, where every name still has room */
 const MAX_3D = 60;
-export function Lobby({ v, title, side }: { v: Pick<HostView, "code" | "players">; title?: string; side?: ReactNode }) {
+export function Lobby({ v, title, side }: { v: Pick<HostView, "code" | "players"> & Partial<Pick<HostView, "watchers">>; title?: string; side?: ReactNode }) {
   const [three, onReady] = use3D();
   const deep = three && v.players.length <= MAX_3D;
   const crowd = useMemo(() => ({ players: v.players }), [v.players]);
@@ -78,9 +80,9 @@ export function Lobby({ v, title, side }: { v: Pick<HostView, "code" | "players"
       {deep && <Live kind="crowd" state={crowd} area="[data-crowd]" flat={null} onReady={onReady} />}
       <Stage fluid bg={false}>
         <div className={s.lobby}>
-          <JoinCard code={v.code} count={v.players.length} title={title} side={side} />
+          <JoinCard code={v.code} count={v.players.length} watching={v.watchers?.length} title={title} side={side} />
           {deep ? <div className={s.ground3d}><div data-crowd />{v.players.length === 0 && <p className={s.empty}>{t("lobby.hostEmpty")}</p>}</div> : <Crowd players={v.players} />}
-          {!side && <p className={s.count}>{t("lobby.hostPlayerCount", { count: v.players.length })}</p>}
+          {!side && <p className={s.count}>{headCount(v.players.length, v.watchers?.length ?? 0)}</p>}
         </div>
       </Stage>
     </>

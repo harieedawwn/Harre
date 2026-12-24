@@ -15,7 +15,8 @@ import { PollPlay } from "./poll/Poll";
 import { WallPlay } from "./wall/Wall";
 import { SplitPlay } from "./split/Split";
 import { PinPad } from "./pin/Pin";
-import { TeamBadge, TeamChip, TeamPick } from "./team/Team";
+import { TeamBadge, TeamChip, TeamPick, TeamSwap } from "./team/Team";
+import { Watch } from "./watch/Watch";
 import { Guess } from "./guess/Guess";
 import { keepAvatar, myAvatar } from "./wardrobe/mine";
 import { ModeChip, ModeLine, modeScreen, onlyWatches } from "./extra";
@@ -193,17 +194,19 @@ export function App() {
   return (
     <>
     <Suspense fallback={null}><PhoneSound view={view} you={you} /></Suspense>
-    <Shell down={down ? t(down) : null} me={view.me} score={view.phase === "lobby" || !("you" in view) ? undefined : (you ?? view.you)?.total}>
+    <Shell down={down ? t(down) : null} me={view.me} score={view.phase === "lobby" || !("you" in view) || view.watch ? undefined : (you ?? view.you)?.total}>
       {"mode" in view && view.phase === "lobby" && (view.mode === "picker" || view.mode === "poll" || view.mode === "wall" || view.mode === "split") ? (
         <Dress me={view.me} wait={view.mode === "poll" ? "poll.phoneWait" : view.mode === "wall" ? "wall.phoneWait" : undefined} send={(m) => conn.current?.send(m)} />
       ) : "mode" in view && (view.mode === "picker" || view.mode === "poll" || view.mode === "wall") ? (
         <ModePlay view={view} send={(m) => conn.current?.send(m)} now={() => conn.current?.now() ?? Date.now()} />
       ) : "mode" in view && view.mode === "split" ? (
         <SplitPlay view={view} />
+      ) : "watch" in view && view.watch ? (
+        view.phase === "lobby" ? <Dress me={view.me} wait="watch.lobby" send={(m) => conn.current?.send(m)} /> : <Watch view={view} />
       ) : "mode" in view && (view.mode === "team" || view.mode === "tug") && view.team === null && (view.phase === "lobby" || view.cfg.device === "team") ? (
         <TeamPick view={view} send={(m) => conn.current?.send(m)} taken={taken} />
       ) : (
-        <Game key={game} view={under as PlayerView} team={"mode" in view && view.mode === "team" ? (view as TeamPlayerView).team : undefined} you={you} conn={conn} rej={rej} />
+        <Game key={game} view={under as PlayerView} taken={taken} team={"mode" in view && view.mode === "team" ? (view as TeamPlayerView).team : undefined} you={you} conn={conn} rej={rej} />
       )}
       {"boost" in view && <div className={s.over}><BoostLayer view={view} now={now} card={(x, at) => <PlayBoost x={x} at={at} quiet={quiet()} />} /></div>}
     </Shell>
@@ -254,7 +257,7 @@ const Count = ({ i, n }: { i: number; n: number }) => (
   <span className={s.cnt}>{cw.trim()} <b>{i}</b><span>{cof.replace("\u0001", String(n))}</span></span>
 );
 
-function Game({ view, team, you, conn, rej }: { view: PlayerView; team?: number | null; you: You | null; conn: React.RefObject<Conn | null>; rej: { qid: string; reason: string } | null }) {
+function Game({ view, team, taken, you, conn, rej }: { view: PlayerView; team?: number | null; taken: boolean; you: You | null; conn: React.RefObject<Conn | null>; rej: { qid: string; reason: string } | null }) {
   const q = view.question;
   const [lockedQid, setLockedQid] = useState<string | null>(null);
   const [rejected, setRejected] = useState<string | null>(null);
@@ -321,7 +324,13 @@ function Game({ view, team, you, conn, rej }: { view: PlayerView; team?: number 
   const special = modeScreen(view, send);
   if (special) return <>{bar}{special}</>;
   if (view.phase === "lobby")
-    return <Dress me={view.me} send={send}>{team != null && <TeamBadge team={team} />}<ModeLine view={view} /></Dress>;
+    return (
+      <Dress me={view.me} send={send}>
+        {"free" in view && view.free ? <TeamSwap view={view as TeamPlayerView | TugPlayerView} send={send} taken={taken} /> : <>{team != null && <TeamBadge team={team} />}<ModeLine view={view} /></>}
+      </Dress>
+    );
+  // the projector tells who won; until then the phone keeps still
+  if (view.held) return <>{bar}<Center><Avatar code={view.me.avatar} className={s.me3d} /><p className={s.big}>{t("picker.phoneLookUp")}</p></Center></>;
   if (onlyWatches(view) && ["intro", "open", "closed", "reveal", "explain", "board"].includes(view.phase)) return <>{bar}<Center><Avatar code={view.me.avatar} className={s.me3d} /><ModeLine view={view} /></Center></>;
   if (q && q.type !== "info" && (view.phase === "intro" || view.phase === "open" || ((view.phase === "closed" || view.phase === "reveal" || view.phase === "explain") && view.answered))) {
     const off = !enabled || !view.eligible || view.phase !== "open";

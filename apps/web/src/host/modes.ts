@@ -1,9 +1,10 @@
 /** Host mode registry (docs/spec/modes.md#Registry): home, the mode chooser and routing read from here. One line per mode. */
 import type { ComponentType } from "react";
 import { modes as core, type AnyHostView } from "@harre/core";
+import type { PickGame } from "./roster/Sheet";
 
 /** Props every mode screen gets. `now` is the server-corrected clock; `onNew` leaves the room. */
-export interface ModeScreenProps { v: any; cmd: (c: object) => void; now: () => number; onNew: () => void }
+export interface ModeScreenProps { v: any; cmd: (c: object) => void; now: () => number; onNew: () => void; /** the room's quiz ("" = the built-in one) */ quizId: string; /** the same room goes on with a game for the people picked here */ onGame: PickGame }
 export interface ModeDef {
   /** names and descriptions: `mode.<id>.name` / `mode.<id>.desc` in vi.json */
   id: "classic" | "team" | "tug" | "race" | "cup" | "picker" | "poll" | "wall" | "split";

@@ -1,6 +1,7 @@
 /** Every host and phone state as ready-made views, fed to the real app through a mocked room socket. Used by the sweep (and for contact sheets). */
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { randomAvatar } from "../../../packages/core/src/avatar.ts";
+import vi from "../src/text/vi.json" with { type: "json" };
 
 const LONG = ["Nguyễn Thị Thuỳ Dương", "Trần Hoàng Phương Uyên", "Lê Ngọc Khánh Quỳnh", "Phạm Đức Minh Trường", "Huỳnh Nguyễn Bảo Trân", "Đặng Vũ Thiên Phước", "Bùi Gia Huy", "Vũ An", "Đỗ Quỳnh Như"];
 /** the same avatar for the same seat in every state */
@@ -17,7 +18,7 @@ const CH = ["Tinh thần yêu nước, đoàn kết chiến đấu của toàn d
 const q = (type: string, n = 4) => ({ qid: "q3", type, prompt: PROMPT, media: null, choices: ["choice", "multi", "order"].includes(type) ? Array.from({ length: n }, (_, i) => ({ id: "abcdef"[i]!, text: CH[i % 4]!, image: null })) : [], timeMs: 20000, points: "standard" });
 
 function hostBase(phase: string, n = 45, x: object = {}) {
-  return { role: "host", phase, code: "482951", title: TITLE, theme: theme(), boost: null, nextBoost: null, pack: null, locked: false, settings, players: people(n), qi: 2, total: 12, question: null, openAt: Date.now(), closesAt: Date.now() + 14000, answered: 31, connected: n, reveal: null, explain: null, board: null, podium: null, awards: null, ...x };
+  return { role: "host", phase, code: "482951", title: TITLE, theme: theme(), boost: null, nextBoost: null, pack: null, locked: false, settings, players: people(n), watchers: [], qi: 2, total: 12, question: null, openAt: Date.now(), closesAt: Date.now() + 14000, answered: 31, connected: n, reveal: null, explain: null, board: null, podium: null, awards: null, ...x };
 }
 const rows = (n: number) => people(n).map((p, i) => ({ id: p.id, name: p.name, score: p.score, rank: i + 1, delta: [980, 0, 1240, 0, 870, 1900, 640, 0][i % 8]! }));
 const reveal = (correct: string[], extra: object = {}) => ({ correct, accept: [], regions: [], taps: [], distribution: { a: 24, b: 9, c: 3, d: 6 }, correctCount: 24, answered: 42, ...extra });
@@ -26,8 +27,8 @@ const podium = rows(3);
 const AW = ["fastest", "streak", "comeback", "accurate", "allAnswered", "hardest"];
 const awards = AW.map((id, i) => ({ id, playerId: people(6)[i]!.id, name: people(6)[i]!.name, value: 1 }));
 const teams = (n: number, m = 45) => Array.from({ length: n }, (_, i) => ({ index: i, score: 9200 - i * 1130, delta: 700 - i * 60, rank: i + 1, members: people(m).filter((_, k) => k % n === i).map(({ id, name, avatar, connected }) => ({ id, name, avatar, connected })) }));
-const team = (phase: string, n: number, x: object = {}) => hostBase(phase, 45, { mode: "team", cfg: { count: n, device: "person", allowSecond: false }, teams: teams(n), ...x });
-const tug = (phase: string, x: object = {}) => hostBase(phase, 45, { mode: "tug", cfg: { count: 2, device: "person", allowSecond: false }, teams: teams(2), pos: -34, move: -12, winner: null, ...x });
+const team = (phase: string, n: number, x: object = {}) => hostBase(phase, 45, { mode: "team", cfg: { count: n, device: "person", allowSecond: false, self: false }, teams: teams(n), ...x });
+const tug = (phase: string, x: object = {}) => hostBase(phase, 45, { mode: "tug", cfg: { count: 2, device: "person", allowSecond: false, self: false }, teams: teams(2), pos: -34, move: -12, winner: null, ...x });
 const cup = (phase: string, x: object = {}) => hostBase(phase, 45, { mode: "cup", cfg: { qual: 3, per: 2, losers: "cheer" }, stage: "round", asked: 1, of: 2, size: 32, rounds: [], champion: null, supporters: [], ...x });
 const side = (i: number) => ({ id: people(45)[i]!.id, name: people(45)[i]!.name, seed: i + 1, pts: 2400 - i * 31, fans: i < 8 ? 4 : 0 });
 const matches = (size: number, won = false) => Array.from({ length: size / 2 }, (_, i) => ({ a: side(i), b: side(size - 1 - i), winner: won ? side(i).id : null }));
@@ -75,14 +76,17 @@ export const HOST: Record<string, () => object> = {
   wall: () => wall("open", "cards", 22, 3),
   wallCloud: () => wall("closed", "cloud", 45),
   split: () => ({ ...tool("split", "lobby", { teams: null }) }),
-  splitDone: () => tool("split", "done", { teams: Array.from({ length: 6 }, (_, i) => ({ index: i, members: people(45).filter((_, k) => k % 6 === i).map((p) => p.name) })) }),
+  splitDone: () => tool("split", "done", { teams: Array.from({ length: 6 }, (_, i) => ({ index: i, members: people(45).filter((_, k) => k % 6 === i).map((p) => p.name), ids: people(45).filter((_, k) => k % 6 === i).map((p) => p.id) })) }),
+  lobbyWatch: () => hostBase("lobby", 16, { watchers: people(45).slice(16) }),
+  teamSizes: () => team("lobby", 4, { players: people(16), teams: teams(4, 16), watchers: people(45).slice(16) }),
 };
+
 
 const me = { id: people(1)[0]!.id, name: people(1)[0]!.name, avatar: look(0) };
 const you = (x: object = {}) => ({ qid: "q3", correct: true, points: 1240, total: 8430, rank: 12, streak: 4, ...x });
 const pq = (type: string, n = 4) => ({ ...q(type, n), prompt: "", choices: q(type, n).choices.map((c) => ({ ...c, text: "" })) });
 const playBase = (phase: string, x: object = {}) => ({ role: "play", phase, title: TITLE, theme: theme(), boost: null, boosts: [], pack: null, qi: 2, total: 12, question: null, openAt: Date.now() - 500, closesAt: Date.now() + 14000, answered: false, eligible: true, me, you: null, ...x });
-const tugP = { mode: "tug", cfg: { count: 2, device: "person", allowSecond: false }, taken: [], pos: 24, move: 6, winner: null };
+const tugP = { mode: "tug", cfg: { count: 2, device: "person", allowSecond: false, self: false }, taken: [], pos: 24, move: 6, winner: null };
 const cupP = { mode: "cup", stage: "round", size: 8, status: "in", rival: { name: people(2)[1]!.name, seed: 2 }, backing: null, options: [], fanPoints: 0 };
 const pt = (mode: string, phase: string, x: object) => ({ role: "play", mode, phase, round: 1, me, ...x });
 export const PLAY: Record<string, () => object> = {
@@ -100,12 +104,19 @@ export const PLAY: Record<string, () => object> = {
   wrong: () => playBase("board", { you: you({ correct: false, points: 0, streak: 0, rank: 31 }) }),
   podium: () => playBase("podium", { you: you({ rank: 2 }) }),
   ended: () => playBase("ended", { you: you({ rank: 12 }) }),
-  teamLobby: () => playBase("lobby", { mode: "team", cfg: { count: 4, device: "person", allowSecond: false }, team: 3, taken: [] }),
-  teamPick: () => playBase("lobby", { mode: "team", cfg: { count: 6, device: "team", allowSecond: false }, team: null, taken: [1, 4] }),
-  teamPads: () => playBase("open", { mode: "team", cfg: { count: 4, device: "person", allowSecond: false }, team: 2, taken: [], question: pq("choice") }),
+  teamLobby: () => playBase("lobby", { mode: "team", cfg: { count: 4, device: "person", allowSecond: false, self: false }, team: 3, taken: [] }),
+  teamSwap: () => playBase("lobby", { mode: "team", cfg: { count: 6, device: "person", allowSecond: false, self: true }, team: 3, taken: [], free: [2, 0, 1, 3, 0, 12] }),
+  tugSwap: () => playBase("lobby", { ...tugP, cfg: { count: 2, device: "person", allowSecond: false, self: true }, team: 1, free: [2, 0] }),
+  held: () => playBase("podium", { held: true }),
+  watchLobby: () => playBase("lobby", { eligible: false, watch: { top: [] } }),
+  watch: () => playBase("open", { eligible: false, watch: { top: [] } }),
+  watchBoard: () => playBase("board", { eligible: false, watch: { top: rows(3).map(({ name, score }) => ({ name, score })) } }),
+  watchTeams: () => playBase("awards", { mode: "team", cfg: { count: 4, device: "person", allowSecond: false, self: false }, team: null, taken: [], eligible: false, watch: { top: [2, 0, 1].map((team, i) => ({ name: "", team, score: 9200 - i * 1100 })) } }),
+  teamPick: () => playBase("lobby", { mode: "team", cfg: { count: 6, device: "team", allowSecond: false, self: false }, team: null, taken: [1, 4] }),
+  teamPads: () => playBase("open", { mode: "team", cfg: { count: 4, device: "person", allowSecond: false, self: false }, team: 2, taken: [], question: pq("choice") }),
   guess: () => playBase("open", { question: pq("choice"), answered: true, myAnswer: "b", canGuess: true, myGuess: 3 }),
   tugLobby: () => playBase("lobby", { ...tugP, team: 1 }),
-  tugPick: () => playBase("lobby", { ...tugP, cfg: { count: 2, device: "team", allowSecond: false }, team: null }),
+  tugPick: () => playBase("lobby", { ...tugP, cfg: { count: 2, device: "team", allowSecond: false, self: false }, team: null }),
   tugBoard: () => playBase("board", { ...tugP, team: 1, you: you() }),
   tugPads: () => playBase("open", { ...tugP, team: 0, question: pq("choice") }),
   race: () => playBase("board", { mode: "race", place: 7, pos: 41, done: false, you: you() }),
@@ -118,6 +129,24 @@ export const PLAY: Record<string, () => object> = {
   pollDone: () => pt("poll", "open", { options: 4, multi: false, mine: [2] }),
   wall: () => pt("wall", "open", { left: 2, nextAt: 0, approve: false }),
   split: () => pt("split", "done", { team: 4 }),
+};
+/** Parts that open on a press: panels, dialogs, notes. `act` brings the page there. */
+const pickerV = (phase: string, x: object = {}) => tool("picker", phase, { settings: { spots: 0, catches: 1, pace: "fast", durationMs: 0, map: "yard", seeker: "bot" }, spots: 12, hidden: 38, sitOut: 2, seed: null, seekAt: 0, endsAt: 0, path: null, caught: null, manual: null, hides: null, bag: people(45).slice(4, 20).map((p) => p.id), ...x });
+const caught = () => pickerV("caught", { caught: [people(6)[4]!].map(({ id, name }) => ({ id, name, spot: 2 })) });
+const btn = (p: Page, key: keyof typeof vi) => p.getByRole("button", { name: vi[key], exact: true });
+export const PANELS: Record<string, { kind: "host" | "play"; view: () => object; act?: (p: Page) => Promise<unknown> }> = {
+  pickerLobby: { kind: "host", view: () => pickerV("lobby") },
+  pickerHiding: { kind: "host", view: () => pickerV("hiding", { hides: {} }) },
+  pickerCaught: { kind: "host", view: caught },
+  pickerManual: { kind: "host", view: () => pickerV("seeking", { manual: { count: 40, gone: [2], cur: null, from: null } }) },
+  pickerNames: { kind: "host", view: () => pickerV("lobby"), act: (p) => btn(p, "picker.names").click() },
+  sheet: { kind: "host", view: caught, act: async (p) => { await btn(p, "roster.go").click(); await p.getByRole("dialog").waitFor(); } },
+  sheetMissing: { kind: "host", view: caught, act: async (p) => { await btn(p, "roster.go").click(); await btn(p, "roster.none").click(); await p.getByRole("radio", { name: vi["mode.tug.name"] }).click(); } },
+  splitSheet: { kind: "host", view: () => HOST.splitDone!(), act: async (p) => { await btn(p, "roster.go").click(); await p.getByRole("dialog").waitFor(); } },
+  teamHeld: { kind: "host", view: () => HOST.teamSizes!(), act: (p) => p.locator("[data-team] li button").first().click() },
+  tugHeld: { kind: "host", view: () => HOST.tugLobby!(), act: (p) => p.locator("[data-team] li button").first().click() },
+  menuRoom: { kind: "host", view: () => HOST.lobbyWatch!(), act: (p) => p.getByRole("button", { name: vi["settings.menu"] }).click() },
+  lobbyMissing: { kind: "host", view: () => ({ ...HOST.tugLobby!(), players: people(1), teams: teams(2, 1) }) },
 };
 /** pages without a socket */
 const B = process.env.BASE_URL ?? "http://127.0.0.1:8787";

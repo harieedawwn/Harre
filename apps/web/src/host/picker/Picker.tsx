@@ -7,6 +7,8 @@ import type { PickerHostView, PickHistory } from "@harre/core";
 import { t } from "../../text/t";
 import { level } from "../motion";
 import { Qr } from "../Qr";
+import { Pile } from "../roster/Pile";
+import type { PickGame } from "../roster/Sheet";
 import { Ctl, Sec } from "../shell/Shell";
 import { Flat } from "./Flat";
 import type { PickerWorld } from "./world";
@@ -50,6 +52,8 @@ interface Props {
   cmd: (c: object) => void;
   now: () => number;
   onNew: () => void;
+  quizId?: string;
+  onGame?: PickGame;
 }
 const PANEL_U = 452; // width of the lobby panel with its margins, in 1/1600 of the stage
 
@@ -61,7 +65,7 @@ const webgl2 = () => {
   }
 };
 
-export default function PickerHost({ v, cmd, now, onNew }: Props) {
+export default function PickerHost({ v, cmd, now, onNew, quizId = "", onGame = () => {} }: Props) {
   const [flat, setFlat] = useState(() => new URLSearchParams(location.search).has("flat") || !webgl2());
   const [hero, setHero] = useState(false);
   const [list, setList] = useState(false);
@@ -81,7 +85,7 @@ export default function PickerHost({ v, cmd, now, onNew }: Props) {
   const big = v.manual ? caught.slice(-1) : caught;
   const showBand = caught.length > 0 && (!v.manual || hero || flat || v.manual.gone.length >= v.manual.count);
   return (
-    <div className={s.root} data-phase={v.phase}>
+    <main className={s.root} data-phase={v.phase}>
       {flat ? <Flat v={v} now={now} pick={manualWait || (flat && !!v.manual && v.phase === "caught") ? (slot) => cmd({ t: "seekPick", slot }) : null} />
         : <World v={v} now={now} onLost={() => setFlat(true)} onHero={setHero} onPick={(slot) => cmd({ t: "seekPick", slot })} />}
       <div className={s.ui}>
@@ -100,6 +104,7 @@ export default function PickerHost({ v, cmd, now, onNew }: Props) {
             {(showBand ? caught.slice(0, -1) : caught).map((c) => <li key={c.id} data-name={showBand ? undefined : ""}>{c.name}</li>)}
           </ul>
         )}
+        {(v.phase === "lobby" || v.phase === "caught" || v.phase === "ended") && <Pile v={v} cmd={cmd} quizId={quizId} onGame={onGame} />}
         {showBand && <Band key={`${v.round}:${big[0]?.id}`} names={big} />}
       </div>
       <Ctl primary={main && { label: main.text, onClick: main.go, disabled: main.off }}>
@@ -107,7 +112,7 @@ export default function PickerHost({ v, cmd, now, onNew }: Props) {
         {v.phase === "caught" && <Sec onClick={() => { cmd({ t: "end" }); onNew(); }}>{t("host.newGame")}</Sec>}
       </Ctl>
       {list && <Names v={v} cmd={cmd} close={() => setList(false)} />}
-    </div>
+    </main>
   );
 }
 
@@ -197,7 +202,7 @@ function Names({ v, cmd, close }: { v: PickerHostView; cmd: (c: object) => void;
   };
   const phones = v.players.filter((p) => !p.typed);
   return (
-    <dialog ref={ref} className={s.dialog} onClose={close} onClick={(e) => e.target === ref.current && close()}>
+    <dialog ref={ref} className={s.dialog} data-panel onClose={close} onClick={(e) => e.target === ref.current && close()}>
       <div className={s.sheet}>
         <label>
           <b>{t("picker.addNames")}</b>
@@ -227,6 +232,7 @@ function Names({ v, cmd, close }: { v: PickerHostView; cmd: (c: object) => void;
 function World({ v, now, onLost, onHero, onPick }: { v: PickerHostView; now: () => number; onLost: () => void; onHero: (on: boolean) => void; onPick: (slot: number) => void }) {
   const el = useRef<HTMLDivElement>(null);
   const tags = useRef<HTMLDivElement>(null);
+  const dark = useRef<HTMLDivElement>(null);
   const world = useRef<PickerWorld | null>(null);
   const view = useRef(v);
   view.current = v;
@@ -251,6 +257,7 @@ function World({ v, now, onLost, onHero, onPick }: { v: PickerHostView; now: () 
           perf: new URLSearchParams(location.search).has("perf"),
           css: { name: s.tag!, spot: s.num!, bubble: s.bubble! },
           text: { counting: t("picker.counting") },
+          dark: (on) => dark.current?.toggleAttribute("data-on", on),
           panel: () => {
             const { clientWidth: w, clientHeight: h } = el.current ?? document.body;
             return (PANEL_U * Math.min(w / 1600, h / 900)) / w;
@@ -272,6 +279,7 @@ function World({ v, now, onLost, onHero, onPick }: { v: PickerHostView; now: () 
       });
     return () => {
       dead = true;
+      dark.current?.removeAttribute("data-on");
       removeEventListener("resize", resized);
       world.current = null;
       w?.dispose();
@@ -290,6 +298,7 @@ function World({ v, now, onLost, onHero, onPick }: { v: PickerHostView; now: () 
   return (
     <div className={s.world} data-ready={ready} {...handlers}>
       <div ref={el} className={s.canvas} />
+      <div ref={dark} className={s.dark} />
       <div ref={tags} className={s.tags} aria-hidden="true" />
     </div>
   );

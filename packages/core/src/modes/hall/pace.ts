@@ -9,7 +9,7 @@ export const EMOTE_GAP_MS = 1200;
 export const HALL_BURST = 8;
 export const HALL_REFILL_MS = 1200;
 /** the first eight are dances and go on until the next tap */
-export const EMOTES = ["twist", "chicken", "egypt", "cabbage", "salsa", "latin", "hippo", "bear", "wave", "clap", "jump", "laugh"] as const;
+export const EMOTES = ["twist", "chicken", "egypt", "cabbage", "salsa", "monkey", "hippo", "bear", "wave", "clap", "jump", "laugh"] as const;
 export type Emote = (typeof EMOTES)[number];
 export const DANCES: readonly Emote[] = EMOTES.slice(0, 8);
 

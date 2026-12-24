@@ -88,3 +88,5 @@ Sheets opened: 3 of 5 (states, critic's, flames after the fix).
 **Gotchas:** phone JS is at 89.5 of 90 KB (class tools and `Watch` are lazy now); P26 must keep its part lazy. `wrangler dev` answers 404 after a rebuild until it is restarted. `tools/slow.mjs` sets the room in sessionStorage now.
 
 **Not tested:** real phones and Zalo, a real network loss on Cloudflare, WebKit, `slow.mjs`. The flame is on the classic board and the phone; team, race, tug and cup have boards of their own without it.
+
+**Báo cáo.** Đã làm: rời phòng ở mọi màn (máy chiếu và điện thoại), phòng tự đóng khi máy chiếu vắng, 12 dòng lỗi có kết quả ở bảng trên, ngọn lửa chuỗi đúng, bảng xếp hạng cuộn được. Đã kiểm tra: test core và worker, e2e, quét bố cục 0 lỗi, deploy 4863632 thành công. Chưa thử: điện thoại thật, Zalo, mất mạng thật trên Cloudflare. Tiếp theo: P28 sau khi P26 và P27 xong.

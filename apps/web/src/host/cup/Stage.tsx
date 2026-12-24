@@ -154,9 +154,9 @@ function Ask({ v, now }: { v: CupHostView; now: Now }) {
     const el = root.current!, p = el.querySelector<HTMLElement>("[data-prompt]")!;
     fitText(p, p.parentElement!.clientHeight - (q.media ? p.parentElement!.clientHeight * 0.5 : 0), 60 * size, 24);
     const tx = [...el.querySelectorAll<HTMLElement>("[data-tx]")];
-    const sizes = tx.map((x) => fitText(x, x.closest<HTMLElement>("[data-tile]")!.clientHeight - 12, 40 * size, 18));
+    const sizes = tx.map((x) => fitText(x, x.closest<HTMLElement>("[data-slot]")!.clientHeight - 12, 40 * size, 13));
     tx.forEach((x) => (x.style.fontSize = `${Math.min(...sizes)}px`));
-  }, [size]);
+  }, [size, q.qid, n]);
   const m = v.rounds[v.rounds.length - 1]!.matches[v.cur]!, r = v.phase === "result" ? v.result : null, names = useMemo(() => shortNames([m.a, m.b]), [m.a.name, m.b.name]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div ref={root} className={s.ask} data-testid="ask" data-step={r ? "result" : c < a.ansAt ? "read" : c < a.ringAt ? "answers" : "ring"}>
@@ -168,7 +168,7 @@ function Ask({ v, now }: { v: CupHostView; now: Now }) {
         {q.choices.map((x, i) => {
           const win = r?.correct === x.id;
           return (
-            <div key={x.id} className={s.slot} data-in={i < shown || undefined}>
+            <div key={x.id} className={s.slot} data-slot data-in={i < shown || undefined}>
               <Tile i={i} lit={!r || win} out={!!r && !win} win={win}
                 extra={x.image && <QImage pack={v.pack} path={x.image} className={s.choiceImage} max="96px" />}>
                 <Rich text={x.text} />

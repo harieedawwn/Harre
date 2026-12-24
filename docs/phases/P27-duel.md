@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-24T20:14Z
 Needs: none
 Touches: packages/core/src/modes/cup/**, packages/core/src/protocol.ts, packages/core/src/modes/{index,types}.ts, worker/src/room/**, apps/web/src/host/cup/**, apps/web/src/host/live/duel.ts, apps/web/src/host/live/scenes.ts, apps/web/src/play/cup/**, apps/web/src/sound/**, apps/web/public/sfx/**, apps/web/public/3d/**, apps/web/src/text/vi.json, apps/web/e2e/**, tools/**, docs/**
 Model: Opus 5.6 · medium — stage, rhythm and sound decide whether this mode is good

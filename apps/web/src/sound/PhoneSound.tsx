@@ -18,7 +18,7 @@ export default function PhoneSound({ view, you }: { view: AnyPlayerView | null; 
       if (dead) return;
       void sfx.load("phone");
       const v = () => cur.current;
-      const building = () => { const q = v(); return !!q && "question" in q && (q.question?.type === "multi" || q.question?.type === "order"); };
+      const building = () => { const q = v(); return !!q && "question" in q && !!q.question && "type" in q.question && (q.question.type === "multi" || q.question.type === "order"); };
       const down = (e: Event) => {
         const el = e.target as Element | null;
         if (el?.closest?.("[data-pad]:enabled")) {

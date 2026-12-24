@@ -1,0 +1,290 @@
+/**
+ * The stage of the duels: one 3D scene from the first bracket to the champion (host/live/duel.ts, flat pictures without 3D), and over it
+ * everything that is read, in 2D. Each step appears at its server time; nothing is loaded or measured once a question stands.
+ */
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { ANSWERS_MS, ENTER_MS, type CupHostView } from "@harre/core";
+import { t } from "../../text/t";
+import { Avatar } from "../../ui/Avatar";
+import { Stage, Tile } from "../../ui/base";
+import { Icon } from "../../ui/Icon";
+import { packFor, QImage } from "../../ui/QImage";
+import { Rich } from "../../ui/Rich";
+import { emoteAt } from "../hall/Flat";
+import { hallBus } from "../hall/bus";
+import { sfx } from "../../sound";
+import { fitText, useRefit } from "../fit";
+import { can3D, Live, use3D } from "../live/Live";
+import { SHOW_B, SHOW_BOTH, type DuelState } from "../live/duel-times";
+import { shortNames } from "../names";
+import { Words } from "../Words";
+import { Bracket } from "./Bracket";
+import { clockOf, points, roundName, sides, useBeats, useSeconds, useSteps, type Beat, type Now } from "./clock";
+import s from "./cup.module.css";
+
+const scale = () => Number(document.documentElement.style.getPropertyValue("--scale")) || 1;
+
+export function DuelStage({ v, now, cmd }: { v: CupHostView; now: Now; cmd: (c: object) => void }) {
+  const [three, onReady] = use3D();
+  const [ready, setReady] = useState(!can3D());
+  const m = v.rounds[v.rounds.length - 1]?.matches[v.cur];
+  const over = v.phase === "podium" || v.phase === "ended";
+  const many = over && v.champions.length > 1;
+  // all pictures of the quiz are one file: here before the first question
+  useEffect(() => { const p = packFor(v.pack); void p?.load(); return () => p?.release(); }, [v.pack]);
+  // the first duel does not begin on a stage that is still being built
+  const first = v.phase === "bracket" && v.rounds.length === 1 && v.cur === 0;
+  useEffect(() => {
+    if (!first || ready || v.until === null || v.pausedAt !== null) return;
+    const id = setTimeout(() => cmd({ t: "cupHold" }), Math.max(0, v.until - now() - 500));
+    return () => clearTimeout(id);
+  }, [first, ready, v.until, v.pausedAt, cmd, now]);
+  const code = (id: string) => v.players.find((p) => p.id === id)?.avatar ?? "00000000";
+  const state = useMemo((): DuelState => ({
+    figs: m ? sides(m).map((x) => ({ id: x.id, name: x.name, code: code(x.id) })) : [],
+    phase: v.phase, at: v.at, closesAt: v.ask?.closesAt ?? 0, clock: () => clockOf(v, now), turn: v.duel?.turn ?? null,
+    sent: v.sent, right: v.result?.right ?? null, picked: v.result ? [v.result.picks[0] !== null, v.result.picks[1] !== null] : [false, false],
+    winner: m?.winner ?? null, solo: over && !many,
+  }), [v]); // eslint-disable-line react-hooks/exhaustive-deps
+  useBeats(v, now, beatsOf(v));
+  if (!m) return null;
+  return (
+    <div className={s.duel} data-phase={v.phase} data-flat={!three || undefined} data-testid="duel">
+      <Live kind="duel" state={state} flat={<div className={s.back} data-side={v.phase === "turn" || v.phase === "open" ? (v.duel?.turn ?? undefined) : undefined} />} onReady={(ok) => { onReady(ok); setReady(true); }} />
+      <Stage fluid bg={false}>
+        {!over && <Hud v={v} now={now} flat={!three} />}
+        {v.phase === "enter" && <Enter v={v} now={now} flat={!three} />}
+        {v.phase === "won" && <Won v={v} flat={!three} />}
+        {over && <Champion v={v} flat={!three} />}
+        {(v.phase === "wait" || v.phase === "turn" || v.phase === "tie") && <Say v={v} now={now} />}
+        {v.phase === "bracket" && <Bracket v={v} />}
+        {v.phase !== "bracket" && !over && <Cheers v={v} />}
+        {v.pausedAt !== null && <div className={s.paused} data-testid="paused"><span>{t("cup.paused")}</span></div>}
+      </Stage>
+    </div>
+  );
+}
+
+/** What is heard and when; every sound belongs to one frame of the picture (docs/spec/sound.md "duel"). */
+function beatsOf(v: CupHostView): Beat[] {
+  const a = v.ask;
+  switch (v.phase) {
+    case "enter": return [{ at: v.at + 80, id: "duel.start", pan: -0.3 }, { at: v.at + SHOW_B + 80, id: "duel.start", pan: 0.3 }];
+    case "open": {
+      const n = v.question!.choices.length;
+      return [
+        { at: a!.at, id: "duel.ask" },
+        ...Array.from({ length: n }, (_, i): Beat => ({ at: a!.ansAt + (i * ANSWERS_MS) / n, id: "duel.tick", rate: 1 + i * 0.06, pan: i % 2 ? 0.25 : -0.25 })),
+        { at: a!.closesAt - 3000, id: "duel.last" },
+      ];
+    }
+    case "result": {
+      const r = v.result!, kind = ([0, 1] as const).flatMap((i) => (r.right[i] === null ? [] : [{ id: r.right[i] ? "duel.right" : r.picks[i] === null ? "duel.late" : "duel.wrong", pan: i ? 0.35 : -0.35 } as const]));
+      // the good one first; the same for both is heard once, in the middle
+      const list = kind.sort((x, y) => Number(y.id === "duel.right") - Number(x.id === "duel.right"));
+      return list.length > 1 && list[0]!.id === list[1]!.id ? [{ at: v.at, id: list[0]!.id }] : list.map((x, i) => ({ at: v.at + i * 420, ...x }));
+    }
+    case "won": return [{ at: v.at + 250, id: "duel.won" }];
+    case "podium": return [{ at: v.at + 300, id: "duel.champion" }];
+    default: return [];
+  }
+}
+
+function Hud({ v, now, flat }: { v: CupHostView; now: Now; flat: boolean }) {
+  const m = v.rounds[v.rounds.length - 1]!.matches[v.cur]!, d = v.duel;
+  const c = useSteps(v, now, v.phase === "enter" ? [v.at + SHOW_BOTH] : []);
+  // in the first seconds each has the stage alone, at the end the winner has it
+  const quiet = (v.phase === "enter" && c < v.at + SHOW_BOTH) || v.phase === "won" || v.phase === "bracket";
+  const n = v.rounds[v.rounds.length - 1]!.matches.length;
+  // the lock is heard and seen once, unless the answer is out already
+  const locks = v.phase === "open" ? v.sent : [false, false];
+  const some = locks[0] || locks[1], both = locks[0] && locks[1], was = useRef(some);
+  useEffect(() => {
+    if (some && !was.current && !both) sfx.play("duel.lock", { pan: locks[0] ? -0.35 : 0.35 });
+    was.current = some;
+  }, [some]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className={s.hud} data-quiet={quiet || undefined}>
+      <header className={s.head}>
+        <span>{roundName(v)}{n > 1 && <small>{t("cup.match", { i: v.cur + 1, n })}</small>}</span>
+        {d?.endsAt != null && <Clock v={v} now={now} />}
+        <span />
+      </header>
+      {sides(m).map((x, i) => {
+        const r = v.result?.right[i], asleep = d?.turn != null && d.turn !== i;
+        return (
+          <section key={x.id} className={s.fighter} data-side={i} data-asleep={asleep || undefined} data-right={r ?? undefined}>
+            <div className={s.fig} data-fig={i}>{flat && <Avatar id={x.id} mood={r ? "laugh" : "smile"} className={s.figure} />}</div>
+            <div className={s.plate}>
+              <Name text={x.name} />
+              <div className={s.score}><b key={x.score} data-testid={`score-${i}`}>{points(x.score)}</b>
+              {!!d?.fans[i as 0 | 1].length && <i className={s.fans} data-testid={`fans-${i}`}>{t("cup.fans", { n: d.fans[i as 0 | 1].length })}</i>}
+              {locks[i] && <i className={s.lock}><Icon n="check" size={30} />{t("cup.locked")}</i>}
+              {r != null && <i className={s.gain} data-good={r || undefined}>{v.result!.picks[i] === null ? t("cup.late") : ""}{v.result!.gain[i] !== 0 && <b>{v.result!.gain[i]! > 0 ? "+1" : "−1"}</b>}</i>}</div>
+            </div>
+          </section>
+        );
+      })}
+      {v.question && v.ask && <Ask key={v.question.qid} v={v} now={now} />}
+    </div>
+  );
+}
+/** one or two lines, as large as the plate allows */
+const Name = memo(function Name({ text }: { text: string }) {
+  const el = useRef<HTMLDivElement>(null);
+  useRefit(el, () => { const b = el.current!.firstElementChild as HTMLElement; fitText(b, el.current!.clientHeight, 38, 18); }, [text]);
+  return <div ref={el} className={s.name}><span data-fit>{text}</span></div>;
+});
+
+function Clock({ v, now }: { v: CupHostView; now: Now }) {
+  const left = useSeconds(v, now, v.duel!.endsAt), tie = v.duel!.ties;
+  if (tie) return <span className={s.clock} data-tie>{t("cup.tieN", { n: tie })}</span>;
+  return <span className={s.clock} data-zero={!left || undefined} data-testid="duel-clock">{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</span>;
+}
+
+function Ask({ v, now }: { v: CupHostView; now: Now }) {
+  const q = v.question!, a = v.ask!, n = q.choices.length, gap = ANSWERS_MS / n;
+  const c = useSteps(v, now, v.phase === "open" ? [a.ansAt, ...q.choices.map((_, i) => a.ansAt + i * gap), a.ringAt] : []);
+  const shown = v.phase === "result" ? n : c < a.ansAt ? 0 : Math.min(n, 1 + Math.floor((c - a.ansAt) / gap + 0.02));
+  const root = useRef<HTMLDivElement>(null), size = scale();
+  // everything takes its size while the question comes in: later steps only change opacity and transform
+  useRefit(root, () => {
+    const el = root.current!, p = el.querySelector<HTMLElement>("[data-prompt]")!;
+    fitText(p, p.parentElement!.clientHeight - (q.media ? p.parentElement!.clientHeight * 0.5 : 0), 60 * size, 24);
+    const tx = [...el.querySelectorAll<HTMLElement>("[data-tx]")];
+    const sizes = tx.map((x) => fitText(x, x.closest<HTMLElement>("[data-tile]")!.clientHeight - 12, 40 * size, 18));
+    tx.forEach((x) => (x.style.fontSize = `${Math.min(...sizes)}px`));
+  }, [size]);
+  const m = v.rounds[v.rounds.length - 1]!.matches[v.cur]!, r = v.phase === "result" ? v.result : null, names = useMemo(() => shortNames([m.a, m.b]), [m.a.name, m.b.name]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div ref={root} className={s.ask} data-testid="ask" data-step={r ? "result" : c < a.ansAt ? "read" : c < a.ringAt ? "answers" : "ring"}>
+      <div className={s.prompt}>
+        <div className={s.text} data-prompt data-fit><Words text={q.prompt} /></div>
+        {q.media && <QImage pack={v.pack} path={q.media} className={s.image} max="100%" />}
+      </div>
+      <div className={s.tiles} data-n={n}>
+        {q.choices.map((x, i) => {
+          const win = r?.correct === x.id;
+          return (
+            <div key={x.id} className={s.slot} data-in={i < shown || undefined}>
+              <Tile i={i} lit={!r || win} out={!!r && !win} win={win} tag={win ? t("q.revealCorrect") : undefined}
+                extra={x.image && <QImage pack={v.pack} path={x.image} className={s.choiceImage} max="96px" />}>
+                <Rich text={x.text} />
+              </Tile>
+              {r && <div className={s.picks}>{sides(m).map((y, k) => r.picks[k] === x.id && <div key={k} className={s.pick} data-pick={k}><Avatar id={y.id} bust className={s.pickFace} /><span>{names.get(y.id)}</span></div>)}</div>}
+            </div>
+          );
+        })}
+        <Ring v={v} now={now} on={!r && c >= a.ansAt} />
+      </div>
+    </div>
+  );
+}
+
+/** Two half discs turned by the compositor: no paint while it runs. */
+function Ring({ v, now, on }: { v: CupHostView; now: Now; on: boolean }) {
+  const a = v.ask!, c = clockOf(v, now), left = Math.min(v.cfg.answer, useSeconds(v, now, a.closesAt));
+  // measured once per plan (question, pause): the animation runs by itself from there
+  const delay = useMemo(() => a.ringAt - c, [a.ringAt, v.pausedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div key={`${a.ringAt}.${v.pausedAt}`} className={s.ring} data-on={on || undefined} data-low={left <= 3 || undefined} data-testid="ring" style={{ "--dur": `${a.closesAt - a.ringAt}ms`, "--delay": `${delay}ms`, "--run": v.pausedAt === null ? "running" : "paused" } as CSSProperties}>
+      <i><u /></i><i><u /></i><b>{left}</b>
+    </div>
+  );
+}
+
+function Enter({ v, now, flat }: { v: CupHostView; now: Now; flat: boolean }) {
+  const c = useSteps(v, now, [v.at + SHOW_B, v.at + SHOW_BOTH, v.at + ENTER_MS]) - v.at;
+  if (c >= SHOW_BOTH) return null;
+  const i = c < SHOW_B ? 0 : 1, x = sides(v.rounds[v.rounds.length - 1]!.matches[v.cur]!)[i]!;
+  return <Solo key={i} side={i} id={x.id} flat={flat}><Big text={x.name} /></Solo>;
+}
+/** somebody has the stage alone: they stand on their side, the words on the other */
+function Solo({ side, id, flat, laugh, children }: { side: number; id: string; flat: boolean; laugh?: boolean; children: React.ReactNode }) {
+  return <div className={s.solo} data-side={side}>{flat && <Avatar id={id} mood={laugh ? "laugh" : "smile"} className={s.soloFig} />}<div className={s.words}>{children}</div></div>;
+}
+function Big({ text, id }: { text: string; id?: string }) {
+  const el = useRef<HTMLHeadingElement>(null);
+  useRefit(el, () => fitText(el.current!, el.current!.parentElement!.clientHeight * 0.55, 136, 48), [text]);
+  return <h1 ref={el} data-fit data-testid={id}>{text}</h1>;
+}
+
+function Won({ v, flat }: { v: CupHostView; flat: boolean }) {
+  const m = v.rounds[v.rounds.length - 1]!.matches[v.cur]!, w = m.winner!, x = sides(m)[w], good = v.duel?.fans[w].length ?? 0;
+  return (
+    <Solo side={w} id={x.id} flat={flat} laugh>
+      <p>{t("cup.wins")}</p>
+      <Big text={x.name} />
+      <p className={s.wonScore} data-testid="won">{m.by === "absent" ? t("cup.byAbsent") : <><b>{points(x.score)}</b> : {points(sides(m)[1 - w]!.score)}</>}</p>
+      {m.by === "time" && <p>{t("cup.byTime")}</p>}
+      {good > 0 && <p className={s.muted}>{t("cup.guessed", { n: good })}</p>}
+    </Solo>
+  );
+}
+
+function Champion({ v, flat }: { v: CupHostView; flat: boolean }) {
+  const name = (id: string) => v.players.find((p) => p.id === id)?.name ?? v.rounds.flatMap((r) => r.matches.flatMap((m) => sides(m))).find((x) => x.id === id)?.name ?? "";
+  const short = shortNames(v.supporters);
+  const fans = v.supporters.length > 0 && (
+    <section className={s.fansTop}>
+      <h2>{t("cup.supporters")}</h2>
+      <ol>{v.supporters.slice(0, 5).map((x) => <li key={x.id}><Avatar id={x.id} bust className={s.fanFace} /><span>{short.get(x.id)}</span><b>{t("cup.fanPoints", { n: x.points })}</b></li>)}</ol>
+    </section>
+  );
+  if (v.champions.length === 1)
+    return (
+      <>
+        <Solo side={0} id={v.champions[0]!} flat={flat} laugh><p className={s.crown}>{t("cup.champion")}</p><Big id="champion" text={name(v.champions[0]!)} /></Solo>
+        {fans}
+      </>
+    );
+  return (
+    <div className={s.winners}>
+      <h1>{t("cup.winners")}</h1>
+      <ul data-n={v.champions.length} data-testid="champions" style={{ "--n": v.champions.length > 5 ? Math.ceil(v.champions.length / 2) : v.champions.length } as CSSProperties}>{v.champions.map((id) => <li key={id}><Avatar id={id} mood="laugh" className={s.winFig} /><span>{name(id)}</span></li>)}</ul>
+      {fans}
+    </div>
+  );
+}
+
+/** the few words between two steps */
+function Say({ v, now }: { v: CupHostView; now: Now }) {
+  const m = v.rounds[v.rounds.length - 1]!.matches[v.cur]!, left = useSeconds(v, now, v.phase === "wait" ? v.until : null);
+  const gone = sides(m).filter((x) => v.absent.includes(x.id)).map((x) => x.name);
+  return (
+    <div className={s.say} data-testid="say">
+      {v.phase === "wait" ? <><h1>{t("cup.waiting", { name: gone.join(", ") })}</h1><b>{left}</b></>
+        : v.phase === "turn" ? <h1>{t("cup.turnOf", { name: sides(m)[v.duel!.turn!].name })}</h1>
+        : <><h1>{t("cup.tie")}</h1><p>{t("cup.tieNote")}</p></>}
+    </div>
+  );
+}
+
+const CHEER_MS = 2200, CHEERS = 5;
+/** Who backs whom, and the last few who cheer, above their fighter: small, at the edge, never near the question. */
+function Cheers({ v }: { v: CupHostView }) {
+  const [list, setList] = useState<{ k: number; id: string; e: Parameters<typeof emoteAt>[0] }[]>([]);
+  const k = useRef(0);
+  useEffect(() => {
+    const timers = new Set<number>();
+    const off = hallBus.on((m) => {
+      if (m.t !== "emote") return;
+      const n = ++k.current;
+      setList((l) => [...l.filter((x) => x.id !== m.id), { k: n, id: m.id, e: m.emote }].slice(-CHEERS * 2));
+      const id = window.setTimeout(() => { timers.delete(id); setList((l) => l.filter((x) => x.k !== n)); }, CHEER_MS);
+      timers.add(id);
+    });
+    return () => { off(); timers.forEach(clearTimeout); };
+  }, []);
+  const fans = v.duel?.fans;
+  if (!fans) return null;
+  return (
+    <>
+      {([0, 1] as const).map((i) => (
+        <div key={i} className={s.cheer} data-side={i}>
+          <div>{list.filter((x) => fans[i].includes(x.id)).slice(-CHEERS).map((x) => <i key={x.k}><Avatar id={x.id} bust mood="laugh" className={s.cheerFace} /><u style={{ backgroundPosition: emoteAt(x.e) }} /></i>)}</div>
+        </div>
+      ))}
+    </>
+  );
+}

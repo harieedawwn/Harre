@@ -1,11 +1,11 @@
 /** Which film the class gets: what happened decides. Pure; the host remembers the boards it has shown (`Past`). */
-import type { CupHostView, HostView, RaceHostView, TeamHostView, TugHostView } from "@harre/core";
+import type { HostView, RaceHostView, TeamHostView, TugHostView } from "@harre/core";
 import type { Act, Person } from "../live/film/film";
 import type { StoryId } from "../live/film/shots";
 import { t } from "../../text/t";
 import { sideName } from "../tug/state";
 
-type Quiz = HostView | TeamHostView | TugHostView | RaceHostView | CupHostView;
+type Quiz = HostView | TeamHostView | TugHostView | RaceHostView;
 export interface Story { id: StoryId; set: "studio" | "yard"; acts: Act[]; rest: Person[]; /** the reason in a few words */ line: string; /** nobody won */ draw: boolean }
 /** places of everybody after each board, oldest first */
 export type Past = Map<string, number>[];
@@ -34,12 +34,7 @@ export function storyOf(v: Quiz, past: Past): Story {
   }
   const top = v.podium ?? [];
   const acts: Act[] = top.slice(0, 3).map((r) => ({ place: r.rank, name: r.name, people: [person(r)] }));
-  let [a, b] = [top[0]?.score ?? 0, top[1]?.score ?? 0];
-  if ("rounds" in v) {
-    // the cup is won in the final, not by the sum of the points
-    const last = v.rounds[v.rounds.length - 1]?.matches[0], pts = (id?: string) => [last?.a, last?.b].find((x) => x && x.id === id)?.pts ?? 0;
-    [a, b] = [pts(top[0]?.id), pts(top[1]?.id)];
-  }
+  const [a, b] = [top[0]?.score ?? 0, top[1]?.score ?? 0];
   const gap = a - b, n = v.players.length, unit = (x: number) => (mode === "race" ? `${x}%` : t("film.points", { n: x }));
   if (top[1] && b > 0 && gap >= 0 && gap <= (mode === "race" ? 3 : Math.max(50, a * 0.03))) return done("close", acts, gap ? t("film.close", { n: unit(gap) }) : t("film.even"));
   // the first board says little: everybody is still close together

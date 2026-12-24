@@ -72,10 +72,8 @@ export interface Player {
   /** sum of rank changes, and places gained on the latest scored question */
   swing: number;
   lastClimb: number;
-  /** out of the cup (losers "out"): never asked for an answer */
-  out: boolean;
 }
-const FRESH = { score: 0, streak: 0, wasStreak: 0, bestStreak: 0, correct: 0, answerable: 0, answered: 0, fastSum: 0, worstRank: 0, boardRank: 0, you: null, avatar: "00000000", timeSum: 0, guessErr: 0, guessN: 0, swing: 0, lastClimb: 0, out: false };
+const FRESH = { score: 0, streak: 0, wasStreak: 0, bestStreak: 0, correct: 0, answerable: 0, answered: 0, fastSum: 0, worstRank: 0, boardRank: 0, you: null, avatar: "00000000", timeSum: 0, guessErr: 0, guessN: 0, swing: 0, lastClimb: 0 };
 
 export interface Answer {
   value: AnswerValue;
@@ -133,7 +131,7 @@ type S = ClassicState;
 // ---------- helpers ----------
 const q = (s: S): Question | null => s.quiz.questions[s.qi] ?? null;
 const isLast = (s: S) => s.finish || s.qi >= s.quiz.questions.length - 1;
-const eligible = (s: S, p: Player) => !p.out && p.fromQi <= s.qi;
+const eligible = (s: S, p: Player) => p.fromQi <= s.qi;
 export const scored = (qq: Question) => qq.type !== "info" && qq.points !== "none";
 const boardHidden = (s: S) => {
   const n = s.quiz.questions.length;
@@ -573,7 +571,7 @@ function guess(s: S, ev: Extract<RoomEvent, { e: "guess" }>): boolean {
   s.guesses[ev.playerId] = ev.band;
   return true;
 }
-const guessOn = (s: S) => s.settings.guess && (s.mode as string) !== "cup" && (s.phase === "open" || s.phase === "closed") && q(s)?.type !== "info";
+const guessOn = (s: S) => s.settings.guess && (s.phase === "open" || s.phase === "closed") && q(s)?.type !== "info";
 
 function answer(s: S, ev: Extract<RoomEvent, { e: "answer" }>, now: number, out: Out[]): Step<S>["persist"] {
   const reject = (reason: "closed" | "stale" | "late" | "dup" | "invalid" | "lateJoin") => {

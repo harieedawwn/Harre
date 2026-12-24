@@ -137,7 +137,7 @@ export const Moment = z.object({
 });
 export type Moment = z.infer<typeof Moment>;
 
-export const AwardId = z.enum(["fastest", "streak", "comeback", "accurate", "allAnswered", "guesser", "supporter", "lastSprint", "calm", "pillar", "hardest", "steady"]);
+export const AwardId = z.enum(["fastest", "streak", "comeback", "accurate", "allAnswered", "guesser", "lastSprint", "calm", "pillar", "hardest", "steady"]);
 export type AwardId = z.infer<typeof AwardId>;
 
 const BoardRow = z.object({
@@ -492,49 +492,127 @@ export type RaceHostView = z.infer<typeof RaceHostView>;
 export const RacePlayerView = PlayerView.extend({ mode: z.literal("race"), place: z.number(), pos: z.number(), done: z.boolean() });
 export type RacePlayerView = z.infer<typeof RacePlayerView>;
 
-// ---------- cup (tournament) ----------
+// ---------- cup (duels on the stage) ----------
+export * from "./modes/cup/timing.js";
 export const CupConfig = z.object({
-  /** qualifying questions */
-  qual: z.number().int().min(1).max(10),
-  /** questions per round */
-  per: z.number().int().min(1).max(5),
-  /** people outside the bracket: keep answering and back someone, or only watch */
-  losers: z.enum(["cheer", "out"]),
+  /** clock of one duel; a question that has begun before zero is finished */
+  clock: z.union([z.literal(15), z.literal(30), z.literal(45), z.literal(60), z.literal(120), z.literal(180)]),
+  /** seconds to answer, after the time to read the answers */
+  answer: z.union([z.literal(3), z.literal(5), z.literal(8), z.literal(10)]),
+  /** reading time of the question */
+  pace: z.enum(["fast", "mid", "slow"]),
+  /** wrong or too late costs a point */
+  minus: z.boolean(),
+  /** one after the other, with different questions and a full clock each */
+  turns: z.boolean(),
+  /** go on until one is left; off = one round */
+  champion: z.boolean(),
+  /** the next duel begins by itself */
+  auto: z.boolean(),
 });
 export type CupConfig = z.infer<typeof CupConfig>;
-export const DEFAULT_CUP_CONFIG: CupConfig = { qual: 3, per: 2, losers: "cheer" };
-const CupStage = z.enum(["qual", "round", "over"]);
-export const CupSide = z.object({ id: z.string(), name: z.string(), seed: z.number(), pts: z.number(), fans: z.number() });
+export const DEFAULT_CUP_CONFIG: CupConfig = { clock: 60, answer: 5, pace: "mid", minus: true, turns: false, champion: true, auto: true };
+/**
+ * bracket = who meets whom, the next pair · wait = a fighter is offline · enter = the pair walks in · turn = whose turn it is (`turns`)
+ * open = a question, all its steps clocked by `ask` · result · tie = the scores are equal, a deciding question follows · won · podium
+ */
+export const CupPhase = z.enum(["lobby", "bracket", "wait", "enter", "turn", "open", "result", "tie", "won", "podium", "ended"]);
+export type CupPhase = z.infer<typeof CupPhase>;
+const Slot = z.union([z.literal(0), z.literal(1)]);
+export const CupSide = z.object({ id: z.string(), name: z.string(), score: z.number(), /** ms spent answering */ time: z.number() });
 export type CupSide = z.infer<typeof CupSide>;
-export const CupMatch = z.object({ a: CupSide.nullable(), b: CupSide.nullable(), winner: z.string().nullable() });
+export const CupMatch = z.object({ a: CupSide, b: CupSide, winner: Slot.nullable(), /** what decided it */ by: z.enum(["score", "time", "absent"]).nullable() });
 export type CupMatch = z.infer<typeof CupMatch>;
-export const CupHostView = HostView.extend({
+/** All times are server ms. The question at `at`, the answers from `ansAt`, answering from `standAt`, the ring from `ringAt` to `closesAt`. */
+export const CupAsk = z.object({ at: z.number(), ansAt: z.number(), standAt: z.number(), ringAt: z.number(), closesAt: z.number() });
+export type CupAsk = z.infer<typeof CupAsk>;
+const Pair = <T extends z.ZodType>(x: T) => z.tuple([x, x]);
+export const CupHostView = z.object({
+  role: z.literal("host"),
+  hall: HallHost.optional(),
+  ...HostExtra,
   mode: z.literal("cup"),
+  phase: CupPhase,
+  code: z.string(),
+  title: z.string(),
+  theme: ThemeShape,
+  pack: z.string().nullable().default(null),
+  locked: z.boolean(),
+  players: z.array(Person),
   cfg: CupConfig,
-  stage: CupStage,
-  /** scored questions played in this stage or round, out of `of` */
-  asked: z.number(),
-  of: z.number(),
-  /** players in the bracket; before seeding: as many as there would be now */
-  size: z.number(),
-  /** first round first; the last one is running until `stage` is over. Points are those of the round */
-  rounds: z.array(z.object({ size: z.number(), matches: z.array(CupMatch) })),
-  champion: z.string().nullable(),
+  /** questions of the quiz a duel can use */
+  fit: z.number(),
+  /** ids of the drawn, in order: 1st against 2nd, 3rd against 4th … */
+  line: z.array(z.string()),
+  /** when this phase began, and when it ends by itself (null = the host decides) */
+  at: z.number(),
+  until: z.number().nullable(),
+  /** the clock stands still at this moment; every time in this view is moved on when it goes on */
+  pausedAt: z.number().nullable(),
+  /** the last one is running; `back` = the best loser of the round before, who made the number even */
+  rounds: z.array(z.object({ matches: z.array(CupMatch), back: z.string().nullable() })),
+  /** the running (or next) duel of the last round */
+  cur: z.number(),
+  /** `wait`: who is missing */
+  absent: z.array(z.string()),
+  duel: z
+    .object({
+      /** questions so far */
+      n: z.number(),
+      /** zero of the duel's clock; null before the first question */
+      endsAt: z.number().nullable(),
+      /** whose turn; null = both */
+      turn: Slot.nullable(),
+      /** deciding questions so far */
+      ties: z.number(),
+      /** ids of those who back each side */
+      fans: Pair(z.array(z.string())),
+    })
+    .nullable(),
+  question: PublicQuestion.nullable(),
+  ask: CupAsk.nullable(),
+  /** who has locked an answer in; never which */
+  sent: Pair(z.boolean()),
+  /** only in `result`; right = null: this one was not asked */
+  result: z.object({ correct: z.string(), picks: Pair(z.string().nullable()), right: Pair(z.boolean().nullable()), gain: Pair(z.number()) }).nullable(),
+  /** `podium`: one, or the winners of the only round */
+  champions: z.array(z.string()),
   supporters: z.array(z.object({ id: z.string(), name: z.string(), points: z.number() })),
 });
 export type CupHostView = z.infer<typeof CupHostView>;
-export const CupPlayerView = PlayerView.extend({
+export const CupPlayerView = z.object({
+  role: z.literal("play"),
+  hall: HallMe.optional(),
+  ...PlayExtra,
   mode: z.literal("cup"),
-  stage: CupStage,
-  /** players left in this round */
-  size: z.number(),
-  status: z.enum(["qual", "in", "fan", "out", "champion"]),
-  rival: z.object({ name: z.string(), seed: z.number() }).nullable(),
-  /** the player this supporter backs */
-  backing: z.object({ name: z.string(), seed: z.number() }).nullable(),
-  /** who can be backed right now as "<seed> <name>" (short names in big rounds; strings keep the frame ≤ 1 KB); empty = not now */
-  options: z.array(z.string()),
+  /** whoever is not in this duel gets `duel` from the first question to the last */
+  phase: z.enum([...CupPhase.options, "duel"]),
+  theme: ThemeShape,
+  me: z.object({ id: z.string(), name: z.string(), avatar: z.string() }),
+  /** in the line, or still in the game */
+  drawn: z.boolean(),
+  /** the running (or next) duel */
+  pair: Pair(z.object({ name: z.string(), score: z.number() })).nullable(),
+  /** this phone fights in it, on this side */
+  side: Slot.nullable(),
+  turn: Slot.nullable(),
+  won: Slot.nullable(),
+  /** fighters only: as many pads as `n`; `openAt` = pads on, `ringAt` … `closesAt` = the ring */
+  question: z.object({ qid: z.string(), n: z.number() }).nullable(),
+  openAt: z.number(),
+  ringAt: z.number(),
+  closesAt: z.number(),
+  paused: z.boolean(),
+  answered: z.boolean(),
+  myAnswer: AnswerValueSchema.nullable(),
+  /** own result, with the projector's; null = not asked */
+  right: z.boolean().nullable(),
+  /** backing somebody: open (until `backUntil`, when set), who, and the points so far */
+  canBack: z.boolean(),
+  backUntil: z.number().nullable(),
+  backing: Slot.nullable(),
   fanPoints: z.number(),
+  champion: z.boolean(),
 });
 export type CupPlayerView = z.infer<typeof CupPlayerView>;
 
@@ -637,6 +715,15 @@ export const HostCmd = z.discriminatedUnion("t", [
   /** picker: empty the list of everybody caught */
   z.object({ t: z.literal("bagClear") }),
   z.object({ t: z.literal("cupSettings"), settings: CupConfig.partial() }),
+  /** cup lobby: the whole line of the drawn (the host's browser draws) */
+  z.object({ t: z.literal("cupLine"), ids: z.array(z.string().max(40)).max(32) }),
+  /** cup: somebody else fights instead, before their duel has begun */
+  z.object({ t: z.literal("cupSwap"), out: z.string().max(40), in: z.string().max(40) }),
+  z.object({ t: z.literal("cupPause"), on: z.boolean() }),
+  /** cup: the projector still builds its stage, the first duel waits a little */
+  z.object({ t: z.literal("cupHold") }),
+  /** cup: stop, back to the lobby with the same line */
+  z.object({ t: z.literal("cupStop") }),
   /** lobby: the whole class sits down and listens, or is free again */
   z.object({ t: z.literal("hallSit"), on: z.boolean() }),
   /** someone who sits walks up to the microphone */
@@ -684,8 +771,8 @@ export const ClientMsg = z.discriminatedUnion("t", [
   z.object({ t: z.literal("post"), text: z.string().max(1000) }),
   /** team battle, per-team device or `cfg.self`: join a team */
   z.object({ t: z.literal("pickTeam"), team: z.number().int().min(0).max(TEAM_MAX - 1) }),
-  /** cup supporter: back the player with this seed */
-  z.object({ t: z.literal("back"), seed: z.number().int().min(1).max(32) }),
+  /** cup: back this side of the duel */
+  z.object({ t: z.literal("back"), side: Slot }),
   /** hall: walk there. Forwarded to the projector, never saved */
   z.object({ t: z.literal("go"), x: HallByte, z: HallByte }),
   z.object({ t: z.literal("emote"), id: z.enum(EMOTES) }),

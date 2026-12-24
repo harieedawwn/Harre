@@ -17,7 +17,7 @@ const FREE: HallHost = { seated: false, hands: [], speakers: [] };
 /** more people than this stay on flat portraits */
 const MAX_3D = 60;
 
-export function HallStage({ players, watchers, hall = FREE, cmd, card, count }: { players: readonly Pupil[]; watchers?: readonly Pupil[]; hall?: HallHost; cmd: (c: object) => void; card: ReactNode; count?: string | null }) {
+export function HallStage({ players, watchers, hall = FREE, cmd, card, count, onPick, empty }: { players: readonly Pupil[]; watchers?: readonly Pupil[]; hall?: HallHost; cmd: (c: object) => void; card: ReactNode; count?: string | null; /** a press on somebody while nobody sits */ onPick?: (id: string) => void; /** said when nobody is in the hall */ empty?: string }) {
   const [three, onReady] = use3D();
   // whoever watches the game waits in the same hall
   const all = useMemo(() => (watchers?.length ? [...players, ...watchers] : players), [players, watchers]);
@@ -25,6 +25,7 @@ export function HallStage({ players, watchers, hall = FREE, cmd, card, count }: 
   const state = useMemo(() => ({ players: all, hall }), [all, JSON.stringify(hall)]); // eslint-disable-line react-hooks/exhaustive-deps
   const names = useMemo(() => shortNames(all), [all]);
   const call = (id: string | null) => {
+    if (id && !hall.seated) onPick?.(id);
     if (!id || !hall.seated) return;
     cmd(hall.speakers.includes(id) ? { t: "hallBack", playerId: id } : { t: "hallCall", playerId: id });
   };
@@ -39,11 +40,11 @@ export function HallStage({ players, watchers, hall = FREE, cmd, card, count }: 
       <Stage fluid bg={false}>
         <div className={hs.lobby}>
           {card}
-          <div className={s.floor} data-flat={!deep || undefined} data-talk={talk || undefined} data-seated={hall.seated || undefined}>
+          <div className={s.floor} data-flat={!deep || undefined} data-talk={talk || undefined} data-seated={hall.seated || !!onPick || undefined}>
             <div ref={area} data-crowd className={s.area}>
               {!deep && <FlatHall state={state} names={names} onPick={call} />}
             </div>
-            {all.length === 0 && <p className={s.empty}>{t("lobby.hostEmpty")}</p>}
+            {all.length === 0 && <p className={s.empty}>{empty ?? t("lobby.hostEmpty")}</p>}
             {all.length > 0 && <div className={s.zoom}>
               <button type="button" aria-label={t("hall.closer")} onClick={() => zoomBy(area.current, 1.5)}>+</button>
               <button type="button" aria-label={t("hall.farther")} onClick={() => zoomBy(area.current, 1 / 1.5)}>−</button>

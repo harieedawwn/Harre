@@ -61,7 +61,7 @@ type Row = NonNullable<HostView["awards"]>[number];
 
 /**
  * At most 6, each person once: an award goes to its best candidate who has none yet, among the top 3.
- * `extra` = awards only a mode can judge (pillar, supporter); they go first among the additions.
+ * `extra` = awards only a mode can judge (pillar); they go first among the additions.
  */
 export function computeAwards(s: S, extra: Partial<Record<AwardId, Candidate[]>> = {}): Row[] {
   const solo = s.players.length === 1; // alone in the room: "once" would leave a single award
@@ -81,7 +81,6 @@ export function computeAwards(s: S, extra: Partial<Record<AwardId, Candidate[]>>
   if (!solo) {
     const hard = s.hardest;
     lists.push(
-      ["supporter", extra.supporter ?? []],
       ["pillar", extra.pillar ?? []],
       ["hardest", hard ? hard.ids.map((id, i) => ({ id, v: -i, value: hard.n })) : []],
       ["lastSprint", by((p) => (p.lastClimb >= 2 ? [p.lastClimb, p.lastClimb] : null))],

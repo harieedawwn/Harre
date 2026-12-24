@@ -1,49 +1,159 @@
-/** Phone bits for Tournament: rival, the player being backed, and the pick list between rounds. */
+/** The phone in a duel: a fighter has pads and a ring, everybody else backs one of the two and cheers. No question text anywhere. */
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { CupPlayerView } from "@harre/core";
+import { EMOTES, Pace, type Emote } from "@harre/core/modes/hall/pace.js";
 import { t } from "../../text/t";
+import { Avatar } from "../../ui/Avatar";
+import { Pad } from "../../ui/base";
 import ps from "../play.module.css";
 import s from "./cup.module.css";
 
-const roundName = (n: number) => (n <= 2 ? t("cup.final") : n === 4 ? t("cup.semi") : n === 8 ? t("cup.quarter") : t("cup.roundOf", { n }));
+type Send = (m: object) => void;
+const points = (n: number) => String(n).replace("-", "−");
 
-export function CupChip({ view }: { view: CupPlayerView }) {
-  if (view.stage === "over") return <span />;
-  if (view.stage === "qual") return <span className={s.chip}>{t("cup.qualify")}</span>;
-  const who = view.status === "in" ? view.rival && t("cup.versus", { name: view.rival.name }) : view.backing && t("cup.backing", { name: view.backing.name });
-  return <span className={s.chip} data-in={view.status === "in" || undefined} data-testid="cup-chip">{who || roundName(view.size)}</span>;
+export function CupPlay({ view, now, rej, send }: { view: CupPlayerView; now: () => number; rej: { qid: string } | null; send: Send }) {
+  // without the projector nobody can read the question: like a pause
+  if (view.away && !view.paused) view = { ...view, paused: true };
+  if (view.phase === "podium" || view.phase === "ended" || !view.pair) return <End view={view} />;
+  return view.side === null ? <Watch view={view} now={now} send={send} /> : <Fight view={view} now={now} rej={rej} send={send} />;
 }
-/** true when the list should take the screen: a supporter between two rounds */
-export const picking = (view: CupPlayerView) => view.options.length > 0 && (view.phase === "board" || view.backing === null);
 
-/** "3 Quyên 2" → seed 3, "Quyên 2" */
-const options = (view: CupPlayerView) => view.options.map((o) => ({ seed: parseInt(o, 10), name: o.slice(o.indexOf(" ") + 1) }));
-
-export function CupPick({ view, send }: { view: CupPlayerView; send: (m: object) => void }) {
-  const list = options(view);
+function Score({ view }: { view: CupPlayerView }) {
+  const [a, b] = view.pair!;
   return (
-    <div className={s.pick} data-testid="cup-pick">
-      <p className={ps.big}>{t("cup.back")}</p>
-      <p className={ps.sub}>{t("cup.phoneFan")}</p>
-      <div className={s.list} data-many={list.length > 8 || undefined}>
-        {list.map((o) => (
-          <button key={o.seed} aria-pressed={o.seed === view.backing?.seed} onClick={() => send({ t: "back", seed: o.seed })}><i>{o.seed}</i><span>{o.name}</span></button>
-        ))}
+    <header className={s.score} data-testid="cup-score">
+      {[a, b].map((x, i) => <div key={i} data-side={i} data-me={view.side === i || undefined}><span>{x.name}</span><b>{points(x.score)}</b></div>)}
+    </header>
+  );
+}
+
+function Fight({ view, now, rej, send }: { view: CupPlayerView; now: () => number; rej: { qid: string } | null; send: Send }) {
+  const q = view.question, me = view.pair![view.side!], rival = view.pair![1 - view.side!]!;
+  const [on, setOn] = useState(false);
+  const [mine, setMine] = useState<{ qid: string; id: string } | null>(null);
+  const t0 = useRef(0);
+  // the pads wake when the answers stand on the projector; a pause moves that moment
+  useEffect(() => {
+    setOn(false);
+    if (!q || view.paused) return;
+    const wait = view.openAt - now();
+    const id = setTimeout(() => { t0.current = performance.now() + Math.min(0, wait); setOn(true); }, Math.max(0, wait));
+    return () => clearTimeout(id);
+  }, [q?.qid, view.openAt, view.paused]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (rej && rej.qid === q?.qid) setMine(null); }, [rej]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (q) {
+    const chosen = mine?.qid === q.qid ? mine.id : typeof view.myAnswer === "string" ? view.myAnswer : null, done = view.answered || chosen !== null;
+    return (
+      <>
+        <header className={s.own}><span>{me!.name}</span><b data-testid="cup-own">{points(me!.score)}</b><Ring key={`${q.qid}.${view.ringAt}.${view.paused}`} view={view} now={now} on={on && !done} /></header>
+        <div className={ps.pads} data-n={q.n}>
+          {Array.from({ length: q.n }, (_, i) => {
+            const id = "abcdef"[i]!;
+            return <Pad key={id} i={i} label={"ABCDEF"[i]!} disabled={!on || done} off={!on && !done} me={chosen === id} dim={done && chosen !== id}
+              onPick={() => { if (done || !on) return; setMine({ qid: q.qid, id }); send({ t: "answer", qid: q.qid, value: id, elapsed: Math.max(0, Math.round(performance.now() - t0.current)) }); }} />;
+          })}
+        </div>
+      </>
+    );
+  }
+  const p = view.phase, won = view.won === view.side;
+  const big = view.paused ? t("cup.paused")
+    : p === "result" && view.right !== null ? t(view.right ? "cup.right" : "cup.wrong")
+    : p === "turn" || view.turn !== null ? (view.turn === view.side ? t("cup.yourTurn") : t("cup.turnOf", { name: rival.name }))
+    : p === "tie" ? t("cup.tie")
+    : p === "won" ? t(won ? "cup.youWin" : "cup.youLose")
+    : t("cup.youNext");
+  const early = p === "bracket" || p === "wait" || p === "enter";
+  return (
+    <>
+      {(p === "result" && view.right) || (p === "won" && won) ? <i className={ps.wash} /> : null}
+      {!early && <Score view={view} />}
+      <div className={ps.mid} data-testid="cup-fight" data-phase={p}>
+        <Avatar code={view.me.avatar} mood={view.right || won ? "laugh" : "smile"} className={ps.me3d} />
+        <p className={ps.pts}>{big}</p>
+        {early && <p className={ps.big}>{t("cup.versus", { name: rival.name })}</p>}
+        {p === "tie" && <p className={ps.big}>{t("cup.tieNote")}</p>}
       </div>
+    </>
+  );
+}
+
+/** the time to answer; full until it starts. Two half discs, turned by the compositor */
+function Ring({ view, now, on }: { view: CupPlayerView; now: () => number; on: boolean }) {
+  const [, tick] = useState(0);
+  const delay = useMemo(() => view.ringAt - now(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const total = view.closesAt - view.ringAt, left = Math.max(0, Math.min(total, view.closesAt - now()));
+  useEffect(() => {
+    if (view.paused || !left) return;
+    const id = setTimeout(() => tick((n) => n + 1), (left % 1000 || 1000) + 5 + Math.max(0, view.ringAt - now()));
+    return () => clearTimeout(id);
+  });
+  const secs = Math.ceil(left / 1000);
+  return (
+    <div className={s.ring} data-on={on || undefined} data-low={secs <= 3 || undefined} data-testid="cup-ring" style={{ "--dur": `${total}ms`, "--delay": `${delay}ms`, "--run": view.paused ? "paused" : "running" } as CSSProperties}>
+      <i><u /></i><i><u /></i><b>{secs}</b>
     </div>
   );
 }
-export function CupLine({ view }: { view: CupPlayerView }) {
-  if (view.phase === "lobby") return null;
-  if (view.status === "champion") return <p className={ps.big} data-testid="cup-line">{t("cup.champion")}</p>;
-  const fan = view.fanPoints > 0 && <p className={ps.sub}>{t("cup.fanPoints", { n: view.fanPoints })}</p>;
-  if (view.stage === "over") return fan || null;
-  if (view.stage === "qual") return <p className={ps.sub}>{t("cup.phoneQual")}</p>;
+
+function Watch({ view, now, send }: { view: CupPlayerView; now: () => number; send: Send }) {
+  const [, again] = useState(0);
+  // the vote closes when the first answers appear on the projector
+  const left = view.backUntil === null ? 1 : view.backUntil - now(), open = view.canBack && left > 0;
+  useEffect(() => {
+    if (!view.canBack || view.backUntil === null || left <= 0) return;
+    const id = setTimeout(() => again((n) => n + 1), left + 5);
+    return () => clearTimeout(id);
+  });
+  const [mine, setMine] = useState(view.backing);
+  useEffect(() => setMine(view.backing), [view.backing, view.pair![0].name, view.pair![1].name]); // eslint-disable-line react-hooks/exhaustive-deps
+  const over = view.phase === "won", name = mine === null ? null : view.pair![mine].name;
   return (
-    <div data-testid="cup-line">
-      <p className={ps.big}>{view.status === "in" ? roundName(view.size) : view.status === "out" ? t("cup.outTitle") : roundName(view.size)}</p>
-      {view.status === "in" && view.rival && <p className={ps.sub}>{t("cup.versus", { name: view.rival.name })}</p>}
-      {view.status === "fan" && view.backing && <p className={ps.sub}>{t("cup.backing", { name: view.backing.name })}</p>}
-      {fan}
+    <>
+      <Score view={view} />
+      {open ? (
+        <div className={s.pick} data-testid="cup-pick">
+          <p className={ps.big}>{t("cup.pick")}</p>
+          <div>{view.pair!.map((x, i) => <button key={i} type="button" aria-pressed={mine === i} onClick={() => { setMine(i as 0 | 1); send({ t: "back", side: i }); }}>{x.name}</button>)}</div>
+        </div>
+      ) : (
+        <div className={s.now} data-testid="cup-watch">
+          {over ? <p className={ps.pts}>{mine !== null && mine === view.won ? t("cup.guessRight") : t("cup.won", { name: view.pair![view.won ?? 0].name })}</p> : name && <p className={ps.big}>{t("cup.picked", { name })}</p>}
+          {view.drawn && <p className={ps.sub}>{t("cup.keep")}</p>}
+          {view.fanPoints > 0 && <p className={ps.sub}>{t("cup.yourFans", { n: view.fanPoints })}</p>}
+        </div>
+      )}
+      {mine !== null && !over && <Cheer send={send} />}
+    </>
+  );
+}
+
+function Cheer({ send }: { send: Send }) {
+  const pace = useMemo(() => new Pace<{ t: "emote"; id: Emote }>(), []);
+  const timer = useRef(0);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const flush = () => {
+    clearTimeout(timer.current);
+    const { send: out, again } = pace.due(performance.now());
+    out.forEach(send);
+    if (again !== null) timer.current = window.setTimeout(flush, again + 5);
+  };
+  return (
+    <div className={s.emotes} aria-label={t("cup.cheer")} role="group">
+      {EMOTES.map((id, i) => <button key={id} type="button" data-emote={id} aria-label={t(`hall.emote.${id}`)} onClick={() => { pace.put({ t: "emote", id }); flush(); }}><i style={{ backgroundPosition: `${(i / (EMOTES.length - 1)) * 100}% 0` }} /></button>)}
     </div>
+  );
+}
+
+function End({ view }: { view: CupPlayerView }) {
+  return (
+    <>
+      {view.champion && <i className={ps.wash} />}
+      <div className={ps.mid} data-testid="cup-end">
+        <Avatar code={view.me.avatar} mood={view.champion ? "laugh" : "smile"} className={ps.me3d} />
+        <p className={view.champion ? ps.pts : ps.big}>{view.champion ? t("cup.youChampion") : view.fanPoints > 0 ? t("cup.yourFans", { n: view.fanPoints }) : t("picker.phoneLookUp")}</p>
+        {view.phase === "ended" && <p className={ps.sub}>{t("podium.phoneEnded")}</p>}
+      </div>
+    </>
   );
 }

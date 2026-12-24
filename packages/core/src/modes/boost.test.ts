@@ -79,7 +79,7 @@ describe("boosted points", () => {
 });
 
 describe("boost step", () => {
-  it.each(["classic", "team", "tug", "race", "cup"])("%s: 3 s before the intro, nothing of the question leaks", (mode) => {
+  it.each(["classic", "team", "tug", "race"])("%s: 3 s before the intro, nothing of the question leaks", (mode) => {
     const g = new Game(mode, ["triple", "standard", "standard", "standard"]);
     expect(g.h).toMatchObject({ nextBoost: 3, boost: null });
     g.cmd({ t: "start" });

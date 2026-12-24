@@ -1,0 +1,115 @@
+/** The lobby of the duels: the class waits in the hall, the drawn fly over into the line of pairs; the settings stand below it. */
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import type { CupConfig, CupHostView } from "@harre/core";
+import { t } from "../../text/t";
+import { Avatar } from "../../ui/Avatar";
+import { HallStage } from "../hall/HallStage";
+import { warm3D } from "../live/Live";
+import { kOf, level } from "../motion";
+import { headCount, JoinCard, Scene } from "../Screens";
+import { Switch } from "../shell/Menu";
+import s from "./cup.module.css";
+
+const KEY = "harre.cup";
+const kept = (): Partial<CupConfig> => { try { return JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<CupConfig>; } catch { return {}; } };
+const MAX = 32;
+
+function Pick<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void }) {
+  return (
+    <fieldset className={s.pickRow}>
+      <legend>{label}</legend>
+      <div>{options.map(([v, name]) => <label key={v}><input type="radio" name={label} checked={v === value} onChange={() => onChange(v)} /><span>{name}</span></label>)}</div>
+    </fieldset>
+  );
+}
+
+export function CupLobby({ v, cmd }: { v: CupHostView; cmd: (c: object) => void }) {
+  useEffect(() => { warm3D("cup"); void import("../../net/math"); }, []);
+  // the settings of the last time come back with a new room
+  useEffect(() => {
+    const k = kept();
+    if (Object.entries(k).some(([x, y]) => v.cfg[x as keyof CupConfig] !== y)) cmd({ t: "cupSettings", settings: k });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const set = (x: Partial<CupConfig>) => {
+    try { localStorage.setItem(KEY, JSON.stringify({ ...v.cfg, ...x })); } catch { /* storage blocked */ }
+    cmd({ t: "cupSettings", settings: x });
+  };
+  const inside = new Set(v.line), waiting = v.players.filter((p) => !inside.has(p.id));
+  const most = Math.min(MAX, Math.floor(v.players.length / 2) * 2);
+  const [want, setWant] = useState(8);
+  const n = Math.max(2, Math.min(want, most));
+  const line = (ids: string[]) => cmd({ t: "cupLine", ids });
+  const toggle = (id: string) => line(inside.has(id) ? v.line.filter((x) => x !== id) : v.line.length < MAX ? [...v.line, id] : v.line);
+  /** fills up to the number; once it is reached, draws everybody anew */
+  const draw = () => {
+    const base = v.line.length < n ? v.line : [], pool = v.players.filter((p) => p.connected && !base.includes(p.id)).map((p) => p.id);
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j]!, pool[i]!]; }
+    line([...base, ...pool.slice(0, n - base.length)]);
+  };
+  const box = useRef<HTMLDivElement>(null);
+  const before = useFlight(box, v.line);
+  const c = v.cfg, name = (id: string) => v.players.find((p) => p.id === id)?.name ?? "";
+  const rows: ReactNode[] = [];
+  for (let i = 0; i < v.line.length; i += 2)
+    rows.push(
+      <li key={v.line[i]}>
+        {[v.line[i], v.line[i + 1]].map((id, k) => id ? (
+          <button key={id} type="button" data-line={id} onClick={() => { before(); toggle(id); }} aria-label={t("cup.remove", { name: name(id) })}><Avatar id={id} bust className={s.lineFace} /><span>{name(id)}</span></button>
+        ) : <i key={k} className={s.gap}>?</i>)}
+      </li>,
+    );
+  return (
+    <div className={s.lobby}>
+      <div className={s.hall}>
+        <Scene />
+        <HallStage players={waiting} hall={v.hall} cmd={cmd} card={<JoinCard code={v.code} count={v.players.length} />} count={headCount(v.players.length, 0)}
+          onPick={(id) => { before(); toggle(id); }} empty={v.players.length ? t("cup.allDrawn") : undefined} />
+      </div>
+      <aside ref={box} className={s.side} data-testid="cup-side">
+        <header><h2>{t("cup.fighters")}</h2><b data-testid="cup-count">{v.line.length}</b>{v.line.length > 0 && <button type="button" onClick={() => line([])}>{t("cup.clear")}</button>}</header>
+        <ol className={s.line} data-many={rows.length > 5 || undefined} data-testid="cup-line">{rows.length ? rows : <li className={s.none}>{t("cup.lineEmpty")}</li>}</ol>
+        <div className={s.draw}>
+          <button type="button" aria-label="−" disabled={n <= 2} onClick={() => setWant(n - 2)}>−</button>
+          <output aria-label={t("cup.drawN")}>{n}</output>
+          <button type="button" aria-label="+" disabled={n + 2 > most} onClick={() => setWant(n + 2)}>+</button>
+          <button type="button" className={s.go} data-testid="cup-draw" disabled={v.players.length < 2} onClick={() => { before(); draw(); }}>{t("cup.draw")}</button>
+        </div>
+        <div className={s.set}>
+          <Pick label={t("cup.clock")} value={c.clock} onChange={(clock) => set({ clock })} options={([15, 30, 45, 60, 120, 180] as const).map((x) => [x, x < 60 ? `${x}s` : t("cup.mins", { n: x / 60 })] as const)} />
+          <Pick label={t("cup.answer")} value={c.answer} onChange={(answer) => set({ answer })} options={([3, 5, 8, 10] as const).map((x) => [x, `${x}s`] as const)} />
+          <Pick label={t("cup.pace")} value={c.pace} onChange={(pace) => set({ pace })} options={[["fast", t("cup.paceFast")], ["mid", t("cup.paceMid")], ["slow", t("cup.paceSlow")]]} />
+          <Pick label={t("cup.order")} value={c.turns ? 1 : 0} onChange={(x) => set({ turns: !!x })} options={[[0, t("cup.together")], [1, t("cup.turns")]]} />
+          <Switch label={t("cup.minus")} on={c.minus} onChange={(minus) => set({ minus })} />
+          <Switch label={t("cup.toChampion")} on={c.champion} onChange={(champion) => set({ champion })} />
+          <Switch label={t("cup.auto")} on={c.auto} onChange={(auto) => set({ auto })} />
+        </div>
+        <p className={s.fit}>{t(v.fit < 5 ? "cup.fitLow" : "cup.fit", { n: v.fit })}</p>
+      </aside>
+    </div>
+  );
+}
+
+/** Whoever is new in the line flies there from where they stood in the hall; the others glide to their new place. */
+function useFlight(box: React.RefObject<HTMLElement | null>, line: readonly string[]) {
+  const from = useRef(new Map<string, DOMRect>());
+  const look = () => {
+    from.current.clear();
+    document.querySelectorAll<HTMLElement>("[data-person],[data-line]").forEach((el) => from.current.set((el.dataset.person ?? el.dataset.line)!, el.getBoundingClientRect()));
+  };
+  const key = line.join();
+  useLayoutEffect(() => {
+    const k = kOf(level());
+    if (!k || !from.current.size) return;
+    let i = 0;
+    box.current?.querySelectorAll<HTMLElement>("[data-line]").forEach((el) => {
+      const a = from.current.get(el.dataset.line!), b = el.getBoundingClientRect();
+      if (!a) return;
+      const face = el.firstElementChild!.getBoundingClientRect(), far = a.right < box.current!.getBoundingClientRect().left || a.bottom < box.current!.getBoundingClientRect().top;
+      const x = far ? a.left + a.width / 2 - face.left - face.width / 2 : a.left - b.left, y = far ? a.top - face.top : a.top - b.top;
+      if (Math.abs(x) + Math.abs(y) < 1) return;
+      el.animate([{ transform: `translate(${x}px,${y}px) scale(${far ? 1.5 : 1})`, zIndex: 5 }, { transform: "none", zIndex: 5 }], { duration: (far ? 620 : 260) * k, delay: far ? i++ * 70 * k : 0, easing: "cubic-bezier(.3,.7,.2,1)", fill: "backwards" });
+    });
+    from.current.clear();
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return look;
+}

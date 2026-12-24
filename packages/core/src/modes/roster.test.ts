@@ -14,7 +14,7 @@ const quiz = (() => {
   return r.quiz;
 })();
 const SET = { introMs: 0, closedMs: 0 };
-const QUIZ_MODES = ["classic", "team", "tug", "race", "cup"];
+const QUIZ_MODES = ["classic", "team", "tug", "race"];
 
 class G {
   m: Mode<any>;
@@ -106,7 +106,7 @@ describe("roster", () => {
       g.until("board");
       const shown = JSON.stringify([g.v().board, g.v().moment]);
       for (const w of ["P1", "P4", "P6", "P7", "P8"]) expect(shown).not.toContain(`"${w}"`);
-      if (mode !== "tug" && mode !== "cup") expect(g.me("p1").watch!.top.length).toBeGreaterThan(0);
+      if (mode !== "tug") expect(g.me("p1").watch!.top.length).toBeGreaterThan(0);
       for (const m of [1, 2, 7]) expect(JSON.stringify(g.me(`p${m}`)).length).toBeLessThan(1000);
       g.until("open");
       for (const id of ["p2", "p3", "p5"]) g.answer(id, id !== "p5");

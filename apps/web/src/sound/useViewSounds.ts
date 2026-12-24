@@ -4,7 +4,7 @@ import { sfx, type CueId, type Group, type Stop } from "./engine";
 import { isOwned, takeover } from "../host/live/own";
 import { boardCues, hostCues, type Cue } from "./viewCues";
 
-const GROUPS: Record<string, Group[]> = { classic: ["quiz", "end"], team: ["quiz", "end"], picker: ["quiz", "picker"], poll: ["quiz", "tools"], wall: ["quiz", "tools"], split: ["quiz", "tools"], tug: ["quiz", "end", "modes"], race: ["quiz", "end", "modes"], cup: ["quiz", "end", "modes"] };
+const GROUPS: Record<string, Group[]> = { classic: ["quiz", "end"], team: ["quiz", "end"], picker: ["quiz", "picker"], poll: ["quiz", "tools"], wall: ["quiz", "tools"], split: ["quiz", "tools"], tug: ["quiz", "end", "modes"], race: ["quiz", "end", "modes"], cup: ["quiz", "duel"] };
 const motion = () => ({ high: 1, medium: 0.85 })[document.documentElement.dataset.motion as "high"] ?? (document.documentElement.dataset.motion ? 0 : 1);
 const LAST = 5; // seconds
 
@@ -49,7 +49,7 @@ export function useViewSounds(view: AnyHostView | null, now: () => number): void
   }, []);
 
   // the last five seconds: one sound that ends exactly at the bell, cut short when the question closes early
-  const q = view && "question" in view && view.phase === "open" && view.question && view.question.type !== "info" && view.question.timeMs > (LAST + 2) * 1000 ? view : null;
+  const q = view && "closesAt" in view && view.phase === "open" && view.question && view.question.type !== "info" && view.question.timeMs > (LAST + 2) * 1000 ? view : null;
   const closesAt = q?.closesAt ?? 0;
   useEffect(() => {
     if (!closesAt) return;

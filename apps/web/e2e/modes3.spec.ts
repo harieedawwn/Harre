@@ -33,7 +33,6 @@ function phone(ui: Page, seen: Set<string>) {
     const input = ui.getByPlaceholder(v["q.typePlaceholder"]!);
     if ((await input.isVisible().catch(() => false)) && (await input.isEnabled().catch(() => false))) await input.fill("Hà Nội", { timeout: 1000 }).catch(() => {});
     await tap("guess", ui.getByTestId("guess").locator('button[aria-pressed="false"]').nth(3));
-    await tap("back", ui.getByTestId("cup-pick").locator('button[aria-pressed="false"]'));
   };
 }
 const start = (host: Page) => host.getByRole("button", { name: v["lobby.hostStart"]! }).click();
@@ -59,30 +58,83 @@ test("tug: two sides, the rope after a question, a winner", async ({ browser }) 
   expect(errors).toEqual([]);
 });
 
-test("cup: qualifying, bracket, a supporter's pick, champion", async ({ browser }) => {
-  const errors: string[] = [], seen = new Set<string>();
-  // three questions of qualifying and a final of two: two of the four people are supporters
-  const { host, ui, bots } = await table(browser, "cup", 6, { qual: 3, per: 2 }, errors);
-  bots.push(new Bot((await host.getByTestId("code").textContent())!, "Giang", "right", 4));
-  await bots[3]!.connect();
-  await start(host);
-  // it never answers: the host ends each question once the scripted phones are done
-  const hurry = async () => {
-    const end = host.getByRole("button", { name: v["q.hostEndQuestion"]! });
-    if (await host.getByText(/^4 \/ 5/).isVisible().catch(() => false)) await end.click({ timeout: 500 }).catch(() => {});
-  };
-  await clickNextUntil(host, () => host.getByText(v["cup.qualify"]!).isVisible(), 40_000, hurry);
-  await clickNextUntil(host, () => host.getByTestId("bracket").isVisible(), 40_000, hurry);
+test("cup: two are drawn, one duel to the champion; a watcher backs and cheers; every step is on time", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  const choice = (i: number) => ({ type: "choice", prompt: `Câu hỏi số ${i + 1} về lịch sử`, timeSec: 20, choices: [{ text: "Đúng", correct: true }, { text: "Sai" }, { text: "Sai nữa" }, { text: "Vẫn sai" }] });
+  const room = await createRoom({ mode: "cup", quiz: { harre: 1, title: "Đấu loại", questions: Array.from({ length: 6 }, (_, i) => choice(i)) }, settings: { clock: 15, answer: 3, pace: "fast" } });
+  const host = await hostPage(browser, room, { motion: "high" });
+  watch(host, "host", errors);
+  const phones: Page[] = [];
+  for (const name of ["Thuỳ Dương", "Bình", "Chi"]) {
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
+    const p = await ctx.newPage();
+    watch(p, name, errors);
+    await joinViaForm(p, room.code, name);
+    phones.push(p);
+  }
+  const line = host.getByTestId("cup-line"), begin = host.getByRole("button", { name: v["cup.start"]!, exact: true });
+  await expect(begin).toBeDisabled();
+  // the flat hall: a press on a portrait draws one person; an odd line cannot start
+  await host.locator('[data-person]').filter({ hasText: "Dương" }).click();
+  await expect(line.locator("[data-line]")).toHaveCount(1);
+  await expect(host.getByText(fill("cup.missing", { n: 1 }))).toBeVisible();
+  await expect(begin).toBeDisabled();
+  await expect(phones[0]!.getByTestId("cup-drawn")).toBeVisible();
   await assertNoOverflowOrClip(host);
-  // the real phone never answered, so it is outside the bracket
-  await expect(ui.getByTestId("cup-pick")).toBeVisible();
-  await phone(ui, seen)();
-  await expect(ui.getByTestId("cup-pick").locator('button[aria-pressed="true"]')).toHaveCount(1);
-  await clickNextUntil(host, podium(host), 40_000, phone(ui, seen));
-  await expect(host.getByTestId("champion")).toContainText(/Bình|Giang/);
+  await host.locator('[data-person]').filter({ hasText: "Bình" }).click();
+  await expect(line.locator("[data-line]")).toHaveCount(2);
+  // when each step shows, measured on the page against the server's own times
+  await host.evaluate(() => {
+    const w = window as unknown as { seen: [string, number][] };
+    w.seen = [];
+    let last = "";
+    const look = () => {
+      const el = document.querySelector<HTMLElement>("[data-testid=ask]"), key = el ? `${el.dataset.step}` : "";
+      if (key !== last) { last = key; if (key) w.seen.push([key, Date.now()]); }
+    };
+    new MutationObserver(look).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-step"] });
+  });
+  const asks: Record<string, number>[] = [];
+  const spy = new WebSocket(`ws://127.0.0.1:8787/ws/${room.code}?role=host&key=${room.hostKey}`);
+  spy.addEventListener("message", (e) => { const m = JSON.parse(String(e.data)) as { t: string; view?: { phase: string; ask: Record<string, number> | null } }; if (m.view?.phase === "open" && m.view.ask && asks.at(-1)?.at !== m.view.ask.at) asks.push(m.view.ask); });
+  await begin.click();
+  await expect(host.getByTestId("bracket")).toBeVisible();
+  await expect(phones[0]!.getByText(v["cup.youNext"]!)).toBeVisible();
+  await phones[2]!.getByTestId("cup-pick").getByRole("button", { name: "Bình" }).click();
+  await host.getByRole("button", { name: v["cup.go"]! }).click();
+  await expect(host.getByTestId("ask")).toBeVisible({ timeout: 8000 });
+  // the pads are dark while the class reads
+  await expect(phones[0]!.locator("[data-pad]").first()).toBeDisabled();
+  await expect(host.getByTestId("fans-1")).toHaveText(fill("cup.fans", { n: 1 }));
+  await phones[2]!.locator('[data-emote="clap"]').click();
+  await phones[0]!.locator('[data-pad][data-i="1"]').click(); // waits until they wake
+  await phones[1]!.locator('[data-pad][data-i="0"]').click();
+  await expect(host.getByTestId("score-1")).toHaveText("1");
+  await expect(host.getByTestId("score-0")).toHaveText("−1");
+  await expect(phones[1]!.getByText(v["cup.right"]!, { exact: true })).toBeVisible();
+  // pause in the next question: the pads go dark, the clock of the duel stands
+  await expect(phones[0]!.locator("[data-pad]").first()).toBeEnabled({ timeout: 8000 });
+  await host.getByRole("button", { name: v["cup.pause"]!, exact: true }).click();
+  await expect(host.getByTestId("paused")).toBeVisible();
+  await expect(phones[0]!.locator("[data-pad]").first()).toBeHidden({ timeout: 3000 }).catch(() => expect(phones[0]!.locator("[data-pad]").first()).toBeDisabled());
+  const clock = await host.getByTestId("duel-clock").textContent();
+  await host.waitForTimeout(1300);
+  expect(await host.getByTestId("duel-clock").textContent()).toBe(clock);
+  await host.getByRole("button", { name: v["cup.resume"]!, exact: true }).click();
+  const tap = async (i: number, pad: number) => { const l = phones[i]!.locator(`[data-pad][data-i="${pad}"]:enabled`); if (await l.isVisible().catch(() => false)) await l.click({ timeout: 800 }).catch(() => {}); };
+  await expect.poll(async () => { await tap(0, 1); await tap(1, 0); return host.getByTestId("champion").isVisible(); }, { timeout: 60_000, intervals: [100] }).toBe(true);
+  await expect(host.getByTestId("champion")).toHaveText("Bình");
+  await expect(phones[1]!.getByText(v["cup.youChampion"]!)).toBeVisible();
+  await expect(phones[2]!.getByText(fill("cup.yourFans", { n: 1 }))).toBeVisible();
   await assertNoOverflowOrClip(host);
-  expect(seen).toContain("back");
-  for (const b of bots) b.close();
+  const seen = await host.evaluate(() => (window as unknown as { seen: [string, number][] }).seen);
+  // the first question ran undisturbed
+  const a = asks[0]!, first = (k: string) => seen.find((x) => x[0] === k)![1];
+  expect(first("answers") - a.ansAt!, "answers on time").toBeLessThan(100);
+  expect(first("answers") - a.ansAt!).toBeGreaterThan(-20);
+  expect(Math.abs(first("read") - a.at!), "question on time").toBeLessThan(100);
+  spy.close();
   expect(errors).toEqual([]);
 });
 

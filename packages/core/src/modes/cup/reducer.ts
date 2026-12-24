@@ -1,282 +1,619 @@
 /**
- * Tournament: qualifying for everyone, then a knockout bracket whose matches all play on the same questions, with the
- * others as supporters (docs/spec/modes.md "cup"). Points of a question reach the bracket when it is left behind.
+ * Duels (docs/spec/modes.md "cup"): the host draws an even line of fighters, pairs go on stage one after another, everybody
+ * else watches and backs one of the two. A question is one phase whose steps are times (`ask`), so a step costs no save.
+ * Every deadline is `until` or `closeAt`; a pause stops the clock and moves all of them on when it ends.
  */
-import { CupConfig as CupConfigSchema, DEFAULT_CUP_CONFIG, type CupConfig, type CupHostView, type CupPlayerView } from "../../protocol.js";
-import { leftQuestion, patchOut, stopIfFinished } from "../classic/extend.js";
-import { computeAwards } from "../classic/fun.js";
-import { classic, ranking, scored, type ClassicState } from "../classic/reducer.js";
-import { cloneState, type InitParams, type Mode, type Out, type RoomEvent, type Soft, type Step } from "../types.js";
+import { CupConfig as CupConfigSchema, DEFAULT_CUP_CONFIG, type CupAsk, type CupConfig, type CupHostView, type CupMatch, type CupPhase, type CupPlayerView, type CupSide, type HostCmd } from "../../protocol.js";
+import type { ChoiceQuestion, Question, Quiz } from "../../quiz/schema.js";
+import { seedQuiz } from "../../quiz/order.js";
+import { acceptedElapsed, lateGrace, type AnswerValue } from "../../scoring.js";
+import { resolveTheme } from "../../theme.js";
+import { isActivity, joinPlayer, kickPlayer, roster, type BasePlayer } from "../poll/common.js";
+import { cleanAvatar } from "../../avatar.js";
+import { cloneState, type InitParams, type Mode, type Out, type RestoredAnswer, type RoomEvent, type Soft, type Step } from "../types.js";
+import { ABSENT_MS, ANSWERS_MS, BRACKET_MS, ENTER_MS, GAP_MS, readMs, RESULT_MS, ringMs, TIE_MS, TIES, TURN_MS, WON_MS } from "./timing.js";
 
 export const CUP_MAX = 32;
-const FAN_POINTS = 100;
+export const CUP_MIN_QUESTIONS = 5;
+const DEFAULT_RTT = 200;
+/** a phone's clock may run this much ahead when its pads open */
+const EARLY_MS = 250;
+/** after a server restart an open question waits at least this long for the phones */
+const RECOVER_MS = 8000;
+const HOLD_MS = 2500, HOLD_MAX_MS = 15_000;
 const TOP_FANS = 5;
 
-interface Side {
-  id: string;
-  name: string;
-  seed: number;
-  pts: number;
-  time: number;
-  /** was online at some moment of a question of this round */
-  seen: boolean;
-}
-interface Match {
-  a: Side | null;
-  b: Side | null;
-  winner: string | null;
+type Slot = 0 | 1;
+interface Player extends BasePlayer {
+  rtt: number;
+  /** came in before the roster was closed (switch) */
+  picked: boolean;
 }
 interface Round {
-  size: number;
-  matches: Match[];
+  matches: CupMatch[];
+  back: string | null;
 }
-export interface CupState extends Omit<ClassicState, "mode"> {
+interface Duel {
+  n: number;
+  endsAt: number | null;
+  turn: Slot | null;
+  ties: number;
+}
+interface Answer extends RestoredAnswer {
+  correct: boolean;
+  at: number;
+}
+export interface CupState {
   mode: "cup";
+  code: string;
+  quiz: Quiz;
   cfg: CupConfig;
-  stage: "qual" | "round" | "over";
-  /** scored questions played in this stage or round */
-  asked: number;
+  phase: CupPhase;
+  at: number;
+  until: number | null;
+  pausedAt: number | null;
+  locked: boolean;
+  /** set by `switchRoom` when the host brings a list of people: they are the line */
+  roster: boolean;
+  players: Player[];
+  banned: string[];
+  line: string[];
   rounds: Round[];
-  /** ids by qualifying result */
-  seeds: string[];
-  /** supporter → id of the player they back this round */
-  back: Record<string, string>;
-  /** supporter points: final, and earned in the running round */
+  cur: number;
+  duel: Duel | null;
+  /** questions asked since the start; also makes their ids unique */
+  qi: number;
+  /** position in the list of usable questions of the next one */
+  next: number;
+  question: number | null;
+  ask: (CupAsk & { closeAt: number }) | null;
+  answers: Record<string, Answer>;
+  result: CupHostView["result"];
+  back: Record<string, Slot>;
   fan: Record<string, number>;
-  fanNow: Record<string, number>;
+  champions: string[];
+  lastActivity: number;
 }
 type S = CupState;
-const asClassic = (s: S) => s as unknown as ClassicState;
 
-const total = (s: S) => s.quiz.questions.filter(scored).length;
-/** a very short quiz still leaves one question for the final */
-const qualCount = (s: S) => Math.min(s.cfg.qual, Math.max(1, total(s) - 1));
+// ---------- helpers ----------
+const usable = (q: Question): q is ChoiceQuestion => q.type === "choice";
+const pool = (quiz: Quiz): ChoiceQuestion[] => quiz.questions.filter(usable);
+const round = (s: S): Round | null => s.rounds[s.rounds.length - 1] ?? null;
+const match = (s: S): CupMatch | null => round(s)?.matches[s.cur] ?? null;
+const sides = (m: CupMatch): [CupSide, CupSide] => [m.a, m.b];
+const sideOf = (s: S, id: string): Slot | null => {
+  const m = match(s);
+  return !m ? null : m.a.id === id ? 0 : m.b.id === id ? 1 : null;
+};
+const online = (s: S, id: string) => s.players.some((p) => p.id === id && p.connected);
+const absent = (s: S) => { const m = match(s); return m ? sides(m).map((x) => x.id).filter((id) => !online(s, id)) : []; };
+const question = (s: S): ChoiceQuestion | null => (s.question === null ? null : (pool(s.quiz)[s.question] ?? null));
+const qid = (s: S) => `d${s.qi}`;
+const asked = (s: S): Slot[] => (s.duel?.turn == null ? [0, 1] : [s.duel.turn]);
+const fresh = (x: { id: string; name: string }): CupSide => ({ id: x.id, name: x.name, score: 0, time: 0 });
+const views: Out = { to: "views" };
+/** the clock of the game: it stands still in a pause */
+const clock = (s: S, now: number) => s.pausedAt ?? now;
+const inLobby = (s: S) => s.phase === "lobby";
 
-/** Largest power of two ≤ min(32, players) whose rounds fit into the quiz; at least 2. */
-export function bracketSize(players: number, questions: number, qual: number, per: number): number {
-  let b = 2;
-  while (b * 2 <= Math.min(CUP_MAX, players) && qual + Math.log2(b * 2) * per <= questions) b *= 2;
-  return b;
-}
-/** Seeds in bracket order: 1 v B, … placed so that 1 and 2 can only meet in the final. */
-export function bracketOrder(size: number): number[] {
-  let o = [1];
-  while (o.length < size) o = o.flatMap((x) => [x, o.length * 2 + 1 - x]);
-  return o;
-}
-
-const current = (s: S): Round | null => (s.stage === "round" ? s.rounds[s.rounds.length - 1]! : null);
-const sides = (r: Round | null): Side[] => (r ? r.matches.flatMap((m) => [m.a, m.b].filter((x): x is Side => !!x)) : []);
-const fresh = (x: Side): Side => ({ ...x, pts: 0, time: 0, seen: false });
-
-function open(s: S, list: (Side | null)[]) {
-  const matches: Match[] = [];
-  for (let i = 0; i < list.length; i += 2) matches.push({ a: list[i] ?? null, b: list[i + 1] ?? null, winner: null });
-  s.rounds.push({ size: list.length, matches });
-  s.stage = "round";
-  s.asked = 0;
-  const still = new Set(list.flatMap((x) => (x ? [x.id] : [])));
-  for (const [fan, id] of Object.entries(s.back)) if (!still.has(id) || still.has(fan)) delete s.back[fan];
-  watchers(s);
-}
-/** losers "out": whoever is not in the round only watches and is not waited for */
-function watchers(s: S) {
-  if (s.cfg.losers !== "out" || s.stage !== "round") return;
-  const still = new Set(sides(current(s)).map((x) => x.id));
-  for (const p of s.players) p.out = !still.has(p.id);
+function enter(s: S, phase: CupPhase, now: number, ms: number | null, out: Out[]) {
+  s.phase = phase;
+  s.at = now;
+  s.until = ms === null ? null : now + ms;
+  out.push(views);
 }
 
-function seed(s: S) {
-  // more points, then lower total time, then who joined first
-  const order = [...s.players].sort((a, b) => b.score - a.score || a.timeSum - b.timeSum);
-  s.seeds = order.map((p) => p.id);
-  const size = bracketSize(order.length, total(s), qualCount(s), s.cfg.per);
-  open(s, bracketOrder(size).map((n) => {
-    const p = order[n - 1];
-    return p ? { id: p.id, name: p.name, seed: n, pts: 0, time: 0, seen: false } : null;
-  }));
+// ---------- from the lobby to the last duel ----------
+function start(s: S, now: number, out: Out[]) {
+  if (!canStart(s)) return;
+  const by = new Map(s.players.map((p) => [p.id, p]));
+  s.fan = {};
+  s.champions = [];
+  s.qi = 0;
+  s.next = 0;
+  s.rounds = [];
+  openRound(s, s.line.map((id) => fresh(by.get(id)!)), null, now, out);
+}
+const canStart = (s: S) => inLobby(s) && s.line.length >= 2 && s.line.length % 2 === 0 && pool(s.quiz).length >= CUP_MIN_QUESTIONS;
+
+function openRound(s: S, list: CupSide[], back: string | null, now: number, out: Out[]) {
+  const matches: CupMatch[] = [];
+  for (let i = 0; i + 1 < list.length; i += 2) matches.push({ a: list[i]!, b: list[i + 1]!, winner: null, by: null });
+  s.rounds.push({ matches, back });
+  s.cur = 0;
+  toBracket(s, now, out);
+}
+function toBracket(s: S, now: number, out: Out[]) {
+  s.duel = null;
+  s.question = null;
+  s.ask = null;
+  s.answers = {};
+  s.result = null;
+  s.back = {};
+  enter(s, "bracket", now, s.cfg.auto ? BRACKET_MS : null, out);
+}
+function begin(s: S, now: number, out: Out[]) {
+  s.duel = { n: 0, endsAt: null, turn: null, ties: 0 };
+  if (absent(s).length) enter(s, "wait", now, ABSENT_MS, out);
+  else enter(s, "enter", now, ENTER_MS, out);
+}
+/** nobody came for one of the places: the other one goes on; both away: who stands first in the line */
+function walkover(s: S, now: number, out: Out[]) {
+  const gone = absent(s), m = match(s)!;
+  finish(s, gone.includes(m.a.id) && !gone.includes(m.b.id) ? 1 : 0, "absent", now, out);
 }
 
-function winnerOf(s: S, m: Match): Side | null {
-  const { a, b } = m;
-  if (!a || !b) return a ?? b;
-  const here = (x: Side) => x.seen && s.players.some((p) => p.id === x.id);
-  const better = a.seed < b.seed ? a : b;
-  if (here(a) !== here(b)) return here(a) ? a : b;
-  if (!here(a)) return better;
-  if (a.pts !== b.pts) return a.pts > b.pts ? a : b;
-  if (a.time !== b.time) return a.time < b.time ? a : b;
-  return better;
+function finish(s: S, winner: Slot, by: NonNullable<CupMatch["by"]>, now: number, out: Out[]) {
+  const m = match(s)!;
+  m.winner = winner;
+  m.by = by;
+  s.ask = null;
+  s.answers = {};
+  s.question = null;
+  for (const [id, side] of Object.entries(s.back)) if (side === winner) s.fan[id] = (s.fan[id] ?? 0) + 1;
+  enter(s, "won", now, WON_MS, out);
 }
-
-function resolve(s: S) {
-  const r = current(s)!;
-  const won = r.matches.map((m) => {
-    const w = winnerOf(s, m);
-    m.winner = w?.id ?? null;
-    return w;
-  });
-  const winners = new Set(won.flatMap((w) => (w ? [w.id] : [])));
-  for (const [id, pts] of Object.entries(s.fanNow)) s.fan[id] = (s.fan[id] ?? 0) + pts * (winners.has(s.back[id] ?? "") ? 2 : 1);
-  s.fanNow = {};
-  if (won.length > 1) return open(s, won.map((w) => w && fresh(w)));
-  s.stage = "over";
-  s.finish = true;
-}
-
-function settle(n: S, prev: S, qid: string, timeMs: number) {
-  if (n.stage === "round") {
-    const inside = new Map(sides(current(n)).map((x) => [x.id, x]));
-    for (const p of n.players) {
-      const a = prev.answers[p.id];
-      const side = inside.get(p.id);
-      if (side) {
-        side.pts += p.you?.qid === qid ? p.you.points : 0;
-        side.time += a ? a.elapsed : timeMs;
-      } else if (a?.correct) n.fanNow[p.id] = (n.fanNow[p.id] ?? 0) + FAN_POINTS;
-    }
+/** after a duel: the next pair, the next round, or the end */
+function onward(s: S, now: number, out: Out[]) {
+  const r = round(s)!;
+  if (s.cur + 1 < r.matches.length) {
+    s.cur++;
+    return toBracket(s, now, out);
   }
-  n.asked++;
-  if (n.stage === "qual" && n.asked >= qualCount(n)) seed(n);
-  else if (n.stage === "round" && n.asked >= n.cfg.per) resolve(n);
+  const won = r.matches.map((m) => sides(m)[m.winner!]);
+  if (!s.cfg.champion || won.length === 1) {
+    s.champions = won.map((x) => x.id);
+    s.duel = null;
+    return enter(s, "podium", now, null, out);
+  }
+  let back: CupSide | null = null;
+  if (won.length % 2) {
+    // whoever did not come does not come back, unless nobody else is left
+    const lost = r.matches.map((m) => ({ x: sides(m)[m.winner ? 0 : 1], away: m.by === "absent" }));
+    back = lost.sort((p, q) => Number(p.away) - Number(q.away) || q.x.score - p.x.score || p.x.time - q.x.time)[0]!.x;
+  }
+  openRound(s, [...won, ...(back ? [back] : [])].map(fresh), back?.id ?? null, now, out);
 }
 
-/** No questions left (or the host ended early): decide what is still open with what was played. */
-function closeOut(s: S) {
-  if (!s.players.length) return;
-  if (s.stage === "qual") seed(s);
-  while (s.stage === "round") resolve(s);
+// ---------- a duel ----------
+const clockMs = (s: S) => s.cfg.clock * 1000;
+function onStage(s: S, now: number, out: Out[]) {
+  if (!s.cfg.turns) return ask(s, now, out);
+  s.duel!.turn = 0;
+  enter(s, "turn", now, TURN_MS, out);
+}
+function ask(s: S, now: number, out: Out[]) {
+  const d = s.duel!, list = pool(s.quiz);
+  d.endsAt ??= now + clockMs(s);
+  d.n++;
+  s.qi++;
+  s.question = s.next;
+  s.next = (s.next + 1) % list.length;
+  const q = question(s)!;
+  const ansAt = now + readMs(q.prompt, !!q.image, s.cfg.pace), standAt = ansAt + ANSWERS_MS;
+  const ringAt = standAt + ringMs(q.choices.map((c) => c.text)), closesAt = ringAt + s.cfg.answer * 1000;
+  const rtt = Math.max(0, ...asked(s).map((i) => s.players.find((p) => p.id === sides(match(s)!)[i].id)?.rtt ?? 0));
+  s.answers = {};
+  s.result = null;
+  s.ask = { at: now, ansAt, standAt, ringAt, closesAt, closeAt: closesAt + lateGrace(rtt) };
+  enter(s, "open", now, null, out);
+}
+/** both have answered: at once, only never on top of the first one's lock */
+function maybeClose(s: S, now: number, out: Out[]) {
+  const m = match(s)!, got = asked(s).map((i) => s.answers[sides(m)[i].id]);
+  if (got.some((a) => !a)) return;
+  const first = Math.min(...got.map((a) => a!.at));
+  if (got.length > 1 && now < first + GAP_MS) s.ask!.closeAt = first + GAP_MS;
+  else close(s, now, out);
+}
+function close(s: S, now: number, out: Out[]) {
+  const m = match(s)!, q = question(s)!, a = s.ask!;
+  const res: NonNullable<S["result"]> = { correct: q.choices.find((c) => c.correct)!.id, picks: [null, null], right: [null, null], gain: [0, 0] };
+  for (const i of asked(s)) {
+    const x = sides(m)[i], got = s.answers[x.id];
+    const gain = got?.correct ? 1 : s.cfg.minus ? -1 : 0;
+    x.score += gain;
+    x.time += got ? got.elapsed : a.closesAt - a.standAt;
+    res.picks[i] = got ? String(got.value) : null;
+    res.right[i] = !!got?.correct;
+    res.gain[i] = gain;
+  }
+  s.result = res;
+  enter(s, "result", now, RESULT_MS, out);
+}
+/** a question is over (`counted`) or was dropped by the host */
+function after(s: S, now: number, out: Out[], counted = true) {
+  const d = s.duel!, m = match(s)!;
+  s.answers = {};
+  if (d.ties) {
+    if (counted && m.a.score !== m.b.score) return decide(s, now, out);
+    if (!counted) return ask(s, now, out);
+    if (d.ties >= TIES) return decide(s, now, out);
+    d.ties++;
+    return ask(s, now, out);
+  }
+  if (now < d.endsAt!) return ask(s, now, out);
+  if (d.turn === 0) {
+    d.turn = 1;
+    d.endsAt = null;
+    return enter(s, "turn", now, TURN_MS, out);
+  }
+  if (m.a.score !== m.b.score) return decide(s, now, out);
+  d.turn = null;
+  enter(s, "tie", now, TIE_MS, out);
+}
+function decide(s: S, now: number, out: Out[]) {
+  const { a, b } = match(s)!;
+  if (a.score !== b.score) return finish(s, a.score > b.score ? 0 : 1, "score", now, out);
+  finish(s, b.time < a.time ? 1 : 0, "time", now, out);
 }
 
-function pickBack(s: S, ev: Extract<RoomEvent, { e: "back" }>, out: Out[]): boolean {
-  const list = sides(current(s));
-  const to = list.find((x) => x.seed === ev.seed);
-  if (!to || !canBack(s, ev.playerId)) return false;
-  s.back[ev.playerId] = to.id;
-  out.push({ to: "self", msg: { t: "view", view: playerView(s, ev.playerId)! } }, { to: "hostView" });
+/** what happens when the time of a phase is up, or the host does not want to wait for it */
+function advance(s: S, now: number, out: Out[]) {
+  switch (s.phase) {
+    case "bracket": return begin(s, now, out);
+    case "wait": return walkover(s, now, out);
+    case "enter": return onStage(s, now, out);
+    case "turn": return ask(s, now, out);
+    case "result": return after(s, now, out);
+    case "tie":
+      s.duel!.ties = 1;
+      return ask(s, now, out);
+    case "won": return onward(s, now, out);
+  }
+}
+
+// ---------- the host ----------
+const BY_HAND: ReadonlySet<CupPhase> = new Set(["bracket", "wait", "enter", "won"]);
+/** every clock of the game moves by `d` ms */
+function shift(s: S, d: number): S {
+  s.at += d;
+  if (s.until !== null) s.until += d;
+  if (s.pausedAt !== null) s.pausedAt += d;
+  if (s.duel?.endsAt != null) s.duel.endsAt += d;
+  if (s.ask) for (const k of Object.keys(s.ask) as (keyof typeof s.ask)[]) s.ask[k] += d;
+  for (const a of Object.values(s.answers)) a.at += d;
+  return s;
+}
+function pause(s: S, on: boolean, now: number): boolean {
+  if (on === (s.pausedAt !== null) || ["lobby", "podium", "ended"].includes(s.phase)) return false;
+  if (on) s.pausedAt = now;
+  else {
+    const d = now - s.pausedAt!;
+    s.pausedAt = null;
+    shift(s, d);
+  }
   return true;
 }
-const canBack = (s: S, id: string) =>
-  s.cfg.losers === "cheer" && s.stage === "round" && s.asked === 0 && (s.phase === "board" || s.phase === "boost" || s.phase === "intro") && s.players.some((p) => p.id === id) && !sides(current(s)).some((x) => x.id === id);
+function swap(s: S, out: string, into: string): boolean {
+  const r = round(s), p = s.players.find((x) => x.id === into);
+  if (!r || !p || r.matches.some((m) => sides(m).some((x) => x.id === into))) return false;
+  const k = r.matches.findIndex((m) => sides(m).some((x) => x.id === out)), m = r.matches[k];
+  if (!m || k < s.cur || m.winner !== null || (k === s.cur && s.phase !== "bracket" && s.phase !== "wait")) return false;
+  if (m.a.id === out) m.a = fresh(p);
+  else m.b = fresh(p);
+  if (r.back === out) r.back = null;
+  if (k === s.cur) s.back = {};
+  return true;
+}
+function toLobby(s: S, now: number, out: Out[]) {
+  Object.assign(s, { rounds: [], cur: 0, duel: null, question: null, ask: null, answers: {}, result: null, back: {}, champions: [], pausedAt: null });
+  s.line = s.line.filter((id) => s.players.some((p) => p.id === id));
+  enter(s, "lobby", now, null, out);
+}
+
+/** returns whether something is worth saving */
+function hostCmd(s: S, cmd: HostCmd, now: number, out: Out[]): boolean {
+  switch (cmd.t) {
+    case "cupSettings": {
+      const cfg = CupConfigSchema.safeParse({ ...s.cfg, ...cmd.settings });
+      if (!inLobby(s) || !cfg.success) return false;
+      s.cfg = cfg.data;
+      out.push({ to: "hostView" });
+      return true;
+    }
+    case "cupLine": {
+      if (!inLobby(s)) return false;
+      s.line = [...new Set(cmd.ids)].filter((id) => s.players.some((p) => p.id === id)).slice(0, CUP_MAX);
+      out.push(views);
+      return true;
+    }
+    case "start":
+      start(s, now, out);
+      return true;
+    case "cupPause":
+      if (!pause(s, cmd.on, now)) return false;
+      out.push(views);
+      return true;
+    case "cupHold":
+      if (s.phase !== "bracket" || s.until === null || s.pausedAt !== null) return false;
+      s.until = Math.max(s.until, Math.min(now + HOLD_MS, s.at + HOLD_MAX_MS));
+      out.push({ to: "hostView" });
+      return true;
+    case "cupSwap":
+      if (!swap(s, cmd.out, cmd.in)) return false;
+      out.push(views);
+      if (s.phase === "wait" && s.pausedAt === null && !absent(s).length) begin(s, now, out);
+      return true;
+    case "next":
+      if (s.pausedAt !== null || !BY_HAND.has(s.phase)) return false;
+      advance(s, now, out);
+      return true;
+    case "skip":
+      if (s.phase !== "open") return false;
+      pause(s, false, now);
+      after(s, now, out, false);
+      return true;
+    case "cupStop":
+      if (inLobby(s) || s.phase === "ended") return false;
+      toLobby(s, now, out);
+      return true;
+    case "end":
+      if (s.phase === "ended") return false;
+      s.pausedAt = null;
+      enter(s, "ended", now, null, out);
+      return true;
+    case "lockRoom":
+      s.locked = cmd.on;
+      out.push({ to: "hostView" });
+      return true;
+    case "kick": {
+      kickPlayer(s, cmd.playerId, out);
+      s.line = inLobby(s) ? s.line.filter((id) => id !== cmd.playerId) : s.line;
+      delete s.back[cmd.playerId];
+      delete s.fan[cmd.playerId];
+      const side = sideOf(s, cmd.playerId);
+      if (side !== null && s.duel && ["enter", "turn", "open", "result", "tie"].includes(s.phase)) {
+        pause(s, false, now);
+        finish(s, side ? 0 : 1, "absent", now, out);
+      }
+      return true;
+    }
+    default:
+      return false;
+  }
+}
+
+// ---------- the phones ----------
+function answer(s: S, ev: Extract<RoomEvent, { e: "answer" }>, now: number, out: Out[]): Step<S>["persist"] {
+  const reject = (reason: "closed" | "stale" | "late" | "dup" | "invalid" | "lateJoin") => {
+    out.push({ to: "self", msg: { t: "rejected", qid: ev.qid, reason } });
+    return false;
+  };
+  const p = s.players.find((x) => x.id === ev.playerId), side = sideOf(s, ev.playerId);
+  if (!p) return false;
+  if (side === null || !asked(s).includes(side)) return reject("lateJoin");
+  if (ev.qid !== qid(s)) return reject("stale");
+  const a = s.ask;
+  if (s.phase !== "open" || !a || s.pausedAt !== null || now < a.standAt - EARLY_MS) return reject("closed");
+  if (s.answers[p.id]) return reject("dup");
+  if (now > a.closesAt + lateGrace(p.rtt)) return reject("late");
+  if (!put(s, p.id, ev.value, acceptedElapsed(ev.elapsed, now, a.standAt, p.rtt, a.closesAt - a.standAt), now)) return reject("invalid");
+  out.push({ to: "self", msg: { t: "locked", qid: ev.qid } }, { to: "hostView" });
+  maybeClose(s, now, out);
+  return "soft";
+}
+function put(s: S, id: string, value: AnswerValue, elapsed: number, now: number): boolean {
+  const c = question(s)?.choices.find((x) => x.id === value);
+  if (!c) return false;
+  s.answers[id] = { qid: qid(s), value, elapsed, correct: c.correct, at: now };
+  return true;
+}
+/** an answer that was already acked: no clock checks */
+function restore(s: S, id: string, a: RestoredAnswer, now: number) {
+  const side = sideOf(s, id);
+  if (s.phase === "open" && a.qid === qid(s) && side !== null && asked(s).includes(side) && !s.answers[id]) put(s, id, a.value, a.elapsed, now);
+}
+
+const firstAsk = (s: S) => s.phase === "open" && s.duel?.n === 1;
+/** until the first answers of the duel appear */
+function canBack(s: S, id: string, now: number): boolean {
+  if (sideOf(s, id) !== null || !match(s) || !s.players.some((p) => p.id === id)) return false;
+  return s.phase === "bracket" || s.phase === "wait" || s.phase === "enter" || (s.phase === "turn" && s.duel?.n === 0) || (firstAsk(s) && clock(s, now) < s.ask!.ansAt);
+}
+
+function join(s: S, ev: Extract<RoomEvent, { e: "join" }>, now: number, out: Out[]): Step<S>["persist"] {
+  // in the lobby a phone may keep the token of a join that was lost with a server restart
+  const keep = inLobby(s) && /^[0-9a-f]{32}$/.test(ev.token ?? "") ? ev.token! : ev.newToken;
+  const known = s.players.some((p) => ev.token && p.token === ev.token);
+  const p = joinPlayer(s, { ...ev, newToken: keep }, out, (b) => ({ ...b, rtt: DEFAULT_RTT, picked: !s.roster }));
+  if (!p) return false;
+  if (known && ev.last) restore(s, p.id, ev.last, now);
+  out.push({ to: "self", msg: { t: "welcome", playerId: p.id, token: p.token, view: playerView(s, p.id)! } }, { to: "hostView" });
+  if (s.phase === "wait" && s.pausedAt === null && !absent(s).length) begin(s, now, out);
+  return known || inLobby(s) ? "soft" : true;
+}
+
+function wake(s: S, ev: Extract<RoomEvent, { e: "wake" }>, now: number) {
+  // a tournament saved by the version before the duels: the same people in a fresh lobby
+  if (!s.line) Object.assign(s, { ...init({ code: s.code, quiz: s.quiz, now }), players: s.players.map((p) => ({ ...p, rtt: DEFAULT_RTT, picked: true })), banned: s.banned, locked: s.locked });
+  for (const x of ev.soft) {
+    const kept = x.p as Player | undefined, p = s.players.find((y) => y.id === x.id);
+    if (kept && inLobby(s) && !s.banned.includes(kept.token)) {
+      if (p) p.avatar = kept.avatar;
+      else s.players.push(kept);
+    }
+    if (x.a) restore(s, x.id, x.a as RestoredAnswer, now);
+    const b = x.b as { k: string; side: Slot } | undefined;
+    if (b && b.k === duelKey(s) && sideOf(s, x.id) === null) s.back[x.id] ??= b.side;
+  }
+  if (!ev.restarted) for (const p of s.players) p.connected = ev.online.includes(p.id);
+  else if (s.phase === "open") s.ask!.closeAt = Math.max(s.ask!.closeAt, now + RECOVER_MS);
+}
+const duelKey = (s: S) => `${s.rounds.length}.${s.cur}`;
+
+function deadline(s: S): number | null {
+  if (s.pausedAt !== null) return null;
+  return s.phase === "open" ? s.ask!.closeAt : s.until;
+}
 
 function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
-  if (ev.e === "back" || (ev.e === "host" && ev.cmd.t === "cupSettings")) {
-    const s: S = cloneState(state);
-    const out: Out[] = [];
-    let persist: Step<S>["persist"] = false;
-    if (ev.e === "back") persist = pickBack(s, ev, out) ? "soft" : false;
-    else if (ev.cmd.t === "cupSettings" && s.phase === "lobby") {
-      const cfg = CupConfigSchema.safeParse({ ...s.cfg, ...ev.cmd.settings });
-      if (cfg.success) s.cfg = cfg.data;
-      out.push({ to: "views" });
-      persist = true;
+  const s: S = cloneState(state);
+  const out: Out[] = [];
+  let persist: Step<S>["persist"] = false;
+  switch (ev.e) {
+    case "join":
+      persist = join(s, ev, now, out);
+      break;
+    case "leave": {
+      const p = s.players.find((x) => x.id === ev.playerId);
+      if (p) {
+        p.connected = false;
+        out.push({ to: "hostView" });
+      }
+      break;
     }
-    s.lastActivity = now;
-    return { state: s, out, alarmAt: classic.alarmAt(asClassic(s)), persist };
+    case "rtt": {
+      const p = s.players.find((x) => x.id === ev.playerId);
+      if (p) p.rtt = Math.round(Math.min(Math.max(ev.rtt, 0), 5000));
+      break;
+    }
+    case "avatar": {
+      const p = inLobby(s) ? s.players.find((x) => x.id === ev.playerId) : undefined;
+      if (p) {
+        p.avatar = cleanAvatar(ev.avatar);
+        out.push({ to: "self", msg: { t: "view", view: playerView(s, p.id)! } }, { to: "hostView" });
+        persist = "soft";
+      }
+      break;
+    }
+    case "answer":
+      persist = answer(s, ev, now, out);
+      break;
+    case "back":
+      if (canBack(s, ev.playerId, now) && s.back[ev.playerId] !== ev.side) {
+        s.back[ev.playerId] = ev.side;
+        out.push({ to: "self", msg: { t: "view", view: playerView(s, ev.playerId)! } }, { to: "hostView" });
+        persist = "soft";
+      }
+      break;
+    case "wake":
+      wake(s, ev, now);
+      break;
+    case "presence":
+      for (const p of s.players) p.connected = ev.online.includes(p.id);
+      out.push({ to: "hostView" });
+      break;
+    case "host":
+      persist = hostCmd(s, ev.cmd, now, out);
+      break;
+    case "tick": {
+      const at = deadline(s);
+      if (at === null || now < at) break;
+      if (s.phase === "open") close(s, now, out);
+      else advance(s, now, out);
+      break;
+    }
   }
-  let step = classic.reduce(asClassic(state), ev, now) as unknown as Step<S>;
-  const n = step.state;
-  if (ev.e === "wake") for (const x of ev.soft) if (typeof x.b === "string" && canBack(n, x.id)) n.back[x.id] ??= x.b;
-  if (ev.e === "join") watchers(n);
-  if (n.phase === "open" || n.phase === "closed") {
-    const on = new Set(n.players.filter((p) => p.connected).map((p) => p.id));
-    for (const x of sides(current(n))) x.seen ||= on.has(x.id);
-  }
-  const qq = leftQuestion(asClassic(state), asClassic(n));
-  if (qq) settle(n, state, qq.qid, qq.timeMs);
-  const more = n.quiz.questions.slice(n.qi + (n.phase === "intro" || n.phase === "boost" ? 0 : 1)).some(scored);
-  if (n.stage !== "over" && n.qi >= 0 && ((qq && !more) || ["podium", "awards", "ended"].includes(n.phase))) closeOut(n);
-  step = stopIfFinished(asClassic(n), step as unknown as Step<ClassicState>, now) as unknown as Step<S>;
-  if (n.phase === "awards" && state.phase !== "awards")
-    n.awards = computeAwards(asClassic(n), { supporter: Object.entries(n.fan).filter(([, v]) => v > 0).map(([id, v]) => ({ id, v, value: v })) });
-  return { ...step, out: patchOut(step.out, (id) => playerView(n, id)) };
+  if (s.phase !== state.phase || s.qi !== state.qi || s.cur !== state.cur) persist = true; // every transition is saved
+  if (isActivity(ev)) s.lastActivity = now;
+  return { state: s, out, alarmAt: deadline(s), persist };
 }
 
-/** Everyone from champion down: by round reached, then that round's points, time and seed; the rest by qualifying. */
-export function standing(s: S): string[] {
-  const out: string[] = [];
-  const last = s.rounds[s.rounds.length - 1]?.matches[0];
-  if (s.stage === "over" && last?.winner) out.push(last.winner);
-  for (const r of [...s.rounds].reverse())
-    out.push(
-      ...r.matches
-        .flatMap((m) => (m.winner ? [m.a, m.b] : []))
-        .filter((x): x is Side => !!x && !r.matches.some((m) => m.winner === x.id))
-        .sort((a, b) => b.pts - a.pts || a.time - b.time || a.seed - b.seed)
-        .map((x) => x.id),
-    );
-  const rest = s.seeds.length ? s.seeds : ranking(s.players).map(({ p }) => p.id);
-  const seen = new Set(out);
-  for (const id of [...rest, ...s.players.map((p) => p.id)]) if (!seen.has(id)) (seen.add(id), out.push(id));
-  const live = new Set(s.players.map((p) => p.id));
-  return out.filter((id) => live.has(id));
-}
-
+// ---------- views ----------
+const theme = (s: S) => resolveTheme(s.quiz.theme, s.quiz.title);
 function hostView(s: S): CupHostView {
-  const v = classic.hostView(asClassic(s));
-  const fans: Record<string, number> = {};
-  for (const id of Object.values(s.back)) fans[id] = (fans[id] ?? 0) + 1;
-  const side = (x: Side | null) => x && { id: x.id, name: x.name, seed: x.seed, pts: x.pts, fans: s.stage === "round" ? (fans[x.id] ?? 0) : 0 };
-  const name = new Map(s.players.map((p) => [p.id, p]));
+  const q = question(s), m = match(s), name = new Map(s.players.map((p) => [p.id, p.name]));
+  const fans: [string[], string[]] = [[], []];
+  for (const [id, side] of Object.entries(s.back)) fans[side].push(id);
+  const live = q && (s.phase === "open" || s.phase === "result");
+  const { closeAt: _, ...ask } = s.ask ?? { closeAt: 0 };
   return {
-    ...v,
+    role: "host",
     mode: "cup",
+    phase: s.phase,
+    code: s.code,
+    title: s.quiz.title,
+    theme: theme(s),
+    pack: s.quiz.pack ?? null,
+    locked: s.locked,
+    players: roster(s),
     cfg: s.cfg,
-    stage: s.stage,
-    asked: s.asked,
-    of: s.stage === "qual" ? qualCount(s) : s.cfg.per,
-    size: s.rounds[0]?.size ?? bracketSize(s.players.length, total(s), qualCount(s), s.cfg.per),
-    rounds: s.rounds.map((r) => ({ size: r.size, matches: r.matches.map((m) => ({ a: side(m.a), b: side(m.b), winner: m.winner })) })),
-    champion: s.stage === "over" ? (s.rounds[s.rounds.length - 1]?.matches[0]?.winner ?? null) : null,
+    fit: pool(s.quiz).length,
+    line: s.line,
+    at: s.at,
+    until: s.until,
+    pausedAt: s.pausedAt,
+    rounds: s.rounds,
+    cur: s.cur,
+    absent: s.phase === "wait" ? absent(s) : [],
+    duel: m && !["lobby", "podium", "ended"].includes(s.phase) ? { ...(s.duel ?? { n: 0, endsAt: null, turn: null, ties: 0 }), fans } : null,
+    question: live
+      ? { qid: qid(s), type: "choice", prompt: q.prompt, media: q.image, choices: q.choices.map((c) => ({ id: c.id, text: c.text, image: c.image })), timeMs: s.cfg.answer * 1000, points: "standard" }
+      : null,
+    ask: live && s.ask ? (ask as CupAsk) : null,
+    sent: s.phase === "open" && m ? [!!s.answers[m.a.id], !!s.answers[m.b.id]] : [false, false],
+    result: s.phase === "result" ? s.result : null,
+    champions: s.champions,
     supporters: Object.entries(s.fan)
-      .filter(([id, n]) => n > 0 && name.has(id))
+      .filter(([id]) => name.has(id))
       .sort((a, b) => b[1] - a[1])
       .slice(0, TOP_FANS)
-      .map(([id, points]) => ({ id, name: name.get(id)!.name, points })),
-    podium: v.podium && standing(s).slice(0, 3).map((id, i) => ({ id, name: name.get(id)!.name, score: name.get(id)!.score, rank: i + 1, delta: 0 })),
+      .map(([id, points]) => ({ id, name: name.get(id)!, points })),
   };
 }
 
-/** A phone frame stays under 1 KB: in big rounds a name is its last word (what a class calls people), with the number that tells namesakes apart. */
-function shortName(name: string, many: boolean): string {
-  if (!many) return name;
-  const m = /(\S+)( \d+)?$/.exec(name)!;
-  return [...m[1]!].slice(0, 8).join("") + (m[2] ?? "");
-}
-
+/** Whoever is not in this duel hears of it only when a score or the pair changes: 200 phones get no frame per step. */
+const RUNNING: ReadonlySet<CupPhase> = new Set(["turn", "open", "result", "tie"]);
 function playerView(s: S, id: string): CupPlayerView | null {
-  const v = classic.playerView(asClassic(s), id);
-  if (!v) return null;
-  const r = current(s) ?? (s.stage === "over" ? s.rounds[s.rounds.length - 1]! : null);
-  const m = r?.matches.find((x) => x.a?.id === id || x.b?.id === id);
-  const rival = m ? (m.a?.id === id ? m.b : m.a) : null;
-  const list = sides(current(s));
-  const backed = list.find((x) => x.id === s.back[id]);
-  const over = v.phase === "podium" || v.phase === "awards" || v.phase === "ended";
+  const p = s.players.find((x) => x.id === id);
+  if (!p) return null;
+  const m = match(s), side = sideOf(s, id), r = round(s);
+  const on = !!m && !["lobby", "podium", "ended"].includes(s.phase);
+  const fights = on && side !== null;
+  const mine = fights && s.phase === "open" && asked(s).includes(side);
+  const got = mine ? s.answers[id] : undefined;
+  // the time is asked again when the vote arrives
+  const back = on && side === null && canBack(s, id, s.at);
   return {
-    ...v,
-    you: v.you && { ...v.you, rank: over ? standing(s).indexOf(id) + 1 : s.stage === "qual" ? v.you.rank : null },
+    role: "play",
     mode: "cup",
-    stage: s.stage,
-    size: r?.size ?? 0,
-    // from the first round on the bracket decides, not the points
-    ...(v.watch && s.stage !== "qual" ? { watch: { top: over && !v.held ? standing(s).slice(0, 3).map((x) => { const p = s.players.find((y) => y.id === x)!; return { name: p.name, score: p.score }; }) : [] } } : {}),
-    status: v.watch ? "out" : s.stage === "qual" ? "qual" : s.stage === "over" && m?.winner === id && !v.held ? "champion" : m && s.stage === "round" ? "in" : s.cfg.losers === "out" ? "out" : "fan",
-    rival: rival && { name: rival.name, seed: rival.seed },
-    backing: backed ? { name: backed.name, seed: backed.seed } : null,
-    options: canBack(s, id) ? list.sort((a, b) => a.seed - b.seed).map((x) => `${x.seed} ${shortName(x.name, list.length > 8)}`) : [],
+    phase: !fights && RUNNING.has(s.phase) ? "duel" : s.phase,
+    theme: theme(s),
+    me: { id: p.id, name: p.name, avatar: p.avatar },
+    drawn: inLobby(s) ? s.line.includes(id) : on && !!r?.matches.some((x, i) => i >= s.cur && sides(x).some((y) => y.id === id)),
+    pair: on ? [{ name: m.a.name, score: m.a.score }, { name: m.b.name, score: m.b.score }] : null,
+    side: fights ? side : null,
+    turn: fights ? (s.duel?.turn ?? null) : null,
+    won: on ? m.winner : null,
+    question: mine ? { qid: qid(s), n: question(s)!.choices.length } : null,
+    openAt: mine ? s.ask!.standAt : 0,
+    ringAt: mine ? s.ask!.ringAt : 0,
+    closesAt: mine ? s.ask!.closesAt : 0,
+    paused: fights && s.pausedAt !== null,
+    answered: !!got,
+    myAnswer: got?.value ?? null,
+    right: fights && s.phase === "result" ? s.result!.right[side] : null,
+    canBack: back,
+    backUntil: back && firstAsk(s) ? s.ask!.ansAt : null,
+    backing: on ? (s.back[id] ?? null) : null,
     fanPoints: s.fan[id] ?? 0,
+    champion: s.champions.includes(id),
   };
 }
 
+/** Everything about this player that a soft step leaves out of storage. */
 function soft(s: S, id: string): Soft | null {
-  const x = classic.soft!(asClassic(s), id);
-  return x && s.back[id] ? { ...x, b: s.back[id] } : x;
+  const p = s.players.find((x) => x.id === id);
+  if (!p) return null;
+  const a = s.answers[id], b = s.back[id];
+  return { id, ...(inLobby(s) ? { p } : {}), ...(a ? { a: { qid: a.qid, value: a.value, elapsed: a.elapsed } } : {}), ...(b !== undefined ? { b: { k: duelKey(s), side: b } } : {}) };
+}
+
+/** `switchRoom`: the people the host picked (caught in hide-and-seek, a finished split) are the line */
+function seat(s: S) {
+  if (s.roster) s.line = s.players.filter((p) => p.picked).slice(0, CUP_MAX).map((p) => p.id);
+  s.roster = false;
 }
 
 function init(p: InitParams): S {
   const cfg = CupConfigSchema.safeParse({ ...DEFAULT_CUP_CONFIG, ...p.settings });
-  return { ...classic.init(p), mode: "cup", cfg: cfg.success ? cfg.data : DEFAULT_CUP_CONFIG, stage: "qual", asked: 0, rounds: [], seeds: [], back: {}, fan: {}, fanNow: {} } as unknown as S;
+  return {
+    mode: "cup", code: p.code, quiz: seedQuiz(p.quiz, p.code), cfg: cfg.success ? cfg.data : DEFAULT_CUP_CONFIG,
+    phase: "lobby", at: p.now, until: null, pausedAt: null, locked: false, roster: false, players: [], banned: [], line: [],
+    rounds: [], cur: 0, duel: null, qi: 0, next: 0, question: null, ask: null, answers: {}, result: null, back: {}, fan: {}, champions: [], lastActivity: p.now,
+  };
 }
 
-export const cup: Mode<CupState, CupHostView, CupPlayerView> = { id: "cup", init, reduce, hostView, playerView, alarmAt: (s) => classic.alarmAt(asClassic(s)), soft };
+export const cup: Mode<CupState, CupHostView, CupPlayerView> = { id: "cup", init, reduce, hostView, playerView, alarmAt: deadline, soft, seat, shift };

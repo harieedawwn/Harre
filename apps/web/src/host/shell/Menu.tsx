@@ -75,9 +75,9 @@ export function RoomMenu({ v, cmd, onClose }: { v: AnyHostView; cmd: (c: object)
         <section className={s.sect}>
           <h2>{t("host.gameOptions")}</h2>
           {flag("speed", "settings.speed")}
-          {!("mode" in v && v.mode === "cup") && flag("guess", "guess.setting")}
-          {/* the track and the bracket are the game there, not a ranking */}
-          {!("mode" in v && (v.mode === "race" || v.mode === "cup" || v.mode === "tug")) && (
+          {flag("guess", "guess.setting")}
+          {/* the track and the rope are the game there, not a ranking */}
+          {!("mode" in v && (v.mode === "race" || v.mode === "tug")) && (
             <Seg label={t("settings.hideBoard")} value={String(rs.hideBoardLast)} onChange={(n) => cmd({ t: "settings", settings: { hideBoardLast: Number(n) } })}
               options={[["0", t("settings.hideBoard0")], ["3", t("settings.hideBoardN", { n: 3 })], ["4", t("settings.hideBoardN", { n: 4 })], ["5", t("settings.hideBoardN", { n: 5 })]]} />
           )}

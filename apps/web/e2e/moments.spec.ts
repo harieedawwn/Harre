@@ -37,18 +37,15 @@ for (const query of ["", "?gl"])
 
 test("cues: question sounds in every quiz mode, each board its own", () => {
   const as = (k: string, x: object) => view(k, { phase: "closed", ...x });
-  for (const k of ["board", "tugBoard", "race", "cup32"]) expect(ids(hostCues(as(k, { phase: "open" }), as(k, {}), 1)), k).toContain("q.timeup");
+  for (const k of ["board", "tugBoard", "race"]) expect(ids(hostCues(as(k, { phase: "open" }), as(k, {}), 1)), k).toContain("q.timeup");
   const board = (k: string, x: object = {}) => ids(boardCues(view(k, { phase: "board", moment: null, ...x }), 1));
   expect(board("board")).toEqual(["board.shuffle"]);
   expect(board("board", { board: { hidden: true, top: [], climbers: [] } })).toEqual([]);
   expect(board("tugBoard", { move: 20 })).toEqual(["tug.strain", "tug.creak"]);
   expect(board("race")).toContain("race.run");
-  expect(board("cup32", { asked: 0 })).toEqual(["cup.flip", "cup.flip", "cup.flip"]);
-  expect(board("cup32", { asked: 1 })).toEqual([]);
   // a rare moment holds the board's own cues back
   expect(ids(hostCues(view("rare_noneRight", { phase: "reveal" }), view("rare_noneRight"), 1))).toEqual(["moment.none"]);
   const end = (k: string, x: object) => ids(hostCues(view(k, { phase: "board" }), view(k, { phase: "podium", ...x }), 1));
   expect(end("tugBoard", { winner: 1 })).toEqual(["tug.strain", "tug.tumble", "end.winner"]);
   expect(end("tugBoard", { winner: "draw" })).toEqual([]);
-  expect(end("cupEnd", {})).toEqual(["cup.win"]);
 });

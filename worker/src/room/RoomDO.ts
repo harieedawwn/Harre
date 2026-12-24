@@ -246,7 +246,7 @@ export class RoomDO extends DurableObject<Env> {
     } else if (msg.t === "guess" && att.playerId) {
       this.run({ e: "guess", playerId: att.playerId, qid: msg.qid, band: msg.band }, ws);
     } else if (msg.t === "back" && att.playerId) {
-      this.run({ e: "back", playerId: att.playerId, seed: msg.seed }, ws);
+      this.run({ e: "back", playerId: att.playerId, side: msg.side }, ws);
     } else if (msg.t === "hide" && att.playerId) {
       this.run({ e: "hide", playerId: att.playerId, spot: msg.spot }, ws);
     } else if (msg.t === "vote" && att.playerId) {
@@ -342,15 +342,15 @@ export class RoomDO extends DurableObject<Env> {
     return true;
   }
 
-  /** Walking and emotes in the lobby: to the projector and into the socket, past the reducer. No row, no frame to a phone. */
+  /** Walking and emotes in the lobby, and cheering at a duel: to the projector and into the socket, past the reducer. No row, no frame to a phone. */
   private relay(ws: WebSocket, att: Attachment, msg: Extract<ClientMsg, { t: "go" | "emote" }>) {
     const id = att.playerId!;
-    if (this.s.phase !== "lobby") return;
+    if (this.s.phase !== "lobby" && !(this.s.mode === "cup" && this.s.phase !== "ended" && msg.t === "emote")) return;
     // who sits can only clap
     if (this.s.hall?.seated && !(msg.t === "emote" && msg.id === "clap")) return;
     if (!this.onTime(ws, msg.t, msg.t === "go" ? GO_GAP_MS : EMOTE_GAP_MS)) return;
     if (msg.t === "go") ws.serializeAttachment({ ...att, at: { x: msg.x, z: msg.z } } satisfies Attachment);
-    else if (!this.s.hall?.seated) ws.serializeAttachment({ ...att, at: { ...att.at, emote: DANCES.includes(msg.id) ? msg.id : undefined } } satisfies Attachment);
+    else if (this.s.phase === "lobby" && !this.s.hall?.seated) ws.serializeAttachment({ ...att, at: { ...att.at, emote: DANCES.includes(msg.id) ? msg.id : undefined } } satisfies Attachment);
     const json = JSON.stringify(msg.t === "go" ? { t: "go", id, x: msg.x, z: msg.z } : { t: "emote", id, emote: msg.id });
     for (const w of this.ctx.getWebSockets("host")) this.raw(w, json);
   }

@@ -1,5 +1,5 @@
 /**
- * For modes built on the classic flow (team, tug, race, cup): the engine runs the questions, the mode adds its own
+ * For modes built on the classic flow (team, tug, race): the engine runs the questions, the mode adds its own
  * state and views. A mode scores a question when it is left behind (at the board, or on a skip), so nothing on the
  * wire shows who was right before the reveal.
  */

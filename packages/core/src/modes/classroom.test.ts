@@ -36,7 +36,7 @@ describe("every mode", () => {
       expect(g.s.players.map((p: { connected: boolean }) => p.connected)).toEqual([false, true]);
     });
 
-  for (const id of ["classic", "team", "tug", "race", "cup"])
+  for (const id of ["classic", "team", "tug", "race"])
     it(`${id}: the host's frame before the reveal does not tell who was right`, () => {
       const m = modes[id]!;
       const g = start(m, quizOf(CHOICE), 2);

@@ -235,10 +235,50 @@ def feet(lanes,dur,shape,panf,seed):
 def _(i): return feet(6,1.35,lambda x:9*np.sin(np.pi*x)-6,lambda q,x:-.8+1.6*x+q*.03,'a')
 @cue('race.finish',1,-16)
 def _(i): return Mix(1.4).add(air(.45,((0,400),(.25,3600),(.45,900)),((0,0),(.23,1),(.45,0))),0,-1,(-.8,.6)).add(S('cards-pack-open-2',0,.2,1.1,hp=300),.24,-6).add(key(72,.4,.9),.26,-2).add(key(79,1,.9,.5),.36,0).add(key(84,.9,.8),.365,-6).add(thump(130,55,.15,.3),.26,-3)
-@cue('cup.flip',3,-22,.06)
-def _(i): return Mix(.4).add(air(.14,((0,900),(.1,2800)),((0,0),(.09,1),(.14,0)),seed=i),0,-4).add(S(f'card-place-{i+1}',0,.1,1.1,lp=8000),.1,0).add(pop(320,480,.035),.1,-7)
-@cue('cup.win',1,-17)
-def _(i): return Mix(1.3).add(S('card-slide-4',0,.25,1.1,lp=7000),0,-8).add(S('card-place-3',0,.12),.2,-4).add(thump(130,55,.15,.4),.2,-1).add(key(67,.4,.9),.2,-2).add(key(71,.4,.9),.29,-2).add(key(74,1,.9,.4),.38,0).add(key(62,1,.6),.38,-6)
+# duels: a dark, quiet hall. One instrument (felt key over a padded touch), everything low and round; louder than the rest
+def boop():
+    """round and low, with a soft lip: the pitch opens a little in the first 40 ms and then stands"""
+    t=T(.42); f=226+38*(1-np.exp(-t/.018)); ph=2*np.pi*np.cumsum(f)/SR
+    y=(np.sin(ph+.5*np.sin(ph)*np.exp(-t/.05))+.42*np.sin(2*ph)*np.exp(-t/.05))*(1-np.exp(-t/.006))*np.exp(-np.maximum(0,t-.05)/.075)
+    return norm(y)
+@cue('duel.start',1,-17,.3)
+def _(i):  # a light opens on somebody: a breath, a heavy soft contact, one deep note left in the hall
+    m=Mix(1.7).add(soft(.2,180,900,.12,2),0,-9).add(thump(96,42,.3,.35),.1,0).add(S('cloth3',0,.25,.8,lp=3000),.1,-6)
+    return m.add(key(43,1.5,.9,.08),.1,-3).add(key(55,1.3,.8,.08),.11,-5)
+@cue('duel.ask',1,-16.5,.14)
+def _(i): return Mix(.6).add(boop(),0,0).add(thump(105,55,.09,.25),0,-7)
+@cue('duel.tick',1,-22,.05)
+def _(i): return Mix(.16).add(key(67,.09,.6,.12),0,0).add(S('card-place-2',0,.05,1.1,lp=4200),0,-7).add(thump(170,95,.04,.3),0,-9)
+@cue('duel.lock',1,-20,.08)
+def _(i):  # a dry latch on a low, solid body
+    return Mix(.4).add(S('card-place-3',0,.09,.85,lp=5200),0,-3).add(S('bookPlace2',0,.16,.95,lp=2600),.004,-3).add(thump(130,62,.1,.3),.004,0)
+@cue('duel.last',1,-19,.06)
+def _(i):  # the plain clock of the question, three seconds of it
+    m=Mix(3.05)
+    for k in range(6): m.add(S('403001',*((.02,.20) if k%2==0 else (1.01,1.19)),hp=250,fout=.06),k*.5,-3+k*.6-(1.5 if k%2 else 0))
+    return m
+@cue('duel.right',1,-16,.2)
+def _(i): m=felt(Mix(1.4),67,0,-3,.5); return felt(m,74,.11,0,1.1,0,False).add(key(83,.9,.5,.3),.115,-9)
+@cue('duel.wrong',1,-18,.12)
+def _(i):  # one dull, padded note: it says no, it does not laugh
+    return Mix(.9).add(thump(100,50,.16,.7),0,-1).add(filt(key(51,.5,.9,.0),'lowpass',1100),0,1).add(filt(key(50,.5,.9,.0),'lowpass',1100),.0,-7)
+@cue('duel.late',1,-19,.12)
+def _(i):  # the clock stops, the air goes out
+    return Mix(.9).add(S('403001',1.01,1.19,.8,hp=180,lp=3200,fout=.06),0,0).add(thump(92,46,.14,.3),.004,-4).add(air(.45,((0,700),(.45,220)),((0,0),(.06,1),(.45,0)),1.1,4),.05,-6)
+@cue('duel.won',1,-15,.24)
+def _(i):  # two broad beats: the chord half open, then open
+    m=Mix(2.6).add(soft(.24,260,1700,.2,5),0,-9)
+    for t,ns,g,d in((.2,(55,59,62),-3,.6),(.5,(55,62,67,71),0,1.7)):
+        for j,n in enumerate(ns): felt(m,n,t+j*.008,g-(2 if j<len(ns)-1 else 0),d,(j%3-1)*.3,False)
+        m.add(thump(110,46,.24,.4),t,g)
+    return m
+@cue('duel.champion',1,-13.5,.28)
+def _(i):  # the same chord climbing in three steps, the last one an octave wide with the hall in it
+    m=Mix(4.4).add(air(.5,((0,200),(.45,2200),(.5,1500)),((0,0),(.3,.35),(.46,1),(.5,0)),1.2,8),0,-7)
+    for t,ns,g,d in((.48,(43,55,59),-3,.7),(.8,(50,59,62,66),-2,.7),(1.18,(43,55,62,67,71,79),0,2.6)):
+        for j,n in enumerate(ns): felt(m,n,t+j*.01,g-(2 if j<len(ns)-1 else 0),d,(j%3-1)*.35,False)
+        m.add(thump(105,42,.22 if t<1 else .42,.4),t,g+1)
+    return m.add(pad((43,50,55,62,67,71),2.6,.07),1.18,-5)
 # picker
 @cue('pick.count',1,-21,.12)
 def _(i): return felt(Mix(.8).add(S('dropLeather',0,.12,1.15,lp=3000),0,-6),62,.004,0,.55)
@@ -287,8 +327,8 @@ def _(i): return Mix(1).add(key(76,.3,.8),0,-3).add(key(83,.8,.8,.5),.1,0).add(k
 def _(i): return Mix(.6).add(key(67,.45,.4,.1),0,0).add(key(60,.45,.4,.1),.0,-4)
 
 # ---------- render ----------
-GROUP = {'lobby': 'quiz', 'ui': 'quiz', 'q': 'quiz', 'explain': 'quiz', 'board': 'quiz', 'moment': 'quiz', 'end': 'end', 'tug': 'modes', 'race': 'modes', 'cup': 'modes', 'pick': 'picker', 'poll': 'tools', 'wall': 'tools', 'split': 'tools', 'ph': 'phone'}
-BIG = {'q.timeup', 'q.reveal', 'board.lead', 'end.place1', 'end.winner', 'race.finish', 'pick.catch'}   # duck the rest while they hit
+GROUP = {'lobby': 'quiz', 'ui': 'quiz', 'q': 'quiz', 'explain': 'quiz', 'board': 'quiz', 'moment': 'quiz', 'end': 'end', 'tug': 'modes', 'race': 'modes', 'duel': 'duel', 'pick': 'picker', 'poll': 'tools', 'wall': 'tools', 'split': 'tools', 'ph': 'phone'}
+BIG = {'q.timeup', 'q.reveal', 'board.lead', 'end.place1', 'end.winner', 'race.finish', 'pick.catch', 'duel.won', 'duel.champion'}   # duck the rest while they hit
 def encode(y, path, kbps):
     pcm = y.astype('<f4').tobytes(); src = ['ffmpeg', '-loglevel', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact']
     subprocess.run(src + ['-c:a', 'libopus', '-b:a', f'{kbps}k', '-vbr', 'on', path + '.webm'], input=pcm, check=True)

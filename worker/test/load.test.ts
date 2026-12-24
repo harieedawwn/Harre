@@ -1,4 +1,4 @@
-import type { AnyHostView, HostView, PlayerView, TeamHostView } from "@harre/core";
+import type { AnyHostView, CupHostView, HostView, PlayerView, TeamHostView } from "@harre/core";
 import { abortAllDurableObjects, env, evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
@@ -78,6 +78,35 @@ describe("load and lost connections", () => {
     console.log(`rows written: ${count.rows + 4} (lobby ${lobbyRows})`);
     expect(count.rows + 4).toBeLessThanOrEqual(250); // + state, meta, quiz and alarm at creation
   });
+
+  it("a duel writes at most 5 rows a question and 14 around it; who watches hears nothing of the steps", async () => {
+    const { code, hostKey } = await createRoom({ mode: "cup", quiz: quizOf(12), settings: { clock: 15, answer: 3, pace: "fast", auto: false } });
+    const host = await Client.connect("host", code, "host", hostKey), ps: Client[] = [];
+    for (let i = 0; i < 6; i++) ps.push(await joinPlayer(code, `P${i}`));
+    const count = await countRows(code), v = () => host.view as CupHostView;
+    host.send({ t: "cupLine", ids: [ps[0]!.playerId, ps[1]!.playerId] });
+    host.send({ t: "start" });
+    for (const p of ["bracket", "enter"]) { await host.wait((m) => m.t === "host" && m.view.phase === p); host.send({ t: "next" }); }
+    let asked = 0, frames = 0;
+    for (let last = ""; ; ) {
+      const from = host.msgs.length;
+      if (v().phase === "won") break;
+      if (v().phase === "open" && v().question!.qid !== last) {
+        last = v().question!.qid;
+        asked++;
+        await tick(Math.max(0, v().ask!.standAt - Date.now()) + 20);
+        if (asked === 2) frames = ps[5]!.msgs.length;
+        ps[0]!.send({ t: "answer", qid: last, value: "a", elapsed: 10 });
+        await tick(330);
+        ps[1]!.send({ t: "answer", qid: last, value: "a", elapsed: 340 });
+        await host.wait((m) => m.t === "host" && m.view.phase === "result", from);
+        if (asked === 2) { await tick(50); expect(ps[5]!.msgs.length - frames).toBe(1); } // the score, and nothing else
+      }
+      await host.wait((m) => m.t === "host" && m.view.phase !== "result" && (m.view.phase !== "open" || (m.view as CupHostView).question!.qid !== last), from);
+    }
+    console.log(`cup: ${count.rows} rows for a duel of ${asked} questions`);
+    expect(count.rows).toBeLessThanOrEqual(5 * asked + 14);
+  }, 60_000);
 
   it("acked answers survive hibernation, closed sockets and a server restart", async () => {
     const { code, hostKey } = await createRoom({ quiz: quizOf(3), settings: { introMs: 0, closedMs: 0 } });

@@ -1,4 +1,4 @@
-import type { AnyHostView, CupHostView, CupPlayerView, HostView, PlayerView, RaceHostView, TugHostView } from "@harre/core";
+import type { AnyHostView, CupHostView, HostView, PlayerView, RaceHostView, TugHostView } from "@harre/core";
 import { describe, expect, it } from "vitest";
 import { Client, createRoom, joinPlayer, tick, wire } from "./client.js";
 
@@ -88,37 +88,42 @@ describe("tug, race and cup over real sockets", () => {
     expect(hv<RaceHostView>(host).podium!.map((x) => x.name).slice(0, 2)).toEqual(["An", "Bình"]);
 
     const from = host.msgs.length;
-    host.send({ t: "switch", mode: "cup", settings: { qual: 1, per: 2 } });
+    host.send({ t: "switch", mode: "cup", settings: { answer: 3 } });
     await host.waitPhase("lobby", undefined, from);
-    expect(hv<CupHostView>(host)).toMatchObject({ mode: "cup", size: 4 });
+    expect(hv<CupHostView>(host)).toMatchObject({ mode: "cup", cfg: { answer: 3, clock: 60 }, line: [] });
     expect(hv<CupHostView>(host).players.map((p) => p.name)).toEqual(["An", "Bình", "Chi", "Dũng"]);
     for (const p of ps) await p.wait((m) => m.t === "view" && "mode" in m.view && m.view.mode === "cup");
   });
 
-  it("cup: 5 players, a bracket of 4, supporters back someone and never change a match", async () => {
-    const { host, ps } = await room("cup", 5, ["An", "Bình", "Chi", "Dũng", "Giang"], { qual: 1, per: 2 });
-    // Giang is out in qualifying, An always wins
-    const right = (i: number, qi: number) => (i === 0 || (qi === 0 && i < 4) || (qi > 0 && i === 4) ? "a" : "b");
-    await play(host, ps, right, async (qi) => {
-      const v = hv<CupHostView>(host);
-      if (qi !== 0) return;
-      expect(v).toMatchObject({ stage: "round", asked: 0 });
-      expect(v.rounds[0]!.matches).toHaveLength(2);
-      const g = ps[4]!;
-      const gv = g.view as CupPlayerView;
-      expect(gv).toMatchObject({ status: "fan" });
-      expect(gv.options.map((o) => o.split(" ")[1]).sort()).toEqual(["An", "Bình", "Chi", "Dũng"]);
-      const from = g.msgs.length;
-      g.send({ t: "back", seed: Number(gv.options.find((o) => o.endsWith(" An"))!.split(" ")[0]) });
-      await g.wait((m) => m.t === "view" && "backing" in m.view && m.view.backing?.name === "An", from);
-      // a player inside the bracket cannot back anyone
-      ps[1]!.send({ t: "back", seed: 1 });
-    });
-    const v = hv<CupHostView>(host);
-    expect(v).toMatchObject({ phase: "podium", stage: "over", champion: ps[0]!.playerId });
-    // 2 right answers × 100 × 2 in the semi, then at least the plain points of the final
-    expect(v.supporters[0]).toMatchObject({ name: "Giang" });
-    expect(v.supporters[0]!.points).toBeGreaterThanOrEqual(400);
-    expect((ps[1]!.view as CupPlayerView).backing).toBeNull();
+  it("cup: two fighters and a supporter over sockets; an answer survives a new socket, a cheer reaches the projector only", async () => {
+    const { host, ps } = await room("cup", 6, ["An", "Bình", "Chi"], { answer: 3, clock: 15, pace: "fast" });
+    const id = (i: number) => ps[i]!.playerId!, cv = () => hv<CupHostView>(host), start = wire.length;
+    host.send({ t: "cupLine", ids: [id(0), id(1)] });
+    await ps[0]!.wait((m) => m.t === "view" && "drawn" in m.view && m.view.drawn);
+    const from = host.msgs.length;
+    host.send({ t: "start" });
+    await host.wait((m) => m.t === "host" && m.view.phase === "bracket", from);
+    ps[2]!.send({ t: "back", side: 0 });
+    await ps[2]!.wait((m) => m.t === "view" && "backing" in m.view && m.view.backing === 0);
+    host.send({ t: "next" });
+    await host.wait((m) => m.t === "host" && m.view.phase === "enter", from);
+    ps[2]!.send({ t: "emote", id: "clap" });
+    await host.wait((m) => m.t === "emote" && m.id === id(2), from);
+    host.send({ t: "next" });
+    await host.wait((m) => m.t === "host" && m.view.phase === "open", from);
+    const q = cv().question!, wait = cv().ask!.standAt - Date.now();
+    await tick(wait + 20);
+    ps[0]!.send({ t: "answer", qid: q.qid, value: "a", elapsed: 10 });
+    await host.wait((m) => m.t === "host" && "sent" in m.view && m.view.sent[0], from);
+    expect((ps[2]!.view as { phase: string }).phase).toBe("duel");
+    await tick(320);
+    ps[1]!.send({ t: "answer", qid: q.qid, value: "b", elapsed: 330 });
+    await host.wait((m) => m.t === "host" && m.view.phase === "result", from);
+    expect(cv()).toMatchObject({ result: { correct: "a", picks: ["a", "b"], gain: [1, -1] }, rounds: [{ matches: [{ a: { score: 1 }, b: { score: -1 } }] }] });
+    // nothing says which answer is right before the result
+    const frames = wire.slice(start), end = frames.findIndex((f) => f.raw.includes('"phase":"result"'));
+    for (const f of frames.slice(0, end)) expect(f.raw).not.toMatch(/"correct":|"picks":|"right":(true|false)/);
+    host.send({ t: "cupStop" });
+    await host.wait((m) => m.t === "host" && m.view.phase === "lobby" && "line" in m.view && m.view.line.length === 2, from);
   });
 });

@@ -28,7 +28,7 @@ export const loadHall = () => (model ??= loadIfPresent("/3d/map/hall.glb").then(
 }).catch((e: unknown) => { model = null; throw e; }));
 
 /** g0 … g5 of the page as it is now, 0–255 */
-function ramp(el: HTMLElement): number[][] {
+export function ramp(el: HTMLElement): number[][] {
   const box = document.createElement("i"), g = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true })!;
   box.style.colorScheme = "dark";
   el.append(box);
@@ -136,6 +136,7 @@ export class Hall implements Scene<HallState> {
       }
       o.av.shade = p.connected ? 0 : 0.55;
       const el = tags.add(p.id, names.get(p.id)!, css.tagUp!);
+      el.dataset.person = p.id;
       el.toggleAttribute("data-off", !p.connected);
       el.toggleAttribute("data-few", list.length <= 8);
       el.toggleAttribute("data-many", many);

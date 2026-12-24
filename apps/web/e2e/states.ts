@@ -32,9 +32,17 @@ const awards = AW.map((id, i) => ({ id, playerId: people(6)[i]!.id, name: people
 const teams = (n: number, m = 45) => Array.from({ length: n }, (_, i) => ({ index: i, score: 9200 - i * 1130, delta: 700 - i * 60, rank: i + 1, members: people(m).filter((_, k) => k % n === i).map(({ id, name, avatar, connected }) => ({ id, name, avatar, connected })) }));
 const team = (phase: string, n: number, x: object = {}) => hostBase(phase, 45, { mode: "team", cfg: { count: n, device: "person", allowSecond: false, self: false }, teams: teams(n), ...x });
 const tug = (phase: string, x: object = {}) => hostBase(phase, 45, { mode: "tug", cfg: { count: 2, device: "person", allowSecond: false, self: false }, teams: teams(2), pos: -34, move: -12, winner: null, ...x });
-const cup = (phase: string, x: object = {}) => hostBase(phase, 45, { mode: "cup", cfg: { qual: 3, per: 2, losers: "cheer" }, stage: "round", asked: 1, of: 2, size: 32, rounds: [], champion: null, supporters: [], ...x });
-const side = (i: number) => ({ id: people(45)[i]!.id, name: people(45)[i]!.name, seed: i + 1, pts: 2400 - i * 31, fans: i < 8 ? 4 : 0 });
-const matches = (size: number, won = false) => Array.from({ length: size / 2 }, (_, i) => ({ a: side(i), b: side(size - 1 - i), winner: won ? side(i).id : null }));
+const CUP_CFG = { clock: 60, answer: 5, pace: "mid", minus: true, turns: false, champion: true, auto: true };
+const cupSide = (i: number, score = 0) => ({ id: people(45)[i]!.id, name: people(45)[i]!.name, score, time: 9000 });
+/** a round of n fighters of which the first `done` duels are over */
+const cupRound = (n: number, done: number) => ({ back: null, matches: Array.from({ length: n / 2 }, (_, i) => ({ a: cupSide(2 * i, i < done ? 5 - i : 0), b: cupSide(2 * i + 1, i < done ? i - 1 : 0), winner: i < done ? 0 : null, by: i < done ? "score" : null })) });
+const cup = (phase: string, x: object = {}, n = 45) => { const now = Date.now(); return { role: "host", mode: "cup", phase, code: "482951", title: TITLE, theme: theme(), pack: null, locked: false, players: people(n), cfg: CUP_CFG, fit: 12, line: [], at: now, until: null, pausedAt: null, rounds: [cupRound(8, 1)], cur: 1, absent: [], duel: phase === "lobby" ? null : { n: 0, endsAt: null, turn: null, ties: 0, fans: [people(45).slice(10, 24).map((p) => p.id), people(45).slice(24, 33).map((p) => p.id)] }, question: null, ask: null, sent: [false, false], result: null, champions: [], supporters: [], ...x }; };
+/** a question whose answers begin to appear `read` ms from now (negative = they stand) */
+const cupAsk = (phase: string, read: number, x: object = {}, n = 4) => {
+  const now = Date.now(), at = now - 50, ansAt = now + read, v = cup(phase, {}) as { duel: object; rounds: { matches: { a: { score: number }; b: { score: number } }[] }[] };
+  v.rounds[0]!.matches[1]!.a.score = 3; v.rounds[0]!.matches[1]!.b.score = -1;
+  return { ...v, at, duel: { ...v.duel, n: 5, endsAt: now + 31_000 }, question: { ...q("choice", n), qid: "d5", timeMs: 5000, points: "standard" }, ask: { at, ansAt, standAt: ansAt + 400, ringAt: ansAt + 900, closesAt: ansAt + 5900 }, ...x };
+};
 const tool = (mode: string, phase: string, x: object, n = 45) => ({ role: "host", mode, phase, code: "482951", locked: false, round: 1, players: people(n), connected: n, ...x });
 const poll = (phase: string) => tool("poll", phase, { prompt: PROMPT, options: [CH[0]!.slice(0, 80), CH[1]!, "Có", "Không", CH[2]!, CH[3]!], multi: false, counts: [14, 9, 3, 6, 0, 2], voted: 34 });
 const wall = (phase: string, display: string, n: number, pend = 0) => tool("wall", phase, { prompt: "Điều gì khiến bạn nhớ nhất trong chuyến đi Huế vừa rồi?", display, perPlayer: 3, approve: pend > 0, posts: Array.from({ length: n + pend }, (_, i) => ({ id: `w${i}`, text: display === "cloud" ? ["sông Hương", "bún bò", "Đại Nội", "áo dài", "mưa", "chè Huế", "cầu Trường Tiền"][i % 7]! : ["Đại Nội đẹp hơn mình tưởng rất nhiều, nhất là lúc trời vừa tạnh mưa", "Bún bò", "Đi thuyền trên sông Hương buổi tối nghe ca Huế", "Cả lớp chụp ảnh chung"][i % 4]!, hidden: false, approved: i < n })) });
@@ -68,11 +76,24 @@ export const HOST: Record<string, () => object> = {
   tugBoard: () => tug("board", { board }),
   tugEnd: () => tug("podium", { podium, winner: 0, pos: -100 }),
   race: () => hostBase("board", 45, { mode: "race", board, runners: people(12).map((p, i) => ({ id: p.id, name: p.name, place: i + 1, pos: i ? 96 - i * 7 : 100, from: 88 - i * 7, done: i === 0 })), crowd: { n: 33, pos: 12, from: 8 } }),
-  cupLobby: () => cup("lobby", { stage: "qual", rounds: [] }),
-  cupQual: () => cup("board", { stage: "qual", rounds: [], board }),
-  cup32: () => cup("board", { rounds: [{ size: 32, matches: matches(32) }] }),
-  cupFinal: () => cup("board", { size: 2, rounds: [{ size: 8, matches: matches(8, true) }, { size: 4, matches: matches(4, true) }, { size: 2, matches: matches(2) }] }),
-  cupEnd: () => cup("podium", { podium, stage: "over", size: 2, champion: people(1)[0]!.id, supporters: people(5).map((p, i) => ({ id: p.id, name: p.name, points: 900 - i * 70 })), rounds: [{ size: 8, matches: matches(8, true) }, { size: 4, matches: matches(4, true) }, { size: 2, matches: matches(2, true) }] }),
+  cupLobby: () => cup("lobby", { rounds: [], line: people(45).slice(0, 7).map((p) => p.id) }),
+  cupLobby32: () => cup("lobby", { rounds: [], line: people(45).slice(0, 32).map((p) => p.id) }),
+  cupBracket: () => cup("bracket"),
+  cupBracket32: () => cup("bracket", { rounds: [cupRound(32, 6)], cur: 6 }),
+  cupFinal: () => cup("bracket", { rounds: [cupRound(2, 0)], cur: 0 }),
+  cupWait: () => cup("wait", { absent: [people(45)[2]!.id], until: Date.now() + 17_000 }),
+  cupEnter: () => cup("enter"),
+  cupRead: () => cupAsk("open", 60_000),
+  cupAnswer: () => cupAsk("open", -2000, { sent: [true, false] }),
+  cupAnswer6: () => cupAsk("open", -2000, {}, 6),
+  cupResult: () => cupAsk("result", -4000, { result: { correct: "a", picks: ["a", "c"], right: [true, false], gain: [1, -1] } }),
+  cupLate: () => cupAsk("result", -4000, { result: { correct: "b", picks: ["b", null], right: [true, false], gain: [1, -1] } }),
+  cupTurn: () => cup("turn", { duel: { ...(cup("turn").duel as object), turn: 1 } }),
+  cupTie: () => cup("tie"),
+  cupPaused: () => cupAsk("open", -2000, { pausedAt: Date.now() }),
+  cupWon: () => { const r = cupRound(8, 2); return cup("won", { rounds: [r] }); },
+  cupEnd: () => cup("podium", { rounds: [cupRound(2, 1)], cur: 0, duel: null, champions: [people(1)[0]!.id], supporters: people(5).map((p, i) => ({ id: p.id, name: p.name, points: 6 - i })) }),
+  cupWinners: () => cup("podium", { rounds: [cupRound(16, 8)], cur: 7, duel: null, champions: people(16).filter((_, i) => i % 2 === 0).map((p) => p.id), supporters: people(5).map((p, i) => ({ id: p.id, name: p.name, points: 6 - i })) }),
   revealGuess: () => hostBase("reveal", 45, { question: q("choice"), reveal: reveal(["a"], { guess: { avg: 62, real: 57, n: 40 } }) }),
   poll: () => poll("open"),
   pollLobby: () => tool("poll", "lobby", { prompt: "", options: [], multi: false, counts: [], voted: 0 }, 9),
@@ -94,7 +115,8 @@ const you = (x: object = {}) => ({ qid: "q3", correct: true, points: 1240, total
 const pq = (type: string, n = 4) => ({ ...q(type, n), prompt: "", choices: q(type, n).choices.map((c) => ({ ...c, text: "" })) });
 const playBase = (phase: string, x: object = {}) => ({ role: "play", phase, title: TITLE, theme: theme(), boost: null, boosts: [], pack: null, qi: 2, total: 12, question: null, openAt: Date.now() - 500, closesAt: Date.now() + 14000, answered: false, eligible: true, me, you: null, ...x });
 const tugP = { mode: "tug", cfg: { count: 2, device: "person", allowSecond: false, self: false }, taken: [], pos: 24, move: 6, winner: null };
-const cupP = { mode: "cup", stage: "round", size: 8, status: "in", rival: { name: people(2)[1]!.name, seed: 2 }, backing: null, options: [], fanPoints: 0 };
+const cupP = (phase: string, x: object = {}) => ({ role: "play", mode: "cup", phase, theme: theme(), me, drawn: false, pair: [{ name: people(2)[0]!.name, score: 3 }, { name: people(2)[1]!.name, score: -1 }], side: null, turn: null, won: null, question: null, openAt: 0, ringAt: 0, closesAt: 0, paused: false, answered: false, myAnswer: null, right: null, canBack: false, backUntil: null, backing: null, fanPoints: 2, champion: false, ...x });
+const cupPads = (x: object = {}) => { const now = Date.now(); return cupP("open", { side: 0, drawn: true, question: { qid: "d5", n: 4 }, openAt: now - 900, ringAt: now - 400, closesAt: now + 4600, ...x }); };
 const pt = (mode: string, phase: string, x: object) => ({ role: "play", mode, phase, round: 1, me, ...x });
 export const PLAY: Record<string, () => object> = {
   lobby: () => playBase("lobby"),
@@ -129,11 +151,17 @@ export const PLAY: Record<string, () => object> = {
   tugBoard: () => playBase("board", { ...tugP, team: 1, you: you() }),
   tugPads: () => playBase("open", { ...tugP, team: 0, question: pq("choice") }),
   race: () => playBase("board", { mode: "race", place: 7, pos: 41, done: false, you: you() }),
-  cupIn: () => playBase("board", { ...cupP, status: "in", you: you() }),
-  cupPads: () => playBase("open", { ...cupP, status: "in", question: pq("choice") }),
-  cupPick: () => playBase("board", { ...cupP, status: "fan", rival: null, options: people(32).map((p, i) => `${i + 1} ${p.name.slice(0, 12)}`) }),
-  cupOut: () => playBase("open", { ...cupP, status: "out", rival: null, question: pq("choice") }),
-  cupWon: () => playBase("podium", { ...cupP, stage: "over", status: "champion", you: you({ rank: 1 }) }),
+  cupDrawn: () => cupP("lobby", { drawn: true, pair: null }),
+  cupNext: () => cupP("bracket", { side: 0, drawn: true }),
+  cupPads: () => cupPads(),
+  cupDark: () => cupPads({ openAt: Date.now() + 60_000, ringAt: Date.now() + 61_000, closesAt: Date.now() + 66_000 }),
+  cupSent: () => cupPads({ answered: true, myAnswer: "b" }),
+  cupRight: () => cupP("result", { side: 0, right: true }),
+  cupWrong: () => cupP("result", { side: 0, right: false }),
+  cupPick: () => cupP("enter", { canBack: true, backing: 0 }),
+  cupWatch: () => cupP("duel", { backing: 1, drawn: true }),
+  cupWon: () => cupP("won", { won: 0, backing: 0 }),
+  cupChampion: () => cupP("podium", { pair: null, champion: true }),
   poll: () => pt("poll", "open", { options: 5, multi: true, mine: null }),
   pollDone: () => pt("poll", "open", { options: 4, multi: false, mine: [2] }),
   wall: () => pt("wall", "open", { left: 2, nextAt: 0, approve: false }),

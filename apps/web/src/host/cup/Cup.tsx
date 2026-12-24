@@ -1,111 +1,71 @@
-/** Tournament on the projector: lobby settings, the two-sided bracket (up to 32 names) and the champion. */
-import { useRef, type CSSProperties } from "react";
-import type { CupHostView, CupMatch, CupSide } from "@harre/core";
+/** Duels on the projector (docs/spec/modes.md "cup"): the lobby where the fighters are drawn, then one stage from the first bracket to the champion. */
+import { useEffect, useState } from "react";
+import type { CupHostView } from "@harre/core";
 import { t } from "../../text/t";
-import { Avatar } from "../../ui/Avatar";
-import { Stage } from "../../ui/base";
-import { useRefit } from "../fit";
-import hs from "../host.module.css";
-import { bracketCols, fitNames, roundName, type BracketCol } from "./state";
+import { Invite } from "../Screens";
+import { Ctl, Sec } from "../shell/Shell";
+import type { ModeScreenProps } from "../modes";
+import { useSeconds, type Now } from "./clock";
+import { CupLobby } from "./Lobby";
+import { DuelStage } from "./Stage";
+import { Swap } from "./Swap";
 import s from "./cup.module.css";
 
-export function CupConfig({ v, cmd }: { v: CupHostView; cmd: (c: object) => void }) {
-  const num = (key: "qual" | "per", max: number, label: string) => (
-    <label>{label}
-      <select value={v.cfg[key]} onChange={(e) => cmd({ t: "cupSettings", settings: { [key]: Number(e.target.value) } })}>
-        {Array.from({ length: max }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
-      </select>
-    </label>
-  );
-  return (
-    <div className={s.cfg}>
-      {num("qual", 10, t("cup.qualCount"))}
-      {num("per", 5, t("cup.perRound"))}
-      <label>{t("cup.losers")}
-        <select value={v.cfg.losers} onChange={(e) => cmd({ t: "cupSettings", settings: { losers: e.target.value } })}>
-          <option value="cheer">{t("cup.losersCheer")}</option>
-          <option value="out">{t("cup.losersOut")}</option>
-        </select>
-      </label>
-      {v.players.length > 1 && <p className={s.note}>{t("cup.size", { n: v.size })}</p>}
-    </div>
-  );
+export default function Cup(p: ModeScreenProps & { v: CupHostView; busy?: boolean }) {
+  const { v, cmd, now } = p;
+  if (v.phase === "lobby") {
+    const odd = v.line.length % 2 === 1, low = v.fit < 5;
+    return (
+      <>
+        <CupLobby v={v} cmd={cmd} />
+        <Ctl primary={{ label: t("cup.start"), onClick: () => cmd({ t: "start" }), disabled: odd || low || !v.line.length }}>
+          <Invite code={v.code} />
+          {(odd || low) && <span className={s.why} role="status">{odd ? t("cup.missing", { n: 1 }) : t("cup.fitLow", { n: v.fit })}</span>}
+        </Ctl>
+      </>
+    );
+  }
+  return <Running {...p} />;
 }
 
-function Side({ x, m, pts }: { x: CupSide | null; m: CupMatch | null; pts: boolean }) {
-  if (!x) return <div className={s.side} data-empty />;
+function Running({ v, cmd, now, onAgain, onMode, onQuiz, onKeep }: ModeScreenProps & { v: CupHostView }) {
+  const [swap, setSwap] = useState(false);
+  const early = v.phase === "bracket" || v.phase === "wait";
+  useEffect(() => { if (!early) setSwap(false); }, [early]);
+  const over = v.phase === "podium" || v.phase === "ended";
+  const next = () => cmd({ t: "next" });
+  const paused = v.pausedAt !== null;
+  const pause = (on: boolean) => cmd({ t: "cupPause", on });
+  let ctl;
+  if (over) ctl = <Ctl primary={{ label: t("end.again"), onClick: onAgain }}><Sec onClick={onMode}>{t("end.otherMode")}</Sec><Sec onClick={onQuiz}>{t("end.otherQuiz")}</Sec>{onKeep && <Sec onClick={onKeep}>{t("lib.save")}</Sec>}</Ctl>;
+  else if (paused) ctl = <Ctl primary={{ label: t("cup.resume"), onClick: () => pause(false) }}>{early && <Sec onClick={() => setSwap(true)}>{t("cup.swap")}</Sec>}<Stop cmd={cmd} /></Ctl>;
+  else if (v.phase === "bracket" || v.phase === "wait" || v.phase === "enter" || v.phase === "won")
+    ctl = (
+      <Ctl primary={{ label: t(v.phase === "bracket" ? "cup.go" : v.phase === "wait" ? "cup.giveWin" : v.phase === "enter" ? "cup.skipEnter" : "q.hostNext"), onClick: next, keys: v.phase !== "wait" }}>
+        <Sec onClick={() => pause(true)}>{t("cup.pause")}</Sec>
+        {early && <Sec onClick={() => setSwap(true)}>{t("cup.swap")}</Sec>}
+        <Stop cmd={cmd} />
+        {v.phase === "bracket" && v.until !== null && <Starts v={v} now={now} />}
+      </Ctl>
+    );
+  else ctl = <Ctl primary={{ label: t("cup.pause"), onClick: () => pause(true) }}>{v.phase === "open" && <Sec onClick={() => cmd({ t: "skip" })}>{t("cup.skip")}</Sec>}<Stop cmd={cmd} /></Ctl>;
   return (
-    <div className={s.side} data-win={m?.winner === x.id || undefined} data-lost={(m?.winner && m.winner !== x.id) || undefined}>
-      <i>{x.seed}</i><Avatar id={x.id} bust className={s.face} /><span data-name={x.name}>{x.name}</span>{pts && <b>{x.pts}</b>}
-    </div>
+    <>
+      <DuelStage v={v} now={now} cmd={cmd} />
+      {swap && early && <Swap v={v} cmd={cmd} close={() => setSwap(false)} />}
+      {ctl}
+    </>
   );
 }
-function Match({ m, pts, fans }: { m: CupMatch | null; pts: boolean; fans?: boolean }) {
-  const n = fans && m ? [m.a?.fans ?? 0, m.b?.fans ?? 0] : [0, 0];
-  return (
-    <div className={s.match} data-match>
-      <Side x={m?.a ?? null} m={m} pts={pts} />
-      <Side x={m?.b ?? null} m={m} pts={pts} />
-      {n[0]! + n[1]! > 0 && <p className={s.fans}><span>{t("cup.fans", { n: n[0]! })}</span><span>{t("cup.fans", { n: n[1]! })}</span></p>}
-    </div>
-  );
-}
+const Starts = ({ v, now }: { v: CupHostView; now: Now }) => <span className={s.why}>{t("cup.startsIn", { n: useSeconds(v, now, v.until) })}</span>;
 
-function Bracket({ cols, asked, over }: { cols: BracketCol[]; asked: number; over: boolean }) {
-  const outer = cols.slice(0, -1), final = cols[cols.length - 1]!;
-  const n = outer.length;
-  /** columns with names get the room, rounds still to come are only slots */
-  const grow = (c: BracketCol, i: number) => (c.matches[0] ? (i ? 13 : 16) : n > 2 ? 4 : 8);
-  const wing = (right: boolean) => (
-    <div className={s.wing} data-right={right || undefined}>
-      {outer.map((c, i) => {
-        const half = c.matches.length / 2;
-        return (
-          <div key={c.size} className={s.col} data-live={c.live || undefined} data-new={(c.live && !asked) || undefined} data-last={i === n - 1 || undefined} style={{ flexGrow: grow(c, i) }}>
-            {c.matches.slice(right ? half : 0, right ? undefined : half).map((m, k) => (
-              <div key={k} className={s.cell} style={{ "--i": Math.min(k, 5) } as CSSProperties}><Match m={m} pts={!!m?.winner || (c.live && asked > 0)} fans={c.live && c.size <= 8} /></div>
-            ))}
-          </div>
-        );
-      })}
-    </div>
-  );
-  return (
-    <div className={s.bracket} data-cols={n} data-testid="bracket" data-no-clip style={{ "--n": n } as CSSProperties}>
-      {n > 0 && wing(false)}
-      <div className={s.center} data-live={final.live || undefined} data-new={(final.live && !asked) || undefined}>
-        {!over && <h2>{t("cup.final")}</h2>}
-        <Match m={final.matches[0] ?? null} pts={over || (final.live && asked > 0)} fans={final.live} />
-      </div>
-      {n > 0 && wing(true)}
-    </div>
-  );
-}
-
-/** After each question of a round, and at the end. Qualifying uses the normal board. */
-export function CupBoard({ v }: { v: CupHostView }) {
-  const root = useRef<HTMLDivElement>(null);
-  const over = v.stage === "over" && v.phase !== "board";
-  const live = v.rounds[v.rounds.length - 1]!;
-  const champ = over ? live.matches.flatMap((m) => [m.a, m.b]).find((x) => x?.id === v.champion) : null;
-  useRefit(root, () => root.current && fitNames(root.current), [v]);
-  return (
-    <Stage>
-      <div className={hs.top}><span className={hs.title}>{v.title}</span>{v.stage === "round" && v.asked > 0 && <span>{t("q.counter", { i: v.asked, n: v.of })}</span>}</div>
-      {champ ? (
-        <div className={s.champ} data-testid="champion"><Avatar id={champ.id} mood="laugh" bust className={s.hero} /><p><small>{t("cup.champion")}</small><b>{champ.name}</b></p></div>
-      ) : (
-        <h1 className={s.title}>{roundName(live.size)}</h1>
-      )}
-      <div ref={root}>
-      <div className={s.area} data-over={!!champ || undefined} data-fans={(champ && v.supporters.length > 0) || undefined}><Bracket cols={bracketCols(v)} asked={v.asked} over={v.stage === "over"} /></div>
-      {champ && v.supporters.length > 0 && (
-        <section className={s.sup}>
-          <h2>{t("cup.supporters")}</h2>
-          <ol>{v.supporters.slice(0, 5).map((x) => <li key={x.id}><Avatar id={x.id} bust className={s.fan} /><span data-name={x.name}>{x.name}</span><b>{x.points}</b></li>)}</ol>
-        </section>
-      )}
-      </div>
-    </Stage>
-  );
+/** a whole tournament hangs on it: asks once more in the same place */
+function Stop({ cmd }: { cmd: (c: object) => void }) {
+  const [sure, setSure] = useState(false);
+  useEffect(() => {
+    if (!sure) return;
+    const id = setTimeout(() => setSure(false), 3000);
+    return () => clearTimeout(id);
+  }, [sure]);
+  return <Sec onClick={() => (sure ? cmd({ t: "cupStop" }) : setSure(true))}>{t(sure ? "cup.stopSure" : "cup.stop")}</Sec>;
 }

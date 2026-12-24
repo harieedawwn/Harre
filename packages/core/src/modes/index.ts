@@ -41,7 +41,7 @@ export { wordCounts, normalizeWord } from "./wall/logic.js";
 export { team, type TeamState } from "./team/reducer.js";
 export { tug, pull, type TugState } from "./tug/reducer.js";
 export { race, raceStep, stride, places, type RaceState } from "./race/reducer.js";
-export { cup, bracketSize, bracketOrder, type CupState } from "./cup/reducer.js";
+export { cup, CUP_MAX, CUP_MIN_QUESTIONS, type CupState } from "./cup/reducer.js";
 export { split, splitPeople, type SplitState } from "./split/reducer.js";
 export { hallOf, type HallState } from "./hall/hall.js";
 export { assignSeats, Flock, type Walker } from "./hall/flock.js";

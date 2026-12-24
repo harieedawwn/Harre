@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { missingPlayers, missingTeams, type AnyHostView, type CupHostView, type HostView, type RaceHostView, type TeamHostView, type TugHostView } from "@harre/core";
+import { missingPlayers, missingTeams, type AnyHostView, type HostView, type RaceHostView, type TeamHostView, type TugHostView } from "@harre/core";
 import { Conn } from "../net/socket";
 import { hallBus, type HallMsg } from "./hall/bus";
 import { t, type TextKey } from "../text/t";
@@ -38,12 +38,11 @@ const KeepSheet = lazy(() => import("./library/Save").then((m) => ({ default: m.
 /** lazy screens of the modes that own the whole stage */
 const SCREENS = Object.fromEntries(MODES.filter((m) => m.load).map((m) => [m.id, lazy(m.load!)]));
 /** screens of the modes that share the question flow; fetched while people join */
-const TEAM = chunk(() => import("./team/Team")), TUG = chunk(() => import("./tug/Tug")), RACE = chunk(() => import("./race/Race")), CUP = chunk(() => import("./cup/Cup"));
-const EXTRA: Record<string, { load: () => Promise<unknown> }> = { team: TEAM, tug: TUG, race: RACE, cup: CUP };
+const TEAM = chunk(() => import("./team/Team")), TUG = chunk(() => import("./tug/Tug")), RACE = chunk(() => import("./race/Race"));
+const EXTRA: Record<string, { load: () => Promise<unknown> }> = { team: TEAM, tug: TUG, race: RACE };
 const TeamLobby = TEAM.pick((m) => m.TeamLobby), TeamBoard = TEAM.pick((m) => m.TeamBoard), TeamPodium = TEAM.pick((m) => m.TeamPodium);
 const TugBoard = TUG.pick((m) => m.TugBoard), RaceBoard = RACE.pick((m) => m.RaceBoard);
-const CupBoard = CUP.pick((m) => m.CupBoard), CupConfig = CUP.pick((m) => m.CupConfig);
-type QuizView = HostView | TeamHostView | TugHostView | RaceHostView | CupHostView;
+type QuizView = HostView | TeamHostView | TugHostView | RaceHostView;
 type Msg = Record<string, unknown> & { t: string };
 /** What is on screen without a room, or over a finished game. */
 type Page = { p: "home" } | { p: "mode"; quiz: LibraryItem; back?: Page } | { p: "quiz" } | { p: "next" } | { p: "library"; back: Page };
@@ -92,10 +91,10 @@ export function App() {
     const prev = latest.current;
     latest.current = v;
     const put = () => { setView(latest.current); if (latest.current?.phase === "lobby" && sceneOf(prev) !== sceneOf(latest.current)) { setPage({ p: "home" }); ticks.write([]); tidy(); } };
-    // the picker runs its own scene; everything else morphs between screens
+    // the picker and the duels run their own scene; everything else morphs between screens
     if (prev && v && toNext(prev, v)) vt(put, "blur");
     else if (v?.phase === "boost" && prev && prev.phase !== "lobby") put(); // the card arrives over the screen that is there
-    else if (sceneOf(prev) !== sceneOf(v) && !(v && prev && viewMode(v) === "picker")) vt(put);
+    else if (sceneOf(prev) !== sceneOf(v) && !(v && prev && (viewMode(v) === "picker" || (viewMode(v) === "cup" && viewMode(prev) === "cup" && v.phase !== "lobby" && prev.phase !== "lobby")))) vt(put);
     else put();
   }, []);
 
@@ -209,7 +208,8 @@ export function App() {
   if (inRoom) {
     const Screen = SCREENS[viewMode(view)];
     body = Screen ? (
-      <Suspense fallback={null}><Screen v={view} cmd={cmd} now={now} onNew={leave} quizId={current()?.quizId ?? ""} onGame={next} onNext={() => vt(() => setPage({ p: "next" }))} /></Suspense>
+      <Suspense fallback={null}><Screen v={view} cmd={cmd} now={now} onNew={leave} quizId={current()?.quizId ?? ""} onGame={next} onNext={() => vt(() => setPage({ p: "next" }))}
+        onAgain={() => next(viewMode(view))} onMode={() => vt(() => setPage({ p: "mode", quiz: playing }))} onQuiz={() => vt(() => setPage({ p: "quiz" }))} onKeep={chosen && (() => setKeep(chosen))} /></Suspense>
     ) : (
       <>
         <Game view={under!} prog={prog} cmd={cmd} now={now} busy={busy} scale={prefs.textScale} onAgain={() => next(viewMode(view))}
@@ -257,19 +257,17 @@ function ModeScreen({ v, cmd, settled }: { v: QuizView; cmd: (c: object) => void
   const mode = viewMode(v);
   if (v.phase === "lobby") {
     if (mode === "team" || mode === "tug") return <TeamLobby v={v as TeamHostView | TugHostView} cmd={cmd} />;
-    return <Lobby v={v} cmd={cmd} side={mode === "cup" ? <CupConfig v={v as CupHostView} cmd={cmd} /> : undefined} />;
+    return <Lobby v={v} cmd={cmd} />;
   }
   if (v.phase === "board") {
     if (mode === "team") return <TeamBoard v={v as TeamHostView} />;
     if (mode === "tug") return <TugBoard v={v as TugHostView} />;
     if (mode === "race") return <RaceBoard v={v as RaceHostView} />;
-    if (mode === "cup") return (v as CupHostView).stage === "qual" ? <Board v={v} title={t("cup.qualify")} /> : <CupBoard v={v as CupHostView} />;
     return <Board v={v} />;
   }
   if (v.phase === "podium") {
     if (mode === "team") return <TeamPodium v={v as TeamHostView} settled={settled} />;
     if (mode === "tug") return <TugBoard key={String(settled)} v={v as TugHostView} settled={settled} />;
-    if (mode === "cup" && (v as CupHostView).rounds.length) return <CupBoard v={v as CupHostView} />;
   }
   return <Podium v={v} settled={settled} score={mode === "race" ? (n) => `${n}%` : undefined} />;
 }
@@ -310,7 +308,7 @@ function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz, o
   const story = useMemo(() => (ending ? storyOf(v, past.current) : null), [ending]); // eslint-disable-line react-hooks/exhaustive-deps
   const [seen, setSeen] = useState(false);
   // what is timed waits for its scene; never forever
-  const stands = seen || !can3D() || (viewMode(v) === "cup" && (v as CupHostView).rounds.length > 0);
+  const stands = seen || !can3D();
   const rope = ending && viewMode(v) === "tug" && film === "wait"; // first the last pull
   const roll = useCallback(() => void vt(() => setFilm("on")), []);
   const settle = useCallback(() => void vt(() => setFilm("done")), []);

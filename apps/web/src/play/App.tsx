@@ -15,10 +15,12 @@ import { PinPad } from "./pin/Pin";
 import { TeamBadge, TeamChip, TeamPick, TeamSwap } from "./team/Team";
 import { Guess } from "./guess/Guess";
 import { keepAvatar, myAvatar } from "./wardrobe/mine";
-import { ModeChip, ModeLine, modeScreen, onlyWatches } from "./extra";
+import { ModeChip, ModeLine } from "./extra";
 import s from "./play.module.css";
 
 const Wardrobe = lazy(() => import("./wardrobe/Wardrobe"));
+const cupPlay = () => import("./cup/Cup");
+const CupPlay = lazy(() => cupPlay().then((m) => ({ default: m.CupPlay })));
 const HallPlay = lazy(() => import("./hall/HallPlay"));
 const PhoneSound = lazy(() => import("../sound/PhoneSound"));
 /** the class tools are fetched in their lobby, which every phone sees first */
@@ -251,6 +253,8 @@ export function App() {
         view.phase === "ended" ? <Center>{t("podium.phoneEnded")}</Center> : <InHall view={view} wait={view.mode === "poll" ? "poll.phoneWait" : view.mode === "wall" ? "wall.phoneWait" : "hall.phone"} send={(m) => conn.current?.send(m)} />
       ) : "mode" in view && (view.mode === "picker" || view.mode === "poll" || view.mode === "wall") ? (
         <Suspense fallback={null}><ModePlay view={view} send={(m) => conn.current?.send(m)} now={() => conn.current?.now() ?? Date.now()} /></Suspense>
+      ) : "mode" in view && view.mode === "cup" ? (
+        view.phase === "lobby" ? <InHall view={view} wait={view.drawn ? "cup.drawn" : "lobby.phoneWaiting"} send={(m) => conn.current?.send(m)}><CupLobby drawn={view.drawn} /></InHall> : <Suspense fallback={null}><CupPlay key={game} view={view} now={now} rej={rej} send={(m) => conn.current?.send(m)} /></Suspense>
       ) : "mode" in view && view.mode === "split" ? (
         <Suspense fallback={null}><SplitPlay view={view} /></Suspense>
       ) : "watch" in view && view.watch ? (
@@ -264,6 +268,12 @@ export function App() {
     </Shell>
     </>
   );
+}
+
+/** waiting for the duels: the pads come in the meantime */
+function CupLobby({ drawn }: { drawn: boolean }) {
+  useEffect(() => { void cupPlay(); }, []);
+  return drawn ? <p className={s.sub} data-testid="cup-drawn">{t("cup.drawnNote")}</p> : null;
 }
 
 /** lobbies whose projector shows the hall: walk, dance, listen; the wardrobe is one tap away */
@@ -403,8 +413,6 @@ function Game({ view, team, taken, you, conn, rej }: { view: PlayerView; team?: 
   const ids = mine && mine.qid === q?.qid ? mine.ids : echo == null ? [] : Array.isArray(echo) ? echo : [echo];
 
   const send = (m: object) => conn.current?.send(m);
-  const special = modeScreen(view, send);
-  if (special) return <>{bar}{special}</>;
   if (view.phase === "lobby")
     return !("mode" in view) || (view.mode !== "team" && view.mode !== "tug") ? (
       <InHall view={view} send={send}><ModeLine view={view} /></InHall>
@@ -415,7 +423,6 @@ function Game({ view, team, taken, you, conn, rej }: { view: PlayerView; team?: 
     );
   // the projector tells who won; until then the phone keeps still
   if (view.held) return <>{bar}<Center><Avatar code={view.me.avatar} className={s.me3d} /><p className={s.big}>{t("picker.phoneLookUp")}</p></Center></>;
-  if (onlyWatches(view) && ["intro", "open", "closed", "reveal", "explain", "board"].includes(view.phase)) return <>{bar}<Center><Avatar code={view.me.avatar} className={s.me3d} /><ModeLine view={view} /></Center></>;
   if (q && q.type !== "info" && (view.phase === "intro" || view.phase === "open" || ((view.phase === "closed" || view.phase === "reveal" || view.phase === "explain") && view.answered))) {
     const off = !enabled || !view.eligible || view.phase !== "open";
     const done = locked || view.phase !== "open";

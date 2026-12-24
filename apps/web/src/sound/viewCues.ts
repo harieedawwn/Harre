@@ -1,10 +1,10 @@
 /** Phase changes → cues: compares the previous view with the next one. No audio here, so it can be tested alone. */
-import type { AnyHostView, CupHostView, HostView, RaceHostView, TeamHostView, TugHostView, You, AnyPlayerView } from "@harre/core";
+import type { AnyHostView, HostView, RaceHostView, TeamHostView, TugHostView, You, AnyPlayerView } from "@harre/core";
 import type { CueId, PlayOpts } from "./engine";
 
 export type Cue = PlayOpts & { id: CueId };
-type Quiz = HostView | TeamHostView | TugHostView | RaceHostView | CupHostView;
-const QUIZ = new Set(["team", "tug", "race", "cup"]);
+type Quiz = HostView | TeamHostView | TugHostView | RaceHostView;
+const QUIZ = new Set(["team", "tug", "race"]);
 /** seconds of hitstop before the reveal animation (HIT in host/Question.tsx) */
 const HITSTOP = 0.09;
 
@@ -35,7 +35,7 @@ export function hostCues(p: AnyHostView | null, n: AnyHostView, k: number): Cue[
       if (n.phase === "open" && p.phase === "open") out.push(...several("wall.pin", shown(n) - shown(p as typeof n), 3, 0.11));
     }
     if (n.mode === "split" && n.phase === "done" && (p.phase !== "done" || n.round !== (p as typeof n).round)) out.push(...several("split.deal", n.teams?.length ?? 0, 6, 0.1));
-    return out; // the hide-and-seek scene plays its own sounds
+    return out; // hide-and-seek and the duels play their own sounds
   }
   return quizCues(p as Quiz, n as Quiz, k);
 }
@@ -63,7 +63,6 @@ function quizCues(p: Quiz, n: Quiz, k: number): Cue[] {
       return n.moment?.rare ? rare(n) : boardCues(n, k);
     case "podium": {
       if ("winner" in n) return n.winner === "draw" || n.winner === null ? [] : [{ id: "tug.strain" }, { id: "tug.tumble", delay: 1.2 * k, pan: n.winner ? -0.4 : 0.4 }, { id: "end.winner", delay: 1.5 * k }];
-      if ("rounds" in n && n.rounds.length) return [{ id: "cup.win", delay: 0.2 * k }];
       const has = (r: number) => (n.podium ?? []).some((x) => Math.min(x.rank, 3) === r);
       if (!k) return [{ id: "end.winner" }];
       return [
@@ -91,7 +90,6 @@ export function boardCues(n: Quiz, k: number): Cue[] {
     const all = n.runners.some((r) => r.pos > r.from);
     return [...(all ? [{ id: "race.run" as const, delay: go }] : []), ...(n.runners.some((r) => r.done && r.from < 100) ? [{ id: "race.finish" as const, delay: go + 1.1 * k }] : [])];
   }
-  if ("rounds" in n && n.stage !== "qual") return n.stage === "round" && n.asked > 0 ? [] : several("cup.flip", n.rounds[n.rounds.length - 1]?.matches.length ?? 0, 3, 0.12);
   if (n.board?.hidden) return [];
   return [{ id: "board.shuffle" }, ...(n.moment?.id === "leadChange" ? [{ id: "board.lead" as const, delay: 1.2 }] : [])];
 }

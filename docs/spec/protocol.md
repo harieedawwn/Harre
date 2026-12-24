@@ -79,21 +79,28 @@ Host commands: `switch{mode, quizId?, settings?, roster?, teams?}` (between game
 ## Other modes
 Each mode = `core/modes/<id>/` with its own phases and messages, sharing join/identity/clock. Rules: modes.md.
 
-### tug, race, cup (on top of classic)
+### tug, race (on top of classic)
 They wrap the classic (tug: the team) reducer through `modes/classic/extend.ts` and keep its phases, messages and secrecy. Their own score moves when a question is left behind (at `board`, or by a skip after closing), so no frame hints at the answer before `reveal`. They add these fields to the classic views:
 
 | Mode | Host view | Player view |
 |---|---|---|
 | tug | team view + `pos` −100…100 (**negative = left team, index 0, is ahead**), `move` (last pull), `winner` 0, 1, `"draw"` or null | team view + the same three |
 | race | `runners` (12 leaders: `place`, `pos` 0–100, `from`, `done`), `crowd` (`n`, average `pos` and `from` of the rest); `podium[].score` is the distance in % | `place`, `pos`, `done` |
-| cup | `cfg {qual, per, losers}`, `stage` qual, round or over, `asked`/`of`, `size`, `rounds[].matches[]` (sides with `seed`, `pts` of that round, `fans`), `champion`, `supporters` (top 5) | `stage`, `size`, `status` qual, in, fan, out or champion, `rival`, `backing`, `options` (who can be backed now, as `"<seed> <name>"`; empty = not now), `fanPoints` |
 
-- Host → `{t:"cupSettings", settings}` (lobby only). Team and tug take `teamSettings`, `reshuffle`, `teamEven`, `teamSize{team, by: ±1}` and `teamMove{playerId, team}` in the lobby; the team count of tug stays 2. Phone → `pickTeam{team}` with one device per team or `cfg.self`; `free` in the player view = places nobody has chosen.
+- Team and tug take `teamSettings`, `reshuffle`, `teamEven`, `teamSize{team, by: ±1}` and `teamMove{playerId, team}` in the lobby; the team count of tug stays 2. Phone → `pickTeam{team}` with one device per team or `cfg.self`; `free` in the player view = places nobody has chosen.
 - `HostView.watchers` lists the people who only watch; their `PlayerView` has `watch {top}`, `eligible: false` and no question. `held` and `watch` are left out when they say nothing.
-- Phone → `{t:"back", seed}` at `board` or `intro` before the first question of a round, supporters only. Kept like an answer ("Saving", soft). With more than 8 people left, `options` carry the last word of each name to keep the frame small.
-- When a mode is decided early (|pos| = 100, three finishers, a champion) the game goes to `podium` after the current board.
-- Race, tug and cup ignore `hideBoardLast` (track, rope and bracket are the game); cup has no class guess.
+- When a mode is decided early (|pos| = 100, three finishers) the game goes to `podium` after the current board.
+- Race and tug ignore `hideBoardLast` (track and rope are the game).
 - `switch` starts question ids over: a phone drops everything it remembers about the last game when it sees `lobby`.
+
+### cup (duels; rules in modes.md)
+Phases `lobby → bracket → wait? → enter → turn? → open ⇄ result → tie? → won → bracket … → podium → ended`. Views are its own (`CupHostView`, `CupPlayerView`), `players` are all people in the room.
+- A question is **one** phase, `open`: `ask {at, ansAt, standAt, ringAt, closesAt}` carries the server time of every step and the projector shows each at its time. So a question costs two saves, and a step no message. `until` = when the phase ends by itself (null = the host).
+- A pause sets `pausedAt`; when it ends every time in the state moves on by its length. Clients count with `pausedAt ?? now`. Without a projector the mode stands still the same way (`shift`).
+- Host → `cupSettings{settings}` and `cupLine{ids}` (lobby; the browser draws), `start`, `next` (bracket, wait = the other one wins, enter, won), `skip`, `cupPause{on}`, `cupSwap{out, in}`, `cupHold` (the first bracket waits 2.5 s more for the stage, 15 s at most), `cupStop`, `end`.
+- Phone → `answer` with `question.qid` (`d1`, `d2` … never repeated), `back{side}` until `backUntil`; both soft. `emote` is forwarded to the projector during the whole game.
+- A fighter's phone gets `question {qid, n}` (pads only), `openAt` = pads on, `ringAt`, `closesAt`; accepted from 0.25 s before `openAt`. Everybody else gets phase `duel` from the first question to the last: a new frame only when a score moves.
+- `duel.fans` = ids per side. `sent` = who has locked, `result {correct, picks, right, gain}` only in `result`.
 
 ## As built in P01 (packages/core/src/protocol.ts is the source of truth; deviations from the text above, with reasons)
 - Phones get pads only (P06): `PlayerView.question` keeps qid, type, timeMs, points and one empty-text choice per pad; prompt, choice text, images and info body are projector-only.

@@ -6,6 +6,8 @@ export const SHOW_B = 1150, SHOW_BOTH = 2300;
 export interface DuelState {
   figs: readonly { id: string; name: string; code: string }[];
   phase: CupPhase;
+  /** the entrance: the first alone, the second alone, both at their desks */
+  beat: "a" | "b" | "both";
   at: number;
   closesAt: number;
   /** the server's clock, standing still in a pause */

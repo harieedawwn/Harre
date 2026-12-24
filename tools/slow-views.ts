@@ -4,6 +4,8 @@ type V = Record<string, unknown>;
 const h = (k: string, x: V = {}) => (): V => ({ ...(HOST[k]!() as V), theme: { color: "sea", ground: "silk" }, ...x });
 const live = (kind: string) => `document.querySelector("[data-live=${kind}][data-on]") !== null || !new URLSearchParams(location.search).has("gl")`;
 const here = "document.querySelector('[data-primary]') !== null";
+/** one duel in real time: the views as the server sends them, their times counted from the moment they are sent */
+const duel = (k: string, x: V = {}) => (): V => ({ ...(HOST[k]!() as V), theme: { color: "plum", ground: "silk" }, ...x });
 const board = HOST.board!() as V, open = HOST.open!() as { question: V };
 const question = { ...open.question, points: "double", qid: "q2" };
 export interface Step { name: string; view: () => V; ms: number; until?: string; /** `ms` counts from `until` on */ after?: boolean; probe?: string }
@@ -24,6 +26,16 @@ export const GAMES: Step[] = [
   { name: "tug", view: h("tugBoard", { board: board.board }), ms: 5000, until: live("tug"), after: true, probe: fresh("tug") },
   { name: "raceLobby", view: () => ({ ...h("race")(), phase: "lobby", board: null }), ms: 2500, until: live("hall"), after: true },
   { name: "race", view: h("race"), ms: 4000, until: live("race"), after: true, probe: fresh("race") },
+  { name: "cupLobby", view: duel("cupLobby"), ms: 2500, until: live("hall"), after: true },
+  { name: "duelBracket", view: duel("cupBracket"), ms: 2500, until: live("duel"), after: true },
+  { name: "duelEnter", view: duel("cupEnter"), ms: 3200 },
+  { name: "duelAsk", view: () => { const v = duel("cupRead")() as V & { ask: Record<string, number> }, at = Date.now(); return { ...v, at, ask: { at, ansAt: at + 1500, standAt: at + 1900, ringAt: at + 2400, closesAt: at + 7400 } }; }, ms: 4600 },
+  { name: "duelResult", view: duel("cupResult"), ms: 1400 },
+  { name: "duelAsk2", view: () => { const v = duel("cupRead")() as V & { ask: Record<string, number>; question: V }, at = Date.now(); return { ...v, at, question: { ...v.question, qid: "d6" }, ask: { at, ansAt: at + 1500, standAt: at + 1900, ringAt: at + 2400, closesAt: at + 7400 } }; }, ms: 3000 },
+  { name: "duelWon", view: duel("cupWon"), ms: 3000 },
+  { name: "duelNext", view: duel("cupBracket", { cur: 2 }), ms: 3000 },
+  { name: "duelEnter2", view: duel("cupEnter", { cur: 2 }), ms: 3200 },
+  { name: "duelEnd", view: duel("cupEnd"), ms: 3000 },
   { name: "lobby2", view: h("lobby"), ms: 2500, until: live("hall"), after: true },
   { name: "board2", view: h("board", { qi: 10 }), ms: 3000 },
   { name: "film", view: h("podium", { qi: 11 }), ms: 1000, until: `${live("film")} `, after: true },

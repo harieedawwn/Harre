@@ -5,7 +5,7 @@ All quiz modes reuse the classic question flow, secrecy, clock, scoring and phon
 `apps/web/src/host/modes.ts`: one entry per mode `{ id, group: "quiz" | "tool", needsQuiz, load }`; names and descriptions are `mode.<id>.name` / `mode.<id>.desc` in vi.json. Home and the mode chooser render from it. Core registry: `packages/core/src/modes/index.ts`.
 
 ## hall · Sảnh lớp
-The lobby of every mode with a crowd (classic, race, cup, poll, wall) and a class tool of its own (`mode: "hall"`, only a lobby; "Chơi gì tiếp?" goes on to a quiz or a tool with the same people). Team battle, tug, group splitter and hide-and-seek keep their own lobbies. One place for everybody, watchers included; it survives `switch`.
+The lobby of every mode with a crowd (classic, race, cup, poll, wall; in the cup the drawn leave it for the line) and a class tool of its own (`mode: "hall"`, only a lobby; "Chơi gì tiếp?" goes on to a quiz or a tool with the same people). Team battle, tug, group splitter and hide-and-seek keep their own lobbies. One place for everybody, watchers included; it survives `switch`.
 - Data: `core/modes/hall/map.ts` (floor, steps, stage, block, lamp, seats, microphones, and the picture ↔ floor mapping), `flock.ts` (who stands where and how they get there), `pace.ts` (constants, emotes, the phone's limits), `hall.ts` (`inHall` wraps every mode of the registry with sitting, hands and speakers). What a tap means is in `apps/web/src/host/hall/plan.ts`, shared by the 3D scene (`host/live/hall.ts`) and the flat picture (`host/hall/Flat.tsx`).
 - WHEN a pupil taps the picture on the phone THE SYSTEM SHALL walk their figure to the nearest free place. On a step they sit down, on the stage they face the audience, at the lamp and the block they turn to it. A place is taken when somebody sets out for it; whoever stands in the way steps aside and back.
 - Emotes: eight dances (go on until the next tap; three or more doing the same within 2.6 m of each other keep time), wave, clap, jump, laugh.
@@ -20,7 +20,7 @@ Two teams (see "Teams"; supports one device per team like `team`). Rope position
 - During `open` the rope only shows how many have answered, never who is right.
 
 ## Teams (team, tug)
-- **A team's points are per member who could answer**: the mean over its phones that were online when the question opened or answered it anyway (a miss = 0). One against five, all right on both sides, is a draw. Names without a phone stand in the team and count for nothing. The cup has no teams: every match is one against one.
+- **A team's points are per member who could answer**: the mean over its phones that were online when the question opened or answered it anyway (a miss = 0). One against five, all right on both sides, is a draw. Names without a phone stand in the team and count for nothing.
 - Lobby, everyone on their own phone: the host has one panel with the number of teams, − and + per team, "Chia đều", "Xáo lại" (keeps the sizes the host made), and portraits that move by dragging or by press and press. − and + keep the total: the biggest other team gives, the smallest takes, none drops below 1. Sizes the host made are never levelled again, not by the start either.
 - `cfg.self` ("Cho học sinh tự đổi đội", off by default): everybody is dealt as usual, and a pupil may enter any place nobody has *chosen* yet; whoever was dealt there takes the place left behind. So sizes never change, and a team is full when all its places are chosen. The host may still move anyone.
 
@@ -30,11 +30,17 @@ Everyone runs toward a finish line; progress 0–100, never backwards.
 - Finish order: by question, then by overshoot (exact progress), then by lower total time. The race ends when 3 have finished and the question is over, or after the last question.
 - Projector: the 12 leaders as runners in lanes, the rest as a pack with a count; every phone shows its own place and distance.
 
-## cup · Tournament
-- Qualifying: `qual` questions (default 3) for everyone. The top B by points go to the bracket; B = the largest power of two ≤ min(32, players) for which `qual + log2(B) × per ≤ scored questions`, minimum 2; `per` = questions per round (default 2). Seeding 1 v B, 2 v B−1….
-- All matches of a round play at the same time on the same questions. Higher points win; a tie goes to the lower total time, then the better seed.
-- Setting `losers`: `cheer` (default) or `out`. With `cheer`, everyone outside the bracket picks one remaining player to back before each round and keeps answering; correct answers earn supporter points (100 each, ×2 if the backed player wins). Supporters have their own ranking and never change a match.
-- If one player of a match is offline for the whole round, the other wins; both offline: better seed.
+## cup · Đấu loại (duels)
+Two fight on a dark stage, the class watches. Its own flow, not the classic one: no ×2 ×3 ×4, class guess, streaks, board, film or awards. State and phases: `core/modes/cup/reducer.ts`; every length: `timing.ts`.
+- **Line.** In the lobby the host draws: "Bốc ngẫu nhiên" fills the line up to an even number of 2–32 (pressed again at that number it draws everybody anew), a press on somebody in the hall adds them, a press in the line sends them back. Drawn portraits fly from the hall into the line; 1st meets 2nd, 3rd meets 4th. An odd line, an empty one, or a quiz with fewer than 5 `choice` questions cannot start, and the bar says why. People brought by a roster (caught list, split) are the line.
+- **Tournament.** Duels are shown one after another. With "Đấu tới khi có vô địch" (`champion`, on) winners meet in the next round; if their number is odd, the best loser of the round comes back (score, then total time, whoever was absent last). Off: one round, all winners are honoured. Between duels the bracket shows the next pair large, and the round with its results; it goes on after 5 s, or by hand (`auto`).
+- **Duel.** Both get the same questions, unused ones first, then from the start again. Clock 15, 30, 45, **60**, 120 or 180 s from the first question on; a question begun before zero is finished. "Lần lượt" (`turns`): one after the other, different questions, a full clock each; the other one waits.
+- **A question.** Question → reading → answers one after another within 0.4 s → answering → result 1.4 s. Reading: 1.2 s + 0.055 s a character, 1.5–6 s, + 1.5 s with a picture, × 0.75, **1** or 1.35 (`pace`). Answers count from the moment they stand; the ring of 3, **5**, 8 or 10 s starts 0.5 s + 0.03 s per character of all answers over 40 later, at most 3 s. A formula counts by the letters one sees. When all who are asked have answered the result comes at once, but never within 0.3 s of the first lock.
+- **Points.** Right +1; wrong or too late −1 (`minus`, on; off = 0); below zero is possible. Equal at the end: up to 3 more questions for both, the first difference decides, then the lower total answering time (a miss counts the whole time).
+- **Away.** Offline when the duel starts: 20 s, then the other one wins; in the middle: the duel goes on and misses count; kicked in the middle: the other one wins at once. Until a duel begins the host can swap somebody in who is not in this round.
+- **Host.** Pause and go on (at any step, all clocks move on), skip a question (no points, not counted among the deciding ones), next, stop (back to the lobby with the same line; asks once more). The settings of the last time are kept in the browser (`harre.cup`).
+- **Watchers** back one of the two, changing their mind until the first answers of the duel appear, and cheer with the hall's emotes: small faces above the fighter they back. A right guess is 1 point; the five best stand beside the champion.
+- What somebody chose, and who was right, is on no wire before the result; a phone never hears what the other one does.
 
 ## guess · Đoán lớp (inside classic, team, tug, race; setting `guess`, default on)
 After locking an answer, a phone may tap one of five ranges (0–20 … 80–100%) for "how many of the class are right". WHEN the answer is revealed THE SYSTEM SHALL show the class's average guess next to the real share. No points. Never sent to anyone before reveal.
@@ -46,7 +52,7 @@ After locking an answer, a phone may tap one of five ranges (0–20 … 80–100
 - `close`, `lastUp` and `jump` exist only in the plain quiz; they and `leadChange` never while the board is hidden.
 Data `{id, rare?, playerId?, name?, rivalId?, rival?, n?}`; texts `rare.<id>` and `moment.<id>` in vi.json.
 On the projector a rare one fills the screen before the board (`host/rare/Rare.tsx`; 2.5 s from the first 3D frame, at most 1.2 s of waiting for it; the primary button or Space goes to the board, not past it). A common one is a line on the board.
-Awards in addition to fastest, streak, comeback, accurate: `allAnswered` (no missed question), `guesser` (best class guesses), `supporter` (best cup supporter), `lastSprint` (biggest climb in the last question), `calm` (accurate and slow), `pillar` (most points for the team), `hardest` (right on the question fewest got), `steady` (smallest rank swings). At most 6 per game, each person once, spread so different people win. Text `awards.<id>`.
+Awards in addition to fastest, streak, comeback, accurate: `allAnswered` (no missed question), `guesser` (best class guesses), `lastSprint` (biggest climb in the last question), `calm` (accurate and slow), `pillar` (most points for the team), `hardest` (right on the question fewest got), `steady` (smallest rank swings). At most 6 per game, each person once, spread so different people win. Text `awards.<id>`.
 
 ## Accuracy setting
 `settings.speed: false` gives full points to every correct answer regardless of time.

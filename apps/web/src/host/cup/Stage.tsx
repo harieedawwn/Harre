@@ -3,7 +3,7 @@
  * everything that is read, in 2D. Each step appears at its server time; nothing is loaded or measured once a question stands.
  */
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ANSWERS_MS, ENTER_MS, type CupHostView } from "@harre/core";
+import { ANSWERS_MS, type CupHostView } from "@harre/core";
 import { t } from "../../text/t";
 import { Avatar } from "../../ui/Avatar";
 import { Stage, Tile } from "../../ui/base";
@@ -39,21 +39,24 @@ export function DuelStage({ v, now, cmd }: { v: CupHostView; now: Now; cmd: (c: 
     const id = setTimeout(() => cmd({ t: "cupHold" }), Math.max(0, v.until - now() - 500));
     return () => clearTimeout(id);
   }, [first, ready, v.until, v.pausedAt, cmd, now]);
+  // words and picture of the entrance change on the same drawing
+  const since = useSteps(v, now, v.phase === "enter" ? [v.at + SHOW_B, v.at + SHOW_BOTH] : []) - v.at;
+  const beat = v.phase !== "enter" || since >= SHOW_BOTH ? "both" : since >= SHOW_B ? "b" : "a";
   const code = (id: string) => v.players.find((p) => p.id === id)?.avatar ?? "00000000";
   const state = useMemo((): DuelState => ({
     figs: m ? sides(m).map((x) => ({ id: x.id, name: x.name, code: code(x.id) })) : [],
-    phase: v.phase, at: v.at, closesAt: v.ask?.closesAt ?? 0, clock: () => clockOf(v, now), turn: v.duel?.turn ?? null,
+    phase: v.phase, beat, at: v.at, closesAt: v.ask?.closesAt ?? 0, clock: () => clockOf(v, now), turn: v.duel?.turn ?? null,
     sent: v.sent, right: v.result?.right ?? null, picked: v.result ? [v.result.picks[0] !== null, v.result.picks[1] !== null] : [false, false],
     winner: m?.winner ?? null, solo: over && !many,
-  }), [v]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [v, beat]); // eslint-disable-line react-hooks/exhaustive-deps
   useBeats(v, now, beatsOf(v));
   if (!m) return null;
   return (
     <div className={s.duel} data-phase={v.phase} data-flat={!three || undefined} data-testid="duel">
       <Live kind="duel" state={state} flat={<div className={s.back} data-side={v.phase === "turn" || v.phase === "open" ? (v.duel?.turn ?? undefined) : undefined} />} onReady={(ok) => { onReady(ok); setReady(true); }} />
       <Stage fluid bg={false}>
-        {!over && <Hud v={v} now={now} flat={!three} />}
-        {v.phase === "enter" && <Enter v={v} now={now} flat={!three} />}
+        {!over && <Hud v={v} now={now} flat={!three} alone={beat !== "both"} />}
+        {beat !== "both" && <Enter key={beat} v={v} side={beat === "a" ? 0 : 1} flat={!three} />}
         {v.phase === "won" && <Won v={v} flat={!three} />}
         {over && <Champion v={v} flat={!three} />}
         {(v.phase === "wait" || v.phase === "turn" || v.phase === "tie") && <Say v={v} now={now} />}
@@ -90,11 +93,10 @@ function beatsOf(v: CupHostView): Beat[] {
   }
 }
 
-function Hud({ v, now, flat }: { v: CupHostView; now: Now; flat: boolean }) {
+function Hud({ v, now, flat, alone }: { v: CupHostView; now: Now; flat: boolean; alone: boolean }) {
   const m = v.rounds[v.rounds.length - 1]!.matches[v.cur]!, d = v.duel;
-  const c = useSteps(v, now, v.phase === "enter" ? [v.at + SHOW_BOTH] : []);
   // in the first seconds each has the stage alone, at the end the winner has it
-  const quiet = (v.phase === "enter" && c < v.at + SHOW_BOTH) || v.phase === "won" || v.phase === "bracket";
+  const quiet = alone || v.phase === "won" || v.phase === "bracket";
   const n = v.rounds[v.rounds.length - 1]!.matches.length;
   // the lock is heard and seen once, unless the answer is out already
   const locks = v.phase === "open" ? v.sent : [false, false];
@@ -167,11 +169,12 @@ function Ask({ v, now }: { v: CupHostView; now: Now }) {
           const win = r?.correct === x.id;
           return (
             <div key={x.id} className={s.slot} data-in={i < shown || undefined}>
-              <Tile i={i} lit={!r || win} out={!!r && !win} win={win} tag={win ? t("q.revealCorrect") : undefined}
+              <Tile i={i} lit={!r || win} out={!!r && !win} win={win}
                 extra={x.image && <QImage pack={v.pack} path={x.image} className={s.choiceImage} max="96px" />}>
                 <Rich text={x.text} />
               </Tile>
-              {r && <div className={s.picks}>{sides(m).map((y, k) => r.picks[k] === x.id && <div key={k} className={s.pick} data-pick={k}><Avatar id={y.id} bust className={s.pickFace} /><span>{names.get(y.id)}</span></div>)}</div>}
+              {win && <i className={s.tick} role="img" aria-label={t("q.revealCorrect")}><Icon n="check" size={30} /></i>}
+              {r && <div className={s.picks} data-both={(r.picks[0] === x.id && r.picks[1] === x.id) || undefined}>{sides(m).map((y, k) => r.picks[k] === x.id && <div key={k} className={s.pick} data-pick={k}><Avatar id={y.id} bust className={s.pickFace} /><span>{names.get(y.id)}</span></div>)}</div>}
             </div>
           );
         })}
@@ -193,11 +196,9 @@ function Ring({ v, now, on }: { v: CupHostView; now: Now; on: boolean }) {
   );
 }
 
-function Enter({ v, now, flat }: { v: CupHostView; now: Now; flat: boolean }) {
-  const c = useSteps(v, now, [v.at + SHOW_B, v.at + SHOW_BOTH, v.at + ENTER_MS]) - v.at;
-  if (c >= SHOW_BOTH) return null;
-  const i = c < SHOW_B ? 0 : 1, x = sides(v.rounds[v.rounds.length - 1]!.matches[v.cur]!)[i]!;
-  return <Solo key={i} side={i} id={x.id} flat={flat}><Big text={x.name} /></Solo>;
+function Enter({ v, side, flat }: { v: CupHostView; side: 0 | 1; flat: boolean }) {
+  const x = sides(v.rounds[v.rounds.length - 1]!.matches[v.cur]!)[side];
+  return <Solo side={side} id={x.id} flat={flat}><Big text={x.name} /></Solo>;
 }
 /** somebody has the stage alone: they stand on their side, the words on the other */
 function Solo({ side, id, flat, laugh, children }: { side: number; id: string; flat: boolean; laugh?: boolean; children: React.ReactNode }) {

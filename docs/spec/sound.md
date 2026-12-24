@@ -5,6 +5,7 @@ The user's ear: soft, warm, modern game sounds that fit the event. Not everythin
 - **No random tones.** A frequent or functional sound (landing, vote, card, cloth, swoosh, bars, question open, reveal) has no melody and never changes pitch between plays. The engine adds no random pitch either.
 - **Melody only at moments that mean something** (time up, new leader, nobody right, podium, winner, phone result): one to three notes. For new ones use the approved instrument, `felt()` in build.py (the sound of `q.timeup`): warm key, its octave fused below, soft padded touch. The podium and winner share one G major chord.
 - Small things stay small: `q.open`, `q.bars`, `lobby.land` and `pick.fake` sit 12-14 dB under the reveal.
+- The duels (P27, not yet judged by the user) may be louder and clearer than the rest: one felt key over a padded touch, low and round, 2–3 dB above the quiz. The "boop" of the question was asked for.
 - Rejected: crowd voices and clapping, drum-like hits on the podium, paper cannon, bubble "boop", drumming fingers or rising tension in the last seconds (a plain clock is right), a sound for an answer streak, arcade, folk instruments, sharp or harsh highs.
 
 ## How they are made
@@ -20,8 +21,9 @@ Ids live in `apps/web/src/sound/cues.json` (generated). Groups load on demand.
 |---|---|---|
 | quiz | `lobby.land` `ui.press` `q.number` `q.open` (loudest 0.45 s in) `q.last` `q.timeup` `q.reveal` `q.bars` `explain.page` `board.shuffle` `board.lead` `moment.none` | `useViewSounds` |
 | end | `end.step` `end.place3` `end.place2` `end.place1` `end.winner` (beats at 0.56, 0.92, 1.32 s) `end.award` | the ending film on the contact frame (steps, the pose at the mark, the cup), `ui.press` as its shutter; without a film places and winner by `useViewSounds`; award by `useViewSounds` |
-| modes | `tug.creak` `tug.strain` `tug.tumble` `race.step` `race.run` `race.finish` `cup.flip` `cup.win` | the 3D scene on the contact frame; on flat screens `useViewSounds`, timed to `host/settle.ts` |
+| modes | `tug.creak` `tug.strain` `tug.tumble` `race.step` `race.run` `race.finish` | the 3D scene on the contact frame; on flat screens `useViewSounds`, timed to `host/settle.ts` |
 | picker | `pick.count` `pick.scatter` `pick.step.stone/grass/wood` `pick.stop` `pick.bush` `pick.car` `pick.cupboard` `pick.fake` `pick.catch` (contact 0.34 s in) `pick.sack` | the hide-and-seek scene |
+| duel | `duel.start` (contact 0.1 s in) `duel.ask` `duel.tick` (once per answer, rate 1, 1.06, 1.12 …) `duel.lock` `duel.last` (3 s) `duel.right` `duel.wrong` `duel.late` `duel.won` `duel.champion` | `useBeats` in `host/cup/clock.ts`, on the server time of the step; the first lock when it arrives. At a result the right one is heard first, the other 0.42 s later; the same for both once |
 | tools | `poll.vote` `wall.pin` `split.deal` | `useViewSounds` |
 | phone | `ph.tap` `ph.lock` `ph.good` `ph.ok` `ph.wear` | `PhoneSound`; wear by the wardrobe |
 

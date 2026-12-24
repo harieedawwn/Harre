@@ -48,7 +48,7 @@ function Running({ v, cmd, now, onAgain, onMode, onQuiz, onKeep }: ModeScreenPro
         {v.phase === "bracket" && v.until !== null && <Starts v={v} now={now} />}
       </Ctl>
     );
-  else ctl = <Ctl primary={{ label: t("cup.pause"), onClick: () => pause(true) }}>{v.phase === "open" && <Sec onClick={() => cmd({ t: "skip" })}>{t("cup.skip")}</Sec>}<Stop cmd={cmd} /></Ctl>;
+  else ctl = <Ctl primary={{ label: t("cup.pause"), onClick: () => pause(true) }}>{(v.phase === "open" || v.phase === "result") && <Sec disabled={v.phase !== "open"} onClick={() => cmd({ t: "skip" })}>{t("cup.skip")}</Sec>}<Stop cmd={cmd} /></Ctl>;
   return (
     <>
       <DuelStage v={v} now={now} cmd={cmd} />

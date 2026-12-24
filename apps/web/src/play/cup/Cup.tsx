@@ -118,6 +118,7 @@ function Watch({ view, now, send }: { view: CupPlayerView; now: () => number; se
         </div>
       ) : (
         <div className={s.now} data-testid="cup-watch">
+          <Avatar code={view.me.avatar} mood={over && mine !== null && mine === view.won ? "laugh" : "smile"} className={ps.me3d} />
           {over ? <p className={ps.pts}>{mine !== null && mine === view.won ? t("cup.guessRight") : t("cup.won", { name: view.pair![view.won ?? 0].name })}</p> : name && <p className={ps.big}>{t("cup.picked", { name })}</p>}
           {view.drawn && <p className={ps.sub}>{t("cup.keep")}</p>}
           {view.fanPoints > 0 && <p className={ps.sub}>{t("cup.yourFans", { n: view.fanPoints })}</p>}

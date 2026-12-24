@@ -21,7 +21,7 @@ const one = async (n) => {
       if (id === "chooser") await page.locator("[data-primary]").click();
     } else page = (await open(ctx, kind, (kind === "host" ? HOST : PLAY)[id])).page;
     page.on("pageerror", (e) => console.log(n, e.message));
-    await page.waitForTimeout(700);
+    await page.waitForTimeout(Number(process.env.WAIT ?? 700));
     await page.screenshot({ path: `${out}/${kind}-${id}.png` });
   } catch (e) { console.log("FAIL", n, String(e).slice(0, 200)); }
   await ctx.close();

@@ -12,7 +12,7 @@ import { pride } from "../../three/habits";
 import { mapMaterial } from "../../three/look";
 import { Pace } from "../../three/pace";
 import type { Shot } from "../../three/camera";
-import { SHOW_B, SHOW_BOTH, type DuelState } from "./duel-times";
+import type { DuelState } from "./duel-times";
 import { ramp } from "./hall";
 import type { Ctx, Scene } from "./scenes";
 
@@ -22,7 +22,9 @@ const FOV = 18;
 const TALL = 1.4;
 const TURN = 0.62;
 const DESK_Z = 0.5;
-interface One { av: Avatar; desk: THREE.Group; light: THREE.SpotLight; pool: THREE.Mesh; on: number; walked: boolean }
+/** where the walk into the light begins: it ends well before the cut */
+const WALK_Z = -0.85;
+interface One { av: Avatar; desk: THREE.Group; light: THREE.SpotLight; pool: THREE.Mesh; halo: THREE.Mesh; on: number; walked: boolean }
 
 const glow = (col: THREE.Color) => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -42,6 +44,7 @@ export class Duel implements Scene<DuelState> {
   private desks: THREE.Group[] = [];
   private lights: THREE.SpotLight[] = [];
   private pools: THREE.Mesh[] = [];
+  private halos: THREE.Mesh[] = [];
   private back: THREE.Mesh;
   private cup: THREE.Mesh;
   private did = "";
@@ -74,7 +77,9 @@ export class Duel implements Scene<DuelState> {
       l.position.set(0, 7.5, 5);
       const p = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.6).rotateX(-Math.PI / 2), glow(new THREE.Color(0xffd9a0)));
       p.position.y = 0.004;
-      stage.scene.add(g, l, l.target, p);
+      const a = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 2.6), glow(new THREE.Color(0xe0a878)));
+      stage.scene.add(g, l, l.target, p, a);
+      this.halos.push(a);
       this.desks.push(g);
       this.lights.push(l);
       this.pools.push(p);
@@ -116,6 +121,7 @@ export class Duel implements Scene<DuelState> {
     this.desks[i]!.rotation.y = h * 0.72;
     this.lights[i]!.position.x = x * 0.7;
     this.lights[i]!.target.position.set(x, 0.75, 0.1);
+    this.halos[i]!.position.set(x * 1.06, 0.85, -1.1);
     this.pools[i]!.position.set(x, 0.004, 0.15);
   }
   /** one of them alone: on their side of the picture, the words have the other */
@@ -136,6 +142,7 @@ export class Duel implements Scene<DuelState> {
       else void this.change(s, key);
     }
     if (old?.phase !== s.phase || old.at !== s.at) this.enter(!old);
+    else if (old.beat !== s.beat && this.key === key) this.beat();
     if (old && s.phase === "open") for (const i of [0, 1] as const) if (s.sent[i] && !old.sent[i]) this.pair[i]?.av.setExpr("determined");
   }
   /** the next two, in pieces, while the bracket covers the stage */
@@ -154,7 +161,7 @@ export class Duel implements Scene<DuelState> {
     this.pair = s.figs.map((p, i) => {
       const av = this.c.f.spawn(p.code, p.name, { id: p.id });
       this.c.stage.scene.add(av.root);
-      return { av, desk: this.desks[i]!, light: this.lights[i]!, pool: this.pools[i]!, on: 0, walked: false };
+      return { av, desk: this.desks[i]!, light: this.lights[i]!, pool: this.pools[i]!, halo: this.halos[i]!, on: 0, walked: false };
     });
     this.layout();
   }
@@ -180,7 +187,7 @@ export class Duel implements Scene<DuelState> {
           a.rest(0);
           a.setExpr("determined");
           if (o.walked) this.stand(i);
-          else a.place(this.x[i]! * 1.05, -1.75, 0), (a.root.visible = false);
+          else a.place(this.x[i]! * 1.05, WALK_Z, 0), (a.root.visible = false);
           break;
         case "bracket":
           a.rest(0);
@@ -231,10 +238,10 @@ export class Duel implements Scene<DuelState> {
     }
     d.cut(this.wide);
   }
-  /** the entrance: one, the other, both. Follows the clock, so it can be paused and joined late */
+  /** the entrance: one, the other, both. The page says which, so its words and the picture change together */
   private beat(force = false) {
-    const s = this.s!, since = s.clock() - s.at, d = this.c.stage.director, { still, k } = this.c;
-    const now = still || since >= SHOW_BOTH ? "both" : since >= SHOW_B ? "b" : "a";
+    const d = this.c.stage.director, { still, k } = this.c;
+    const now = still ? "both" : this.s!.beat;
     if (now === this.step && !force) return;
     this.step = now;
     if (now === "both") {
@@ -251,8 +258,8 @@ export class Duel implements Scene<DuelState> {
     o.av.root.visible = true;
     if (!o.walked) {
       o.walked = true;
-      const x = this.x[i]!, z0 = -1.75, n = 24;
-      o.av.moveTo(Array.from({ length: n + 1 }, (_, j) => ({ x: x * 1.05 - x * 0.05 * (j / n), z: z0 - z0 * (j / n) })), 2.3 / k, () => { o.av.face3((i ? -1 : 1) * TURN * 0.72); });
+      const x = this.x[i]!, z0 = WALK_Z, n = 16;
+      o.av.moveTo(Array.from({ length: n + 1 }, (_, j) => ({ x: x * 1.05 - x * 0.05 * (j / n), z: z0 - z0 * (j / n) })), 1.75 / k, () => { o.av.face3((i ? -1 : 1) * TURN * 0.72); });
     }
   }
 
@@ -261,7 +268,6 @@ export class Duel implements Scene<DuelState> {
     if (!s) return;
     this.t += dt;
     const { still, fx, calm } = this.c, c = s.clock();
-    if (s.phase === "enter" && this.key === this.want) this.beat();
     // the last seconds: whoever has not answered feels them
     if (s.phase === "open" && this.step !== "low" && c > s.closesAt - 3000) {
       this.step = "low";
@@ -272,6 +278,9 @@ export class Duel implements Scene<DuelState> {
       const x = this.x[s.winner ?? 0]!;
       if (!calm && !still) for (const [dx, n] of s.solo ? [[-0.9, 90], [0.9, 90]] as const : [[0, 60]] as const) fx.confetti(x + dx, 2.1, -0.4, 0, n);
     }
+    // while a question stands, the light is on the two
+    const wall = (this.back.material as THREE.ShaderMaterial).uniforms.k!, far = ["wait", "turn", "open", "result", "tie"].includes(s.phase) ? 0.2 : 0.45;
+    wall.value += (far - wall.value) * (still ? 1 : 1 - Math.exp(-4 * dt));
     this.discs.begin();
     this.pair.forEach((o, i) => {
       const a = o.av;
@@ -281,7 +290,8 @@ export class Duel implements Scene<DuelState> {
       else if (s.turn !== null && ["turn", "open", "result"].includes(s.phase)) on = s.turn === i ? 1.1 : 0.12;
       else if (s.phase === "won" || s.solo) on = s.winner === i ? 1.2 : 0;
       o.on += (on - o.on) * (still ? 1 : 1 - Math.exp(-7 * dt));
-      o.light.intensity = 4.4 * o.on;
+      o.light.intensity = 5.2 * o.on;
+      (o.halo.material as THREE.ShaderMaterial).uniforms.k!.value = 0.34 * o.on;
       (o.pool.material as THREE.ShaderMaterial).uniforms.k!.value = 0.5 * o.on;
       if (!a.root.visible) return;
       a.update(still ? 0 : dt);

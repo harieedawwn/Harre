@@ -5,6 +5,7 @@ import { t } from "../../text/t";
 import { Avatar } from "../../ui/Avatar";
 import { HallStage } from "../hall/HallStage";
 import { warm3D } from "../live/Live";
+import { shortNames } from "../names";
 import { kOf, level } from "../motion";
 import { headCount, JoinCard, Scene } from "../Screens";
 import { Switch } from "../shell/Menu";
@@ -49,12 +50,13 @@ export function CupLobby({ v, cmd }: { v: CupHostView; cmd: (c: object) => void 
   const box = useRef<HTMLDivElement>(null);
   const before = useFlight(box, v.line);
   const c = v.cfg, name = (id: string) => v.players.find((p) => p.id === id)?.name ?? "";
+  const short = shortNames(v.players), shown = (id: string) => (v.line.length > 10 ? (short.get(id) ?? "") : name(id));
   const rows: ReactNode[] = [];
   for (let i = 0; i < v.line.length; i += 2)
     rows.push(
       <li key={v.line[i]}>
         {[v.line[i], v.line[i + 1]].map((id, k) => id ? (
-          <button key={id} type="button" data-line={id} onClick={() => { before(); toggle(id); }} aria-label={t("cup.remove", { name: name(id) })}><Avatar id={id} bust className={s.lineFace} /><span>{name(id)}</span></button>
+          <button key={id} type="button" data-line={id} onClick={() => { before(); toggle(id); }} aria-label={t("cup.remove", { name: name(id) })}><Avatar id={id} bust className={s.lineFace} /><span>{shown(id)}</span></button>
         ) : <i key={k} className={s.gap}>?</i>)}
       </li>,
     );

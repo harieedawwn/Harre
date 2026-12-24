@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-24T21:39Z
 Needs: P25, P26, P27
 Touches: apps/web/**, packages/core/src/**, worker/**, tools/**, docs/**
 Model: Opus 5.6 · medium — fresh eyes that built none of P25–P27

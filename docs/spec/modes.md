@@ -10,6 +10,7 @@ The lobby of every mode with a crowd (classic, race, cup, poll, wall) and a clas
 - WHEN a pupil taps the picture on the phone THE SYSTEM SHALL walk their figure to the nearest free place. On a step they sit down, on the stage they face the audience, at the lamp and the block they turn to it. A place is taken when somebody sets out for it; whoever stands in the way steps aside and back.
 - Emotes: eight dances (go on until the next tap; three or more doing the same within 2.6 m of each other keep time), wave, clap, jump, laugh.
 - WHEN the host presses "Cho cả lớp ngồi nghe" THE SYSTEM SHALL seat everybody within 6 s, latecomers at once. Phones show only "Giơ tay" and "Vỗ tay". Raised hands are white names on the figures and buttons for the host, in the order they went up. A press on a name, a figure or a portrait calls up to 4 people to the microphone; "Về chỗ" or a second press sends them back. "Cho cả lớp đứng dậy" sends all back to where they stood.
+- The teacher zooms with the wheel, two fingers or + and − (up to 5×, the point under the cursor stays put), drags to move, and a double click or the third button shows everybody. While zoomed in the camera does not follow the class; sitting down, getting up and a new speaker show the whole picture again.
 - A hand goes down when its phone leaves. A speaker whose phone goes dark keeps the microphone; a kicked one does not. When a game starts everybody is on their feet.
 
 ## tug · Kéo co

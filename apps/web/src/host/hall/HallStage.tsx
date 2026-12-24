@@ -1,10 +1,12 @@
 /** The hall behind a lobby: the 3D scene or its flat picture, the teacher's two buttons, raised hands and who is at the microphone. */
-import { useMemo, type MouseEvent, type ReactNode } from "react";
+import { useMemo, useRef, type ReactNode } from "react";
 import type { HallHost } from "@harre/core";
 import { t } from "../../text/t";
 import { Stage } from "../../ui/base";
+import { Icon } from "../../ui/Icon";
 import { Live, use3D } from "../live/Live";
 import { shortNames } from "../names";
+import { useZoom, zoomBy } from "./zoom";
 import { hallBus } from "./bus";
 import { FlatHall } from "./Flat";
 import hs from "../host.module.css";
@@ -26,6 +28,8 @@ export function HallStage({ players, watchers, hall = FREE, cmd, card, count }: 
     if (!id || !hall.seated) return;
     cmd(hall.speakers.includes(id) ? { t: "hallBack", playerId: id } : { t: "hallCall", playerId: id });
   };
+  const area = useRef<HTMLDivElement>(null);
+  useZoom(area, (x, y) => { if (deep) call(hallBus.pick?.(x, y) ?? null); }, all.length > 0);
   const who = (id: string) => all.find((p) => p.id === id)?.name ?? "";
   const talk = hall.speakers.length > 0;
   return (
@@ -36,10 +40,15 @@ export function HallStage({ players, watchers, hall = FREE, cmd, card, count }: 
         <div className={hs.lobby}>
           {card}
           <div className={s.floor} data-flat={!deep || undefined} data-talk={talk || undefined} data-seated={hall.seated || undefined}>
-            <div data-crowd className={s.area} onClick={deep ? (e: MouseEvent) => call(hallBus.pick?.(e.clientX, e.clientY) ?? null) : undefined}>
+            <div ref={area} data-crowd className={s.area}>
               {!deep && <FlatHall state={state} names={names} onPick={call} />}
             </div>
             {all.length === 0 && <p className={s.empty}>{t("lobby.hostEmpty")}</p>}
+            {all.length > 0 && <div className={s.zoom}>
+              <button type="button" aria-label={t("hall.closer")} onClick={() => zoomBy(area.current, 1.5)}>+</button>
+              <button type="button" aria-label={t("hall.farther")} onClick={() => zoomBy(area.current, 1 / 1.5)}>−</button>
+              <button type="button" aria-label={t("hall.whole")} onClick={() => hallBus.view?.reset()}><Icon n="people" size={24} /></button>
+            </div>}
             {talk && <h2 className={s.big} data-n={hall.speakers.length} data-testid="speaker">{hall.speakers.map((id) => <span key={id}>{who(id)}</span>)}</h2>}
           </div>
           <div className={s.row}>

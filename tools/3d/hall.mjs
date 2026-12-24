@@ -20,9 +20,9 @@ export async function build(k) {
   const Z = -4.46;
   k.to("static", () => {
     k.box(0, 0, Z - 0.1, X * 2, H, 0.2, g(1.35), 0.01);
-    for (let x = -16.9; x < X; x += 0.2) k.box(x, 0.12, Z + 0.03, 0.12, 2.75, 0.07, g(1.75), 0.02);
+    for (let x = -16.9; x < X; x += 0.2) k.box(x, 0.12, Z + 0.03, 0.12, 3.15, 0.07, g(1.75), 0.02);
     k.box(0, 0, Z + 0.05, X * 2, 0.13, 0.12, g(2.3), 0.02);
-    k.box(0, 2.87, Z + 0.05, X * 2, 0.09, 0.13, g(2.5), 0.02);
+    k.box(0, 3.27, Z + 0.05, X * 2, 0.09, 0.13, g(2.5), 0.02);
   });
   // ---------- steps with cushions ----------
   for (let i = TIERS.n; i > 0; i--) {
@@ -34,9 +34,9 @@ export async function build(k) {
   // ---------- stage: light top, dark edge, curtain, microphone ----------
   slab(k, STAGE, g(4.75), g(2.2));
   const cx = (STAGE.x0 + STAGE.x1) / 2, w = STAGE.x1 - STAGE.x0;
-  k.surf(120, 6, (u, v) => { const x = cx + (u - 0.5) * (w + 0.5); return [x, 3.5 - v * 3.2, Z + 0.24 + Math.sin(u * TAU * 13) * 0.085 * (0.7 + 0.3 * v)]; }, (x) => g(2.25 + 0.55 * Math.sin(((x - cx) / (w + 0.5) + 0.5) * TAU * 13)), { closed: false, double: true });
-  k.tube([[cx - w / 2 - 0.45, 3.52, Z + 0.24], [cx + w / 2 + 0.45, 3.52, Z + 0.24]], 0.045, 0xd9b36a, 8);
-  for (const s of [-1, 1]) k.blob(cx + s * (w / 2 + 0.48), 3.52, Z + 0.24, 0.09, 0.09, 0.09, 0xd9b36a, { n: 10 });
+  k.surf(120, 6, (u, v) => { const x = cx + (u - 0.5) * (w + 0.5); return [x, 3.9 - v * 3.6, Z + 0.24 + Math.sin(u * TAU * 13) * 0.085 * (0.7 + 0.3 * v)]; }, (x) => g(2.25 + 0.55 * Math.sin(((x - cx) / (w + 0.5) + 0.5) * TAU * 13)), { closed: false, double: true });
+  k.tube([[cx - w / 2 - 0.45, 3.92, Z + 0.24], [cx + w / 2 + 0.45, 3.92, Z + 0.24]], 0.045, 0xd9b36a, 8);
+  for (const s of [-1, 1]) k.blob(cx + s * (w / 2 + 0.48), 3.92, Z + 0.24, 0.09, 0.09, 0.09, 0xd9b36a, { n: 10 });
   const { x, z } = HALL_MIC, y = STAGE.y;
   k.cyl(x, y, z, 0.17, 0.03, 0x2a2833, 20, 0.15);
   k.cyl(x, y + 0.02, z, 0.017, 0.5, 0xc9ccd6, 8);

@@ -3,7 +3,10 @@
 .shade::after{content:"";position:absolute;inset:0;background:linear-gradient(in oklch to right,var(--g0) 18%,color-mix(in oklch,var(--g0) 70%,transparent) 44%,transparent 64%);opacity:0;transition:opacity calc(.6s*var(--k)) var(--ease-out)}
 .shade[data-talk]::after{opacity:.94}
 .floor{position:relative;flex:1;min-height:0;margin:0 -24px}
-.area{position:absolute;inset:0;display:grid;place-items:center}
+.area{position:absolute;inset:0;display:grid;place-items:center;touch-action:none}
+.zoom{position:absolute;right:24px;top:50%;translate:0 -50%;display:grid;gap:8px}
+.zoom button{display:grid;place-items:center;width:48px;height:48px;padding:0;border:0;border-radius:var(--r-ctl);background:color-mix(in oklch,var(--g0) 72%,transparent);color:#fff;font:700 28px/1 var(--font-body);cursor:pointer}
+.zoom button:active{scale:.97}
 .floor[data-seated] .area{cursor:pointer}
 .empty{position:absolute;left:24px;bottom:12px;margin:0;font:700 36px/1.3 var(--font-body)}
 /* who speaks: beside the figure, never on it */
@@ -12,6 +15,7 @@
 .big[data-n="2"]{font-size:74px}.big[data-n="3"]{font-size:58px}.big[data-n="4"]{font-size:46px}
 @keyframes in{from{opacity:0;transform:translateX(-26px)}}
 :global(:root[data-motion=low]) .big,:global(:root[data-motion=off]) .big{animation:none}
+.floor[data-flat] .area{overflow:hidden}
 .floor[data-flat][data-talk] .area{place-items:center end}
 .floor[data-flat] .big{width:36%;font-size:72px}.floor[data-flat] .big[data-n="2"]{font-size:56px}.floor[data-flat] .big[data-n="3"],.floor[data-flat] .big[data-n="4"]{font-size:42px}
 .row{position:relative;flex:none;display:flex;align-items:center;gap:20px;min-height:60px}
@@ -25,14 +29,14 @@
 .sit{flex:none;height:56px;padding:0 24px;border:0;border-radius:var(--r-ctl);background:var(--g1);color:#fff;font:700 26px/1 var(--font-body);cursor:pointer}
 .sit:active,.hands button:active{scale:.97}
 /* flat: the picture of the hall painted like every ground, portraits on it */
-.flat{position:relative;isolation:isolate}
+.flat{position:relative;transform-origin:0 0;transition:transform calc(.42s*var(--k)) var(--ease-out);isolation:isolate}
 .pic{position:absolute;inset:0;border-radius:var(--r-tile);background:url(/3d/map/hall-map.webp) center/100% 100%,var(--gl);background-blend-mode:hard-light}
-.head{position:absolute;left:calc(var(--s)*-.5);top:calc(var(--s)*-.88);width:var(--s);height:var(--s);padding:0;border:0;background:none;color:#fff;font:700 max(13px,calc(var(--s)*.25))/1.2 var(--font-body);transition:transform calc(1.1s*var(--k)) var(--ease-move);cursor:inherit}
+.head{position:absolute;left:calc(var(--s)*-.5);top:calc(var(--s)*-.88);width:var(--s);height:var(--s);padding:0;border:0;background:none;color:#fff;font:700 max(12px,calc(var(--s)*.22))/1.2 var(--font-body);transition:transform calc(1.1s*var(--k)) var(--ease-move);cursor:inherit}
 .face{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transition:scale .3s var(--ease-out);transform-origin:50% 100%}
-.head span{position:absolute;left:calc(50% + var(--lx,0px));top:calc(94% + var(--ly,0px));translate:-50% 0;padding:.08em .4em .12em;border-radius:.3em;background:var(--g0);white-space:nowrap}
+.head span{position:absolute;left:calc(50% + var(--lx,0px));bottom:calc(96% - var(--ly,0px));translate:-50% 0;padding:.05em .35em .1em;border-radius:2px;background:rgb(0 0 0/.42);text-shadow:0 1px 2px rgb(0 0 0/.9);white-space:nowrap}
 .flat[data-many] .head:not([data-hand],[data-mic]) span{max-width:6em;overflow:hidden;text-overflow:ellipsis}
 .head[data-off]{opacity:.55}
-.head[data-hand] span{background:#fff;color:#17131f}
+.head[data-hand] span{background:#fff;color:#17131f;text-shadow:none}
 .head[data-mic]{z-index:200 !important}
 .head[data-mic] .face{scale:1.7}
 .does{position:absolute;left:72%;bottom:52%;width:calc(var(--s)*.7);height:calc(var(--s)*.8);border-radius:.4em;background:var(--g0) url(/3d/map/emotes.webp) 0 0/1200% 100%}

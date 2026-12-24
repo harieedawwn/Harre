@@ -7,6 +7,14 @@ import type { Emote, HallPlace } from "@harre/core";
 export type HallMsg = { t: "go"; id: string; x: number; z: number } | { t: "emote"; id: string; emote: Emote };
 export interface Stand { x: number; z: number; h: number }
 
+/** the picture as the teacher zooms and moves it (page pixels); set by whichever version of the hall runs */
+export interface HallView {
+  /** k > 1 = closer, keeping what is under the point where it is; `direct` = follow the fingers without delay */
+  zoom(x: number, y: number, k: number, direct?: boolean): void;
+  pan(dx: number, dy: number): void;
+  reset(): void;
+}
+
 const ears = new Set<(m: HallMsg) => void>();
 export const hallBus = {
   /** last tap and dance per person, as the server keeps them */
@@ -15,6 +23,7 @@ export const hallBus = {
   stood: new Map<string, Stand>(),
   /** who is under this point of the page (set by the scene that runs) */
   pick: null as ((x: number, y: number) => string | null) | null,
+  view: null as HallView | null,
   on(f: (m: HallMsg) => void) {
     ears.add(f);
     return () => void ears.delete(f);

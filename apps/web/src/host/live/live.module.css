@@ -10,5 +10,11 @@
 .tag[data-row]{font-size:max(13px,calc(24*var(--px)))}
 .tag[data-few]{font-size:max(17px,calc(30*var(--px)))}
 .tag b{display:inline-block;min-width:1.3em;margin:0 .4em 0 -.2em;text-align:center;opacity:.75}
+/* the hall: names float over the heads and let the picture through */
+.tagUp{position:absolute;left:0;top:0;white-space:nowrap;padding:.08em .35em .12em;border-radius:2px;background:rgb(0 0 0/.36);color:#fff;font:700 max(12px,calc(17*var(--px)*var(--near,1)))/1.25 var(--font-body);text-shadow:0 1px 2px rgb(0 0 0/.9);will-change:transform;transition:opacity .2s}
+.tagUp[data-many]{font-size:max(11px,calc(14.5*var(--px)*var(--near,1)))}
+.tagUp[data-few]{font-size:max(13px,calc(21*var(--px)*var(--near,1)))}
+.tagUp[data-first]{background:rgb(255 255 255/.92);color:#17131f;text-shadow:none}
+.tagUp[data-off]{opacity:.55 !important}
 .tag[data-first]{background:#fff;color:#17131f}
 .tag[data-off]{opacity:.55 !important}

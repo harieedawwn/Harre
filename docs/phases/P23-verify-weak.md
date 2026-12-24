@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-24T04:02Z
 Needs: P22
 Touches: apps/web/**, packages/core/src/**, worker/**, tools/**, docs/**
 Model: Opus 5.6 · medium — fresh eyes that built none of P20–P22

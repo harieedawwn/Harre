@@ -24,7 +24,7 @@ import { CHOICE_IDS, type Question, type Quiz } from "../../quiz/schema.js";
 import { acceptedElapsed, judge, lateGrace, MULT, parsePoint, streakBonus, type AnswerValue } from "../../scoring.js";
 import { cleanName, normalizeAnswer, uniqueName } from "../../text-normalize.js";
 import { resolveTheme } from "../../theme.js";
-import { cloneState, type InitParams, type Mode, type Out, type RestoredAnswer, type RoomEvent, type Soft, type Step } from "../types.js";
+import { cloneState, type InitParams, type Mode, type Out, type RestoredAnswer, type RoomEvent, type Soft, type Step, type Typed } from "../types.js";
 import { computeAwards, pickMoment } from "./fun.js";
 
 /** ms between the `open` broadcast and pads enabling, so slow phones get the message in time */
@@ -33,6 +33,8 @@ export const PROGRESS_EVERY_MS = 250;
 export const DEFAULT_RTT = 200;
 /** after a server restart an open question waits at least this long for phones to come back with their answers */
 export const RECOVER_MS = 8000;
+/** phones tell their place this long after the last question at the latest, when no host says `told` (rope 5 s, film 20 s, loading) */
+export const TELL_MS = 45_000;
 const BOARD_TOP = 5;
 const CLIMBERS = 3;
 const MAX_TAPS = 300;
@@ -66,7 +68,7 @@ export interface Player {
   /** sum of rank changes, and places gained on the latest scored question */
   swing: number;
   lastClimb: number;
-  /** only watches (cup, losers "out"): never asked for an answer */
+  /** out of the cup (losers "out"): never asked for an answer */
   out: boolean;
 }
 const FRESH = { score: 0, streak: 0, bestStreak: 0, correct: 0, answerable: 0, answered: 0, fastSum: 0, worstRank: 0, boardRank: 0, you: null, avatar: "00000000", timeSum: 0, guessErr: 0, guessN: 0, swing: 0, lastClimb: 0, out: false };
@@ -88,6 +90,14 @@ export interface ClassicState {
   qi: number;
   locked: boolean;
   players: Player[];
+  /** in the room but not in this game: outside `players`, so no count, ranking or wait ever sees them */
+  watchers: Player[];
+  /** the host picked who plays: whoever joins now watches */
+  roster: boolean;
+  /** names without a phone; only team modes show them */
+  typed: Typed[];
+  /** podium: the projector has shown who won */
+  told: boolean;
   banned: string[];
   openAt: number;
   closesAt: number;
@@ -164,6 +174,9 @@ export function ranking(players: readonly Player[]): { p: Player; rank: number }
   sorted.forEach((p, i) => out.push({ p, rank: i > 0 && sorted[i - 1]!.score === p.score ? out[i - 1]!.rank : i + 1 }));
   return out;
 }
+
+const everyone = (s: S) => [...s.players, ...s.watchers];
+const held = (s: S) => s.phase === "podium" && !s.told;
 
 function waiting(s: S): Player[] {
   return s.players.filter((p) => p.connected && eligible(s, p) && !s.answers[p.id]);
@@ -348,14 +361,21 @@ export function enterPodium(s: S, now: number, out: Out[]) {
   s.reveal = null;
   s.board = null;
   s.moment = null;
-  for (const { p, rank } of ranking(s.players)) {
-    p.you = { qid: null, correct: null, points: 0, total: p.score, rank, streak: p.streak };
-    if (s.settings.phoneResult === "atBoard") out.push({ to: { player: p.id }, msg: { t: "you", ...p.you } });
-  }
-  out.unshift({ to: "views" });
+  s.told = false;
+  for (const { p, rank } of ranking(s.players)) p.you = { qid: null, correct: null, points: 0, total: p.score, rank, streak: p.streak };
+  out.push({ to: "views" });
+}
+
+/** The projector has shown the end (or time is up): now the phones say their place too. */
+function tell(s: S, out: Out[]) {
+  if (!held(s)) return;
+  s.told = true;
+  out.push({ to: "views" });
+  if (s.settings.phoneResult === "atBoard") for (const p of s.players) if (p.you) out.push({ to: { player: p.id }, msg: { t: "you", ...p.you } });
 }
 
 function enterEnded(s: S, now: number, out: Out[]) {
+  tell(s, out);
   s.phase = "ended";
   s.phaseAt = now;
   out.push({ to: "views" });
@@ -387,6 +407,7 @@ function advance(s: S, now: number, out: Out[]) {
     case "board":
       return nextQuestion(s, now, out);
     case "podium":
+      tell(s, out);
       s.phase = "awards";
       s.phaseAt = now;
       s.awards = computeAwards(s);
@@ -405,6 +426,8 @@ function hostCmd(s: S, cmd: HostCmd, now: number, out: Out[]) {
       return;
     case "next":
       return advance(s, now, out);
+    case "told":
+      return tell(s, out);
     case "endQuestion":
       if (s.phase === "open") enterClosed(s, now, out);
       return;
@@ -419,9 +442,10 @@ function hostCmd(s: S, cmd: HostCmd, now: number, out: Out[]) {
       s.locked = cmd.on;
       return void out.push({ to: "views" });
     case "kick": {
-      const p = s.players.find((x) => x.id === cmd.playerId);
+      const p = everyone(s).find((x) => x.id === cmd.playerId);
       if (!p) return;
       s.players = s.players.filter((x) => x !== p);
+      s.watchers = s.watchers.filter((x) => x !== p);
       s.banned.push(p.token);
       delete s.answers[p.id];
       delete s.guesses[p.id];
@@ -449,19 +473,19 @@ function join(s: S, ev: Extract<RoomEvent, { e: "join" }>, now: number, out: Out
     return false;
   };
   if (ev.token && s.banned.includes(ev.token)) return err("kicked");
-  const known = ev.token ? s.players.find((p) => p.token === ev.token) : undefined;
+  const known = ev.token ? everyone(s).find((p) => p.token === ev.token) : undefined;
   let p = known;
   if (!p) {
     if (s.phase === "ended") return err("ended");
     if (s.locked) return err("locked");
-    if (s.phase !== "lobby" && !s.settings.lateJoin) return err("started");
-    if (s.players.length >= ROOM_CAP) return err("full");
+    if (s.phase !== "lobby" && !s.settings.lateJoin && !s.roster) return err("started");
+    if (everyone(s).length >= ROOM_CAP) return err("full");
     const name = cleanName(ev.name);
     if (!name) return err("name");
     p = {
       ...FRESH,
       id: ev.newId,
-      name: uniqueName(name, s.players.map((x) => x.name)),
+      name: uniqueName(name, [...everyone(s), ...s.typed].map((x) => x.name)),
       // in the lobby a phone may keep the token of a join that was lost with a server restart
       token: s.phase === "lobby" && /^[0-9a-f]{32}$/.test(ev.token ?? "") ? ev.token! : ev.newToken,
       avatar: cleanAvatar(ev.avatar ?? ""),
@@ -469,7 +493,7 @@ function join(s: S, ev: Extract<RoomEvent, { e: "join" }>, now: number, out: Out
       rtt: DEFAULT_RTT,
       fromQi: s.phase === "lobby" ? 0 : starting(s) ? s.qi : s.qi + 1,
     };
-    s.players.push(p);
+    (s.roster ? s.watchers : s.players).push(p);
   }
   p.connected = true;
   if (known && ev.last) restore(s, p, ev.last);
@@ -500,8 +524,14 @@ function wake(s: S, ev: Extract<RoomEvent, { e: "wake" }>, now: number) {
   s.leader ??= null;
   s.hardest ??= null;
   s.finish ??= false;
+  s.watchers ??= [];
+  s.roster ??= false;
+  s.typed ??= [];
+  s.told ??= true;
   s.players = s.players.map((p) => ({ ...FRESH, ...p }));
   for (const x of ev.soft) {
+    const late = x.w as Player | undefined; // joined a game that others play
+    if (late && s.phase === "lobby" && !s.banned.includes(late.token)) s.watchers = [...s.watchers.filter((y) => y.id !== late.id), late];
     let p = s.players.find((y) => y.id === x.id);
     const kept = x.p as Player | undefined;
     if (kept && s.phase === "lobby" && !s.banned.includes(kept.token)) {
@@ -518,11 +548,13 @@ function wake(s: S, ev: Extract<RoomEvent, { e: "wake" }>, now: number) {
 }
 function presence(s: S, online: readonly string[]) {
   const on = new Set(online);
-  for (const p of s.players) p.connected = on.has(p.id);
+  for (const p of everyone(s)) p.connected = on.has(p.id);
 }
 
 /** Everything about this player that a soft step leaves out of storage. */
 function soft(s: S, playerId: string): Soft | null {
+  const w = s.watchers.find((x) => x.id === playerId);
+  if (w) return { id: w.id, ...(s.phase === "lobby" ? { w } : {}) };
   const p = s.players.find((x) => x.id === playerId);
   if (!p) return null;
   const qid = q(s)?.qid;
@@ -573,6 +605,7 @@ function tick(s: S, now: number, out: Out[]) {
   else if (s.phase === "intro" && s.settings.introMs > 0 && q(s)?.type !== "info" && now >= s.phaseAt + s.settings.introMs) enterOpen(s, now, out);
   else if (s.phase === "open" && now >= s.closeAt) enterClosed(s, now, out);
   else if (s.phase === "closed" && s.settings.closedMs > 0 && now >= s.phaseAt + s.settings.closedMs) advance(s, now, out);
+  else if (held(s) && now >= s.phaseAt + TELL_MS) tell(s, out);
   if (s.phase === "open" && s.progressDirty && now >= s.progressSentAt + PROGRESS_EVERY_MS) flushProgress(s, now, out);
 }
 
@@ -598,6 +631,7 @@ function hostView(s: S): HostView {
     locked: s.locked,
     settings: s.settings,
     players: s.players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, score: p.score - (s.phase === "closed" && p.you?.qid === qq?.qid ? p.you!.points : 0), connected: p.connected })),
+    watchers: s.watchers.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, connected: p.connected })),
     qi: s.qi,
     total: s.quiz.questions.length,
     question: showQ ? publicQuestion(qq) : null,
@@ -621,12 +655,17 @@ function hostView(s: S): HostView {
   };
 }
 
+const WATCH_TOP = 3;
+/** the projector shows (or has shown) the ranking: a phone that only watches may too */
+const topShown = (s: S) => (s.phase === "board" ? !boardHidden(s) : OVER.has(s.phase) && !held(s));
+
 function playerView(s: S, playerId: string): PlayerView | null {
-  const p = s.players.find((x) => x.id === playerId);
+  const p = everyone(s).find((x) => x.id === playerId);
   if (!p) return null;
+  const watch = s.watchers.includes(p);
   const qq = q(s);
   const live = s.phase === "intro" || s.phase === "open" || s.phase === "closed";
-  const showYou = s.settings.phoneResult === "atBoard" && (s.phase === "board" || s.phase === "podium" || s.phase === "awards" || s.phase === "ended");
+  const showYou = !watch && !held(s) && s.settings.phoneResult === "atBoard" && (s.phase === "board" || s.phase === "podium" || s.phase === "awards" || s.phase === "ended");
   const mine = live || s.phase === "reveal" || s.phase === "explain" ? s.answers[p.id] : undefined;
   return {
     role: "play",
@@ -636,7 +675,7 @@ function playerView(s: S, playerId: string): PlayerView | null {
     pack: s.quiz.pack ?? null,
     qi: s.qi,
     total: s.quiz.questions.length,
-    question: live && qq ? phoneQuestion(qq) : null,
+    question: live && qq && !watch ? phoneQuestion(qq) : null,
     boost: boost(s),
     boosts: s.phase === "lobby" ? ([2, 3, 4] as const).filter((x) => s.quiz.questions.some((qq) => boostOf(qq) === x)) : [],
     openAt: s.openAt,
@@ -644,11 +683,14 @@ function playerView(s: S, playerId: string): PlayerView | null {
     // answers stay in the state until the next intro, so a phone that answered still knows it at reveal/explain
     answered: !!mine,
     myAnswer: mine?.value ?? null,
-    canGuess: guessOn(s),
+    canGuess: guessOn(s) && !watch,
     myGuess: s.guesses[p.id] ?? null,
-    eligible: eligible(s, p),
+    eligible: !watch && eligible(s, p),
     me: { id: p.id, name: p.name, avatar: p.avatar },
     you: showYou ? p.you : null,
+    // left out when they say nothing: a phone frame stays under 1 KB
+    ...(held(s) ? { held: true } : {}),
+    ...(watch ? { watch: { top: topShown(s) ? ranking(s.players).slice(0, WATCH_TOP).map(({ p: x }) => ({ name: x.name, score: x.score })) : [] } } : {}),
   };
 }
 
@@ -660,6 +702,7 @@ function deadline(s: S): number | null {
   if (s.phase === "intro" && s.settings.introMs > 0 && qq?.type !== "info") t.push(s.phaseAt + s.settings.introMs);
   if (s.phase === "open") t.push(s.closeAt);
   if (s.phase === "closed" && s.settings.closedMs > 0) t.push(s.phaseAt + s.settings.closedMs);
+  if (held(s)) t.push(s.phaseAt + TELL_MS);
   return t.length ? Math.min(...t) : null;
 }
 function alarmAt(s: S): number | null {
@@ -676,7 +719,7 @@ function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
       persist = join(s, ev, now, out);
       break;
     case "leave": {
-      const p = s.players.find((x) => x.id === ev.playerId);
+      const p = everyone(s).find((x) => x.id === ev.playerId);
       if (p) {
         p.connected = false;
         out.push({ to: "hostView" });
@@ -699,7 +742,7 @@ function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
       persist = guess(s, ev) ? "soft" : false;
       break;
     case "avatar": {
-      const p = s.phase === "lobby" ? s.players.find((x) => x.id === ev.playerId) : undefined;
+      const p = s.phase === "lobby" ? everyone(s).find((x) => x.id === ev.playerId) : undefined;
       if (p) {
         p.avatar = cleanAvatar(ev.avatar);
         out.push({ to: "self", msg: { t: "view", view: playerView(s, p.id)! } }, { to: "hostView" });
@@ -744,6 +787,10 @@ function init(p: InitParams): S {
     qi: -1,
     locked: false,
     players: [],
+    watchers: [],
+    roster: false,
+    typed: [],
+    told: true,
     banned: [],
     openAt: 0,
     closesAt: 0,

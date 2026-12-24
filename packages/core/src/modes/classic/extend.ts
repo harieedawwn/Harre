@@ -6,7 +6,7 @@
 import type { AnyPlayerView, Phase, PlayerView } from "../../protocol.js";
 import type { Question } from "../../quiz/schema.js";
 import type { Out, Step } from "../types.js";
-import { enterPodium, scored, type ClassicState } from "./reducer.js";
+import { enterPodium, scored, TELL_MS, type ClassicState } from "./reducer.js";
 
 /** Messages the engine built with a plain classic view get the mode's own view, rank and total. */
 export function patchOut(out: readonly Out[], view: (id: string) => AnyPlayerView | null): Out[] {
@@ -35,5 +35,5 @@ export function stopIfFinished(n: ClassicState, step: Step<ClassicState>, now: n
   if (!n.finish || (n.phase !== "intro" && n.phase !== "boost")) return step;
   const out: Out[] = [];
   enterPodium(n, now, out);
-  return { ...step, out, alarmAt: null, hardAlarmAt: null };
+  return { ...step, out, alarmAt: now + TELL_MS, hardAlarmAt: now + TELL_MS };
 }

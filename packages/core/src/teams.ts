@@ -52,14 +52,56 @@ export function smallestTeam(sizes: readonly number[], rnd: () => number): numbe
   return ties[Math.floor(rnd() * ties.length)]!;
 }
 
-/** Move the latest-listed members of the biggest team to the smallest until sizes differ by at most 1. */
-export function rebalance(teamOf: Record<string, number>, ids: readonly string[], count: number): void {
+/** Sizes for n people that differ by at most 1; the bigger ones start at a random team. */
+export function evenSizes(n: number, count: number, rnd: () => number): number[] {
+  const start = Math.floor(rnd() * count);
+  return Array.from({ length: count }, (_, i) => Math.floor(n / count) + ((i - start + count) % count < n % count ? 1 : 0));
+}
+
+/** Random people into teams of exactly these sizes. `first` (phones) are spread over the teams before `rest` (typed names). */
+export function dealInto(first: readonly string[], rest: readonly string[], sizes: readonly number[], seed: number): Record<string, number> {
+  const rnd = seededRng(seed);
+  const shuffled = (list: readonly string[]) => list.map((id) => ({ id, k: rnd() })).sort((a, b) => a.k - b.k).map((x) => x.id);
+  const left = [...sizes];
+  const out: Record<string, number> = {};
+  for (const id of [...shuffled(first), ...shuffled(rest)]) {
+    const share = left.map((n, i) => (sizes[i] ? n / sizes[i]! : 0));
+    const best = Math.max(...share);
+    const ties = share.flatMap((x, i) => (x === best ? [i] : []));
+    const t = ties[Math.floor(rnd() * ties.length)]!;
+    out[id] = t;
+    left[t]!--;
+  }
+  return out;
+}
+
+/**
+ * One person more or less in a team; the others give or take one, the biggest gives and the smallest takes, so the total stays.
+ * Nobody's team drops below 1. People for whom `keep` is true (they chose their team) move last. Changes `teamOf`; false = not possible.
+ */
+export function resizeTeam(teamOf: Record<string, number>, ids: readonly string[], count: number, team: number, by: 1 | -1, keep: (id: string) => boolean = () => false): boolean {
+  const sizes = teamSizes(teamOf, ids, count);
+  if (count < 2 || team >= count) return false;
+  const others = sizes.flatMap((n, i) => (i === team ? [] : [{ n, i }]));
+  const from = by > 0 ? others.reduce((a, b) => (b.n > a.n ? b : a)).i : team;
+  const to = by > 0 ? team : others.reduce((a, b) => (b.n < a.n ? b : a)).i;
+  if (sizes[from]! <= 1) return false;
+  teamOf[lastOf(teamOf, ids, from, keep)!] = to;
+  return true;
+}
+const lastOf = (teamOf: Record<string, number>, ids: readonly string[], team: number, keep: (id: string) => boolean) => {
+  const all = [...ids].reverse().filter((id) => teamOf[id] === team);
+  return all.find((id) => !keep(id)) ?? all[0];
+};
+
+/** Move the latest-listed members of the biggest team to the smallest until sizes differ by at most 1; `keep` as in resizeTeam. */
+export function rebalance(teamOf: Record<string, number>, ids: readonly string[], count: number, keep: (id: string) => boolean = () => false): void {
   for (let guard = 0; guard < ids.length * 2; guard++) {
     const sizes = teamSizes(teamOf, ids, count);
     const hi = sizes.indexOf(Math.max(...sizes));
     const lo = sizes.indexOf(Math.min(...sizes));
     if (sizes[hi]! - sizes[lo]! <= 1) return;
-    const mover = [...ids].reverse().find((id) => teamOf[id] === hi);
+    const mover = lastOf(teamOf, ids, hi, keep);
     if (!mover) return;
     teamOf[mover] = lo;
   }

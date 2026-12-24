@@ -14,9 +14,9 @@
  * Static assets of apps/web are served by the assets binding (P02).
  */
 import { modes, parseQuiz, type Quiz } from "@harre/core";
-import sample from "@harre/core/quiz/samples/sample-vi.json";
 import type { Env } from "./env.js";
 import { loadQuiz, quizStub } from "./quiz/QuizDO.js";
+import { sampleQuiz } from "./quiz/sample.js";
 import { roomStub } from "./room/RoomDO.js";
 import { usageStub } from "./usage.js";
 import { isOverload, json, randomCode, randomId, randomKey, sha256 } from "./util.js";
@@ -48,12 +48,6 @@ class HttpError extends Error {
   ) {
     super(code);
   }
-}
-
-function sampleQuiz(): Quiz {
-  const r = parseQuiz(sample);
-  if (!r.ok) throw new Error("sample quiz invalid");
-  return r.quiz;
 }
 
 async function createRoom(req: Request, env: Env): Promise<Response> {

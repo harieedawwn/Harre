@@ -66,6 +66,14 @@ export function cloneState<S extends { quiz: Quiz }>(state: S): S {
   return { ...structuredClone(rest), quiz } as S;
 }
 
+/** Someone the host typed: no phone, never waited for. `on` = shown in the teams of this game. */
+export interface Typed {
+  id: string;
+  name: string;
+  avatar: string;
+  on: boolean;
+}
+
 export interface Mode<S, H extends AnyHostView = AnyHostView, P extends AnyPlayerView = AnyPlayerView> {
   id: string;
   init(p: InitParams): S;
@@ -76,4 +84,6 @@ export interface Mode<S, H extends AnyHostView = AnyHostView, P extends AnyPlaye
   alarmAt(state: S): number | null;
   /** what a soft step must keep for this player */
   soft?(state: S, playerId: string): Soft | null;
+  /** after a switch: the host's teams (person id → team), or null to deal */
+  seat?(state: S, teams: Record<string, number> | null): void;
 }

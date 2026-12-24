@@ -230,8 +230,8 @@ describe("reducer", () => {
     expect(r.s.players[1]!.spot).toBe(null);
   });
 
-  it("no spot assignment leaks to other phones or to the host", () => {
-    const r = new Room();
+  it("manual seeker: no spot assignment leaks to other phones or to the host", () => {
+    const r = new Room({ seeker: "manual" });
     NAMES.slice(0, 10).forEach((n, i) => r.join(n, i));
     r.host({ t: "start" });
     for (let i = 0; i < 10; i++) {
@@ -241,6 +241,7 @@ describe("reducer", () => {
       const hostMsg = r.out.find((o) => o.to === "host");
       const hv = PickerHostView.strict().parse((hostMsg as { msg: { view: unknown } }).msg.view);
       expect(JSON.stringify(hv)).not.toMatch(/"spot"/);
+      expect(hv.hides).toBeNull();
     }
     for (let i = 0; i < 10; i++) {
       const v = PickerPlayerView.strict().parse(picker.playerView(r.s, `p${i}`));
@@ -250,6 +251,24 @@ describe("reducer", () => {
       for (let j = 0; j < 10; j++) if (j !== i) expect(js).not.toContain(`"p${j}"`);
     }
     r.host({ t: "seek", history: NO_HISTORY });
+    expect(picker.hostView(r.s).hides).toBeNull();
+  });
+
+  it("computer seeker: the host gets every choice while people hide, phones only their own, names only at the catch", () => {
+    const r = new Room();
+    NAMES.slice(0, 10).forEach((n, i) => r.join(n, i));
+    r.host({ t: "pickerNames", names: ["Không Máy"] });
+    r.host({ t: "start" });
+    for (let i = 0; i < 9; i++) r.hide(i, (i * 5) % 6);
+    r.hide(3, null);
+    r.hide(4, 1);
+    const typed = r.s.players.find((p) => p.typed)!;
+    const { [typed.id]: own, ...rest } = PickerHostView.strict().parse(picker.hostView(r.s)).hides!;
+    expect(own).toBe(typed.spot);
+    expect(rest).toEqual({ p0: 0, p1: 5, p2: 4, p4: 1, p5: 1, p6: 0, p7: 5, p8: 4 }); // p3 sits out, p9 has not chosen
+    expect(PickerPlayerView.strict().safeParse(picker.playerView(r.s, "p0")).success).toBe(true); // no field beyond its own
+    r.host({ t: "seek", history: NO_HISTORY });
+    expect(picker.hostView(r.s).hides).toBeNull();
     const seeking = PickerHostView.strict().parse(picker.hostView(r.s));
     expect(seeking.caught).toBeNull(); // names only at the catch
     expect(seeking.path!.every((st) => Object.keys(st).sort().join() === "at,hold,kind,spot")).toBe(true);
@@ -269,7 +288,7 @@ describe("reducer", () => {
     for (let i = 0; i < 42; i++) r.hide(i, i % 12);
     r.host({ t: "seek", history: NO_HISTORY });
     const noNames = (v: PickerHostView) => {
-      const { players: _p, ...rest } = PickerHostView.strict().parse(v);
+      const { players: _p, bag: _b, ...rest } = PickerHostView.strict().parse(v);
       expect(JSON.stringify(rest)).not.toMatch(/"p\d+"|Nguyễn/);
     };
     let v = picker.hostView(r.s);

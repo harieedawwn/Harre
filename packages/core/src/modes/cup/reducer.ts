@@ -259,7 +259,9 @@ function playerView(s: S, id: string): CupPlayerView | null {
     mode: "cup",
     stage: s.stage,
     size: r?.size ?? 0,
-    status: s.stage === "qual" ? "qual" : s.stage === "over" && m?.winner === id ? "champion" : m && s.stage === "round" ? "in" : s.cfg.losers === "out" ? "out" : "fan",
+    // from the first round on the bracket decides, not the points
+    ...(v.watch && s.stage !== "qual" ? { watch: { top: over && !v.held ? standing(s).slice(0, 3).map((x) => { const p = s.players.find((y) => y.id === x)!; return { name: p.name, score: p.score }; }) : [] } } : {}),
+    status: v.watch ? "out" : s.stage === "qual" ? "qual" : s.stage === "over" && m?.winner === id && !v.held ? "champion" : m && s.stage === "round" ? "in" : s.cfg.losers === "out" ? "out" : "fan",
     rival: rival && { name: rival.name, seed: rival.seed },
     backing: backed ? { name: backed.name, seed: backed.seed } : null,
     options: canBack(s, id) ? list.sort((a, b) => a.seed - b.seed).map((x) => `${x.seed} ${shortName(x.name, list.length > 8)}`) : [],

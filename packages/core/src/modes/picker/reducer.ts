@@ -3,7 +3,8 @@
  * Phones only choose a spot or sit out; everything else plays on the projector.
  * Bot seeker: targets and path are drawn when seeking starts. Manual seeker: `seeking` waits for the host to pick an
  * anonymous shadow, runs there, reveals it in `caught`, and the host may pick the next one from there.
- * Secrecy: who hid where never leaves the reducer, except the caught players in `caught`.
+ * Secrecy: with a manual seeker who hid where never leaves the reducer, except the caught players in `caught`. The computer
+ * seeker draws by itself, so there the host sees the choices while people hide (`hides`) and every character runs to its own place.
  */
 import {
   DEFAULT_PICKER_SETTINGS,
@@ -61,6 +62,8 @@ export interface PickerState {
   gone: number[];
   cur: number | null;
   from: number | null;
+  /** ids of everybody caught since the room opened or the list was cleared; goes along through every switch */
+  bag: string[];
   lastActivity: number;
 }
 type S = PickerState;
@@ -141,12 +144,17 @@ function seekPick(s: S, slot: number, now: number, out: Out[]) {
   out.push(views);
 }
 
+function bagUp(s: S) {
+  s.bag = [...new Set([...(s.bag ?? []), ...(s.caught ?? []).map((c) => c.id)])];
+}
+
 function enterCaught(s: S, now: number, out: Out[]) {
   if (s.slots && s.cur !== null) {
     const p = s.players.find((x) => x.id === s.slots![s.cur!]);
     if (p) s.caught = [...(s.caught ?? []), { id: p.id, name: p.name, spot: typeof p.spot === "number" ? p.spot : 0 }];
     s.gone.push(s.cur);
   }
+  bagUp(s);
   s.phase = "caught";
   s.phaseAt = now;
   out.push(views);
@@ -185,9 +193,13 @@ function hostCmd(s: S, cmd: HostCmd, now: number, out: Out[]) {
       if (s.phase === "lobby") s.spots = spotCount(s.settings.spots, s.players.length);
       return void out.push(views);
     }
+    case "bagClear":
+      s.bag = [];
+      return void out.push(views);
     case "end":
       if (s.phase !== "ended") {
         // a running seek still finishes on screen: keep caught as planned
+        bagUp(s);
         s.phase = "ended";
         s.phaseAt = now;
         out.push(views);
@@ -290,6 +302,8 @@ function hostView(s: S): PickerHostView {
     path: showPath ? s.path : null,
     caught: s.phase === "caught" || (s.phase === "ended" && s.caught) ? s.caught : null,
     manual: showPath && s.slots ? { count: s.slots.length, gone: s.gone, cur: s.cur, from: s.from } : null,
+    hides: s.phase === "hiding" && s.settings.seeker === "bot" ? Object.fromEntries(hiddenPlayers(s).map((p) => [p.id, p.spot])) : null,
+    bag: (s.bag ?? []).filter((id) => s.players.some((p) => p.id === id)),
   };
 }
 
@@ -379,6 +393,7 @@ function init(p: InitParams): S {
     gone: [],
     cur: null,
     from: null,
+    bag: [],
     lastActivity: p.now,
   };
 }

@@ -30,6 +30,7 @@ import {
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "../env.js";
 import { loadQuiz } from "../quiz/QuizDO.js";
+import { sampleQuiz } from "../quiz/sample.js";
 import { hmac, randomId, randomKey, sha256 } from "../util.js";
 
 interface Attachment {
@@ -109,7 +110,7 @@ export class RoomDO extends DurableObject<Env> {
     const atts = this.ctx.getWebSockets("play").map((w) => w.deserializeAttachment() as Attachment);
     const online = atts.flatMap((a) => (a.playerId ? [a.playerId] : []));
     const soft = atts.flatMap((a) => (a.playerId && a.soft ? [a.soft] : []));
-    const restarted = !online.length && this.s.players.some((p: { connected: boolean }) => p.connected);
+    const restarted = !online.length && [...this.s.players, ...(this.s.watchers ?? [])].some((p: { connected: boolean }) => p.connected);
     const step = this.mode().reduce(this.s, { e: "wake", online, soft, restarted }, Date.now());
     this.s = step.state;
     this.unsaved = soft.length > 0;
@@ -150,11 +151,11 @@ export class RoomDO extends DurableObject<Env> {
   private async switchGame(cmd: Extract<HostCmd, { t: "switch" }>, ws: WebSocket) {
     const mode = Object.hasOwn(modes, cmd.mode) ? modes[cmd.mode] : undefined;
     if (!mode || !canSwitch(this.s)) return;
-    const quiz = cmd.quizId ? await loadQuiz(this.env, cmd.quizId) : this.quiz;
+    const quiz = cmd.quizId === "sample" ? sampleQuiz() : cmd.quizId ? await loadQuiz(this.env, cmd.quizId) : this.quiz;
     if (!quiz) return this.send(ws, { t: "error", code: "noQuiz" });
     if (!this.s || !canSwitch(this.s)) return; // the room moved on while the quiz loaded
     this.meta = { ...this.meta!, secret: randomKey() };
-    this.begin(quiz, switchRoom(this.s, mode, quiz, cmd.settings, Date.now()));
+    this.begin(quiz, switchRoom(this.s, mode, quiz, cmd.settings, Date.now(), cmd));
     // answers kept on the sockets belong to the last game; question ids start over
     for (const w of this.ctx.getWebSockets("play")) {
       const a = w.deserializeAttachment() as Attachment;

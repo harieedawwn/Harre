@@ -167,6 +167,7 @@ describe("race", () => {
     g.host({ t: "next" });
     expect(g.s.phase).toBe("podium"); // four are home after question 3 of 8
     expect(v(g).podium!.map((r) => r.id)).toEqual(["p2", "p1", "p4"]); // p3 and p4 tie on distance, p4 was quicker overall
+    g.host({ t: "told" });
     expect(g.me(3).you!.rank).toBe(4);
   });
   it("shows 12 leaders and the rest as a pack", () => {
@@ -208,6 +209,8 @@ describe("cup", () => {
         for (const r of v(g).rounds) expect(r.matches).toHaveLength(r.size / 2);
         expect(v(g).champion).toBe("p1");
         expect(v(g).podium!.map((r) => r.id)).toEqual(["p1", "p2", "p3"].slice(0, n));
+        expect(g.me<CupPlayerView>(1).status).not.toBe("champion"); // the projector tells first
+        g.host({ t: "told" });
         expect(g.me<CupPlayerView>(1)).toMatchObject({ status: "champion", you: { rank: 1 } });
         for (let i = 1; i <= Math.min(n, 60); i++) expect(JSON.stringify(g.me(i)).length).toBeLessThan(1000);
         g.finish();

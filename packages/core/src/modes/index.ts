@@ -21,8 +21,8 @@ export const modes: Record<string, Mode<any>> = {
   cup,
   split,
 };
-export { canSwitch, switchRoom } from "./switch.js";
-export type { Mode, Out, RoomEvent, Step, Target, InitParams, Soft, RestoredAnswer } from "./types.js";
+export { canSwitch, missingPlayers, switchRoom, type RosterPick } from "./switch.js";
+export type { Mode, Out, RoomEvent, Step, Target, InitParams, Soft, RestoredAnswer, Typed } from "./types.js";
 export { classic, type ClassicState } from "./classic/reducer.js";
 export { picker, type PickerState } from "./picker/reducer.js";
 export { PACE_MS, planSeek, buildPath, pickWeight, weightedSample, rng, hash32, crowdSlots, slotStand, manualLeg, seekPlan, MANUAL_GRAB_MS, type SeekPlan, type SeekerPose } from "./picker/logic.js";

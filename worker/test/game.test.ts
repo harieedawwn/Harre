@@ -80,6 +80,7 @@ describe("RoomDO game", () => {
     const podium = host.view as HostView;
     expect(podium.phase).toBe("podium");
     expect(podium.podium).toHaveLength(3);
+    host.send({ t: "told" }); // the film is over
     const finalYou = await players[1]!.wait((m) => m.t === "you" && m.qid === null);
     expect(finalYou).toMatchObject({ t: "you", rank: expect.any(Number) });
     const aw = await hostNext(host, "awards");

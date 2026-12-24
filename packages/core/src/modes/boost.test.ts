@@ -154,6 +154,8 @@ describe("hidden board", () => {
       } else expect(phone.you!.rank).not.toBeNull();
     }
     g.next();
+    expect(g.me(1).you).toBeNull(); // not before the projector has told
+    g.ev({ e: "host", cmd: { t: "told" } });
     expect(g.me(1).you!.rank).not.toBeNull(); // the podium tells
     return out;
   };

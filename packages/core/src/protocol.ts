@@ -116,6 +116,8 @@ export const AwardId = z.enum(["fastest", "streak", "comeback", "accurate", "all
 export type AwardId = z.infer<typeof AwardId>;
 
 const BoardRow = z.object({ id: z.string(), name: z.string(), score: z.number(), rank: z.number(), delta: z.number() });
+/** someone in the room, as lists show them; typed = added by the host, no phone */
+const Person = z.object({ id: z.string(), name: z.string(), avatar: z.string(), connected: z.boolean(), typed: z.boolean().optional() });
 
 export const HostView = z.object({
   role: z.literal("host"),
@@ -127,6 +129,8 @@ export const HostView = z.object({
   locked: z.boolean(),
   settings: Settings,
   players: z.array(z.object({ id: z.string(), name: z.string(), avatar: z.string(), score: z.number(), connected: z.boolean() })),
+  /** in the room but not in this game (`switch` with a roster): not in `players`, never counted */
+  watchers: z.array(Person).default([]),
   qi: z.number(),
   total: z.number(),
   question: PublicQuestion.nullable(),
@@ -194,6 +198,10 @@ export const PlayerView = z.object({
   eligible: z.boolean(),
   me: z.object({ id: z.string(), name: z.string(), avatar: z.string() }),
   you: You.nullable(),
+  /** podium, until the projector has shown who won (`told`): the phone says nothing about places */
+  held: z.boolean().optional(),
+  /** this phone only watches this game; `top` = the three leaders once the projector has shown them (`team` instead of a name) */
+  watch: z.object({ top: z.array(z.object({ name: z.string(), team: z.number().optional(), score: z.number() })) }).optional(),
 });
 export type PlayerView = z.infer<typeof PlayerView>;
 
@@ -252,6 +260,10 @@ export const PickerHostView = z.object({
    * until it has been pulled out (then it is the last entry of `caught`).
    */
   manual: z.object({ count: z.number(), gone: z.array(z.number()), cur: z.number().nullable(), from: z.number().nullable() }).nullable(),
+  /** `hiding` with the computer seeker only: player id → the place they chose. Always null with a manual seeker. */
+  hides: z.record(z.string(), z.number()).nullable(),
+  /** everybody caught since the room opened or the list was cleared, oldest first */
+  bag: z.array(z.string()),
 });
 export type PickerHostView = z.infer<typeof PickerHostView>;
 
@@ -368,9 +380,11 @@ export const TeamConfig = z.object({
   device: z.enum(["person", "team"]),
   /** per-team device: let a second phone join the same team */
   allowSecond: z.boolean(),
+  /** everyone on their own phone: pupils may change teams in the lobby, inside the host's sizes */
+  self: z.boolean(),
 });
 export type TeamConfig = z.infer<typeof TeamConfig>;
-export const DEFAULT_TEAM_CONFIG: TeamConfig = { count: 4, device: "person", allowSecond: false };
+export const DEFAULT_TEAM_CONFIG: TeamConfig = { count: 4, device: "person", allowSecond: false, self: false };
 
 export const TeamRow = z.object({
   index: z.number(),
@@ -378,7 +392,7 @@ export const TeamRow = z.object({
   /** points gained on the last scored question */
   delta: z.number(),
   rank: z.number(),
-  members: z.array(z.object({ id: z.string(), name: z.string(), avatar: z.string(), connected: z.boolean() })),
+  members: z.array(Person),
 });
 export type TeamRow = z.infer<typeof TeamRow>;
 
@@ -391,6 +405,8 @@ export const TeamPlayerView = PlayerView.extend({
   team: z.number().nullable(),
   /** per-team device: team indices already taken by another phone */
   taken: z.array(z.number()),
+  /** lobby with `cfg.self`: free places per team; empty = no choice */
+  free: z.array(z.number()).optional(),
 });
 export type TeamPlayerView = z.infer<typeof TeamPlayerView>;
 
@@ -499,7 +515,8 @@ export const SplitHostView = z.object({
   locked: z.boolean(),
   players: z.array(z.object({ id: z.string(), name: z.string(), avatar: z.string(), connected: z.boolean() })),
   round: z.number(),
-  teams: z.array(z.object({ index: z.number(), members: z.array(z.string()) })).nullable(),
+  /** names, and the ids behind them for `switch` */
+  teams: z.array(z.object({ index: z.number(), members: z.array(z.string()), ids: z.array(z.string()) })).nullable(),
 });
 export type SplitHostView = z.infer<typeof SplitHostView>;
 export const SplitPlayerView = z.object({
@@ -552,13 +569,27 @@ export const HostCmd = z.discriminatedUnion("t", [
   z.object({ t: z.literal("wallApprove"), postId: z.string().max(20) }),
   z.object({ t: z.literal("teamSettings"), settings: TeamConfig.partial() }),
   z.object({ t: z.literal("reshuffle") }),
+  /** team lobby: equal sizes again */
+  z.object({ t: z.literal("teamEven") }),
+  /** team lobby: one person more or less; the others give or take */
+  z.object({ t: z.literal("teamSize"), team: z.number().int().min(0).max(TEAM_MAX - 1), by: z.union([z.literal(1), z.literal(-1)]) }),
+  z.object({ t: z.literal("teamMove"), playerId: z.string().max(40), team: z.number().int().min(0).max(TEAM_MAX - 1) }),
+  /** podium: the projector has shown who won, phones may tell their place */
+  z.object({ t: z.literal("told") }),
+  /** picker: empty the list of everybody caught */
+  z.object({ t: z.literal("bagClear") }),
   z.object({ t: z.literal("cupSettings"), settings: CupConfig.partial() }),
   z.object({ t: z.literal("split"), params: SplitParams }),
   /** same room, next game (between games only); without quizId the room keeps its quiz */
   z.object({
     t: z.literal("switch"),
     mode: z.string().max(20),
-    quizId: z.string().regex(/^[0-9A-Za-z]{8}$/).optional(),
+    /** a saved quiz, or "sample" for the built-in one */
+    quizId: z.string().regex(/^([0-9A-Za-z]{8}|sample)$/).optional(),
+    /** ids of the people who play; everyone else watches. Left out = everybody plays */
+    roster: z.array(z.string().max(40)).min(1).max(ROOM_CAP).optional(),
+    /** team per entry of `roster` (team modes) */
+    teams: z.array(z.number().int().min(0).max(TEAM_MAX - 1)).max(ROOM_CAP).optional(),
     settings: z.record(z.string().max(40), z.unknown()).optional(),
   }),
 ]);
@@ -585,7 +616,7 @@ export const ClientMsg = z.discriminatedUnion("t", [
   z.object({ t: z.literal("vote"), options: z.array(z.number().int().min(0).max(POLL_MAX_OPTIONS - 1)).min(1).max(POLL_MAX_OPTIONS) }),
   /** wall: one anonymous post */
   z.object({ t: z.literal("post"), text: z.string().max(1000) }),
-  /** team battle, per-team device: join a team */
+  /** team battle, per-team device or `cfg.self`: join a team */
   z.object({ t: z.literal("pickTeam"), team: z.number().int().min(0).max(TEAM_MAX - 1) }),
   /** cup supporter: back the player with this seed */
   z.object({ t: z.literal("back"), seed: z.number().int().min(1).max(32) }),

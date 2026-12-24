@@ -12,10 +12,11 @@ import {
   type SplitPlayerView,
 } from "../../protocol.js";
 import { assignTeams, clampTeams, countForSize, seededRng } from "../../teams.js";
-import { cleanAvatar } from "../../avatar.js";
+import { cleanAvatar, randomAvatar } from "../../avatar.js";
 import { cleanName, uniqueName } from "../../text-normalize.js";
 import { isActivity, presence, setAvatar } from "../poll/common.js";
-import type { InitParams, Mode, Out, RoomEvent, Step } from "../types.js";
+import { hash32 } from "../picker/logic.js";
+import type { InitParams, Mode, Out, RoomEvent, Step, Typed } from "../types.js";
 
 interface SplitPlayer {
   id: string;
@@ -35,7 +36,9 @@ export interface SplitState {
   locked: boolean;
   players: SplitPlayer[];
   banned: string[];
-  teams: { index: number; members: string[] }[] | null;
+  teams: { index: number; members: string[]; ids: string[] }[] | null;
+  /** the names of the last split without a phone, so that teams can go along into a game */
+  typed: Typed[];
   lastActivity: number;
 }
 type S = SplitState;
@@ -45,7 +48,8 @@ const views: Out = { to: "views" };
 export function splitPeople(
   players: readonly { id: string; name: string }[],
   p: SplitParams,
-): { teamOfPlayer: Record<string, number>; teams: { index: number; members: string[] }[] } {
+  known: readonly Typed[] = [],
+): { teamOfPlayer: Record<string, number>; teams: { index: number; members: string[]; ids: string[] }[]; typed: Typed[] } {
   const rnd = seededRng(p.seed ^ 0x5bd1e995);
   let chosen = [...players];
   if (p.who === "some") chosen = chosen.filter((x) => p.ids.includes(x.id));
@@ -57,13 +61,23 @@ export function splitPeople(
     chosen = chosen.slice(0, p.n);
   }
   const manual = p.manual.map((m) => cleanName(m)).filter(Boolean);
-  // internal keys: phones by id, typed names by "m<i>"
-  const keys = [...chosen.map((x) => x.id), ...manual.map((_, i) => `m${i}`)];
-  const label = new Map<string, string>([...chosen.map((x) => [x.id, x.name] as const), ...manual.map((m, i) => [`m${i}`, m] as const)]);
+  // a name typed before keeps its person (id and look)
+  const free = [...known];
+  const typed = manual.map((name, i): Typed => {
+    const k = free.findIndex((x) => x.name === name);
+    if (k >= 0) return free.splice(k, 1)[0]!;
+    const seed = hash32(`${p.seed}:${i}:${name}`);
+    return { id: `t${seed.toString(36)}${i}`, name, avatar: randomAvatar(seededRng(seed)), on: true };
+  });
+  const keys = [...chosen.map((x) => x.id), ...typed.map((x) => x.id)];
+  const label = new Map<string, string>([...chosen, ...typed].map((x) => [x.id, x.name]));
   const count = Math.min(clampTeams(p.by === "count" ? p.value : countForSize(keys.length, p.value)), Math.max(1, keys.length));
   const dealt = assignTeams(keys, count, p.seed);
-  const teams = Array.from({ length: count }, (_, index) => ({ index, members: keys.filter((k) => dealt[k] === index).map((k) => label.get(k)!) }));
-  return { teamOfPlayer: dealt, teams };
+  const teams = Array.from({ length: count }, (_, index) => {
+    const ids = keys.filter((k) => dealt[k] === index);
+    return { index, members: ids.map((k) => label.get(k)!), ids };
+  });
+  return { teamOfPlayer: dealt, teams, typed };
 }
 
 function hostCmd(s: S, cmd: HostCmd, out: Out[]) {
@@ -71,7 +85,8 @@ function hostCmd(s: S, cmd: HostCmd, out: Out[]) {
     case "split": {
       const parsed = SplitParamsSchema.safeParse(cmd.params);
       if (!parsed.success || s.phase === "ended") return;
-      const r = splitPeople(s.players, parsed.data);
+      const r = splitPeople(s.players, parsed.data, s.typed ?? []);
+      if (r.typed.length) s.typed = r.typed;
       s.round++;
       s.phase = "done";
       s.teams = r.teams;
@@ -172,7 +187,7 @@ function playerView(s: S, id: string): SplitPlayerView | null {
 }
 
 function init(p: InitParams): SplitState {
-  return { mode: "split", code: p.code, phase: "lobby", round: 0, locked: false, players: [], banned: [], teams: null, lastActivity: p.now };
+  return { mode: "split", code: p.code, phase: "lobby", round: 0, locked: false, players: [], banned: [], teams: null, typed: [], lastActivity: p.now };
 }
 
 export const split: Mode<SplitState, SplitHostView, SplitPlayerView> = { id: "split", init, reduce, hostView, playerView, alarmAt: () => null };

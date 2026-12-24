@@ -1,4 +1,4 @@
-import type { AnyHostView, HostView, PlayerView } from "@harre/core";
+import type { AnyHostView, HostView, PlayerView, TeamHostView } from "@harre/core";
 import { abortAllDurableObjects, env, evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
@@ -204,6 +204,27 @@ describe("load and lost connections", () => {
     const h2 = await Client.connect("host", code, "host", hostKey);
     h2.send({ t: "switch", mode: "classic", quizId: "khongco1" });
     await h2.wait((m) => m.t === "error" && m.code === "noQuiz");
+  });
+
+  it("switch with a roster and the built-in quiz: the rest watch, also after the room slept or lost its phones", async () => {
+    const { code, hostKey } = await createRoom({ quiz: quizOf(1, false), mode: "picker" });
+    const host = await Client.connect("host", code, "host", hostKey);
+    const ps = [await joinPlayer(code, "An"), await joinPlayer(code, "Bình"), await joinPlayer(code, "Chi")];
+    const id = (i: number) => ps[i]!.playerId!;
+    host.send({ t: "switch", mode: "team", quizId: "sample", settings: { count: 2 }, roster: [id(2), id(0)], teams: [0, 1] });
+    await host.wait((m) => m.t === "host" && (m.view as { mode?: string }).mode === "team");
+    const v = host.view as TeamHostView;
+    expect(v.total).toBeGreaterThan(1); // the sample, not the room's own quiz
+    expect(v.teams.map((x) => x.members.map((m) => m.name))).toEqual([["Chi"], ["An"]]);
+    expect(v.watchers.map((x) => x.name)).toEqual(["Bình"]);
+    const late = await joinPlayer(code, "Dũng");
+    expect((late.view as PlayerView).watch).toEqual({ top: [] });
+    await evictDurableObject(roomStub(E, code), { webSockets: "hibernate" });
+    const names = async () => await runInDurableObject(roomStub(E, code), (i) => (i as unknown as { s: { watchers: { name: string }[] } }).s.watchers.map((x) => x.name));
+    expect(await names()).toEqual(["Bình", "Dũng"]);
+    await abortAllDurableObjects();
+    const again = await joinPlayer(code, "x", ps[1]!.token!);
+    expect(again.view as PlayerView).toMatchObject({ me: { name: "Bình" }, watch: { top: [] } });
   });
 
   it("an answer of the last game never turns up in the next one, even when the room sleeps in between", async () => {

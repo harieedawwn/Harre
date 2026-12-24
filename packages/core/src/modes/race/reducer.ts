@@ -92,7 +92,9 @@ function hostView(s: S): RaceHostView {
 function playerView(s: S, id: string): RacePlayerView | null {
   const v = classic.playerView(asClassic(s), id);
   if (!v) return null;
-  const me = places(s).find((x) => x.id === id)!;
+  const rows = places(s);
+  const me = rows.find((x) => x.id === id);
+  if (!me) return { ...v, watch: { top: v.watch!.top.length ? rows.slice(0, 3).map((x) => ({ name: x.name, score: Math.round(shown(x.run.pos)) })) : [] }, mode: "race", place: 0, pos: 0, done: false };
   return { ...v, you: v.you && { ...v.you, rank: me.place }, mode: "race", place: me.place, pos: shown(me.run.pos), done: me.run.done !== null };
 }
 function init(p: InitParams): S {

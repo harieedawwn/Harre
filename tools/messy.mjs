@@ -129,6 +129,7 @@ for (let qi = 0; qi < QUESTIONS; qi++) {
   host.conn.send({ t: "next" });
 }
 await until((v) => v.phase === "podium", "podium");
+host.conn.send({ t: "told" });
 over = true;
 await sleep(30_000); // the last lost phones come back
 let missed = 0, lost = 0;

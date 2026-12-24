@@ -54,7 +54,7 @@ function hostView(s: S): TugHostView {
 function playerView(s: S, id: string): TugPlayerView | null {
   const v = team.playerView(asTeam(s), id);
   // two teams on one rope have no "rank"
-  return v && { ...v, you: v.you && { ...v.you, rank: null }, mode: "tug", ...rope(s) };
+  return v && { ...v, you: v.you && { ...v.you, rank: null }, mode: "tug", ...rope(s), ...(v.held ? { winner: null } : {}) };
 }
 function init(p: InitParams): S {
   return { ...team.init({ ...p, settings: { ...p.settings, count: 2 } }), mode: "tug", pos: 0, move: 0, winner: null } as unknown as S;
@@ -68,4 +68,5 @@ export const tug: Mode<TugState, TugHostView, TugPlayerView> = {
   playerView,
   alarmAt: (s) => team.alarmAt(asTeam(s)),
   soft: (s, id) => team.soft!(asTeam(s), id),
+  seat: (s, teams) => team.seat!(asTeam(s), teams),
 };

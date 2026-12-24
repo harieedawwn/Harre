@@ -6,7 +6,7 @@ import type { Floor, Obstacle, P2, PickerMap } from "../picker/maps.js";
 
 const box = (x0: number, z0: number, x1: number, z1: number, y: number): Floor => ({ x0, z0, x1, z1, y });
 /** four steps along the back wall, the lowest is the floor itself */
-export const TIERS = { x0: -6.35, x1: 2.35, z0: -4.4, deep: 0.74, rise: 0.44, n: 3 };
+export const TIERS = { x0: -6.35, x1: 2.35, z0: -4.4, deep: 0.74, rise: 0.58, n: 3 };
 export const STAGE = box(3.15, -3.9, 6.4, 0, 0.28);
 /** a low block to dance on, and a lamp on the floor to stand around */
 export const BLOCK = box(-5.05, 1.2, -3.25, 3, 0.26);
@@ -56,7 +56,7 @@ export function micPlaces(n: number): P2[] {
 }
 
 // ---------- the picture of the hall (public/3d/map/hall-map.webp): seen from the front and above, without perspective ----------
-const EL = (52 * Math.PI) / 180, SE = Math.sin(EL), CE = Math.cos(EL), WALL = 2.1;
+const EL = (52 * Math.PI) / 180, SE = Math.sin(EL), CE = Math.cos(EL), WALL = 2.5;
 /** camera angle, middle and size in metres, for the tool that renders it */
 export const PICTURE = (() => {
   const top = WALL * CE - B.z0 * SE, low = -B.z1 * SE - 0.12, w = B.x1 - B.x0 + 0.3;

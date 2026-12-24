@@ -1,8 +1,10 @@
 /** The hall in 3D: everybody walks where they tapped, dances, sits down and comes up to the microphone. Rules: host/hall/plan.ts. */
 import * as THREE from "three";
 import { heightAt, HALL, STAGE, TIERS, type Emote, type HallHost } from "@harre/core";
-import { hallBus, isDance, type HallMsg } from "../hall/bus";
+import { hallBus, isDance, type HallMsg, type HallView } from "../hall/bus";
 import { Plan } from "../hall/plan";
+import { MAX_ZOOM } from "../hall/zoom";
+import type { Shot } from "../../three/camera";
 import { Avatar, loadIfPresent } from "../../three/avatars";
 import { ContactShadows } from "../../three/fx";
 import { Loiter, MOOD } from "../../three/habits";
@@ -16,7 +18,7 @@ export interface HallState { players: readonly { id: string; name: string; avata
 const FOV = 20, TALL = 1.45;
 /** three who dance the same this close together keep one time */
 const NEAR = 2.6;
-interface One { av: Avatar; loiter: Loiter; lift: number; v: number; wait: number; dance: Emote | null; sitting: boolean; y: number; was: boolean }
+interface One { av: Avatar; loiter: Loiter; lift: number; v: number; wait: number; dance: Emote | null; sitting: boolean; y: number; was: boolean; /** what stands on the head bone, and the clothes it was measured for */ top: number; geo: unknown }
 
 let model: Promise<THREE.Group> | null = null;
 /** the set, once per page; its greys become the quiz's ramp in `paint` */
@@ -55,6 +57,10 @@ export class Hall implements Scene<HallState> {
   private aimed = "";
   private frame = 0;
   private near = new THREE.Vector3();
+  /** the framing the class asks for; the teacher's own look is that, shrunk by `s` and moved by `t` */
+  private base: Shot | null = null;
+  private print = 1;
+  private look = { s: 1, t: new THREE.Vector3() };
   private off: () => void;
   private lights: { sun: number; fill: number };
   private half = weak();
@@ -81,6 +87,7 @@ export class Hall implements Scene<HallState> {
     stage.director.drift = c.still || c.calm ? 0 : 0.5;
     this.off = hallBus.on(this.hear);
     hallBus.pick = this.pick;
+    hallBus.view = this.view;
   }
   private fill = () => this.c.stage.scene.children.find((o) => (o as THREE.HemisphereLight).isHemisphereLight) as THREE.HemisphereLight;
 
@@ -116,7 +123,7 @@ export class Hall implements Scene<HallState> {
       let o = this.ones.get(p.id);
       if (!o) {
         const av = this.spawn(p.avatar, p.name, p.id), was = this.plan.add(p.id);
-        o = { av, loiter: new Loiter(av, [5, 14]), lift: 0, v: 0, wait: 0, dance: null, sitting: false, y: 0, was };
+        o = { av, loiter: new Loiter(av, [5, 14]), lift: 0, v: 0, wait: 0, dance: null, sitting: false, y: 0, was, top: 0.6, geo: null };
         this.ones.set(p.id, o);
         const w = this.plan.flock.all.get(p.id)!;
         av.place(w.x, w.z, w.h);
@@ -128,12 +135,13 @@ export class Hall implements Scene<HallState> {
         if (!still && !o.sitting && !o.dance) o.av.play("Hop");
       }
       o.av.shade = p.connected ? 0 : 0.55;
-      const el = tags.add(p.id, names.get(p.id)!, css.tag!);
+      const el = tags.add(p.id, names.get(p.id)!, css.tagUp!);
       el.toggleAttribute("data-off", !p.connected);
       el.toggleAttribute("data-few", list.length <= 8);
       el.toggleAttribute("data-many", many);
       el.toggleAttribute("data-first", s.hall.hands.includes(p.id));
     }
+    if (s.hall.seated !== this.hall.seated || s.hall.speakers.join() !== this.hall.speakers.join()) this.whole();
     this.plan.hall(s.hall, this.first || still);
     const sat = this.hall.seated;
     this.hall = s.hall;
@@ -216,6 +224,7 @@ export class Hall implements Scene<HallState> {
 
   // ---------- the camera ----------
   layout() {
+    this.whole();
     this.aimed = "";
     this.aim(true);
   }
@@ -241,11 +250,62 @@ export class Hall implements Scene<HallState> {
       shot = d.fit(Math.max(-6.9, x0), Math.min(6.9, x1), z0, z1, TALL + heightAt(HALL, 0, z0), 20, FOV, 1.02);
     }
     const key = [shot.at.x, shot.at.z, shot.d, shot.az].map((v) => v.toFixed(2)).join();
-    if (key === this.aimed) return;
+    if (key === this.aimed || this.look.s < 1) return; // someone looked at closely stays in the picture
     this.aimed = key;
+    this.base = shot;
     if (cut) d.cut(shot);
     else d.chase(shot, secs);
   }
+
+  private whole() {
+    this.look.s = 1;
+    this.look.t.set(0, 0, 0);
+  }
+  private point = new THREE.Vector3();
+  /** the place in the hall under a point of the page, about chest high */
+  private under(x: number, y: number): THREE.Vector3 {
+    const { stage, el } = this.c, b = el.getBoundingClientRect(), eye = stage.camera.position;
+    const v = this.point.set(((x - b.left) / b.width) * 2 - 1, 1 - ((y - b.top) / b.height) * 2, 0.5).unproject(stage.camera).sub(eye).normalize();
+    // the back wall when the point lies above the floor
+    const k = Math.min(v.y < -0.01 ? (0.6 - eye.y) / v.y : Infinity, v.z < -0.01 ? (HALL.bounds.z0 - eye.z) / v.z : Infinity);
+    return v.multiplyScalar(Number.isFinite(k) ? k : 10).add(eye);
+  }
+  private show(secs: number) {
+    const b = this.base, { s, t } = this.look, B = HALL.bounds;
+    if (!b) return;
+    const at = b.at.clone().multiplyScalar(s).add(t), was = at.clone();
+    if (s < 1) {
+      // never past the edge of the hall
+      at.set(THREE.MathUtils.clamp(at.x, B.x0, B.x1), THREE.MathUtils.clamp(at.y, 0.2, 2.6), THREE.MathUtils.clamp(at.z, B.z0, B.z1));
+      t.add(was.subVectors(at, was));
+    }
+    const shot = { ...b, at, d: b.d * s };
+    if (this.c.still) this.c.stage.director.cut(shot);
+    else this.c.stage.director.chase(shot, secs);
+  }
+  private view: HallView = {
+    // shrinking the whole view about a point leaves that point where it is on the screen
+    zoom: (x, y, k, direct) => {
+      const l = this.look, s = THREE.MathUtils.clamp(l.s / k, 1 / MAX_ZOOM, 1), q = s / l.s;
+      if (q === 1) return;
+      if (s > 0.999) return this.view.reset();
+      l.t.multiplyScalar(q).addScaledVector(this.under(x, y), 1 - q);
+      l.s = s;
+      this.show(direct ? 0.12 : 0.42);
+    },
+    pan: (dx, dy) => {
+      if (this.look.s > 0.999) return;
+      const n = this.c.stage.director.now, m = (2 * n.d * Math.tan((n.fov * Math.PI) / 360)) / this.c.region().h, el = (n.el * Math.PI) / 180, az = (n.az * Math.PI) / 180;
+      const back = -dy * m * Math.sin(el);
+      this.look.t.add(this.point.set(-dx * m * Math.cos(az) + back * Math.sin(az), dy * m * Math.cos(el), dx * m * Math.sin(az) + back * Math.cos(az)));
+      this.show(0.12);
+    },
+    reset: () => {
+      this.whole();
+      this.aimed = "";
+      this.aim(this.c.still);
+    },
+  };
 
   update(dt: number) {
     const { tags, fx, still, stage } = this.c, f = this.plan.flock;
@@ -265,6 +325,13 @@ export class Hall implements Scene<HallState> {
     this.spot.intensity = 3.2 * this.lamp;
     const ear = talk ? f.all.get(this.hall.speakers[0]!) : null;
     const cam = stage.camera, px = stage.size.h / (2 * Math.tan((cam.fov * Math.PI) / 360));
+    // names grow a little when somebody looks closer
+    const near = Math.round(Math.min(1.7, (this.base ? this.base.d / stage.director.now.d : 1) ** 0.45) * 10) / 10;
+    if (this.look.s === 1 ? this.print !== 1 : near !== this.print) {
+      this.print = this.look.s === 1 ? 1 : Math.max(1, near);
+      this.c.el.style.setProperty("--near", String(this.print));
+      tags.remeasure();
+    }
     this.discs.begin();
     const faces = this.c.tags.avoid;
     faces.length = 0;
@@ -300,13 +367,20 @@ export class Hall implements Scene<HallState> {
       o.y = dt && !still ? o.y + (y - o.y) * (1 - Math.exp(-16 * dt)) : y;
       a.root.position.y = o.y + o.lift;
       this.discs.put(a.x, y, a.z, o.sitting ? 0.95 : 0.8, o.lift);
-      // a seated person's name lies in their lap: below it begins the hat of the next row
-      tags.at(id, a.x, o.y + o.lift + (o.sitting ? 0.19 : -0.2), a.z + (o.sitting ? 0.3 : 0.12));
-      const q = this.near.setFromMatrixPosition(a.bone("head").matrixWorld);
+      if (o.geo !== a.mesh.geometry) {
+        // hats differ by half a head; a kite on the back does not count
+        o.geo = a.mesh.geometry;
+        a.mesh.geometry.computeBoundingBox();
+        o.top = Math.min(0.82, Math.max(0.5, a.mesh.geometry.boundingBox!.max.y * a.mesh.parent!.scale.y - 0.646)) + 0.03;
+      }
+      const head = a.bone("head");
+      head.updateWorldMatrix(true, false); // where it is in this frame, not in the last picture
+      const q = this.near.setFromMatrixPosition(head.matrixWorld);
+      tags.at(id, q.x, q.y + o.top, q.z);
       q.y += 0.15;
       const r = (px * 0.13) / q.distanceTo(cam.position);
       q.project(cam);
-      if (!talk && !o.sitting) faces.push({ x: (q.x / 2 + 0.5) * stage.size.w, y: (0.5 - q.y / 2) * stage.size.h, w: r * 1.15, h: r, of: id });
+      if (!talk) faces.push({ x: (q.x / 2 + 0.5) * stage.size.w, y: (0.5 - q.y / 2) * stage.size.h, w: r * 1.15, h: r, of: id });
       tags.show(id, o.lift < 0.5 && (!talk || (!up && this.hall.hands.includes(id))));
     }
     this.discs.end();
@@ -330,6 +404,7 @@ export class Hall implements Scene<HallState> {
     this.plan.keep();
     this.off();
     if (hallBus.pick === this.pick) hallBus.pick = null;
+    if (hallBus.view === this.view) hallBus.view = null;
     for (const o of this.ones.values()) o.av.dispose();
   }
 }

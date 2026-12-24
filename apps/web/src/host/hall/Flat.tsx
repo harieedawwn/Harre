@@ -2,7 +2,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { EMOTES, HALL, heightAt, PICTURE, toPicture, type Emote, type HallHost } from "@harre/core";
 import { Avatar } from "../../ui/Avatar";
-import { hallBus, isDance } from "./bus";
+import { hallBus, isDance, type HallView } from "./bus";
+import { MAX_ZOOM } from "./zoom";
 import { Plan } from "./plan";
 import type { Pupil } from "./HallStage";
 import s from "./hall.module.css";
@@ -67,9 +68,40 @@ export function FlatHall({ state, names, onPick }: { state: { players: readonly 
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  const look = useRef({ s: 1, x: 0, y: 0 });
+  useEffect(() => {
+    const el = box.current!, l = look.current, around = el.parentElement!;
+    const unit = () => around.getBoundingClientRect().width / around.offsetWidth || 1; // the stage itself is scaled to the window
+    const put = (direct = false) => {
+      // the picture always covers its own place
+      l.x = Math.min(0, Math.max(el.offsetWidth * (1 - l.s), l.x));
+      l.y = Math.min(0, Math.max(el.offsetHeight * (1 - l.s), l.y));
+      el.style.transitionDuration = direct ? "0s" : "";
+      el.style.transform = l.s > 1 ? `translate(${l.x}px,${l.y}px) scale(${l.s})` : "";
+    };
+    const view: HallView = {
+      zoom(x, y, k, direct) {
+        const b = around.getBoundingClientRect(), u = unit(), s = Math.min(MAX_ZOOM, Math.max(1, l.s * k)), q = s / l.s;
+        const px = (x - b.left) / u - el.offsetLeft, py = (y - b.top) / u - el.offsetTop;
+        Object.assign(l, { s, x: px - (px - l.x) * q, y: py - (py - l.y) * q });
+        put(direct);
+      },
+      pan(dx, dy) {
+        l.x += dx / unit();
+        l.y += dy / unit();
+        put(true);
+      },
+      reset() {
+        Object.assign(l, { s: 1, x: 0, y: 0 });
+        put();
+      },
+    };
+    hallBus.view = view;
+    return () => { if (hallBus.view === view) hallBus.view = null; };
+  }, []);
   const { seated, hands, speakers } = state.hall, n = state.players.length;
   const size = Math.max(28, Math.min(w * (seated || n > 24 ? 0.058 : n > 12 ? 0.07 : 0.085), 110));
-  const h = (w * PICTURE.h) / PICTURE.w, font = Math.max(13, size * 0.25);
+  const h = (w * PICTURE.h) / PICTURE.w, font = Math.max(12, size * 0.22);
   const spots = state.players.map((x) => { const o = p.flock.all.get(x.id)!, q = toPicture(o.to.x, o.to.z, heightAt(HALL, o.to.x, o.to.z)); return { x: q.u * w, y: q.v * h, w: Math.min(names.get(x.id)?.length ?? 1, n > 24 ? 9 : 40) * font * 0.56 + font, h: font * 1.5, dx: 0, dy: 0 }; });
   apart(spots, w);
   return (

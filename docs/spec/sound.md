@@ -21,7 +21,7 @@ Ids live in `apps/web/src/sound/cues.json` (generated). Groups load on demand.
 |---|---|---|
 | quiz | `lobby.land` `ui.press` `q.number` `q.open` (loudest 0.45 s in) `q.last` `q.timeup` `q.reveal` `q.bars` `explain.page` `board.shuffle` `board.lead` `moment.none` | `useViewSounds` |
 | end | `end.step` `end.place3` `end.place2` `end.place1` `end.winner` (beats at 0.56, 0.92, 1.32 s) `end.award` | the ending film on the contact frame (steps, the pose at the mark, the cup), `ui.press` as its shutter; without a film places and winner by `useViewSounds`; award by `useViewSounds` |
-| modes | `tug.creak` `tug.strain` `tug.tumble` `race.step` `race.run` `race.finish` | the 3D scene on the contact frame; on flat screens `useViewSounds`, timed to `host/settle.ts` |
+| modes | `tug.creak` `tug.strain` `tug.tumble` `race.step` `race.run` `race.finish` | the 3D scene on the contact frame; on flat screens `useViewSounds`, timed to `host/settle.ts` (tug: one strain at the start and at the end) |
 | picker | `pick.count` `pick.scatter` `pick.step.stone/grass/wood` `pick.stop` `pick.bush` `pick.car` `pick.cupboard` `pick.fake` `pick.catch` (contact 0.34 s in) `pick.sack` | the hide-and-seek scene |
 | duel | `duel.start` (contact 0.1 s in) `duel.ask` `duel.tick` (once per answer, rate 1, 1.06, 1.12 …) `duel.lock` `duel.last` (3 s) `duel.right` `duel.wrong` `duel.late` `duel.won` `duel.champion` | `useBeats` in `host/cup/clock.ts`, on the server time of the step; the first lock when it arrives. At a result the right one is heard first, the other 0.42 s later; the same for both once |
 | tools | `poll.vote` `wall.pin` `split.deal` | `useViewSounds` |

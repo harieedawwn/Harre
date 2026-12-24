@@ -83,7 +83,7 @@ describe("caught list", () => {
 });
 
 describe("roster", () => {
-  for (const mode of QUIZ_MODES)
+  for (const mode of QUIZ_MODES.filter((m) => m !== "tug")) // tug asks nobody at the same time: tug/tug.test.ts
     it(`${mode}: only the chosen play; the others watch and are never counted or waited for`, () => {
       const g = new G("picker", 6).to(mode, { roster: ["p2", "p3", "p5"] }, { ...SET, count: 2 });
       expect(g.v().players.map((p) => p.id)).toEqual(["p2", "p3", "p5"]);
@@ -106,7 +106,7 @@ describe("roster", () => {
       g.until("board");
       const shown = JSON.stringify([g.v().board, g.v().moment]);
       for (const w of ["P1", "P4", "P6", "P7", "P8"]) expect(shown).not.toContain(`"${w}"`);
-      if (mode !== "tug") expect(g.me("p1").watch!.top.length).toBeGreaterThan(0);
+      expect(g.me("p1").watch!.top.length).toBeGreaterThan(0);
       for (const m of [1, 2, 7]) expect(JSON.stringify(g.me(`p${m}`)).length).toBeLessThan(1000);
       g.until("open");
       for (const id of ["p2", "p3", "p5"]) g.answer(id, id !== "p5");
@@ -222,7 +222,7 @@ describe("team sizes", () => {
     g.host({ t: "teamMove", playerId: id, team: 1 - to }); // not during the game
     expect(g.teamOf(id)).toBe(to);
   });
-  for (const mode of ["team", "tug"])
+  for (const mode of ["team"])
     it(`${mode}: 1 against 5, all right on both sides, is a draw`, () => {
       const g = new G("picker", 6).to(mode, { roster: ["p1", "p2", "p3", "p4", "p5", "p6"], teams: [0, 1, 1, 1, 1, 1] }, { ...SET, count: 2 });
       g.host({ t: "start" });
@@ -231,7 +231,6 @@ describe("team sizes", () => {
       g.until("board");
       const [a, b] = g.v<TeamHostView>().teams;
       expect(a!.score).toBe(b!.score);
-      if (mode === "tug") expect(g.s.pos).toBe(0);
     });
   it("a phone that was away at the opening second and answers still counts for its team", () => {
     const g = new G("picker", 3).to("team", { roster: ["p1", "p2", "p3"], teams: [0, 1, 1] }, { ...SET, count: 2 });
@@ -274,7 +273,7 @@ describe("pupils change teams", () => {
 });
 
 describe("final rank", () => {
-  for (const mode of QUIZ_MODES)
+  for (const mode of QUIZ_MODES.filter((m) => m !== "tug"))
     it(`${mode}: phones tell the place only after the projector has, or when time is up`, () => {
       const end = () => {
         const g = new G(mode, 3, { ...SET, count: 2 });

@@ -31,7 +31,7 @@ const AW = ["fastest", "streak", "comeback", "accurate", "allAnswered", "hardest
 const awards = AW.map((id, i) => ({ id, playerId: people(6)[i]!.id, name: people(6)[i]!.name, value: 1 }));
 const teams = (n: number, m = 45) => Array.from({ length: n }, (_, i) => ({ index: i, score: 9200 - i * 1130, delta: 700 - i * 60, rank: i + 1, members: people(m).filter((_, k) => k % n === i).map(({ id, name, avatar, connected }) => ({ id, name, avatar, connected })) }));
 const team = (phase: string, n: number, x: object = {}) => hostBase(phase, 45, { mode: "team", cfg: { count: n, device: "person", allowSecond: false, self: false }, teams: teams(n), ...x });
-const tug = (phase: string, x: object = {}) => hostBase(phase, 45, { mode: "tug", cfg: { count: 2, device: "person", allowSecond: false, self: false }, teams: teams(2), pos: -34, move: -12, winner: null, ...x });
+const tug = (phase: string, x: object = {}) => hostBase(phase, 45, { mode: "tug", cfg: { count: 2, device: "person", allowSecond: false, self: false }, teams: teams(2), minutes: 3, pos: -34, right: [148, 121], paused: null, winner: null, qi: -1, openAt: Date.now() - 60000, closesAt: Date.now() + 118000, ...x });
 const CUP_CFG = { clock: 60, answer: 5, pace: "mid", minus: true, turns: false, champion: true, auto: true };
 const cupSide = (i: number, score = 0) => ({ id: people(45)[i]!.id, name: people(45)[i]!.name, score, time: 9000 });
 /** a round of n fighters of which the first `done` duels are over */
@@ -73,7 +73,9 @@ export const HOST: Record<string, () => object> = {
   teamBoard: () => team("board", 6, { board }),
   teamPodium: () => team("podium", 4, { podium }),
   tugLobby: () => tug("lobby"),
-  tugBoard: () => tug("board", { board }),
+  tugReady: () => tug("intro", { pos: 0, right: [0, 0], openAt: Date.now() + 3000, closesAt: Date.now() + 183000 }),
+  tugMatch: () => tug("open"),
+  tugPaused: () => tug("open", { paused: 73000, pos: 88 }),
   tugEnd: () => tug("podium", { podium, winner: 0, pos: -100 }),
   race: () => hostBase("board", 45, { mode: "race", board, runners: people(12).map((p, i) => ({ id: p.id, name: p.name, place: i + 1, pos: i ? 96 - i * 7 : 100, from: 88 - i * 7, done: i === 0 })), crowd: { n: 33, pos: 12, from: 8 } }),
   cupLobby: () => cup("lobby", { rounds: [], line: people(45).slice(0, 7).map((p) => p.id) }),
@@ -114,7 +116,26 @@ const me = { id: people(1)[0]!.id, name: people(1)[0]!.name, avatar: look(0) };
 const you = (x: object = {}) => ({ qid: "q3", correct: true, points: 1240, total: 8430, rank: 12, streak: 4, ...x });
 const pq = (type: string, n = 4) => ({ ...q(type, n), prompt: "", choices: q(type, n).choices.map((c) => ({ ...c, text: "" })) });
 const playBase = (phase: string, x: object = {}) => ({ role: "play", phase, title: TITLE, theme: theme(), boost: null, boosts: [], pack: null, qi: 2, total: 12, question: null, openAt: Date.now() - 500, closesAt: Date.now() + 14000, answered: false, eligible: true, me, you: null, ...x });
-const tugP = { mode: "tug", cfg: { count: 2, device: "person", allowSecond: false, self: false }, taken: [], pos: 24, move: 6, winner: null };
+const tugP = { mode: "tug", cfg: { count: 2, device: "person", allowSecond: false, self: false }, taken: [], pos: 24, paused: null, winner: null, qi: -1, total: 0, closesAt: Date.now() + 118000 };
+const SVG = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="800" height="520" viewBox="0 0 800 520"><rect width="800" height="520" fill="#dfe9d8"/><path d="M80 420 300 90 470 300 560 190 730 430z" fill="#5b8a72"/><circle cx="620" cy="110" r="50" fill="#e9a23b"/></svg>')}`;
+let asked = 0;
+/** a question on the phone in tug; every call is a new one */
+const ask = (type: string, prompt: string, texts: string[] = [], x: object = {}) => playBase("open", { ...tugP, team: 0, run: { n: ++asked, right: 12, ask: { n: asked, type, prompt, media: null, choices: texts.map((text, i) => ({ id: "abcdef"[i]!, text, image: null })), ...x } } });
+const LONGEST = "Tinh thần đoàn kết, lòng yêu nước của toàn dân cùng đường lối chiến lược, chiến thuật đúng đắn, sáng tạo của bộ chỉ huy";
+/** what a phone may have to show in tug; `normal` = the answers need no scrolling at any size */
+export const ASKS: Record<string, { view: () => object; normal?: boolean }> = {
+  short: { normal: true, view: () => ask("choice", "Thủ đô của Việt Nam là gì?", ["Hà Nội", "Huế", "Đà Nẵng", "Cần Thơ"]) },
+  two: { normal: true, view: () => ask("choice", "Mặt Trăng tự phát sáng.", ["Đúng", "Sai"]) },
+  usual: { normal: true, view: () => ask("choice", PROMPT, CH) },
+  six: { normal: true, view: () => ask("multi", "Những tỉnh nào giáp biển?", ["Quảng Ninh", "Hà Giang", "Thanh Hóa", "Lai Châu", "Khánh Hòa", "Điện Biên"]) },
+  longest: { view: () => ask("multi", `${PROMPT} ${PROMPT} ${PROMPT}`.slice(0, 300), Array(6).fill(LONGEST)) },
+  picture: { normal: true, view: () => ask("choice", "Đỉnh núi trong hình cao khoảng bao nhiêu mét?", ["1 200 m", "2 500 m", "3 143 m", "4 800 m"], { media: SVG }) },
+  pictures: { view: () => ask("choice", "Hình nào là tam giác đều?", ["Hình 1", "", "Hình 3", "Hình 4"], { choices: [0, 1, 2, 3].map((i) => ({ id: "abcd"[i], text: i === 1 ? "" : `Hình ${i + 1}`, image: SVG })) }) },
+  formula: { normal: true, view: () => ask("choice", "Nghiệm của phương trình $x^2-5x+6=0$ là: $$x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}$$", ["$x=2$ hoặc $x=3$", "$x=-2$ hoặc $x=-3$", "$x=\\frac{1}{2}$", "$\\ce{H2SO4 + 2NaOH -> Na2SO4 + 2H2O}$"]) },
+  order: { normal: true, view: () => ask("order", "Sắp xếp các sự kiện theo thứ tự thời gian", ["Phong trào Tây Sơn", "Khởi nghĩa Lam Sơn", "Nguyễn Ánh lên ngôi", "Nhà Mạc thành lập"]) },
+  text: { normal: true, view: () => ask("text", "Lê Lợi quê ở tỉnh nào?") },
+  pinpoint: { normal: true, view: () => ask("pinpoint", "Chạm vào mặt trời trong hình", [], { media: SVG }) },
+};
 const cupP = (phase: string, x: object = {}) => ({ role: "play", mode: "cup", phase, theme: theme(), me, drawn: false, pair: [{ name: people(2)[0]!.name, score: 3 }, { name: people(2)[1]!.name, score: -1 }], side: null, turn: null, won: null, question: null, openAt: 0, ringAt: 0, closesAt: 0, paused: false, answered: false, myAnswer: null, right: null, canBack: false, backUntil: null, backing: null, fanPoints: 2, champion: false, ...x });
 const cupPads = (x: object = {}) => { const now = Date.now(); return cupP("open", { side: 0, drawn: true, question: { qid: "d5", n: 4 }, openAt: now - 900, ringAt: now - 400, closesAt: now + 4600, ...x }); };
 const pt = (mode: string, phase: string, x: object) => ({ role: "play", mode, phase, round: 1, me, ...x });
@@ -148,8 +169,10 @@ export const PLAY: Record<string, () => object> = {
   guess: () => playBase("open", { question: pq("choice"), answered: true, myAnswer: "b", canGuess: true, myGuess: 3 }),
   tugLobby: () => playBase("lobby", { ...tugP, team: 1 }),
   tugPick: () => playBase("lobby", { ...tugP, cfg: { count: 2, device: "team", allowSecond: false, self: false }, team: null }),
-  tugBoard: () => playBase("board", { ...tugP, team: 1, you: you() }),
-  tugPads: () => playBase("open", { ...tugP, team: 0, question: pq("choice") }),
+  tugReady: () => playBase("intro", { ...tugP, team: 1, openAt: Date.now() + 3000, run: { n: 0, right: 0, ask: { n: 0, type: "text", prompt: "?", media: null, choices: [] } } }),
+  tugPaused: () => ({ ...ASKS.usual!.view(), paused: 73000 }),
+  tugEnd: () => playBase("awards", { ...tugP, team: 1, winner: 1, pos: 100, run: { n: 31, right: 23 } }),
+  tugAsk: () => ASKS.usual!.view(),
   race: () => playBase("board", { mode: "race", place: 7, pos: 41, done: false, you: you() }),
   cupDrawn: () => cupP("lobby", { drawn: true, pair: null }),
   cupNext: () => cupP("bracket", { side: 0, drawn: true }),
@@ -225,6 +248,7 @@ const inRoom = new WeakSet<BrowserContext>();
 export async function open(ctx: BrowserContext, kind: "host" | "play", view: () => object, query = ""): Promise<{ page: Page; push: (v: object) => void }> {
   const page = await ctx.newPage();
   let send: (m: object) => void = () => {};
+  let last = view();
   await page.routeWebSocket(/\/ws\//, (ws) => {
     send = (m) => ws.send(JSON.stringify(m));
     if (kind === "host") send({ t: "host", view: view() });
@@ -232,8 +256,15 @@ export async function open(ctx: BrowserContext, kind: "host" | "play", view: () 
       const m = String(raw);
       if (m === "p") return ws.send("q");
       const d = JSON.parse(m) as { t: string; c?: number };
+      const now = (last as { run?: { right: number; ask?: { n: number; type: string; choices: { id: string }[] } } }).run;
+      if (d.t === "answer" && now?.ask) {
+        // the mock room: "a" (or "a" first) is right
+        const { n, type, choices } = now.ask, value = String((d as { value?: unknown }).value), ok = /^a|^đúng/.test(value);
+        const key = type === "text" ? { accept: ["Thanh Hóa", "Thanh Hoá"] } : type === "pinpoint" ? { regions: [{ x: 0.7, y: 0.1, w: 0.15, h: 0.22 }] } : { ids: type === "order" ? choices.map((c) => c.id) : type === "multi" ? ["a", "c"] : ["a"] };
+        send({ t: "judged", n, ok, ...(ok ? {} : { key }), right: now.right + Number(ok), next: { ...now.ask, n: n + 0.5 } });
+      }
       if (d.t === "sync") send({ t: "sync", c: d.c, s: Date.now() });
-      if (d.t === "join") send({ t: "welcome", playerId: me.id, token: "tok", view: view() });
+      if (d.t === "join") send({ t: "welcome", playerId: me.id, token: "tok", view: (last = view()) });
     });
   });
   await page.goto(kind === "host" ? `${B}${process.env.HOST_PAGE ?? "/host"}${query}` : `${B}/#482951.tok`);
@@ -241,5 +272,5 @@ export async function open(ctx: BrowserContext, kind: "host" | "play", view: () 
     await page.getByTestId("open-room").getByRole("button", { name: vi["room.back"] }).click({ timeout: 20_000 });
     await page.getByTestId("open-room").waitFor({ state: "detached" });
   }
-  return { page, push: (v) => send(kind === "host" ? { t: "host", view: v } : { t: "view", view: v }) };
+  return { page, push: (v) => (last = v, send(kind === "host" ? { t: "host", view: v } : { t: "view", view: v })) };
 }

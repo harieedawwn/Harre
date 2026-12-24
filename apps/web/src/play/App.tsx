@@ -11,17 +11,21 @@ import { timesOf, useTheme } from "../ui/theme";
 import { BoostLayer } from "../ui/BoostLayer";
 import { PlayBoost } from "../ui/BoostParts";
 import { usePadKeys } from "./keys";
-import { PinPad } from "./pin/Pin";
 import { TeamBadge, TeamChip, TeamPick, TeamSwap } from "./team/Team";
 import { Guess } from "./guess/Guess";
 import { keepAvatar, myAvatar } from "./wardrobe/mine";
+import { tugBus, type TugMsg } from "./tug/bus";
 import { ModeChip, ModeLine } from "./extra";
 import s from "./play.module.css";
 
 const Wardrobe = lazy(() => import("./wardrobe/Wardrobe"));
 const cupPlay = () => import("./cup/Cup");
 const CupPlay = lazy(() => cupPlay().then((m) => ({ default: m.CupPlay })));
+/** the question is announced seconds before the first tap counts: time enough to fetch it */
+const PinPad = lazy(() => import("./pin/Pin").then((m) => ({ default: m.PinPad })));
 const HallPlay = lazy(() => import("./hall/HallPlay"));
+const tugMatch = () => import("./tug/Match");
+const TugMatch = lazy(tugMatch);
 const PhoneSound = lazy(() => import("../sound/PhoneSound"));
 /** the class tools are fetched in their lobby, which every phone sees first */
 const TOOLS = { poll: () => import("./poll/Poll"), wall: () => import("./wall/Wall"), split: () => import("./split/Split"), picker: () => import("./picker/Picker") };
@@ -132,8 +136,11 @@ export function App() {
           } else if (m.t === "view") {
             setTaken(false);
             show(m.view as AnyPlayerView);
-            if ((m.view as AnyPlayerView).phase === "open") conn.current?.sync();
+            if ((m.view as AnyPlayerView).phase === "open" && !("run" in (m.view as object))) conn.current?.sync();
+          } else if (m.t === "judged" || m.t === "rope") {
+            tugBus.push(m as unknown as TugMsg);
           } else if (m.t === "rejected") {
+            tugBus.push(m as unknown as TugMsg);
             setRej({ qid: String(m.qid), reason: String(m.reason) });
           } else if (m.t === "you") {
             setYou(m as unknown as You);
@@ -179,6 +186,10 @@ export function App() {
   useEffect(() => { if (view && view.phase !== "boost") before.current = view; }, [view]);
   const boosts = view && "boosts" in view ? view.boosts.join("") : "";
   useEffect(() => { for (const x of boosts) for (const side of ["", "-b"]) new Image().src = `/3d/cut/x${x}${side}.webp`; }, [boosts]);
+
+  // the match opens at once: its code comes while people join
+  const tug = !!view && "mode" in view && view.mode === "tug";
+  useEffect(() => { if (tug) void tugMatch().catch(() => {}); }, [tug]);
 
   if (stage === "code")
     return (
@@ -261,6 +272,8 @@ export function App() {
         view.phase === "lobby" ? ("mode" in view && (view.mode === "team" || view.mode === "tug") ? <Dress me={view.me} wait="watch.lobby" send={(m) => conn.current?.send(m)} /> : <InHall view={view} wait="watch.lobby" send={(m) => conn.current?.send(m)} />) : <Suspense fallback={null}><Watch view={view} /></Suspense>
       ) : "mode" in view && (view.mode === "team" || view.mode === "tug") && view.team === null && (view.phase === "lobby" || view.cfg.device === "team") ? (
         <TeamPick view={view} send={(m) => conn.current?.send(m)} taken={taken} />
+      ) : "mode" in view && view.mode === "tug" && view.run?.ask ? (
+        <Suspense fallback={<Center>{t("tug.ready")}</Center>}><TugMatch key={game} view={view} send={(m) => conn.current?.send(m)} now={now} /></Suspense>
       ) : (
         <Game key={game} view={under as PlayerView} taken={taken} team={"mode" in view && view.mode === "team" ? (view as TeamPlayerView).team : undefined} you={you} conn={conn} rej={rej} />
       )}
@@ -431,7 +444,7 @@ function Game({ view, team, taken, you, conn, rej }: { view: PlayerView; team?: 
         {bar}
         {rejected && <p className={s.err}>{t(rejected as TextKey)}</p>}
         {q.type === "pinpoint" ? (
-          <PinPad key={q.qid} src={pinSrc(view.pack, q.media)} off={off} locked={locked} mine={ids[0] ?? null} onSubmit={(v) => submit(v)} />
+          <Suspense fallback={null}><PinPad key={q.qid} src={pinSrc(view.pack, q.media)} off={off} locked={locked} mine={ids[0] ?? null} onSubmit={(v) => submit(v)} /></Suspense>
         ) : q.type === "text" ? (
           <form className={s.form} onSubmit={(e) => { e.preventDefault(); if (text.trim()) submit(text); }}>
             <input className={s.input} autoComplete="off" maxLength={80} placeholder={t("q.typePlaceholder")} value={text} onChange={(e) => setText(e.target.value)} disabled={off || locked} />

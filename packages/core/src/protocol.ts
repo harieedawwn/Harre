@@ -137,7 +137,7 @@ export const Moment = z.object({
 });
 export type Moment = z.infer<typeof Moment>;
 
-export const AwardId = z.enum(["fastest", "streak", "comeback", "accurate", "allAnswered", "guesser", "lastSprint", "calm", "pillar", "hardest", "steady"]);
+export const AwardId = z.enum(["fastest", "streak", "comeback", "accurate", "allAnswered", "guesser", "lastSprint", "calm", "pillar", "hardest", "steady", "mostRight"]);
 export type AwardId = z.infer<typeof AwardId>;
 
 const BoardRow = z.object({
@@ -458,16 +458,42 @@ export const TeamPlayerView = PlayerView.extend({
 export type TeamPlayerView = z.infer<typeof TeamPlayerView>;
 
 // ---------- tug (team battle with two teams and a rope) ----------
+/** length of the match in minutes */
+export const TUG_MINUTES = [1, 2, 3, 5] as const;
+const TugMinutes = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(5)]);
+export type TugMinutes = z.infer<typeof TugMinutes>;
 const Rope = {
   /** −100 … 100: negative = the left team (index 0) is pulling ahead */
   pos: z.number(),
-  /** last move, for the animation */
-  move: z.number(),
+  /** the host stopped the clock with this many ms left; null = it runs. The match lasts from `openAt` to `closesAt` */
+  paused: z.number().nullable(),
   winner: z.union([z.literal(0), z.literal(1), z.literal("draw")]).nullable(),
 };
-export const TugHostView = TeamHostView.extend({ mode: z.literal("tug"), ...Rope });
+export const TugHostView = TeamHostView.extend({ mode: z.literal("tug"), minutes: TugMinutes, right: z.tuple([z.number(), z.number()]), ...Rope });
 export type TugHostView = z.infer<typeof TugHostView>;
-export const TugPlayerView = TeamPlayerView.extend({ mode: z.literal("tug"), ...Rope });
+/** A question on the phone, for this player only: the letters are shuffled for them, and nothing tells the answer. */
+export const TugAsk = z.object({
+  /** how many this player has answered before; `answer.qid` is this number */
+  n: z.number(),
+  type: z.enum(["choice", "multi", "text", "order", "pinpoint"]),
+  prompt: z.string(),
+  media: z.string().nullable(),
+  choices: z.array(z.object({ id: z.string(), text: z.string(), image: z.string().nullable() })),
+  /** pictures of the question after this one, to fetch early */
+  ahead: z.array(z.string()).optional(),
+});
+export type TugAsk = z.infer<typeof TugAsk>;
+/** the right answer to a question this player got wrong */
+export const TugKey = z.object({ ids: z.array(z.string()).optional(), accept: z.array(z.string()).optional(), regions: z.array(z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() })).optional() });
+export type TugKey = z.infer<typeof TugKey>;
+const TugResult = z.object({ n: z.number(), ok: z.boolean(), key: TugKey.optional() });
+export type TugResult = z.infer<typeof TugResult>;
+export const TugPlayerView = TeamPlayerView.extend({
+  mode: z.literal("tug"),
+  ...Rope,
+  /** own progress: answered, right, the current question, and the last result for a phone that lost its line */
+  run: z.object({ n: z.number(), right: z.number(), ask: TugAsk.optional(), was: TugResult.optional() }).optional(),
+});
 export type TugPlayerView = z.infer<typeof TugPlayerView>;
 
 // ---------- race ----------
@@ -714,6 +740,9 @@ export const HostCmd = z.discriminatedUnion("t", [
   z.object({ t: z.literal("told") }),
   /** picker: empty the list of everybody caught */
   z.object({ t: z.literal("bagClear") }),
+  /** tug: length of the match (lobby); stop and go on. `endQuestion` ends the match */
+  z.object({ t: z.literal("tugSettings"), minutes: TugMinutes }),
+  z.object({ t: z.literal("pause"), on: z.boolean() }),
   z.object({ t: z.literal("cupSettings"), settings: CupConfig.partial() }),
   /** cup lobby: the whole line of the drawn (the host's browser draws) */
   z.object({ t: z.literal("cupLine"), ids: z.array(z.string().max(40)).max(32) }),
@@ -787,7 +816,7 @@ export const HOST_CMDS: ReadonlySet<string> = new Set(HostCmd.options.map((o) =>
 // ---------- server → client ----------
 export const ErrorCode = z.enum(["locked", "full", "kicked", "ended", "started", "name", "teamTaken", "noRoom", "badKey", "overloaded", "noQuiz"]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
-export const RejectReason = z.enum(["closed", "stale", "late", "dup", "invalid", "lateJoin", "rate", "cap"]);
+export const RejectReason = z.enum(["closed", "stale", "late", "dup", "invalid", "lateJoin", "rate", "cap", "early"]);
 export type RejectReason = z.infer<typeof RejectReason>;
 
 const PlayerViewAny = z.union([TeamPlayerView, TugPlayerView, RacePlayerView, CupPlayerView, PickerPlayerView, PollPlayerView, WallPlayerView, SplitPlayerView, HallPlayerView, PlayerView]);
@@ -808,6 +837,10 @@ export const ServerMsg = z.discriminatedUnion("t", [
   z.object({ t: z.literal("emote"), id: z.string(), emote: z.enum(EMOTES) }),
   /** to a host that just connected: where everybody is */
   z.object({ t: z.literal("places"), at: z.record(z.string(), HallPlace) }),
+  /** tug: the result of an answer, and the next question with it so that nobody waits */
+  z.object({ t: z.literal("judged"), ...TugResult.shape, right: z.number(), next: TugAsk }),
+  /** tug: where the rope is and the right answers of both teams; the projector ≤ 5 a second, phones ≤ 1 */
+  z.object({ t: z.literal("rope"), pos: z.number(), right: z.tuple([z.number(), z.number()]) }),
   z.object({ t: z.literal("you"), ...You.shape }),
   z.object({ t: z.literal("error"), code: ErrorCode }),
   z.object({ t: z.literal("kicked") }),

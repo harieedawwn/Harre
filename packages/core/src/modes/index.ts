@@ -39,7 +39,7 @@ export { poll, tally, HOST_PUSH_MS, type PollState } from "./poll/reducer.js";
 export { wall, cleanPost, type WallState } from "./wall/reducer.js";
 export { wordCounts, normalizeWord } from "./wall/logic.js";
 export { team, type TeamState } from "./team/reducer.js";
-export { tug, pull, type TugState } from "./tug/reducer.js";
+export { tug, tugPull, TUG_STEP, READY_MS, TOO_FAST_MS, type TugState } from "./tug/reducer.js";
 export { race, raceStep, stride, places, type RaceState } from "./race/reducer.js";
 export { cup, CUP_MAX, CUP_MIN_QUESTIONS, type CupState } from "./cup/reducer.js";
 export { split, splitPeople, type SplitState } from "./split/reducer.js";

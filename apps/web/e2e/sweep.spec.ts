@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { assertNoOverflowOrClip } from "../../../tools/qa-fixture";
 import { watch } from "./m1.helpers";
-import { HOST, PAGES, PANELS, PLAY, context, open } from "./states";
+import { ASKS, HOST, PAGES, PANELS, PLAY, context, open } from "./states";
 
 test.describe.configure({ mode: "parallel" });
 const SIZES = [[1920, 1080], [1600, 900], [1366, 768], [1024, 768], [820, 1180], [320, 568], [360, 640], [640, 360], [390, 844]] as const;
@@ -67,6 +67,45 @@ for (const [width, height] of SIZES)
           expect(bad).toEqual([]);
         });
     }
+
+// tug: every kind of question in full on the phone, then a wrong answer with the right one shown
+for (const [width, height] of [...SIZES, [568, 320]] as const)
+  test(`questions on the phone ${width}x${height}`, async ({ browser }) => {
+    const bad: string[] = [];
+    const ctx = await context(browser, { width, height }, false);
+    const { page, push } = await open(ctx, "play", ASKS.short!.view);
+    page.setDefaultTimeout(4000);
+    watch(page, "phone", bad);
+    await page.getByTestId("ask").waitFor();
+    const fits = async (n: string) => bad.push(...(await page.evaluate((n) => {
+      const out: string[] = [], box = document.querySelector<HTMLElement>("[data-testid=ask] > :nth-child(2)")!;
+      if (box.scrollHeight > box.clientHeight + 1) out.push(`${n}: answers scroll, ${box.scrollHeight} in ${box.clientHeight}`);
+      for (const b of document.querySelectorAll("[data-testid=ask] button")) { const r = b.getBoundingClientRect(); if (r.height < 43.5) out.push(`${n}: a button ${r.height} px high`); }
+      return out;
+    }, n)));
+    for (const [n, x] of Object.entries(ASKS)) {
+      push(x.view());
+      await page.waitForTimeout(500); // KaTeX, pictures; taps in the first 0.35 s do not count
+      await check(page, n, bad);
+      if (x.normal) await fits(n);
+      const pads = page.locator("[data-pad]"), img = page.getByTestId("ask-img"), type = await page.getByTestId("ask").getAttribute("data-type");
+      if (type === "text") await page.getByRole("textbox").fill("Nghệ An");
+      else if (type === "pinpoint") await img.click({ position: { x: 20, y: 20 } });
+      else if (type === "order") for (const i of [3, 1, 0, 2]) await pads.nth(i).click();
+      else await pads.nth(1).click();
+      if (type !== "choice") await page.locator("[data-confirm]").click();
+      await page.locator("[data-next]").waitFor().catch(() => bad.push(`${n}: no result`));
+      await check(page, `${n} wrong`, bad);
+      if (x.normal) await fits(`${n} wrong`);
+      const next = await page.locator("[data-next]").boundingBox();
+      if (!next || next.y + next.height > height) bad.push(`${n}: "next" outside`);
+      await page.waitForTimeout(100);
+      await page.locator("[data-next]").click();
+      await page.locator("[data-next]").waitFor({ state: "detached" }).catch(() => bad.push(`${n}: "next" does nothing`));
+    }
+    await ctx.close();
+    expect(bad).toEqual([]);
+  });
 
 // panels, dialogs and what a press opens; the picker plays its flat version here
 for (const [width, height] of [[1600, 900], [1366, 768], [1024, 768], [360, 640]] as const)

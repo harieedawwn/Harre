@@ -1,6 +1,6 @@
-/** Rules of tug and race: one check per WHEN line of docs/spec/modes.md, played through the real reducers. */
+/** Rules of race: one check per WHEN line of docs/spec/modes.md, played through the real reducers. */
 import { describe, expect, it } from "vitest";
-import type { HostCmd, HostView, PlayerView, RaceHostView, RacePlayerView, TugHostView } from "../protocol.js";
+import type { HostCmd, HostView, PlayerView, RaceHostView, RacePlayerView } from "../protocol.js";
 import { parseQuiz } from "../quiz/schema.js";
 import { modes } from "./index.js";
 import type { Mode, Out, RoomEvent } from "./types.js";
@@ -69,70 +69,6 @@ class Game {
     expect(this.s.phase).toBe("ended");
   }
 }
-
-describe("tug", () => {
-  const game = (n = 4, q = 10) => {
-    const g = new Game("tug", n, q);
-    g.s.teamOf = Object.fromEntries(Array.from({ length: n }, (_, i) => [`p${i + 1}`, i % 2]));
-    return g;
-  };
-  const v = (g: Game) => g.host_<TugHostView>();
-  it("two balanced teams, whatever the host asks; reshuffle in the lobby", () => {
-    const g = new Game("tug", 7, 2);
-    g.host({ t: "teamSettings", settings: { count: 5 } });
-    expect(v(g).teams.map((t) => t.members.length).sort()).toEqual([3, 4]);
-    const before = JSON.stringify(g.s.teamOf);
-    for (let i = 0; i < 5 && JSON.stringify(g.s.teamOf) === before; i++) g.host({ t: "reshuffle" });
-    expect(JSON.stringify(g.s.teamOf)).not.toBe(before);
-    expect(g.me<any>(1)).toMatchObject({ mode: "tug", pos: 0, you: null });
-  });
-  it("moves by 40 × (avgA − avgB) / 1000 toward the stronger team, only after the reveal", () => {
-    const g = game();
-    g.ask({ 1: [true, 0], 2: [true, 0], 3: [false, 0] }, "closed"); // left 1000 + 0, right 1000 + miss
-    g.until("board");
-    expect(v(g).pos).toBe(0);
-    g.ask({ 1: [true, 0], 3: [true, 0], 2: [false, 0] }, "closed"); // left avg 1000, right 0
-    expect(v(g).pos).toBe(0); // closed: the rope must not tell who is right
-    g.until("board");
-    expect(v(g)).toMatchObject({ pos: -40, move: -40, winner: null });
-  });
-  it("|p| ≥ 100 wins at once: podium right after that board; double points are clamped to 40", () => {
-    const g = game(2);
-    for (let i = 0; i < 2; i++) g.ask({ 2: [true, 0] });
-    expect(v(g).pos).toBe(80);
-    g.ask({ 2: [true, 0] });
-    expect(v(g)).toMatchObject({ pos: 100, winner: 1, phase: "board" });
-    g.host({ t: "next" });
-    expect(g.s.phase).toBe("podium");
-    expect(g.s.qi).toBe(2);
-  });
-  it("after the last question the side it leans to wins; 0 is a draw", () => {
-    const g = game(2, 1);
-    g.ask({ 1: [true, 0] });
-    g.host({ t: "next" });
-    expect(v(g)).toMatchObject({ phase: "podium", winner: 0, pos: -40 });
-    const d = game(2, 1);
-    d.ask({});
-    d.host({ t: "next" });
-    expect(v(d).winner).toBe("draw");
-  });
-  it("a skip after the question closed still moves the rope, and a decided game stops there", () => {
-    const g = game(2, 5);
-    g.s.pos = 90;
-    g.ask({ 2: [true, 0] }, "closed");
-    g.host({ t: "skip" });
-    expect(v(g)).toMatchObject({ phase: "podium", winner: 1 });
-  });
-  it("one device per team works", () => {
-    const g = new Game("tug", 0, 1, { device: "team" });
-    g.join(1);
-    g.join(2);
-    g.ev({ e: "team", playerId: "p1", team: 0 });
-    g.ev({ e: "team", playerId: "p2", team: 1 });
-    g.ask({ 1: [true, 0], 2: [false, 0] });
-    expect(v(g).pos).toBe(-40);
-  });
-});
 
 describe("race", () => {
   const v = (g: Game) => g.host_<RaceHostView>();

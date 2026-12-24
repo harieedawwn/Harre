@@ -69,6 +69,7 @@ test("five games in a row: memory and GPU resources stay flat", async ({ browser
       if (Date.now() > end) throw new Error(`${mode}: stuck in ${bots[0]!.view?.phase}`);
       await look();
       const ph = bots[0]!.view?.phase;
+      if (mode === "tug" && ph === "open") { await host.waitForTimeout(3000); await look(); await cmd({ t: "endQuestion" }); }
       if (ph === "board") await host.waitForTimeout(3000); // the rare moment, then the board
       if (ph === "board" || ph === "reveal" || ph === "explain" || ph === "boost" || bots[0]!.view.question?.type === "info") { await look(); await cmd({ t: "next" }); }
       await host.waitForTimeout(200);

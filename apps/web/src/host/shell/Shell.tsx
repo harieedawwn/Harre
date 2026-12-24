@@ -33,8 +33,8 @@ export function Sec({ onClick, children, disabled }: { onClick: () => void; chil
   return <button type="button" className={s.sec} onClick={onClick} disabled={disabled}>{children}</button>;
 }
 
-/** beside a primary button that does not work yet: how many phones are missing */
-export const Need = ({ n, teams }: { n?: number; teams?: boolean }) => <span className={s.need} role="status">{teams ? t("lobby.missingTeams") : t("lobby.missing", { n: n ?? 0 })}</span>;
+/** beside a primary button that does not work yet: how many phones are missing, or another reason */
+export const Need = ({ n, teams, text }: { n?: number; teams?: boolean; text?: string }) => <span className={s.need} role="status">{text ?? (teams ? t("lobby.missingTeams") : t("lobby.missing", { n: n ?? 0 }))}</span>;
 
 const typing = (e: HTMLElement) => e.matches("input:not([type=checkbox]):not([type=radio]),textarea,select,[contenteditable]");
 let last = -1000;

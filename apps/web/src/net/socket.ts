@@ -44,6 +44,9 @@ export class Conn {
   /** a vote or a hiding spot no view has confirmed yet */
   private choice: { m: { t?: string; spot?: number | null }; round: number } | null = null;
   private deadTimer = 0;
+  private flushTimer = 0;
+  /** when the last frame came */
+  private heard = 0;
   private samples: { rtt: number; off: number }[] = [];
 
   constructor(private o: ConnOpts) {
@@ -74,7 +77,10 @@ export class Conn {
 
   /** Answer bookkeeping: receipts, resend after a lost connection, and the host's `more` → `flush`. */
   private track(m: Record<string, unknown> & { t: string }): void {
-    if (m.t === "more") setTimeout(() => this.send({ t: "flush" }), Number(m.ms) || 200);
+    if (m.t === "more") {
+      clearTimeout(this.flushTimer);
+      this.flushTimer = window.setTimeout(() => this.send({ t: "flush" }), Number(m.ms) || 200);
+    } else if (m.t === "rope") clearTimeout(this.flushTimer); // what was held back has come with a later answer
     else if (m.t === "locked" && this.sent?.qid === m.qid && typeof m.sig === "string") this.sent = { ...this.sent!, elapsed: Number(m.elapsed), sig: m.sig };
     else if (m.t === "rejected" && m.reason !== "dup" && this.sent?.qid === m.qid) this.sent = null;
     if (m.t === "welcome" || m.t === "view") {
@@ -146,7 +152,8 @@ export class Conn {
       this.tries = 0;
       this.everOpen = true;
       clearInterval(this.pingTimer);
-      this.pingTimer = window.setInterval(() => this.ping(), PING_MS);
+      // a line that has just brought a frame is alive: no message needed (the rope sends one every second)
+      this.pingTimer = window.setInterval(() => { if (Date.now() - this.heard > 5000) this.ping(); }, PING_MS);
       this.o.onStatus?.("open");
       this.o.onOpen();
       this.sync(3);
@@ -154,6 +161,7 @@ export class Conn {
     ws.onmessage = (ev) => {
       if (this.ws !== ws) return;
       clearTimeout(this.deadTimer);
+      this.heard = Date.now();
       const d = String(ev.data);
       if (d === "q") return;
       let m: (Record<string, unknown> & { t: string }) | null = null;

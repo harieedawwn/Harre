@@ -23,7 +23,7 @@ const team = (n, count, theme) => {
 const tug = (n, winner, theme) => {
   const all = pupils(n).map((p) => ({ ...p, connected: true }));
   const v = { players: all, theme, teams: [0, 1].map((i) => ({ index: i, score: 900, delta: 60, rank: 1, members: all.filter((_, k) => k % 2 === i) })) };
-  return { from: [() => ({ ...HOST.tugBoard(), ...v })], view: () => ({ ...HOST.tugEnd(), qi: 2, ...v, winner, pos: winner === "draw" ? 0 : winner ? 100 : -100 }) };
+  return { from: [() => ({ ...HOST.tugMatch(), ...v })], view: () => ({ ...HOST.tugEnd(), qi: 2, ...v, winner, pos: winner === "draw" ? 0 : winner ? 100 : -100 }) };
 };
 const race = (n, pos, theme) => {
   const r = room(n, pos), run = (x) => r.podium.map((p, i) => ({ id: p.id, name: p.name, place: i + 1, pos: Math.max(0, p.score - x), from: Math.max(0, p.score - x - 9), done: false }));

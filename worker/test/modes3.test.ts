@@ -1,4 +1,4 @@
-import type { AnyHostView, CupHostView, HostView, PlayerView, RaceHostView, TugHostView } from "@harre/core";
+import type { AnyHostView, CupHostView, HostView, PlayerView, RaceHostView } from "@harre/core";
 import { describe, expect, it } from "vitest";
 import { Client, createRoom, joinPlayer, tick, wire } from "./client.js";
 
@@ -66,18 +66,7 @@ async function room(mode: string, n: number, names: string[], settings: object =
   return { code, hostKey, host, ps };
 }
 
-describe("tug, race and cup over real sockets", () => {
-  it("tug: the rope moves at the board, the stronger side wins", async () => {
-    const { host, ps } = await room("tug", 3, ["An", "Bình", "Chi", "Dũng"]);
-    const v0 = hv<TugHostView>(host);
-    expect(v0.teams).toHaveLength(2);
-    const left = new Set(v0.teams[0]!.members.map((m) => m.id));
-    const seen: number[] = [];
-    await play(host, ps, (i) => (left.has(ps[i]!.playerId!) ? "a" : "b"), () => { seen.push(hv<TugHostView>(host).pos); });
-    expect(seen[0]).toBeLessThan(0);
-    expect(hv<TugHostView>(host)).toMatchObject({ phase: "podium", winner: 0 });
-  });
-
+describe("race and cup over real sockets", () => {
   it("race: right answers run, wrong ones stand; then the same room plays the cup with the same people", async () => {
     const { host, ps } = await room("race", 6, ["An", "Bình", "Chi", "Dũng"]);
     await play(host, ps, (i) => (i < 2 ? "a" : "b"), (qi) => {

@@ -95,6 +95,8 @@ export interface Mode<S, H extends AnyHostView = AnyHostView, P extends AnyPlaye
    * time at which it left, and the clocks go on when it is back. Leave it out when a mode can go on without a projector.
    */
   shift?(state: S, ms: number): S;
+  /** soft steps outside the lobby are saved at most this often; without it once per question */
+  saveMs?: number;
   /** after a switch: the host's teams (person id → team), or null to deal */
   seat?(state: S, teams: Record<string, number> | null): void;
 }

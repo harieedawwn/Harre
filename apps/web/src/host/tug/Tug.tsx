@@ -1,38 +1,44 @@
-/** Kéo co on the projector: the rope after every question and at the end. The lobby is the team lobby with two sides. */
-import { useMemo, useRef } from "react";
+/** Kéo co on the projector: one picture from "ready" to the winner. The lobby is the team lobby with two sides. */
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { TugHostView } from "@harre/core";
 import { t } from "../../text/t";
 import { Stage } from "../../ui/base";
 import { fitText, useRefit } from "../fit";
 import { Live, use3D } from "../live/Live";
 import { shortNames } from "../names";
+import { Scene } from "../Screens";
 import { Rope } from "./Rope";
-import { ropeState } from "./state";
+import { useRope } from "./state";
 import s from "./tug.module.css";
 
-export function TugBoard({ v, settled }: { v: TugHostView; settled?: boolean }) {
+const LIST_PX = 112;
+
+export function TugStage({ v, now, settled }: { v: TugHostView; now: () => number; settled?: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   const [three, onReady] = use3D();
-  const r = ropeState(v);
-  const scene = useMemo(() => ({ ...r, code: (id: string) => v.players.find((p) => p.id === id)?.avatar ?? "", settled }), [r.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const r = useRope(v);
+  const people = r.sides.map((x) => x.members.map((m) => m.id + m.name).join("|")).join("#");
+  const looks = useRef(new Map<string, string>());
+  looks.current = useMemo(() => new Map(v.players.map((p) => [p.id, p.avatar])), [v.players]);
+  const scene = useMemo(() => ({ ...r, people, code: (id: string) => looks.current.get(id) ?? "", settled }), [r.pos, r.force[0], r.force[1], r.winner, people]); // eslint-disable-line react-hooks/exhaustive-deps
   useRefit(root, () => {
-    root.current?.querySelectorAll<HTMLElement>("[data-list]").forEach((el) => { el.style.visibility = fitText(el, el.clientHeight, 28, 22) && el.scrollHeight > el.clientHeight + 1 ? "hidden" : ""; });
-  }, [r.sides.map((x) => x.members.map((m) => m.name).join("|")).join("#")]);
-  const called = useMemo(() => shortNames(r.sides.flatMap((x) => x.members)), [r.key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const title = r.winner === null ? t("mode.tug.name") : r.winner === "draw" ? t("tug.draw") : t("tug.win", { team: r.sides[r.winner].name });
+    root.current?.querySelectorAll<HTMLElement>("[data-list]").forEach((el) => { el.style.visibility = fitText(el, LIST_PX, 28, 22) && el.scrollHeight > LIST_PX + 1 ? "hidden" : ""; });
+  }, [people]);
+  const called = useMemo(() => shortNames(r.sides.flatMap((x) => x.members)), [people]); // eslint-disable-line react-hooks/exhaustive-deps
+  const over = v.phase !== "intro" && v.phase !== "open";
+  const title = !over ? (v.phase === "intro" ? t("tug.ready") : v.paused !== null ? t("tug.paused") : "") : r.winner === null ? t("mode.tug.name") : r.winner === "draw" ? t("tug.draw") : t("tug.win", { team: r.sides[r.winner].name });
   return (
     <>
-    {three && <Live kind="tug" state={scene} area="[data-pitch]" flat={null} onReady={onReady} />}
+    {/* the quiz's ground stands until the scene covers it */}
+    {three && <><Scene /><Live kind="tug" state={scene} area="[data-pitch]" flat={null} onReady={onReady} /></>}
     <Stage fluid bg={!three}>
       <div ref={root} className={s.root} data-3d={three || undefined} data-no-clip>
-        <h1 className={s.title} data-team={r.winner ?? undefined}>{title}</h1>
-        {r.sides.map((x, i) => (
-          <section key={i} className={s.panel} data-team={i}>
-            <h2>{x.name}</h2>
-            <p className={s.delta}>{r.winner === null && x.delta > 0 ? t("you.points", { points: x.delta }) : ""}</p>
-          </section>
-        ))}
-        {three ? <div data-pitch className={s.pitch} data-testid="rope" data-pos={Math.round(r.to)} data-winner={r.winner ?? undefined} /> : <Rope r={r} />}
+        <div className={s.top}>
+          {title && <h1 className={s.title} data-team={r.winner ?? undefined}>{title}</h1>}
+          {!over && <Clock v={v} now={now} />}
+        </div>
+        {r.sides.map((x, i) => <h2 key={i} className={s.name} data-team={i}>{x.name}</h2>)}
+        {three ? <div data-pitch className={s.pitch} data-testid="rope" data-pos={Math.round(r.pos)} data-winner={r.winner ?? undefined} /> : <Rope r={r} />}
         {r.sides.map((x, i) => (
           <p key={i} className={s.members} data-team={i} data-list data-fit>{x.members.length ? x.members.map((m) => called.get(m.id)).join(", ") : t("team.empty")}</p>
         ))}
@@ -40,4 +46,16 @@ export function TugBoard({ v, settled }: { v: TugHostView; settled?: boolean }) 
     </Stage>
     </>
   );
+}
+
+function Clock({ v, now }: { v: TugHostView; now: () => number }) {
+  const [, tick] = useState(0);
+  const left = v.phase === "intro" ? v.closesAt - v.openAt : v.paused;
+  useEffect(() => {
+    if (left !== null) return;
+    const id = setInterval(() => tick((n) => n + 1), 250);
+    return () => clearInterval(id);
+  }, [left]);
+  const secs = Math.max(0, Math.ceil((left ?? v.closesAt - now()) / 1000));
+  return <p className={s.clock} role="timer" aria-label={t("tug.clock")} data-low={(left === null && secs <= 10) || undefined} data-testid="tug-clock">{Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")}</p>;
 }

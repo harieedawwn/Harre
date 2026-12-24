@@ -1,7 +1,7 @@
 /** Team battle on the projector: team lobby, team board, team podium. Lazy-loaded for team rooms only. */
 import { useState, useEffect, useMemo, useRef, type CSSProperties } from "react";
 import { TeamGrid } from "./TeamGrid";
-import { teamColorVar, type TeamHostView, type TeamRow, type TugHostView } from "@harre/core";
+import { teamColorVar, TUG_MINUTES, type TeamHostView, type TeamRow, type TugHostView } from "@harre/core";
 import { t } from "../../text/t";
 import { Avatar } from "../../ui/Avatar";
 import { Stage } from "../../ui/base";
@@ -35,6 +35,9 @@ export function TeamLobby({ v, cmd }: { v: TeamHostView | TugHostView; cmd: (c: 
           <div className={s.cfg}>
             {v.mode === "team" && <label><span>{t("team.count")}</span>
               <select value={v.cfg.count} onChange={(e) => set({ count: Number(e.target.value) })}>{[2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}</select>
+            </label>}
+            {v.mode === "tug" && <label><span>{t("tug.length")}</span>
+              <select value={v.minutes} onChange={(e) => cmd({ t: "tugSettings", minutes: Number(e.target.value) })}>{TUG_MINUTES.map((n) => <option key={n} value={n}>{t("tug.minutes", { n })}</option>)}</select>
             </label>}
             <select aria-label={t("team.devicePerson")} value={v.cfg.device} onChange={(e) => set({ device: e.target.value })}>
               <option value="person">{t("team.devicePerson")}</option>

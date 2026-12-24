@@ -411,6 +411,11 @@ export class RoomDO extends DurableObject<Env> {
       if (now - this.savedAt >= LOBBY_SAVE_MS) this.save();
       return;
     }
+    const every = this.mode().saveMs;
+    if (every !== undefined) {
+      if (now - this.savedAt >= every) this.save();
+      return;
+    }
     const key = `${this.s.phase}:${this.s.qi}`;
     if (this.saves.key !== key) this.saves = { key, n: 0 };
     if (this.saves.n < ANSWER_SAVES && now - this.savedAt >= ANSWER_SAVE_MS) {
@@ -452,10 +457,10 @@ export class RoomDO extends DurableObject<Env> {
     const json = JSON.stringify({ t: "host", view: this.mode().hostView(this.s) } satisfies ServerMsg);
     for (const w of hosts) this.raw(w, json);
   }
-  private askLater(hosts: WebSocket[]) {
+  private askLater(hosts: WebSocket[], at = this.hostSentAt + HOST_VIEW_MS) {
     if (!hosts.length || Date.now() < this.moreAt) return;
     this.moreAt = Date.now() + 2 * HOST_VIEW_MS;
-    const ms = Math.max(20, this.hostSentAt + HOST_VIEW_MS - Date.now() + 5);
+    const ms = Math.max(20, at - Date.now() + 5);
     for (const w of hosts) this.send(w, { t: "more", ms });
   }
 
@@ -468,7 +473,12 @@ export class RoomDO extends DurableObject<Env> {
     this.syncAlarm(deadline);
     this.deliver(step.out, self, CROWD.has(ev.e));
     if (step.persist === "soft" && self) this.keepSoft(self);
-    if (step.alarmAt !== deadline) this.askLater(this.ctx.getWebSockets("host"));
+    // the projector drops a pending `flush` when the rope arrives (net/socket.ts), so the next hint has to be sent
+    if (step.out.some((o) => o.to === "host" && o.msg.t === "rope")) {
+      this.moreAt = 0;
+      if (this.hostDirty) this.askLater(this.ctx.getWebSockets("host"));
+    }
+    if (step.alarmAt !== deadline) this.askLater(this.ctx.getWebSockets("host"), step.alarmAt ?? undefined);
   }
 
   private keepSoft(ws: WebSocket) {

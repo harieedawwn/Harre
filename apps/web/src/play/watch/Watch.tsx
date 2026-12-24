@@ -13,7 +13,7 @@ export function Watch({ view }: { view: PlayerView }) {
     <div className={ps.mid} data-testid="watch">
       <Avatar code={view.me.avatar} className={ps.me3d} />
       <p className={ps.big}>{t("watch.title")}</p>
-      {!over && (
+      {!over && view.total > 0 && (
         <div className={s.way}>
           <p><b>{t("q.counter", { i: view.qi + 1, n: view.total })}</b><span>{top.length ? "" : now}</span></p>
           <i style={{ transform: `scaleX(${(view.qi + (view.phase === "board" ? 1 : 0.5)) / Math.max(1, view.total)})` }} />

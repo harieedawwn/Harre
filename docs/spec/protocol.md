@@ -31,7 +31,7 @@ JSON messages over one WebSocket per client, shape `{ t: "<type>", ... }`. Unkno
 
 ## Classic phases (reducer in core/modes/classic)
 `lobby → boost? → intro → open → closed → reveal → explain? → board → (next question) … → podium → awards → ended`
-- `boost` only before a scored question worth ×2, ×3 or ×4, in every quiz mode: 3.0 s (`BOOST_MS`, storage alarm), then `intro`; host `next` goes to `intro` at once, `skip` drops the question. Views carry `boost {x, at}` (`at` = server ms when it began, so a reload lands in the right place) and `question: null`. A player's view has `boosts`, the cards the quiz uses at all, in the lobby only (to fetch pictures early). The host view also has `nextBoost` (2, 3, 4 or null) from the screen before, so the projector can prepare the card.
+- `boost` only before a scored question worth ×2, ×3 or ×4, in every quiz mode but tug: 3.0 s (`BOOST_MS`, storage alarm), then `intro`; host `next` goes to `intro` at once, `skip` drops the question. Views carry `boost {x, at}` (`at` = server ms when it began, so a reload lands in the right place) and `question: null`. A player's view has `boosts`, the cards the quiz uses at all, in the lobby only (to fetch pictures early). The host view also has `nextBoost` (2, 3, 4 or null) from the screen before, so the projector can prepare the card.
 - `explain` only if the question has `explain`; the projector flips to it, host advances.
 - `board`: leaderboard top 5 + biggest climbers, everybody else in `rest` (the projector scrolls). A row has `streak` and `was` (right answers in a row now and before this question) when one of them is ≥ 3: the flame; `settings.hideBoardLast` (0, 3, 4 or 5) hides it for the last questions, never more than half the quiz. While hidden: `board {hidden: true}` without rows, no `leadChange` moment, `you.rank: null`. An old `hideBoardBeforeFinal: true` reads as 3.
 - `podium`: top 3 reveal 3rd → 2nd → 1st. `awards`: host toggles fun titles computed from stats (fastest average, longest streak, biggest comeback, most accurate). Titles' text comes from vi.json.
@@ -50,7 +50,7 @@ Host commands: `switch{mode, quizId?, settings?, roster?, teams?}` (between game
 - Waking up, `presence` and alarms are not activity: a room expires 2 h after somebody last did something.
 - Socket identity via `serializeAttachment({role, playerId, soft?})`; recover sockets with `getWebSockets()` after wake.
 - One storage alarm for real deadlines; an earlier alarm that is already set is left alone. No setTimeout/setInterval.
-- `setWebSocketAutoResponse(new WebSocketRequestResponsePair("p","q"))` for keepalive; clients ping every 20 s and when the page becomes visible or online.
+- `setWebSocketAutoResponse(new WebSocketRequestResponsePair("p","q"))` for keepalive; clients ping every 20 s (not when a frame came within the last 5 s) and when the page becomes visible or online.
 - Per-socket rate limit 10 msgs/s (host 40/s); text fields capped (answers 80 chars, wall posts 140).
 
 ### Saving (every key put and every setAlarm is one billed row)
@@ -79,18 +79,17 @@ Host commands: `switch{mode, quizId?, settings?, roster?, teams?}` (between game
 ## Other modes
 Each mode = `core/modes/<id>/` with its own phases and messages, sharing join/identity/clock. Rules: modes.md.
 
-### tug, race (on top of classic)
-They wrap the classic (tug: the team) reducer through `modes/classic/extend.ts` and keep its phases, messages and secrecy. Their own score moves when a question is left behind (at `board`, or by a skip after closing), so no frame hints at the answer before `reveal`. They add these fields to the classic views:
+### race (on top of classic)
+It wraps the classic reducer through `modes/classic/extend.ts` and keeps its phases, messages and secrecy. Its own score moves when a question is left behind (at `board`, or by a skip after closing), so no frame hints at the answer before `reveal`. It adds these fields to the classic views:
 
 | Mode | Host view | Player view |
 |---|---|---|
-| tug | team view + `pos` −100…100 (**negative = left team, index 0, is ahead**), `move` (last pull), `winner` 0, 1, `"draw"` or null | team view + the same three |
 | race | `runners` (12 leaders: `place`, `pos` 0–100, `from`, `done`), `crowd` (`n`, average `pos` and `from` of the rest); `podium[].score` is the distance in % | `place`, `pos`, `done` |
 
-- Team and tug take `teamSettings`, `reshuffle`, `teamEven`, `teamSize{team, by: ±1}` and `teamMove{playerId, team}` in the lobby; the team count of tug stays 2. Phone → `pickTeam{team}` with one device per team or `cfg.self`; `free` in the player view = places nobody has chosen.
+- Team and tug (lobby, teams, end) take `teamSettings`, `reshuffle`, `teamEven`, `teamSize{team, by: ±1}` and `teamMove{playerId, team}` in the lobby; the team count of tug stays 2. Phone → `pickTeam{team}` with one device per team or `cfg.self`; `free` in the player view = places nobody has chosen.
 - `HostView.watchers` lists the people who only watch; their `PlayerView` has `watch {top}`, `eligible: false` and no question. `held` and `watch` are left out when they say nothing.
-- When a mode is decided early (|pos| = 100, three finishers) the game goes to `podium` after the current board.
-- Race and tug ignore `hideBoardLast` (track and rope are the game).
+- When a mode is decided early (three finishers) the game goes to `podium` after the current board.
+- Race ignores `hideBoardLast` (the track is the game).
 - `switch` starts question ids over: a phone drops everything it remembers about the last game when it sees `lobby`.
 
 ### cup (duels; rules in modes.md)
@@ -102,8 +101,18 @@ Phases `lobby → bracket → wait? → enter → turn? → open ⇄ result → 
 - A fighter's phone gets `question {qid, n}` (pads only), `openAt` = pads on, `ringAt`, `closesAt`; accepted from 0.25 s before `openAt`. Everybody else gets phase `duel` from the first question to the last: a new frame only when a score moves.
 - `duel.fans` = ids per side. `sent` = who has locked, `result {correct, picks, right, gain}` only in `result`.
 
+### tug (its own pace)
+Lobby, teams and end are the team battle's; phases `lobby → intro (3 s, "ready") → open (the match, openAt … closesAt) → podium → awards → ended`.
+- Host view: team view + `minutes`, `pos` −100…100 (**negative = left team, index 0, is ahead**), `right` [left, right], `paused` (ms left while the clock stands still, else null), `winner` 0, 1, `"draw"` or null. Host → `tugSettings{minutes}` (lobby), `pause{on}`, `endQuestion` (ends the match).
+- Player view: team view + `pos`, `paused`, `winner`, `run {n, right, ask?, was?}`. `ask` = the current question in full `{n, type, prompt, media, choices, ahead?}` with letters shuffled for this player (`ahead` = pictures of the question after it); it already comes in `intro`. `was` = the last result, for a phone that lost its line before the result came.
+- Phone → `answer{qid: String(ask.n), value, elapsed}`, `elapsed` since the question was shown → `{t:"judged", n, ok, key?, right, next}`: the result, the right answer (`key`: `ids`, `accept` or `regions`) only when it was wrong, and the next question, so "Câu tiếp" never waits. Otherwise `rejected`: `stale`, `early` (< 350 ms), `closed` (paused, over), `invalid`.
+- `{t:"rope", pos, right}`: to the host at most 5 a second, to phones 1. A held-back one goes with the next answer; after 0.5 s without any the host gets `more`, and drops its `flush` when a rope comes first (`net/socket.ts`).
+- **Secrecy**: `key` leaves the server only for a question that player has just answered. These frames carry whole questions and may be larger than 1 KB.
+- **Saving**: answers are soft. One save per 2 s at most (`Mode.saveMs`); each player's `run` (deck, place, right, own pull) is also in their socket attachment. `pos` is the sum of all pulls, so waking up restores it exactly. A server restart loses at most the answers since the last save: a phone then goes on with the question the server knows.
+- A question on the phone is `play/ask/Ask.tsx`, which knows nothing about the mode.
+
 ## As built in P01 (packages/core/src/protocol.ts is the source of truth; deviations from the text above, with reasons)
-- Phones get pads only (P06): `PlayerView.question` keeps qid, type, timeMs, points and one empty-text choice per pad; prompt, choice text, images and info body are projector-only.
+- Phones get pads only (P06; not in tug): `PlayerView.question` keeps qid, type, timeMs, points and one empty-text choice per pad; prompt, choice text, images and info body are projector-only.
 - Views instead of per-phase messages: every phase change sends the host `{t:"host", view: HostView}` and each player `{t:"view", view: PlayerView}` (full snapshot, role-specific). `welcome` carries the same PlayerView. Quiz modes put `theme {color, ground}` in both views from the lobby on, resolved by the Worker from the quiz or its id. Reason: one shape for live updates and reconnects; no client-side state machine to drift. `reveal` data lives in `HostView.reveal` (`correct` choice ids, `accept` list, `distribution`, `correctCount`), present only in phases reveal/explain. PlayerView never contains correctness; personal results only via `you` (and `PlayerView.you` from board on).
 - Host auth: `GET /ws/<code>?role=host&key=<hostKey>` (checked before the upgrade, SHA-256 compare). Room creation: `POST /api/rooms {quizId? | quiz?, settings?}` → `{code, hostKey, warn}`; no quiz = built-in sample.
 - Client `sync` may carry `rtt` (the phone's best measured rtt): the server cannot measure rtt itself from a single sync, and needs it for the elapsed clamp and late grace. Default 200 ms until reported; kept in memory, saved with the next transition.

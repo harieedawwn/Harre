@@ -23,7 +23,7 @@ export const GAMES: Step[] = [
   { name: "between", view: h("board", { qi: 2 }), ms: 700 },
   { name: "rareSolo", view: h("rare_solo", { qi: 3 }), ms: 2600, until: live("moment"), after: true, probe: fresh("moment") },
   { name: "tugLobby", view: h("tugLobby"), ms: 2500, until: here },
-  { name: "tug", view: h("tugBoard", { board: board.board }), ms: 5000, until: live("tug"), after: true, probe: fresh("tug") },
+  { name: "tug", view: h("tugMatch"), ms: 5000, until: live("tug"), after: true, probe: fresh("tug") },
   { name: "raceLobby", view: () => ({ ...h("race")(), phase: "lobby", board: null }), ms: 2500, until: live("hall"), after: true },
   { name: "race", view: h("race"), ms: 4000, until: live("race"), after: true, probe: fresh("race") },
   { name: "cupLobby", view: duel("cupLobby"), ms: 2500, until: live("hall"), after: true },

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { missingPlayers, missingTeams, type AnyHostView, type HostView, type RaceHostView, type TeamHostView, type TugHostView } from "@harre/core";
 import { Conn } from "../net/socket";
+import { ropeBus, type RopeMsg } from "./tug/bus";
 import { hallBus, type HallMsg } from "./hall/bus";
 import { t, type TextKey } from "../text/t";
 import { Icon } from "../ui/Icon";
@@ -41,14 +42,14 @@ const SCREENS = Object.fromEntries(MODES.filter((m) => m.load).map((m) => [m.id,
 const TEAM = chunk(() => import("./team/Team")), TUG = chunk(() => import("./tug/Tug")), RACE = chunk(() => import("./race/Race"));
 const EXTRA: Record<string, { load: () => Promise<unknown> }> = { team: TEAM, tug: TUG, race: RACE };
 const TeamLobby = TEAM.pick((m) => m.TeamLobby), TeamBoard = TEAM.pick((m) => m.TeamBoard), TeamPodium = TEAM.pick((m) => m.TeamPodium);
-const TugBoard = TUG.pick((m) => m.TugBoard), RaceBoard = RACE.pick((m) => m.RaceBoard);
+const TugStage = TUG.pick((m) => m.TugStage), RaceBoard = RACE.pick((m) => m.RaceBoard);
 type QuizView = HostView | TeamHostView | TugHostView | RaceHostView;
 type Msg = Record<string, unknown> & { t: string };
 /** What is on screen without a room, or over a finished game. */
 type Page = { p: "home" } | { p: "mode"; quiz: LibraryItem; back?: Page } | { p: "quiz" } | { p: "next" } | { p: "library"; back: Page };
 
 /** Screens that differ by this key are joined by a shared-element transition; inside one key the screen animates itself. */
-const sceneOf = (v: AnyHostView | null) => (!v ? "" : v.phase === "intro" || v.phase === "open" || v.phase === "closed" || v.phase === "reveal" ? `${viewMode(v)}:play` : `${viewMode(v)}:${v.phase}`);
+const sceneOf = (v: AnyHostView | null) => (!v ? "" : viewMode(v) === "tug" && (v.phase === "intro" || v.phase === "open" || v.phase === "podium") ? "tug:pull" : v.phase === "intro" || v.phase === "open" || v.phase === "closed" || v.phase === "reveal" ? `${viewMode(v)}:play` : `${viewMode(v)}:${v.phase}`);
 
 /** one question gives way to the next: the picture goes out of focus and comes back */
 const toNext = (a: AnyHostView, b: AnyHostView) => b.phase === "intro" && a.phase !== "lobby" && "qi" in a && "qi" in b && (a.phase === "boost" || a.qi !== b.qi);
@@ -124,6 +125,7 @@ export function App() {
           show(m.view as AnyHostView);
           setProg(null);
         } else if (m.t === "go" || m.t === "emote") hallBus.push(m as unknown as HallMsg);
+        else if (m.t === "rope") ropeBus.push(m as unknown as RopeMsg);
         else if (m.t === "places") hallBus.places(m.at as Parameters<typeof hallBus.places>[0]);
         else if (m.t === "progress") setProg({ answered: m.answered as number, connected: m.connected as number });
       },
@@ -253,21 +255,21 @@ export function App() {
 }
 
 /** Lobby, board and end of the modes that share the question flow. */
-function ModeScreen({ v, cmd, settled }: { v: QuizView; cmd: (c: object) => void; settled?: boolean }) {
+function ModeScreen({ v, cmd, now, settled }: { v: QuizView; cmd: (c: object) => void; now: () => number; settled?: boolean }) {
   const mode = viewMode(v);
+  // one picture from "ready" to the winner
+  if (mode === "tug" && (v.phase === "intro" || v.phase === "open" || v.phase === "podium")) return <TugStage key={String(!!settled)} v={v as TugHostView} now={now} settled={settled} />;
   if (v.phase === "lobby") {
     if (mode === "team" || mode === "tug") return <TeamLobby v={v as TeamHostView | TugHostView} cmd={cmd} />;
     return <Lobby v={v} cmd={cmd} />;
   }
   if (v.phase === "board") {
     if (mode === "team") return <TeamBoard v={v as TeamHostView} />;
-    if (mode === "tug") return <TugBoard v={v as TugHostView} />;
     if (mode === "race") return <RaceBoard v={v as RaceHostView} />;
     return <Board v={v} />;
   }
   if (v.phase === "podium") {
     if (mode === "team") return <TeamPodium v={v as TeamHostView} settled={settled} />;
-    if (mode === "tug") return <TugBoard key={String(settled)} v={v as TugHostView} settled={settled} />;
   }
   return <Podium v={v} settled={settled} score={mode === "race" ? (n) => `${n}%` : undefined} />;
 }
@@ -326,16 +328,20 @@ function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz, o
   }, [shown, film, cmd, stands]);
   const missing = missingPlayers(viewMode(v), v.players.length);
   const teams = "teams" in v && missingTeams(v.teams) > 0;
-  const screen = <LiveSeen.Provider value={setSeen}><Suspense fallback={null}><ModeScreen v={v} cmd={cmd} settled={v.phase === "podium" && film === "done"} /></Suspense></LiveSeen.Provider>;
+  const tug = viewMode(v) === "tug" ? (v as TugHostView) : null;
+  const need = missing > 0 ? (v.players.length > 0 ? <Need n={missing} /> : null) : tug && !tug.total ? <Need text={t("tug.noQuestions")} /> : teams ? <Need teams /> : null;
+  const screen = <LiveSeen.Provider value={setSeen}><Suspense fallback={null}><ModeScreen v={v} cmd={cmd} now={now} settled={v.phase === "podium" && film === "done"} /></Suspense></LiveSeen.Provider>;
   const msLeft = Math.max(0, v.closesAt - now());
   const next = <Ctl primary={{ label: t("q.hostNext"), onClick: () => cmd({ t: "next" }) }} />;
   if (v.phase === "lobby")
     return (
       <>
         {screen}
-        <Ctl primary={{ label: t("lobby.hostStart"), onClick: () => cmd({ t: "start" }), disabled: missing > 0 || teams }}><Invite code={v.code} />{v.players.length > 0 && (missing > 0 ? <Need n={missing} /> : teams && <Need teams />)}</Ctl>
+        <Ctl primary={{ label: t("lobby.hostStart"), onClick: () => cmd({ t: "start" }), disabled: missing > 0 || !!need }}><Invite code={v.code} />{need}</Ctl>
       </>
     );
+  if (tug && (v.phase === "intro" || v.phase === "open"))
+    return <>{screen}<Ctl primary={{ label: tug.paused === null ? t("tug.pause") : t("tug.resume"), onClick: () => cmd({ t: "pause", on: tug.paused === null }), disabled: v.phase === "intro" }}><Sec onClick={() => cmd({ t: "endQuestion" })}>{t("tug.stop")}</Sec></Ctl></>;
   if (q && (v.phase === "intro" || v.phase === "open" || v.phase === "closed" || v.phase === "reveal"))
     return (
       <>

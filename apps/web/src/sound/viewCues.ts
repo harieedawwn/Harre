@@ -42,6 +42,7 @@ export function hostCues(p: AnyHostView | null, n: AnyHostView, k: number): Cue[
 
 function quizCues(p: Quiz, n: Quiz, k: number): Cue[] {
   if (n.phase === "lobby") return p.phase === "lobby" ? landings(p, n) : [];
+  if ("winner" in n && (n.phase === "intro" || n.phase === "open")) return n.phase === "open" && p.phase === "intro" ? [{ id: "tug.strain" }] : []; // the match: the scene plays the rest
   if (p.phase === n.phase && p.question?.qid === n.question?.qid) return [];
   const info = n.question?.type === "info";
   switch (n.phase) {
@@ -85,7 +86,6 @@ const rare = (n: Quiz): Cue[] => (n.moment!.id === "allRight" ? [{ id: "ui.press
 /** Times are those of the flat screens (host/settle.ts: 0.35 s, then the move); a 3D scene owns its cues and plays them on contact. */
 export function boardCues(n: Quiz, k: number): Cue[] {
   const go = k ? 0.35 : 0;
-  if ("winner" in n) return n.move ? [{ id: "tug.strain", delay: go }, { id: "tug.creak", delay: go + 0.8 * k, pan: Math.sign(n.move) * 0.3 }] : [];
   if ("runners" in n) {
     const all = n.runners.some((r) => r.pos > r.from);
     return [...(all ? [{ id: "race.run" as const, delay: go }] : []), ...(n.runners.some((r) => r.done && r.from < 100) ? [{ id: "race.finish" as const, delay: go + 1.1 * k }] : [])];

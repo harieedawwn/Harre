@@ -9,7 +9,6 @@ import { judge } from "../scoring.js";
 import { resolveTheme, THEME_COLORS } from "../theme.js";
 import { modes } from "./index.js";
 import { stride } from "./race/reducer.js";
-import { pull } from "./tug/reducer.js";
 import type { Mode, Out, RoomEvent } from "./types.js";
 
 const quizOf = (points: PointsMode[], extra = {}) => {
@@ -72,14 +71,10 @@ describe("boosted points", () => {
     g.board([1]);
     expect((g.h as any).runners[0]).toMatchObject({ id: "p1", pos: 100, done: true });
   });
-  it("tug: one question never pulls more than 40", () => {
-    expect(pull(0, 4000)).toBe(40);
-    expect(pull(2925, 0)).toBe(-40);
-  });
 });
 
 describe("boost step", () => {
-  it.each(["classic", "team", "tug", "race"])("%s: 3 s before the intro, nothing of the question leaks", (mode) => {
+  it.each(["classic", "team", "race"])("%s: 3 s before the intro, nothing of the question leaks", (mode) => {
     const g = new Game(mode, ["triple", "standard", "standard", "standard"]);
     expect(g.h).toMatchObject({ nextBoost: 3, boost: null });
     g.cmd({ t: "start" });

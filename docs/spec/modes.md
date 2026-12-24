@@ -1,5 +1,5 @@
 # Game modes added in milestone 3
-All quiz modes reuse the classic question flow, secrecy, clock, scoring and phone pads (protocol.md). A mode only adds its own state, host view and screens. Rule of the house: you rise by your own answers; nobody is pushed down by someone else.
+All quiz modes except tug reuse the classic question flow, secrecy, clock, scoring and phone pads (protocol.md). A mode only adds its own state, host view and screens. Rule of the house: you rise by your own answers; nobody is pushed down by someone else.
 
 ## Registry
 `apps/web/src/host/modes.ts`: one entry per mode `{ id, group: "quiz" | "tool", needsQuiz, load }`; names and descriptions are `mode.<id>.name` / `mode.<id>.desc` in vi.json. Home and the mode chooser render from it. Core registry: `packages/core/src/modes/index.ts`.
@@ -14,13 +14,18 @@ The lobby of every mode with a crowd (classic, race, cup, poll, wall; in the cup
 - A hand goes down when its phone leaves. A speaker whose phone goes dark keeps the microphone; a kicked one does not. When a game starts everybody is on their feet.
 
 ## tug · Kéo co
-Two teams (see "Teams"; supports one device per team like `team`). Rope position p from −100 to 100, start 0.
-- WHEN a question closes THE SYSTEM SHALL move p toward the stronger team by `40 × (avgA − avgB) / 1000`, where avg is the team's mean points for that question (see "Teams"), clamped to ±40 (a boosted question too).
-- |p| ≥ 100 wins at once; otherwise the side p leans to wins after the last question; p = 0 is a draw.
-- During `open` the rope only shows how many have answered, never who is right.
+One match with a clock (1, 2, 3 or 5 minutes, chosen in the lobby; 3 by default). Everybody answers question after question on their own phone, and every right answer pulls the rope. Two teams, one phone per team works too. Code: `core/modes/tug/{deck,reducer}.ts`.
+- **Questions**: each player has all scored questions in an order of their own, with the letters shuffled; info pages and questions without points are left out (a quiz with nothing else plays those). After the last one the deck starts again, the wrong ones first, never the same one twice in a row. No time limit per question.
+- WHEN an answer is right THE SYSTEM SHALL move the rope toward the player's team by `STEP / members`, members = phones of that team that are connected, `STEP` = 18. WHEN it is wrong the rope slips back by that divided by (choices − 1), one third for the other types, so tapping at random gains nothing. No points, ×2, streak or guess.
+- `STEP` comes from the simulation in `tug.test.ts` (2 × 15 pupils, an answer every 3–8 s): equal teams play to the end of the clock, 60 % against 80 % right ends after 1:45, 50 % against 85 % after about a minute.
+- |pos| = 100 wins at once; when the clock ends the side ahead wins, 0 is a draw. The host can stop the clock and end the match.
+- The phone shows right or wrong at once, the right answer when it was wrong, and "Câu tiếp". An answer to another question than the current one, or sooner than 0.35 s after it was shown, counts for nothing.
+- Starts only when both teams have a connected phone and there is something to ask. Latecomers and people who come back go on at once with their own deck.
+- Projector: one picture from "Sẵn sàng" to the winner. Each team leans as hard as its right answers of the last 5 s per head (one every 4 s = full strength); the rope glides.
+- Awards: most right answers, best share of right answers (from 5 answers on).
 
 ## Teams (team, tug)
-- **A team's points are per member who could answer**: the mean over its phones that were online when the question opened or answered it anyway (a miss = 0). One against five, all right on both sides, is a draw. Names without a phone stand in the team and count for nothing.
+- **A team's points (team) are per member who could answer**: the mean over its phones that were online when the question opened or answered it anyway (a miss = 0). One against five, all right on both sides, is a draw. Names without a phone stand in the team and count for nothing.
 - Lobby, everyone on their own phone: the host has one panel with the number of teams, − and + per team, "Chia đều", "Xáo lại" (keeps the sizes the host made), and portraits that move by dragging or by press and press. − and + keep the total: the biggest other team gives, the smallest takes, none drops below 1. Sizes the host made are never levelled again, not by the start either.
 - `cfg.self` ("Cho học sinh tự đổi đội", off by default): everybody is dealt as usual, and a pupil may enter any place nobody has *chosen* yet; whoever was dealt there takes the place left behind. So sizes never change, and a team is full when all its places are chosen. The host may still move anyone.
 
@@ -42,7 +47,7 @@ Two fight on a dark stage, the class watches. Its own flow, not the classic one:
 - **Watchers** back one of the two, changing their mind until the first answers of the duel appear, and cheer with the hall's emotes: small faces above the fighter they back. A right guess is 1 point; the five best stand beside the champion.
 - What somebody chose, and who was right, is on no wire before the result; a phone never hears what the other one does.
 
-## guess · Đoán lớp (inside classic, team, tug, race; setting `guess`, default on)
+## guess · Đoán lớp (inside classic, team, race; setting `guess`, default on)
 After locking an answer, a phone may tap one of five ranges (0–20 … 80–100%) for "how many of the class are right". WHEN the answer is revealed THE SYSTEM SHALL show the class's average guess next to the real share. No points. Never sent to anyone before reveal.
 
 ## Moments and awards

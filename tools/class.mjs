@@ -5,13 +5,15 @@
  * 42 bots per room: answers on every question type and ×2 ×3 ×4, a lost and a dead connection, a late joiner, a kick,
  * a locked door, a host page that reloads at every question; then `switch` between every pair of modes.
  * `roster`, `uneven`, `watch`: part of the class comes from the hall into a game, in teams of different size; the others watch.
+ * `tug [seconds]`: 42 phones answering question after question, one answer every 3 s; the rope worked out here, a lost line, a
+ * latecomer, a pause, a host page that reloads, and what three minutes cost (`tug 180` plays them all, without it 45 s).
  * `hall [seconds]`: 42 phones tapping wildly in the hall, and what ten minutes of that cost.
  * Every frame is read for answers, names behind shadows and authors that must not be on the wire yet. Exit code 1 on any problem.
  */
 import { EMOTES, Pace } from "../packages/core/src/modes/hall/pace.ts";
 const BASE = "http://127.0.0.1:8787", N = 42;
-const QUIZZES = ["classic", "team", "tug", "race"], TOOLS = ["picker", "poll", "wall", "split"], PLACES = ["hall"], DUELS = ["cup"];
-const only = process.argv.slice(2).filter((a) => !/^\d+$/.test(a)), HALL_S = Number(process.argv.find((a) => /^\d+$/.test(a)) ?? 20);
+const QUIZZES = ["classic", "team", "race"], OWN = ["tug", "cup"], TOOLS = ["picker", "poll", "wall", "split"], PLACES = ["hall"];
+const only = process.argv.slice(2).filter((a) => !/^\d+$/.test(a)), SECS = process.argv.slice(2).filter((a) => /^\d+$/.test(a)).map(Number)[0], HALL_S = SECS ?? 20;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const problems = [];
 const bad = (who, what) => problems.push(`${who}: ${what}`);
@@ -73,7 +75,7 @@ class Host {
     ws.onmessage = (e) => {
       if (ws !== this.ws) return;
       const raw = String(e.data), m = JSON.parse(raw);
-      if (m.t === "more") setTimeout(() => this.send({ t: "flush" }), m.ms);
+      if (m.t === "more" && !this.plain) setTimeout(() => this.send({ t: "flush" }), m.ms);
       if (m.t !== "host") return;
       const v = m.view;
       if (["lobby", "boost", "intro", "open", "closed"].includes(v.phase) && (v.reveal || v.explain || /"correct"|"accept"|BÍMẬT|"myGuess"/.test(raw))) bad("host", `answer on the wire in ${v.phase}`);
@@ -118,7 +120,7 @@ async function quizMode(mode, sizes) {
     watchers = ps.splice(sizes.reduce((a, b) => a + b, 0));
     for (const w of watchers) w.watches = true; // one of them tries to answer: refused
     const teams = sizes.flatMap((n, i) => Array(n).fill(i));
-    host.send({ t: "switch", mode, settings: { ...settings, ...(mode === "team" ? { count: sizes.length } : {}) }, roster: ps.map((p) => p.id), ...(mode === "team" || mode === "tug" ? { teams } : {}) });
+    host.send({ t: "switch", mode, settings: { ...settings, ...(mode === "team" ? { count: sizes.length } : {}) }, roster: ps.map((p) => p.id), ...(mode === "team" ? { teams } : {}) });
     await host.until((v) => (v.mode ?? "classic") === mode && v.phase === "lobby", "the game after the hall");
     eq(mode, "people in the game", host.view.players.map((p) => p.id).sort(), ps.map((p) => p.id).sort());
     eq(mode, "people who watch", host.view.watchers.length, watchers.length);
@@ -132,7 +134,7 @@ async function quizMode(mode, sizes) {
     if (host.view.phase === "open") watchers[0].send({ t: "answer", qid: host.view.question.qid, value: "a", elapsed: 5 });
   };
   const teamOf = () => Object.fromEntries((host.view.teams ?? []).flatMap((t) => t.members.map((m) => [m.id, t.index])));
-  let rope = 0, late = null, kicked = null;
+  let late = null, kicked = null;
   const team = [0, 0, 0, 0, 0, 0], run = {}, ran = {}, finish = {};
   host.send({ t: "start" });
   for (let qi = 0; qi < QUIZ.questions.length; qi++) {
@@ -183,10 +185,9 @@ async function quizMode(mode, sizes) {
       if (mode === "race" && good && finish[p.id] === undefined) run[p.id] += x * (100 / Math.max(3, 0.75 * SCORED)) * (0.7 + 0.3 * (plain / x / 1000));
       if (mode === "race" && run[p.id] >= 100) finish[p.id] ??= qi;
     }
-    if (isScored(q) && (mode === "team" || mode === "tug")) {
+    if (isScored(q) && mode === "team") {
       const avg = [...new Set(Object.values(t))].sort().map((k) => { const m = playing.filter((p) => t[p.id] === k); return Math.round(m.reduce((a, p) => a + p.pts[qid], 0) / m.length); });
       avg.forEach((a, k) => (team[k] += a));
-      if (mode === "tug") { rope = Math.max(-100, Math.min(100, rope + Math.max(-40, Math.min(40, (40 * (avg[1] - avg[0])) / 1000)))); }
     }
     host.send({ t: "next" });
     await host.until((v) => v.phase === (q.explain ? "explain" : "board"), "board");
@@ -199,7 +200,6 @@ async function quizMode(mode, sizes) {
       if (mode === "race") { ran[p.id] = Math.round(Math.min(100, run[p.id] ?? 0) * 10) / 10; if (Math.abs(p.view.pos - ran[p.id]) > 0.11) bad(me, `${p.name} runs ${p.view.pos}, expected ${ran[p.id]}`); }
     }
     if (mode === "team") eq(me, "team scores", host.view.teams.map((y) => y.score), team.slice(0, host.view.teams.length));
-    if (mode === "tug" && Math.abs(host.view.pos - rope) > 1e-6) bad(me, `rope at ${host.view.pos}, expected ${rope}`);
     if (mode === "classic") { const top = [...playing].sort((a, b) => b.total - a.total)[0]; eq(me, "leader", host.view.board.top[0].score, top.total); }
     if (qi === 3) {
       kicked = ps[7];
@@ -217,7 +217,7 @@ async function quizMode(mode, sizes) {
     await host.until((v) => v.phase === "podium" || v.qi > qi, "the next question");
     if (host.view.phase === "podium") {
       const early = qi < QUIZ.questions.length - 1;
-      if (early && !(mode === "tug" ? Math.abs(rope) >= 100 : mode === "race" ? Object.keys(finish).length >= 3 : false)) bad(me, "the game ended too early");
+      if (early && !(mode === "race" && Object.keys(finish).length >= 3)) bad(me, "the game ended too early");
       break;
     }
   }
@@ -225,7 +225,6 @@ async function quizMode(mode, sizes) {
   eq(mode, "phase after the last question", v.phase, "podium");
   const live = ps.filter((p) => p !== kicked);
   if (mode === "classic" || mode === "team") eq(mode, "podium scores", v.podium.map((p) => p.score), live.map((p) => p.total).sort((a, b) => b - a).slice(0, 3));
-  if (mode === "tug") eq(mode, "winner", v.winner, rope < 0 ? 0 : rope > 0 ? 1 : "draw");
   if (mode === "race") { const o = live.sort((a, b) => (finish[a.id] ?? 99) - (finish[b.id] ?? 99) || run[b.id] - run[a.id] || a.time - b.time); eq(mode, "podium", v.podium.map((p) => p.id), o.slice(0, 3).map((p) => p.id)); }
   host.send({ t: "next" });
   await host.until((y) => y.phase === "awards", "awards");
@@ -379,7 +378,7 @@ async function duels() {
 
 /** every pair of modes, in both orders, with the same people; typed names of the picker must not follow into a quiz */
 async function switching() {
-  const all = [...QUIZZES, ...DUELS, ...TOOLS, ...PLACES], host = await room("classic", { introMs: 300 }), ps = await fill(host, 6), order = host.view.players.map((p) => p.name); // who came first is up to the network
+  const all = [...QUIZZES, ...OWN, ...TOOLS, ...PLACES], host = await room("classic", { introMs: 300 }), ps = await fill(host, 6), order = host.view.players.map((p) => p.name); // who came first is up to the network
   let n = 0, prev = "classic";
   for (const a of all) for (const b of all) for (const mode of [a, b]) {
     if (mode === prev && mode === b && a !== b) continue;
@@ -436,9 +435,112 @@ async function hall() {
   return `${HALL_S} s: ${sent} messages, ten minutes = ${billed} billed requests`;
 }
 
-const jobs = [...QUIZZES.map((m) => [m, quizMode]), ["cup", duels], ...TOOLS.map((m) => [m, toolMode]), ["switch", switching], ["hall", hall],
+/** Kéo co: everybody at their own pace */
+async function tug() {
+  const secs = SECS ?? 45, TEXT = "BÍMẬT", STEP = 18;
+  const pick = (n) => ({ type: "choice", prompt: `Câu ${n}`, points: n % 3 ? "standard" : "quadruple", explain: TEXT, choices: Array.from({ length: n }, (_, i) => ({ text: i ? `Sai ${i}` : "Đúng", correct: !i })) });
+  const quiz = { harre: 1, title: "Kéo co", questions: [pick(4), pick(3), pick(2), pick(6), pick(4), pick(4), { type: "text", prompt: "Gõ", accept: [TEXT] }, { type: "info", prompt: "nghỉ", body: "nghỉ" }, { type: "multi", prompt: "Nhiều", choices: [{ text: "Đúng 1", correct: true }, { text: "Đúng 2", correct: true }, { text: "Sai" }] }] };
+  const r = await fetch(`${BASE}/api/rooms`, { method: "POST", body: JSON.stringify({ quiz, mode: "tug", settings: { minutes: 5 } }) });
+  const host = new Host(await r.json());
+  await host.open();
+  let sent = 0, flushes = 0, ropes = 0, connects = 1, silent = 0;
+  const count = () => host.ws.addEventListener("message", (e) => { // as net/socket.ts: a rope frame takes back the pending flush
+    const m = JSON.parse(e.data);
+    if (m.t === "more") { clearTimeout(host.timer); host.timer = setTimeout(() => { host.send({ t: "flush" }); flushes++; }, m.ms); }
+    if (m.t === "rope") { ropes++; clearTimeout(host.timer); host.rope = m; }
+  });
+  host.plain = true;
+  count();
+  const ps = Array.from({ length: N }, (_, i) => ({ i, token: "", got: 0, pull: 0, right: 0, last: 0 }));
+  const open = (p) => new Promise((ok) => {
+    connects++;
+    const ws = (p.ws = new WebSocket(`${BASE.replace("http", "ws")}/ws/${host.room.code}?role=play`));
+    ws.onopen = () => ws.send(JSON.stringify({ t: "join", name: `Bạn ${p.i + 1}`, ...(p.token ? { token: p.token } : {}) }));
+    ws.onmessage = (e) => {
+      const raw = String(e.data), m = JSON.parse(raw);
+      const early = m.t === "judged" ? JSON.stringify(m.next) : m.view?.run?.was ? JSON.stringify(m.view.run.ask) : raw;
+      if (/BÍMẬT|"correct"|"accept"|"key"/.test(early)) bad("tug", `an answer before its question: ${early.slice(0, 160)}`);
+      if (m.view && ["intro", "open"].includes(m.view.phase) && !m.view.run?.ask) bad("tug", `Bạn ${p.i + 1} has no question`);
+      if (m.t === "rope") { if (p.roped && performance.now() - p.roped < 900) bad("tug", "the rope came twice in a second"); p.roped = performance.now(); if (Date.now() - p.heard > 5000) silent++; }
+      p.heard = Date.now();
+      if (m.view) { p.view = m.view; p.ask = m.view.run?.ask ?? p.ask; }
+      if (m.t === "welcome") { p.token = m.token; p.id = m.playerId; ok(p); }
+      if (m.t === "rejected") bad("tug", `rejected ${m.qid} ${m.reason}`);
+      if (m.t === "judged") p.done?.(m);
+    };
+  });
+  const answer = (p, ok) => new Promise((res) => {
+    const a = p.ask, id = (x) => a.choices.find((c) => c.text === x)?.id;
+    const value = a.type === "text" ? (ok ? "bímật" : "?") : a.type === "multi" ? (ok ? [id("Đúng 1"), id("Đúng 2")] : [id("Sai")]) : ok ? id("Đúng") : id("Sai 1");
+    const slip = a.type === "choice" ? a.choices.length - 1 : 3, t = performance.now();
+    p.done = (m) => {
+      p.done = null;
+      if (m.ok !== ok || m.n !== a.n) bad("tug", `Bạn ${p.i + 1}: judged ${m.ok}, expected ${ok}`);
+      if (ok === !!m.key) bad("tug", "the right answer belongs to a wrong one, and only there");
+      p.right += ok; p.pull += ok ? STEP : -STEP / slip;
+      lag.push(performance.now() - t);
+      p.ask = m.next;
+      res();
+    };
+    sent++;
+    p.ws.send(JSON.stringify({ t: "answer", qid: String(a.n), value, elapsed: 900 }));
+  });
+  const lag = [];
+  await Promise.all(ps.map((p) => open(p)));
+  await host.until((v) => v.players.length === N, "everyone in the lobby");
+  host.send({ t: "start" });
+  await host.until((v) => v.phase === "open", "the match");
+  const t0 = performance.now(), over = () => performance.now() - t0 > secs * 1000 || host.view.phase !== "open";
+  let stop = false;
+  const play = async (p) => {
+    await sleep(500 + Math.random() * 2500);
+    for (let k = 0; !over(); k++) {
+      if (!stop) { p.busy = true; await Promise.race([answer(p, (p.i * 7 + k * 3) % 10 < 7), sleep(4000)]); if (p.done) { bad("tug", `Bạn ${p.i + 1} got no result`); return; } p.busy = false; }
+      await sleep(2400 + Math.random() * 1200);
+    }
+  };
+  const all = Promise.all(ps.map(play));
+  await sleep(6000);
+  // everything stands still: rope and totals must be those worked out here (nobody was away so far)
+  stop = true;
+  for (let k = 0; k < 250 && ps.some((p) => p.busy); k++) await sleep(20);
+  host.send({ t: "pause", on: true });
+  await host.until((v) => v.paused !== null, "the pause");
+  await host.open(); count(); connects++;
+  const teams = host.view.teams.map((t) => t.members.map((m) => ps.find((p) => p.id === m.id)));
+  const sum = (t) => t.reduce((a, p) => a + p.pull, 0) / t.length, want = sum(teams[1]) - sum(teams[0]);
+  if (Math.abs(host.view.pos - want) > 0.05) bad("tug", `rope at ${host.view.pos}, expected ${want}`);
+  eq("tug", "right answers", host.view.right, teams.map((t) => t.reduce((a, p) => a + p.right, 0)));
+  host.send({ t: "pause", on: false });
+  await host.until((v) => v.paused === null, "going on");
+  stop = false;
+  // a lost line and a latecomer
+  for (let k = 0; k < 500 && ps[4].busy; k++) await sleep(10);
+  const n = ps[4].ask.n;
+  ps[4].ws.close(); await open(ps[4]); connects++;
+  if (ps[4].view.run.n < n) bad("tug", "progress forgotten after a reconnect");
+  const late = { i: 99, token: "", pull: 0, right: 0 };
+  await open(late);
+  await sleep(450);
+  await answer(late, true);
+  await all;
+  if (host.view.phase !== "open") bad("tug", `the match ended after ${((performance.now() - t0) / 1000).toFixed(0)} s`);
+  host.send({ t: "endQuestion" });
+  await host.until((v) => v.phase === "podium" && v.winner !== null, "the end");
+  host.send({ t: "next" });
+  await host.until((v) => v.phase === "awards", "awards");
+  if (host.view.awards[0]?.id !== "mostRight") bad("tug", `awards ${JSON.stringify(host.view.awards)}`);
+  const k = 180 / secs, pings = Math.round(silent * k), syncs = 3 * (N + 1);
+  const billed = Math.ceil((sent * k + flushes * k + pings + syncs + connects) / 20) + connects + 6; // connects also send `join`; 6 alarms at most
+  if (billed > 200) bad("tug", `three minutes cost ${billed} requests`);
+  lag.sort((a, b) => a - b);
+  host.ws.close(); [...ps, late].forEach((p) => p.ws.close());
+  return `${secs} s: ${sent} answers, ${flushes} flushes, ${ropes} rope frames for the projector, p95 ${lag[Math.floor(lag.length * 0.95)].toFixed(0)} ms; three minutes = ${Math.round(sent * k)} answers, ${billed} billed requests`;
+}
+
+const jobs = [["tug", tug], ["cup", duels], ...QUIZZES.map((m) => [m, quizMode]), ...TOOLS.map((m) => [m, toolMode]), ["switch", switching], ["hall", hall],
   // from the hall into a game with a roster and uneven teams
-  ["roster", () => quizMode("team", [15, 9, 4])], ["uneven", () => quizMode("tug", [21, 8])], ["watch", () => quizMode("race", [30])]].filter(([m]) => !only.length || only.includes(m));
+  ["roster", () => quizMode("team", [15, 9, 4])], ["uneven", () => quizMode("team", [21, 8])], ["watch", () => quizMode("race", [30])]].filter(([m]) => !only.length || only.includes(m));
 const t0 = Date.now();
 await Promise.all(jobs.map(async ([m, f]) => {
   const line = await f(m).catch((e) => (e.message === "stuck" || bad(m, e.stack), "FAILED"));

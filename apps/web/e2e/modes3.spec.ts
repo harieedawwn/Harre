@@ -38,26 +38,6 @@ function phone(ui: Page, seen: Set<string>) {
 const start = (host: Page) => host.getByRole("button", { name: v["lobby.hostStart"]! }).click();
 const podium = (host: Page) => async () => host.getByRole("button", { name: v["podium.hostShowAwards"]! }).isVisible();
 
-test("tug: two sides, the rope after a question, a winner", async ({ browser }) => {
-  const errors: string[] = [], seen = new Set<string>();
-  const { host, ui, bots } = await table(browser, "tug", 4, { closedMs: 1500 }, errors);
-  await expect(host.locator("[data-team] li")).toHaveCount(4);
-  await expect(host.getByText(v["tug.left"]!)).toBeVisible();
-  await expect(ui.getByTestId("tug-side")).toBeVisible();
-  await assertNoOverflowOrClip(host);
-  await start(host);
-  await clickNextUntil(host, () => host.getByTestId("rope").isVisible(), 40_000, phone(ui, seen));
-  await expect(ui.getByTestId("tug-line")).toBeVisible();
-  await assertNoOverflowOrClip(host);
-  await clickNextUntil(host, podium(host), 45_000, phone(ui, seen));
-  await expect(host.getByTestId("rope")).toHaveAttribute("data-winner", /0|1|draw/);
-  await expect(ui.getByTestId("tug-line")).toBeVisible();
-  expect(seen).toContain("pad");
-  expect(seen).toContain("guess");
-  for (const b of bots) b.close();
-  expect(errors).toEqual([]);
-});
-
 test("cup: two are drawn, one duel to the champion; a watcher backs and cheers; every step is on time", async ({ browser }) => {
   test.setTimeout(120_000);
   const errors: string[] = [];

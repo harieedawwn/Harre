@@ -11,6 +11,7 @@ import { Loiter, MOOD } from "../../three/habits";
 import { mapMaterial } from "../../three/look";
 import { shortNames } from "../names";
 import { weak } from "../motion";
+import { faceBox, hatTop, headAt } from "./overhead";
 import type { Ctx, Scene } from "./scenes";
 
 export interface HallState { players: readonly { id: string; name: string; avatar: string; connected: boolean }[]; hall: HallHost }
@@ -369,19 +370,12 @@ export class Hall implements Scene<HallState> {
       a.root.position.y = o.y + o.lift;
       this.discs.put(a.x, y, a.z, o.sitting ? 0.95 : 0.8, o.lift);
       if (o.geo !== a.mesh.geometry) {
-        // hats differ by half a head; a kite on the back does not count
         o.geo = a.mesh.geometry;
-        a.mesh.geometry.computeBoundingBox();
-        o.top = Math.min(0.82, Math.max(0.5, a.mesh.geometry.boundingBox!.max.y * a.mesh.parent!.scale.y - 0.646)) + 0.03;
+        o.top = hatTop(a);
       }
-      const head = a.bone("head");
-      head.updateWorldMatrix(true, false); // where it is in this frame, not in the last picture
-      const q = this.near.setFromMatrixPosition(head.matrixWorld);
+      const q = headAt(a, this.near);
       tags.at(id, q.x, q.y + o.top, q.z);
-      q.y += 0.15;
-      const r = (px * 0.13) / q.distanceTo(cam.position);
-      q.project(cam);
-      if (!talk) faces.push({ x: (q.x / 2 + 0.5) * stage.size.w, y: (0.5 - q.y / 2) * stage.size.h, w: r * 1.15, h: r, of: id });
+      if (!talk) faces.push(faceBox(q, cam, stage.size.w, stage.size.h, id));
       tags.show(id, o.lift < 0.5 && (!talk || (!up && this.hall.hands.includes(id))));
     }
     this.discs.end();

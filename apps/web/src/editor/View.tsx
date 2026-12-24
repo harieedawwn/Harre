@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { resolveTheme, type Quiz } from "@harre/core";
 import { Cover } from "../host/home/Cover";
+import { enter } from "../host/room";
 import { go } from "../host/shell/nav";
 import { Ctl, Sec, Shell } from "../host/shell/Shell";
 import { t } from "../text/t";
@@ -16,8 +17,8 @@ export function View({ quizId }: { quizId: string }) {
   const play = async () => {
     setMsg(t("editor.starting"));
     const res = await fetch("/api/rooms", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ quizId }) }).catch(() => null);
-    if (!res?.ok) return setMsg(t("host.errCreate"));
-    try { localStorage.setItem("harre.host.room", JSON.stringify({ ...((await res.json()) as object), quizId })); } catch { return setMsg(t("host.errCreate")); }
+    if (!res?.ok) return setMsg(t(res?.status === 429 ? "net.tooMany" : "host.errCreate"));
+    enter({ ...((await res.json()) as { code: string; hostKey: string }), quizId });
     go("/host");
   };
   const ok = quiz !== null && quiz !== "none";

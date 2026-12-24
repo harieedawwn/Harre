@@ -2,8 +2,18 @@
 .view{position:relative;flex:1;min-height:0}
 .bar{position:relative;z-index:31;flex:none;display:flex;align-items:center;gap:16px;min-height:64px;padding:8px max(16px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:var(--g0)}
 .menuBtn{flex:none;display:grid;place-items:center;width:48px;height:48px;border:0;border-radius:var(--r-ctl);background:var(--g1)}
+.leave{flex:none;display:flex;align-items:center;gap:10px;min-height:48px;padding:0 16px 0 12px;border:0;border-radius:var(--r-ctl);background:none;color:var(--muted);font-weight:600;font-size:17px;white-space:nowrap}
+.leave:active{transform:scale(.97)}
+@media (hover:hover){.leave:hover{background:var(--g1);color:var(--ink)}}
+.away{position:fixed;inset:0;z-index:32;border:0;background:none}
+.ask{position:absolute;z-index:33;left:12px;bottom:calc(100% + 12px);display:flex;flex-wrap:wrap;gap:10px;width:min(360px,calc(100vw - 24px));padding:18px 20px 20px;border-radius:var(--r-tile);background:var(--g1);box-shadow:var(--lift);transform-origin:80px 100%;animation:grow .18s var(--ease-out) both}
+.ask p{flex:1 0 100%;margin:0 0 6px;font-weight:700;font-size:19px;line-height:1.35}
+.shut{flex:1;min-width:0;min-height:48px;padding:8px 14px;border:0;border-radius:var(--r-ctl);background:var(--c1);color:#fff;font-weight:700;font-size:18px}.shut:active{transform:scale(.97)}
+.ask .sec{flex:1;min-width:0}.ask .sec{background:var(--g2)}
 .strip{container-type:inline-size;flex:1;min-width:0;display:flex;align-items:center;gap:12px 20px;font-size:17px;color:var(--muted);white-space:nowrap;overflow:hidden}
 .strip b{font:800 26px/1.2 var(--font-display);letter-spacing:.01em;color:var(--ink)}
+/* the address is there whole or not at all: what does not fit goes to a second line, which is cut off */
+.strip:has([data-wide]){flex-wrap:wrap;height:34px;align-content:flex-start}.strip>*{line-height:34px}.strip>svg{height:34px}.strip>[data-wide]{max-width:none}
 .strip>*{overflow:hidden;text-overflow:ellipsis}.strip>b{flex:none}
 @container (max-width:84px){.strip b{visibility:hidden}} /* never a cut room code */
 .strip strong{font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
@@ -41,6 +51,11 @@
 .sw input::after{content:"";position:absolute;left:4px;top:4px;width:20px;height:20px;border-radius:50%;background:var(--surf);transition:transform .2s var(--ease-out)}
 .sw input:checked{background:var(--win-solid)}
 .sw input:checked::after{transform:translateX(20px);background:white}
+.more{border-radius:var(--r-ctl);background:var(--soft);padding:0 14px}
+.more summary{min-height:46px;line-height:46px;cursor:pointer;font-weight:600}
+.more>*+*{margin-bottom:12px}
+.steps{display:flex;align-items:center;justify-content:space-between;gap:16px;line-height:1.35}
+.steps select{flex:none;min-height:42px;padding:4px 8px;border:0;border-radius:6px;background:var(--g1);color:inherit;font:inherit;font-weight:600}
 .people{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .people li{display:flex;align-items:center;gap:10px;min-height:44px}
 .face{flex:none;width:34px;height:34px;border-radius:6px;object-fit:cover;background:var(--g3)}
@@ -55,6 +70,7 @@
  .strip b{font-size:20px}
  .strip [data-wide]{display:none}
  .menuBtn{width:44px;height:44px}
+ .leave{width:44px;min-height:44px;padding:0;justify-content:center;margin-left:-6px}.leave span{display:none}
  .acts{gap:8px;min-height:44px;margin-left:auto}
  .pri,.sec{min-height:44px;font-size:16px;padding-inline:14px}
  .pri{min-width:104px}
@@ -71,4 +87,4 @@
  .app .bar:has([data-onerow]) .acts :is(.pri,.sec){flex:1 1 auto;padding-inline:8px;font-size:15px;white-space:nowrap}
  .panel{bottom:calc(66px + env(safe-area-inset-bottom));max-height:calc(100% - 78px)}
 }
-@media (max-height:480px){.bar{min-height:52px;padding-block:4px}.menuBtn{width:44px;height:44px}.pri,.sec,.acts{min-height:44px}.panel{bottom:58px;max-height:calc(100% - 66px)}}
+@media (max-height:480px){.leave{min-height:44px}.bar{min-height:52px;padding-block:4px}.menuBtn{width:44px;height:44px}.pri,.sec,.acts{min-height:44px}.panel{bottom:58px;max-height:calc(100% - 66px)}}

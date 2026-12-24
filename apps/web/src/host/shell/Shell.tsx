@@ -34,7 +34,7 @@ export function Sec({ onClick, children, disabled }: { onClick: () => void; chil
 }
 
 /** beside a primary button that does not work yet: how many phones are missing */
-export const Need = ({ n }: { n: number }) => <span className={s.need} role="status">{t("lobby.missing", { n })}</span>;
+export const Need = ({ n, teams }: { n?: number; teams?: boolean }) => <span className={s.need} role="status">{teams ? t("lobby.missingTeams") : t("lobby.missing", { n: n ?? 0 })}</span>;
 
 const typing = (e: HTMLElement) => e.matches("input:not([type=checkbox]):not([type=radio]),textarea,select,[contenteditable]");
 let last = -1000;
@@ -51,7 +51,7 @@ function onKey(e: KeyboardEvent) {
   b.click();
 }
 
-export function Shell({ children, strip, menu, menuOpen, onMenu, menuLabel, keys = true }: { children: ReactNode; strip?: ReactNode; menu?: ReactNode; menuOpen: boolean; onMenu: (open: boolean) => void; menuLabel: string; /** false where Space and → belong to the content (editor) */ keys?: boolean }) {
+export function Shell({ children, strip, leave, menu, menuOpen, onMenu, menuLabel, keys = true }: { children: ReactNode; strip?: ReactNode; /** the way out of a room, beside the menu */ leave?: ReactNode; menu?: ReactNode; menuOpen: boolean; onMenu: (open: boolean) => void; menuLabel: string; /** false where Space and → belong to the content (editor) */ keys?: boolean }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [side, setSide] = useState<HTMLElement | null>(null);
   useEffect(() => {
@@ -71,6 +71,7 @@ export function Shell({ children, strip, menu, menuOpen, onMenu, menuLabel, keys
         <div className={s.view}>{children}</div>
         <footer className={s.bar}>
           {menu && <button type="button" className={s.menuBtn} aria-expanded={menuOpen} aria-label={menuLabel} onClick={() => onMenu(!menuOpen)}><Icon n={menuOpen ? "close" : "menu"} size={24} /></button>}
+          {leave}
           <div ref={setSide} className={s.strip}>{strip}</div>
           <div ref={setSlot} className={s.acts} />
         </footer>

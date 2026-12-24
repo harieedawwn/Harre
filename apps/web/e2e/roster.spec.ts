@@ -1,6 +1,6 @@
 /** From hide-and-seek into a team battle with the people who were caught; and every character hides where its phone said. */
 import { expect, test, type Page } from "@playwright/test";
-import { Bot, clickNextUntil, createRoom, hostPage, vi, watch } from "./m1.helpers";
+import { Bot, clickNextUntil, createRoom, hostPage, rejoin, vi, watch } from "./m1.helpers";
 
 const press = (p: Page, key: keyof typeof vi) => p.getByRole("button", { name: vi[key], exact: true }).click();
 const hide = (b: Bot, spot: number | null) => b.ws.send(JSON.stringify({ t: "hide", spot }));
@@ -70,6 +70,7 @@ test("computer seeker, three rounds: every character stands at the place its pho
   for (const b of bots) await b.connect();
   const host = await hostPage(browser, room, { motion: "high" }, { width: 640, height: 420 });
   await host.goto("/host?gl");
+  await rejoin(host);
   watch(host, "host", errors);
   await expect(host.locator("[data-ready=true]")).toBeVisible({ timeout: 30_000 });
   /** where the characters are: [player, place, metres from it, out of sight] */

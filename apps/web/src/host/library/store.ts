@@ -179,7 +179,7 @@ export const restore = async (k: string) => (await change((l) => setGone(l, [k],
 
 // ---------- a selection ----------
 export interface Made { id: string; editKey: string; n: number; title: string; theme: Theme; missing: { e: LibEntry; why: "source" | "image" | "too_many" }[]; left: LibEntry[] }
-export class PickError extends Error { constructor(public code: "overloaded" | "nothing_left" | "failed") { super(code); } }
+export class PickError extends Error { constructor(public code: "overloaded" | "slow" | "nothing_left" | "failed") { super(code); } }
 
 const hasPics = (e: LibEntry) => questionImages(e.q).length > 0;
 export const themeOf = (e: LibEntry, lib: Lib): Theme => { const id = e.src[0]?.quiz ?? e.from; return resolveTheme(lib.quizzes.get(id)?.theme, id); };
@@ -196,7 +196,7 @@ async function ask(list: LibEntry[], title: string, theme: Theme | undefined, ke
   const r = await fetch("/api/pick", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title, theme, keep, questions, from: list.map((e) => (hasPics(e) ? e.from : null)) }) }).catch(() => null);
   const data = (await r?.json().catch(() => null)) as { error?: string; id: string; editKey: string; n: number; missing: { i: number; why: "source" | "image" | "too_many" }[] } | null;
   if (r?.status === 404 && data?.error === "nothing_left") return { ...data, n: 0 };
-  if (!r?.ok || !data) throw new PickError(r?.status === 503 ? "overloaded" : "failed");
+  if (!r?.ok || !data) throw new PickError(r?.status === 503 ? "overloaded" : r?.status === 429 ? "slow" : "failed");
   return data;
 }
 /** Pictures that only a loaded copy still has go up once, as a quiz of their own that stands in no list. */
@@ -258,7 +258,7 @@ async function adopt(id: string, editKey: string, z: { title: string; theme: The
 /** "Lưu thành bộ" after it was played. */
 export async function keepPicked(p: Picked, title: string, theme: Theme) {
   const r = await fetch(`/api/quiz/${p.id}/keep`, { method: "PUT", headers: { "content-type": "application/json", "X-Edit-Key": p.editKey }, body: JSON.stringify({ title, theme }) }).catch(() => null);
-  if (!r?.ok) throw new PickError(r?.status === 503 ? "overloaded" : "failed");
+  if (!r?.ok) throw new PickError(r?.status === 503 ? "overloaded" : r?.status === 429 ? "slow" : "failed");
   const quiz = (await r.json()) as Quiz;
   await adopt(p.id, p.editKey, { title, theme, questions: quiz.questions });
   savePicked(null, p.id);

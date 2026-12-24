@@ -1,7 +1,7 @@
 /** Group splitter on the projector: pick who, how many teams, deal; teams fill in colour and names stagger in. Lazy-loaded. */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { PickGame } from "../roster/Sheet";
-import { teamColorVar, type SplitHostView, type SplitParams } from "@harre/core";
+import { ROOM_CAP, TEAM_MAX, teamColorVar, type SplitHostView, type SplitParams } from "@harre/core";
 import { t } from "../../text/t";
 import { Avatar } from "../../ui/Avatar";
 import { Stage } from "../../ui/base";
@@ -18,6 +18,9 @@ const readManual = () => {
   try { return localStorage.getItem(MANUAL) ?? ""; } catch { return ""; }
 };
 const lines = (text: string) => text.split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 200);
+const within = (x: string, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(Number(x)) || lo));
+/** what the server takes: more is refused as a whole */
+const most = (by: SplitParams["by"]) => (by === "count" ? TEAM_MAX : ROOM_CAP);
 const teamName = (i: number) => t("team.name", { n: i + 1 });
 
 interface Props { v: SplitHostView; cmd: (c: object) => void; onNew: () => void; quizId: string; onGame: PickGame }
@@ -27,7 +30,9 @@ export default function SplitHost({ v, cmd, ...x }: Props) {
 
 function Setup({ v, cmd }: { v: SplitHostView; cmd: (c: object) => void }) {
   const [who, setWho] = useState<SplitParams["who"]>("all");
-  const [ticked, setTicked] = useState<Set<string>>(new Set());
+  const [marks, setTicked] = useState<Set<string>>(new Set());
+  // whoever left the room meanwhile is no longer ticked
+  const ticked = useMemo(() => new Set(v.players.filter((p) => marks.has(p.id)).map((p) => p.id)), [marks, v.players]);
   const [n, setN] = useState(10);
   const [by, setBy] = useState<SplitParams["by"]>("count");
   const [value, setValue] = useState(4);
@@ -55,7 +60,7 @@ function Setup({ v, cmd }: { v: SplitHostView; cmd: (c: object) => void }) {
                   <label key={k}><input type="radio" name="by" checked={by === k} onChange={() => { setBy(k); setValue(4); }} /><span>{t(k === "count" ? "split.byCount" : "split.bySize")}</span></label>
                 ))}
               </fieldset>
-              <input className={s.num} type="number" min={2} max={by === "count" ? 6 : 60} value={value} onChange={(e) => setValue(Math.max(2, Number(e.target.value) || 2))} aria-label={by === "count" ? t("split.byCount") : t("split.bySize")} />
+              <input className={s.num} type="number" min={2} max={most(by)} value={value} onChange={(e) => setValue(within(e.target.value, 2, most(by)))} aria-label={by === "count" ? t("split.byCount") : t("split.bySize")} />
             </div>
           } />
           <div className={s.setup}>
@@ -64,7 +69,7 @@ function Setup({ v, cmd }: { v: SplitHostView; cmd: (c: object) => void }) {
                 {(["all", "some", "random"] as const).map((w) => (
                   <label key={w}><input type="radio" name="who" checked={who === w} onChange={() => setWho(w)} /><span>{t(whoKey[w])}</span></label>
                 ))}
-                {who === "random" && <label className={s.rn}>{t("split.randomN")}<input className={s.num} type="number" min={1} max={200} value={n} onChange={(e) => setN(Math.max(1, Number(e.target.value) || 1))} /></label>}
+                {who === "random" && <label className={s.rn}>{t("split.randomN")}<input className={s.num} type="number" min={1} max={200} value={n} onChange={(e) => setN(within(e.target.value, 1, ROOM_CAP))} /></label>}
               </div>
               <ul ref={list} className={s.people} tabIndex={0} data-no-clip data-fit>
                 {v.players.length === 0 && <li className={s.none}>{t("lobby.hostEmpty")}</li>}
@@ -87,7 +92,7 @@ function Setup({ v, cmd }: { v: SplitHostView; cmd: (c: object) => void }) {
   );
 }
 
-function Reveal({ v, cmd, onNew, quizId, onGame }: Props) {
+function Reveal({ v, cmd, quizId, onGame }: Props) {
   const [pick, setPick] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const teams = v.teams ?? [];
@@ -127,7 +132,7 @@ function Reveal({ v, cmd, onNew, quizId, onGame }: Props) {
         ))}
       </div>
     </Stage>
-    <Ctl primary={{ label: t("split.back"), onClick: () => cmd({ t: "next" }) }}><Sec onClick={() => setPick(true)}>{t("roster.go")}</Sec><Sec onClick={onNew}>{t("end.close")}</Sec></Ctl>
+    <Ctl primary={{ label: t("split.back"), onClick: () => cmd({ t: "next" }) }}><Sec onClick={() => setPick(true)}>{t("roster.go")}</Sec></Ctl>
     {pick && <Suspense fallback={null}><Sheet quizId={quizId} onGame={onGame} close={() => setPick(false)} people={people(v)} teams={Object.fromEntries(teams.flatMap((x) => x.ids.map((id) => [id, x.index])))} /></Suspense>}
     </>
   );

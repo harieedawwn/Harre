@@ -95,7 +95,7 @@ export default function WallHost({ v, cmd, onNew }: Props) {
       )}
       {v.phase === "lobby" && <Ctl primary={{ label: t("wall.new"), onClick: () => setEditing(true) }}><Invite code={v.code} /></Ctl>}
       {v.phase === "open" && <Ctl primary={{ label: t("wall.close"), onClick: () => cmd({ t: "wallClose" }) }}>{check}{flip}</Ctl>}
-      {v.phase === "closed" && <Ctl primary={{ label: t("wall.new"), onClick: () => setEditing(true) }}>{check}{flip}<Sec onClick={() => { cmd({ t: "end" }); onNew(); }}>{t("end.close")}</Sec></Ctl>}
+      {v.phase === "closed" && <Ctl primary={{ label: t("wall.new"), onClick: () => setEditing(true) }}>{check}{flip}</Ctl>}
       {v.phase === "ended" && <Ctl primary={{ label: t("host.newGame"), onClick: onNew }} />}
     </>
   );

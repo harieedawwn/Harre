@@ -1,6 +1,9 @@
 /* Home, chooser, quiz picker. --u ≈ 1/100 of the content width, so a 16:9 window looks like docs/design/lookbook */
 .home{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;container-type:inline-size;background:var(--g0)}
 .home>*{--u:min(1cqw,18px);width:min(92cqw,1656px);margin-inline:auto}
+.openRoom{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-top:14px;padding:10px 10px 10px 20px;border-radius:12px;background:var(--g1)}
+.openRoom p{flex:1 1 220px;margin:0;font-weight:700;font-size:19px;font-variant-numeric:tabular-nums}
+.openRoom .btn,.openRoom .btn2{min-height:48px;padding:0 22px;font-size:17px}.openRoom .btn2{background:var(--g2)}
 .top{display:flex;align-items:center;gap:12px;padding:calc(1.6*var(--u)) 0}
 .top h1{margin:0 auto 0 0;font-size:max(28px,calc(2.6*var(--u)))}
 .join{display:flex;align-items:center;gap:8px;height:56px;padding:0 6px 0 0;border-radius:var(--r-ctl);background:var(--g1)}

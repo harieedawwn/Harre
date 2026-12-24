@@ -52,8 +52,8 @@ const part = (p) => page.evaluate((x) => { window.slow.part = x; }, p);
 await part("home");
 await page.locator("[data-quiz], button").first().waitFor({ timeout: 60_000 });
 await page.waitForTimeout(2500);
-// the room this browser runs: a reload finds it, as it does after "new game"
-await page.evaluate(() => localStorage.setItem("harre.host.room", JSON.stringify({ code: "482951", hostKey: "k" })));
+// the room this tab runs: a reload finds it
+await page.evaluate(() => sessionStorage.setItem("harre.host.here", JSON.stringify({ code: "482951", hostKey: "k" })));
 await page.reload();
 const began = Date.now();
 // performance.now() of the page on the profiler's clock

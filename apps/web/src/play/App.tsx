@@ -1,22 +1,18 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { AnyPlayerView, PlayerView, TeamPlayerView, TugPlayerView, You } from "@harre/core";
 import { Conn } from "../net/socket";
-import { keepName, lastName, loadSaved, parseHash, save } from "../net/token";
+import { forgetToken, keepName, lastName, loadSaved, parseHash, save } from "../net/token";
 import { t, type TextKey } from "../text/t";
 import { Pad } from "../ui/base";
 import { Avatar, Model, type Look } from "../ui/Avatar";
+import { Flame, FLAME_FROM } from "../ui/Flame";
 import { Icon } from "../ui/Icon";
 import { timesOf, useTheme } from "../ui/theme";
 import { BoostLayer } from "../ui/BoostLayer";
 import { PlayBoost } from "../ui/BoostParts";
 import { usePadKeys } from "./keys";
-import { PickerPlay } from "./picker/Picker";
-import { PollPlay } from "./poll/Poll";
-import { WallPlay } from "./wall/Wall";
-import { SplitPlay } from "./split/Split";
 import { PinPad } from "./pin/Pin";
 import { TeamBadge, TeamChip, TeamPick, TeamSwap } from "./team/Team";
-import { Watch } from "./watch/Watch";
 import { Guess } from "./guess/Guess";
 import { keepAvatar, myAvatar } from "./wardrobe/mine";
 import { ModeChip, ModeLine, modeScreen, onlyWatches } from "./extra";
@@ -25,8 +21,17 @@ import s from "./play.module.css";
 const Wardrobe = lazy(() => import("./wardrobe/Wardrobe"));
 const HallPlay = lazy(() => import("./hall/HallPlay"));
 const PhoneSound = lazy(() => import("../sound/PhoneSound"));
+/** the class tools are fetched in their lobby, which every phone sees first */
+const TOOLS = { poll: () => import("./poll/Poll"), wall: () => import("./wall/Wall"), split: () => import("./split/Split"), picker: () => import("./picker/Picker") };
+const PollPlay = lazy(() => TOOLS.poll().then((m) => ({ default: m.PollPlay })));
+const WallPlay = lazy(() => TOOLS.wall().then((m) => ({ default: m.WallPlay })));
+const SplitPlay = lazy(() => TOOLS.split().then((m) => ({ default: m.SplitPlay })));
+const PickerPlay = lazy(() => TOOLS.picker().then((m) => ({ default: m.PickerPlay })));
+const Watch = lazy(() => import("./watch/Watch").then((m) => ({ default: m.Watch })));
 const OVER = new Set(["podium", "awards", "ended"]);
-type Stage = "code" | "connecting" | "name" | "game" | "error";
+type Stage = "code" | "connecting" | "name" | "game" | "error" | "over";
+/** a projector that only reloads is back before anybody should hear of it */
+const AWAY_MS = 2500;
 type Msg = Record<string, unknown> & { t: string };
 const inApp = /Zalo|FBAN|FBAV/i.test(navigator.userAgent);
 const FATAL: Record<string, TextKey> = { locked: "join.errLocked", full: "join.errFull", kicked: "join.errKicked", ended: "join.errEnded", started: "join.errStarted", overloaded: "net.overloaded", noRoom: "join.errNoRoom" };
@@ -66,6 +71,26 @@ export function App() {
     conn.current?.send({ t: "join", name: i.name, token: i.token || undefined, avatar: myAvatar() });
   }, []);
 
+  /** back to the start: the code field on a phone, home in a wide window */
+  const toStart = useCallback(() => {
+    history.replaceState(null, "", "/");
+    if (innerWidth >= 900) return location.reload();
+    setErr(null);
+    setCode("");
+    setView(null);
+    setYou(null);
+    phase.current = "";
+    qi.current = -1;
+    setStage("code");
+  }, []);
+  const quit = () => {
+    conn.current?.send({ t: "quit" });
+    conn.current?.close();
+    forgetToken(ident.current.code);
+    setDown(null);
+    setTimeout(toStart, innerWidth >= 900 ? 200 : 0); // the message has to get out before the page goes
+  };
+
   const connect = useCallback(
     (c: string, hashToken: string) => {
       const saved = loadSaved(c, hashToken);
@@ -88,6 +113,12 @@ export function App() {
           else setStage((p) => (p === "connecting" ? "name" : p));
         },
         onMsg: (m: Msg) => {
+          if ((m.t === "welcome" || m.t === "view") && (m.view as AnyPlayerView).shut) {
+            conn.current?.close();
+            forgetToken(c);
+            setDown(null);
+            return setStage("over");
+          }
           if (m.t === "welcome") {
             ident.current.token = m.token as string;
             ident.current.name = (m.view as AnyPlayerView).me.name;
@@ -130,6 +161,15 @@ export function App() {
     return () => conn.current?.close();
   }, [connect]);
 
+  const tool = view && "mode" in view && view.mode in TOOLS ? (view.mode as keyof typeof TOOLS) : null;
+  useEffect(() => { if (tool) void TOOLS[tool]().catch(() => {}); }, [tool]);
+  const gone = !!view?.away;
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    if (!gone) return setAway(false);
+    const id = setTimeout(() => setAway(true), AWAY_MS);
+    return () => clearTimeout(id);
+  }, [gone]);
   useTheme(stage === "game" && view && "theme" in view ? view.theme : null);
   usePadKeys();
   // the screen before stays under the card
@@ -180,12 +220,21 @@ export function App() {
         </form>
       </Shell>
     );
+  if (stage === "over")
+    return (
+      <Shell>
+        <div className={s.mid}>
+          <p role="alert" className={s.big}>{t("room.over")}</p>
+          <button className={s.btn} type="button" onClick={toStart}>{t("room.toStart")}</button>
+        </div>
+      </Shell>
+    );
   if (stage === "error")
     return (
       <Shell>
         <div className={s.mid}>
           <p role="alert" className={s.big}>{err ? t(err) : ""}</p>
-          <button className={s.btn} type="button" onClick={() => { history.replaceState(null, "", "/"); if (innerWidth >= 900) return location.reload(); setErr(null); setCode(""); setStage("code"); }}>{t("join.codeAgain")}</button>
+          <button className={s.btn} type="button" onClick={toStart}>{t("join.codeAgain")}</button>
         </div>
       </Shell>
     );
@@ -195,17 +244,17 @@ export function App() {
   return (
     <>
     <Suspense fallback={null}><PhoneSound view={view} you={you} /></Suspense>
-    <Shell down={down ? t(down) : null} me={view.me} score={view.phase === "lobby" || !("you" in view) || view.watch ? undefined : (you ?? view.you)?.total}>
+    <Shell down={down ? t(down) : away ? t("net.hostLeft") : null} onQuit={quit} me={view.me} score={view.phase === "lobby" || !("you" in view) || view.watch ? undefined : (you ?? view.you)?.total}>
       {"mode" in view && view.phase === "lobby" && (view.mode === "picker" || view.mode === "split") ? (
         <Dress me={view.me} send={(m) => conn.current?.send(m)} />
       ) : "mode" in view && (view.mode === "hall" || (view.phase === "lobby" && (view.mode === "poll" || view.mode === "wall"))) ? (
         view.phase === "ended" ? <Center>{t("podium.phoneEnded")}</Center> : <InHall view={view} wait={view.mode === "poll" ? "poll.phoneWait" : view.mode === "wall" ? "wall.phoneWait" : "hall.phone"} send={(m) => conn.current?.send(m)} />
       ) : "mode" in view && (view.mode === "picker" || view.mode === "poll" || view.mode === "wall") ? (
-        <ModePlay view={view} send={(m) => conn.current?.send(m)} now={() => conn.current?.now() ?? Date.now()} />
+        <Suspense fallback={null}><ModePlay view={view} send={(m) => conn.current?.send(m)} now={() => conn.current?.now() ?? Date.now()} /></Suspense>
       ) : "mode" in view && view.mode === "split" ? (
-        <SplitPlay view={view} />
+        <Suspense fallback={null}><SplitPlay view={view} /></Suspense>
       ) : "watch" in view && view.watch ? (
-        view.phase === "lobby" ? ("mode" in view && (view.mode === "team" || view.mode === "tug") ? <Dress me={view.me} wait="watch.lobby" send={(m) => conn.current?.send(m)} /> : <InHall view={view} wait="watch.lobby" send={(m) => conn.current?.send(m)} />) : <Watch view={view} />
+        view.phase === "lobby" ? ("mode" in view && (view.mode === "team" || view.mode === "tug") ? <Dress me={view.me} wait="watch.lobby" send={(m) => conn.current?.send(m)} /> : <InHall view={view} wait="watch.lobby" send={(m) => conn.current?.send(m)} />) : <Suspense fallback={null}><Watch view={view} /></Suspense>
       ) : "mode" in view && (view.mode === "team" || view.mode === "tug") && view.team === null && (view.phase === "lobby" || view.cfg.device === "team") ? (
         <TeamPick view={view} send={(m) => conn.current?.send(m)} taken={taken} />
       ) : (
@@ -240,7 +289,7 @@ function ModePlay({ view, send, now }: { view: Extract<AnyPlayerView, { mode: "p
 }
 
 /** Every phone screen: content, then one line with who you are and the state of the connection. `front` = before joining, with a model to look at. */
-function Shell({ children, down, me, score, inApp: showHint, front, mine, room }: { children: React.ReactNode; down?: string | null; me?: { id: string; name: string }; score?: number; inApp?: boolean; front?: Look; mine?: string; room?: string }) {
+function Shell({ children, down, onQuit, me, score, inApp: showHint, front, mine, room }: { children: React.ReactNode; down?: string | null; onQuit?: () => void; me?: { id: string; name: string }; score?: number; inApp?: boolean; front?: Look; mine?: string; room?: string }) {
   return (
     <main className={`${s.shell} gr`} data-front={front}>
       <div className={`${s.dim} dim`} />
@@ -250,12 +299,30 @@ function Shell({ children, down, me, score, inApp: showHint, front, mine, room }
       {showHint && inApp && <p className={s.hint}>{t("join.inAppHint")}</p>}
       {me && (
         <footer className={s.me} data-down={down || undefined}>
+          {onQuit && <Quit onQuit={onQuit} />}
           <span>{me.name}</span>
           {score !== undefined && !down && <b data-testid="score">{score.toLocaleString("vi-VN").replace(/\./g, " ")}</b>}
           <span className={s.net} role="status" aria-label={down ? undefined : t("net.connected")}>{down}<Icon n={down ? "offline" : "signal"} size={18} /></span>
         </footer>
       )}
     </main>
+  );
+}
+
+/** "Rời phòng" in the corner of every screen, asked once */
+function Quit({ onQuit }: { onQuit: () => void }) {
+  const [ask, setAsk] = useState(false);
+  return (
+    <>
+      <button type="button" className={s.quit} data-leave aria-label={t("room.leave")} aria-expanded={ask} onClick={() => setAsk(!ask)}><Icon n="exit" size={20} /></button>
+      {ask && (
+        <div className={s.ask} data-leave role="alertdialog" aria-label={t("room.quitAsk")}>
+          <p>{t("room.quitAsk")}</p>
+          <button type="button" className={s.btn} onClick={onQuit}>{t("room.leave")}</button>
+          <button type="button" className={s.stay} onClick={() => setAsk(false)}>{t("room.stay")}</button>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -285,11 +352,14 @@ function Game({ view, team, taken, you, conn, rej }: { view: PlayerView; team?: 
     setPicked([]);
     setText("");
     setRejected(null);
+  }, [q?.qid, view.phase, view.eligible, view.answered]);
+  // apart from that: `openAt` also moves when the projector was away, and a half-written answer must stay
+  useEffect(() => {
     setEnabled(false);
     if (!q || view.phase !== "open" || !view.eligible || view.answered) return;
     const wait = Math.max(0, view.openAt - (conn.current?.now() ?? Date.now()));
     const id = window.setTimeout(() => {
-      t0.current = performance.now();
+      t0.current = performance.now() - Math.max(0, (conn.current?.now() ?? Date.now()) - view.openAt);
       setEnabled(true);
     }, wait);
     return () => clearTimeout(id);
@@ -325,7 +395,7 @@ function Game({ view, team, taken, you, conn, rej }: { view: PlayerView; team?: 
       {team !== undefined && <TeamChip team={team} />}
       <ModeChip view={view} />
       {times && <img className={s.times} src={`/3d/cut/x${times}.webp`} alt={`×${times}`} />}
-      {view.phase === "open" && q?.type !== "info" && <b className={s.sec} data-low={secs <= 5 || undefined}>{secs}</b>}
+      {view.phase === "open" && !view.away && q?.type !== "info" && <b className={s.sec} data-low={secs <= 5 || undefined}>{secs}</b>}
     </header>
   );
   // after a reload the server says which pad was chosen (PlayerView.myAnswer)
@@ -354,7 +424,7 @@ function Game({ view, team, taken, you, conn, rej }: { view: PlayerView; team?: 
         {bar}
         {rejected && <p className={s.err}>{t(rejected as TextKey)}</p>}
         {q.type === "pinpoint" ? (
-          <PinPad src={pinSrc(view.pack, q.media)} off={off} locked={locked} mine={ids[0] ?? null} onSubmit={(v) => submit(v)} />
+          <PinPad key={q.qid} src={pinSrc(view.pack, q.media)} off={off} locked={locked} mine={ids[0] ?? null} onSubmit={(v) => submit(v)} />
         ) : q.type === "text" ? (
           <form className={s.form} onSubmit={(e) => { e.preventDefault(); if (text.trim()) submit(text); }}>
             <input className={s.input} autoComplete="off" maxLength={80} placeholder={t("q.typePlaceholder")} value={text} onChange={(e) => setText(e.target.value)} disabled={off || locked} />
@@ -414,7 +484,7 @@ function Game({ view, team, taken, you, conn, rej }: { view: PlayerView; team?: 
         <div className={s.res} data-testid="result">
           <Avatar code={view.me.avatar} mood={won ? "laugh" : "smile"} className={s.me3d} />
           {y && (won ? <p className={s.pts}>{t("you.points", { points: y.points })}</p> : <p className={s.big}>{t("you.missed")}</p>)}
-          {y && y.streak >= 2 && <p className={s.streak}>{t("you.streak", { n: y.streak })}</p>}
+          {y && (y.streak >= FLAME_FROM ? <p className={s.streak} data-flame-line><Flame n={y.streak} was={won ? y.streak - 1 : y.streak} /></p> : y.streak === 2 && <p className={s.streak}>{t("you.streak", { n: y.streak })}</p>)}
           <ModeLine view={view} />
         </div>
       </>

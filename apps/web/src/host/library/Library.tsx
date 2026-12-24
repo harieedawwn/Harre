@@ -149,7 +149,7 @@ export function QuestionLibrary({ busy = false, onBack, onPlay, onAdd, max = 100
   };
 
   // ---------- doing something with it ----------
-  const errText = (e: unknown) => t(e instanceof PickError && e.code === "overloaded" ? "net.overloaded" : e instanceof PickError && e.code === "nothing_left" ? "lib.errNothing" : "lib.errMake");
+  const errText = (e: unknown) => t(e instanceof PickError && e.code === "overloaded" ? "net.overloaded" : e instanceof PickError && e.code === "slow" ? "net.tooMany" : e instanceof PickError && e.code === "nothing_left" ? "lib.errNothing" : "lib.errMake");
   const failed = (e: unknown) => {
     const missing = (e as { missing?: Made["missing"] }).missing;
     if (missing?.length) setLost({ missing, go: null });

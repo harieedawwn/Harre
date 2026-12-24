@@ -49,5 +49,6 @@
 :root[data-theme=light] .lite>.dim{inset:14px;border-radius:14px;background:var(--g0)}
 
 .x{font-family:var(--font-display);font-weight:800;letter-spacing:-.025em;line-height:1.12}
-.katex{font:inherit;letter-spacing:0;white-space:nowrap}
-.katex .mathrm,.katex .textrm{font-family:inherit;font-weight:inherit}
+/* `:root` because KaTeX's own sheet loads later: without it formulas stand in its serif at 1.21 times the size */
+:root .katex{font:inherit;letter-spacing:0;white-space:nowrap}
+:root .katex .mathrm,:root .katex .textrm{font-family:inherit;font-weight:inherit}

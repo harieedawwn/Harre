@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import type { HostView, Moment } from "@harre/core";
 import { t, type TextKey } from "../text/t";
 import { Avatar } from "../ui/Avatar";
+import { Flame } from "../ui/Flame";
 import { Rich } from "../ui/Rich";
 import { QImage } from "../ui/QImage";
 import { Stage } from "../ui/base";
@@ -111,7 +112,20 @@ export function Board({ v, title }: { v: HostView; title?: string }) {
   const root = useRef<HTMLDivElement>(null);
   const top = v.board?.top.slice(0, 7) ?? [];
   const m = momentOf(v);
+  const rest = v.board?.rest ?? [];
   const lead = Math.max(1, ...top.map((r) => r.score));
+  const scroller = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const list = scroller.current, dir = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+      if (!dir || !list || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest?.("[data-panel],input,textarea,select")) return;
+      const rows = list.children as HTMLCollectionOf<HTMLElement>;
+      e.preventDefault();
+      list.scrollBy({ top: dir * (rows.length > 1 ? rows[1]!.offsetTop - rows[0]!.offsetTop : 0), behavior: level() === "low" || level() === "off" ? "auto" : "smooth" });
+    };
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, []);
   useEffect(() => {
     const lv = level(), el = root.current;
     if (lv === "low" || lv === "off" || !el) return;
@@ -136,15 +150,15 @@ export function Board({ v, title }: { v: HostView; title?: string }) {
         {v.board?.hidden ? (
           <p className={s.hiddenNote}>{t("board.hidden")}</p>
         ) : (
-          <ol className={s.board} data-no-clip style={{ "--n": Math.max(5, top.length) } as CSSProperties}>
-            {top.map((r) => {
+          <ol ref={scroller} className={s.board} tabIndex={rest.length ? 0 : undefined} aria-label={t("board.title")} data-no-clip style={{ "--n": Math.max(5, top.length), "--flare": `${(1.9 * kOf(level()) + (m ? 2.1 : 0)).toFixed(2)}s` } as CSSProperties}>
+            {[...top, ...rest].map((r, i) => {
               const c = v.board?.climbers.find((x) => x.id === r.id);
               return (
-                <li key={r.id} className={s.row} data-row data-rank={r.rank} style={r.rank <= 3 ? who(r.id) : undefined}>
+                <li key={r.id} className={s.row} data-row={i < top.length || undefined} data-rest={i >= top.length || undefined} data-rank={r.rank} style={i < top.length && r.rank <= 3 ? who(r.id) : undefined}>
                   <i className={s.len} data-len style={{ "--p": r.score / lead } as CSSProperties} />
                   <span className={s.rk}>{r.rank}</span>
                   <span className={s.bfig}><Avatar id={r.id} bust /></span>
-                  <span className={s.nm}>{r.name}</span>
+                  <span className={s.nmBox}><span className={s.nm}>{r.name}</span>{r.streak !== undefined && <Flame key={v.qi} n={r.streak} was={r.was} i={i} />}</span>
                   {c && <span className={s.up} data-gain>{t("board.climber", { n: c.from - c.to })}</span>}
                   <span className={s.sc} data-score={r.score}>{r.score}</span>
                 </li>
@@ -205,7 +219,7 @@ export function Podiums({ places, settled, go = true }: { settled?: boolean; /**
 export function Podium({ v, score = String, settled }: { v: HostView; settled?: boolean; score?: (n: number) => string }) {
   const [three, onReady] = use3D();
   const [here, setHere] = useState(false);
-  const figs = useMemo(() => ({ settled, figs: (v.podium ?? []).filter((r) => r.rank <= 3).map((r) => ({ id: r.id, code: v.players.find((p) => p.id === r.id)?.avatar ?? "", place: r.rank as 1 | 2 | 3 })) }), [v.podium]); // eslint-disable-line react-hooks/exhaustive-deps
+  const figs = useMemo(() => ({ settled, figs: (v.podium ?? []).filter((r) => r.rank <= 3).map((r) => ({ id: r.id, code: v.players.find((p) => p.id === r.id)?.avatar ?? "", place: r.rank as 1 | 2 | 3 })) }), [v.podium, settled]); // eslint-disable-line react-hooks/exhaustive-deps
   if (v.phase !== "podium" && v.awards) return <Awards v={v} />;
   const places = [2, 1, 3].map((n) => ({
     n,

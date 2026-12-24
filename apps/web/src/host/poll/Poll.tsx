@@ -48,7 +48,6 @@ export default function PollHost({ v, cmd, onNew }: Props) {
   const total = v.counts.reduce((a, b) => a + b, 0);
   const long = v.options.some((o) => o.length > 40); // one size for the whole list
   const max = Math.max(1, ...v.counts);
-  const close = <Sec onClick={() => { cmd({ t: "end" }); onNew(); }}>{t("end.close")}</Sec>;
   if (editing) return <ToolSheet title={t("poll.new")}><Form onCancel={() => setEditing(false)} onOpen={(c) => { cmd(c); setEditing(false); }} /></ToolSheet>;
   return (
     <>
@@ -74,7 +73,7 @@ export default function PollHost({ v, cmd, onNew }: Props) {
       )}
       {v.phase === "lobby" && <Ctl primary={{ label: t("poll.new"), onClick: () => setEditing(true) }}><Invite code={v.code} /></Ctl>}
       {v.phase === "open" && <Ctl primary={{ label: t("poll.close"), onClick: () => cmd({ t: "pollClose" }) }} />}
-      {v.phase === "closed" && <Ctl primary={{ label: t("poll.again"), onClick: () => setEditing(true) }}>{close}</Ctl>}
+      {v.phase === "closed" && <Ctl primary={{ label: t("poll.again"), onClick: () => setEditing(true) }} />}
       {v.phase === "ended" && <Ctl primary={{ label: t("host.newGame"), onClick: onNew }} />}
     </>
   );

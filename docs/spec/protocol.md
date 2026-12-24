@@ -3,11 +3,18 @@
 JSON messages over one WebSocket per client, shape `{ t: "<type>", ... }`. Unknown/invalid messages are ignored (zod-validated in the DO). Times are server epoch ms unless named `elapsed`.
 
 ## Identity
-- Host: `hostKey` (128-bit random, from `POST /api/rooms`), kept in host localStorage. Host may reconnect any time.
+- Host: `hostKey` (128-bit random, from `POST /api/rooms`), kept by the page, its tab and the browser (`apps/web/src/host/room.ts`). Host may reconnect any time until the room is closed.
 - Player: `{t:"join", name, token?, avatar?, last?}` → `{t:"welcome", playerId, token, snapshot}`. Token (128-bit) stored in localStorage, sessionStorage AND the URL hash (`#<code>.<token>`), because Zalo can wipe storage. Rejoin with token restores name, team, score, streak, and the current question state (already answered → locked screen).
 - Names: NFC, trim, collapse spaces, 1–20 chars, strip control chars; duplicates get " 2", " 3". Host can kick (kicked token is banned for the room).
 - Avatar: 8-character code (art-kit.md). The server gives a random one, or keeps `avatar` from `join`; `{t:"setAvatar", avatar}` changes it in the lobby and changes nothing else. It is in every host view's `players` and in the player's `me`.
 - Room cap 200 players. `lockRoom` blocks new joins (rejoin with token still allowed). Late join allowed by default: enters with 0 points at the next question.
+
+## Leaving (core `modes/host.ts`, the same for every mode)
+- **Opening the site shows home.** Only a reload of the same tab (sessionStorage + navigation type) goes straight back into its room. Otherwise home asks `GET /api/rooms/<code>` about the room this browser left open and shows one line: back in, or close it. 404 = forgotten without a word.
+- **Closing**: `{t:"end"}` or `POST /api/rooms/<code>/end {hostKey}`; the projector always uses HTTP, and sends it later when there is no network. The room is `shut`: every view carries `shut: true`, commands and `switch` do nothing, `GET /api/rooms/<code>` and a host socket get 404, the code is free again. This is not the phase `ended`, after which the same room can play on.
+- **Projector away**: when the last host socket goes, the state gets `away {at, endAt}` and phones `away: true` (shown after 2.5 s, so a reload is not seen). Closed page (close code 1000, 1001, 1005): the room shuts after 60 s. Lost line (any other code, also 4000 from a client that gave up, or a server restart): after 10 min. One storage alarm. Coming back clears it.
+- **Clocks meanwhile**: classic, team and race stand still (`Mode.shift`): nobody can read the question, so nothing opens, closes or is revealed; answers that arrive count with the time at which the projector left; on return all deadlines move by the time away. A mode without `shift` goes on without a projector (tools; tug and cup decide for themselves).
+- **A player leaves**: `{t:"quit"}` → removed like a kick but not banned, socket closed, the phone forgets its token. Coming back means a new player with 0 points.
 
 ## Clock and fairness
 - Clock sync: 3 `{t:"sync", c}` → `{t:"sync", c, s}` at join, 1 before each question. offset = s − (c + rtt/2), keep the sample with the smallest rtt of the last 5. Store per-player rtt on the server too.
@@ -26,7 +33,7 @@ JSON messages over one WebSocket per client, shape `{ t: "<type>", ... }`. Unkno
 `lobby → boost? → intro → open → closed → reveal → explain? → board → (next question) … → podium → awards → ended`
 - `boost` only before a scored question worth ×2, ×3 or ×4, in every quiz mode: 3.0 s (`BOOST_MS`, storage alarm), then `intro`; host `next` goes to `intro` at once, `skip` drops the question. Views carry `boost {x, at}` (`at` = server ms when it began, so a reload lands in the right place) and `question: null`. A player's view has `boosts`, the cards the quiz uses at all, in the lobby only (to fetch pictures early). The host view also has `nextBoost` (2, 3, 4 or null) from the screen before, so the projector can prepare the card.
 - `explain` only if the question has `explain`; the projector flips to it, host advances.
-- `board`: leaderboard top 5 + biggest climbers; `settings.hideBoardLast` (0, 3, 4 or 5) hides it for the last questions, never more than half the quiz. While hidden: `board {hidden: true}` without rows, no `leadChange` moment, `you.rank: null`. An old `hideBoardBeforeFinal: true` reads as 3.
+- `board`: leaderboard top 5 + biggest climbers, everybody else in `rest` (the projector scrolls). A row has `streak` and `was` (right answers in a row now and before this question) when one of them is ≥ 3: the flame; `settings.hideBoardLast` (0, 3, 4 or 5) hides it for the last questions, never more than half the quiz. While hidden: `board {hidden: true}` without rows, no `leadChange` moment, `you.rank: null`. An old `hideBoardBeforeFinal: true` reads as 3.
 - `podium`: top 3 reveal 3rd → 2nd → 1st. `awards`: host toggles fun titles computed from stats (fastest average, longest streak, biggest comeback, most accurate). Titles' text comes from vi.json.
 `HostView.moment` at `board` and up to 6 `awards`: rules in modes.md.
 Host commands: `switch{mode, quizId?, settings?, roster?, teams?}` (between games only; `quizId` "sample" = the built-in quiz; unknown quiz → `error noQuiz`; roster and teams: modes.md), `told` (podium: phones may say their place), `start`, `next`, `endQuestion`, `skip`, `lockRoom{on}`, `kick{playerId}`, `settings{…}`, `end`.
@@ -67,7 +74,7 @@ Host commands: `switch{mode, quizId?, settings?, roster?, teams?}` (between game
 - A dead line often sends no close (a laptop that slept, a phone that changed networks). No sign of life within 6 s of a ping, 3.5 s of an answer, vote or hiding spot, or 10 s of opening = the client drops the socket and opens a new one.
 - After `welcome` the client also resends a vote or hiding spot that no view has confirmed, if the round is the same. An unacked answer is resent only when the question has the same `openAt`: ids start over with the next game.
 - When a socket is refused, the client asks `GET /api/rooms/<code>` once: 404 = no room, 503 = overloaded screen.
-- New rooms are refused first (`UsageDO`, 400 a day; 503 `overloaded`). When storage refuses writes, a running game goes on from memory.
+- New rooms are refused first (`UsageDO`, 400 a day; 503 `overloaded`). One address (daily hash; IPv6 by /64) makes at most 40 rooms, 120 quizzes and 120 selections an hour, then 429 `slow`. Rooms are counted in the row that is written anyway, the others in memory with one row in ten. When storage refuses writes, a running game goes on from memory.
 
 ## Other modes
 Each mode = `core/modes/<id>/` with its own phases and messages, sharing join/identity/clock. Rules: modes.md.

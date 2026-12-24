@@ -47,6 +47,18 @@ export function save(code: string, s: Saved): void {
   history.replaceState(null, "", `#${code}.${s.token}`);
 }
 
+/** left for good: the next visit to this room starts at the name */
+export function forgetToken(code: string): void {
+  for (const st of stores()) {
+    try {
+      st.removeItem(key(code));
+    } catch {
+      /* ignore */
+    }
+  }
+  history.replaceState(null, "", "/");
+}
+
 /** the last name used on this device, offered in the next room */
 const NAME = "harre.name";
 export function lastName(): string {

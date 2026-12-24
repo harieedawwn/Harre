@@ -51,7 +51,7 @@ test("a laptop player joins by the invite link and plays a ×2 and a ×4 questio
       await expect(p.getByTestId("result")).toBeVisible({ timeout: 300 });
     }).toPass({ timeout: 15_000 });
     for (const page of [host, p]) await expect(page.getByTestId("aura")).toHaveCount(0, { timeout: 2000 }); // gone with the board
-    const got = Number((await p.getByTestId("result").getByText(/^\+\d+$/).innerText()).slice(1));
+    const got = Number((await p.getByTestId("result").getByText(/^\+\d+$/).first().innerText()).slice(1));
     expect(got).toBeGreaterThan(500 * (x || 1));
     expect(got).toBeLessThanOrEqual(1000 * (x || 1) + 500);
     total += got;

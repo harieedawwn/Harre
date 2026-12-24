@@ -9,6 +9,7 @@ import { Icon, type IconName } from "../ui/Icon";
 import { compressImage, imagePath } from "../import/images";
 import { markPlayed } from "../host/home/library";
 import type { LibEntry } from "@harre/core/quiz/library.js";
+import { enter } from "../host/room";
 import { go, link, takeFile } from "../host/shell/nav";
 import { Ctl, Sec, Shell } from "../host/shell/Shell";
 import sh from "../host/shell/shell.module.css";
@@ -251,7 +252,7 @@ export function Editor({ quizId, copy: asCopy = false }: { quizId: string | null
       const res = await saveQuiz({ quiz, id, editKey, images: new Map([...images].filter(([p]) => u.has(p))), uploaded: uploaded.current });
       if (!res.ok) {
         setIssues(res.issues ?? []);
-        setStatus(t("editor.errSave"));
+        setStatus(t(res.error === "slow" ? "net.tooMany" : "editor.errSave"));
         return null;
       }
       setId(res.id);
@@ -279,8 +280,8 @@ export function Editor({ quizId, copy: asCopy = false }: { quizId: string | null
     if (!r) return;
     setStatus(t("editor.starting"));
     const res = await fetch("/api/rooms", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ quizId: r.id }) });
-    if (!res.ok) return setStatus(t("host.errCreate"));
-    localStorage.setItem("harre.host.room", JSON.stringify({ ...((await res.json()) as object), quizId: r.id }));
+    if (!res.ok) return setStatus(t(res.status === 429 ? "net.tooMany" : "host.errCreate"));
+    enter({ ...((await res.json()) as { code: string; hostKey: string }), quizId: r.id });
     markPlayed(r.id, "classic");
     go("/host");
   };

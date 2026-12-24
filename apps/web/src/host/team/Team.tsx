@@ -114,7 +114,7 @@ export function TeamBoard({ v }: { v: TeamHostView }) {
 export function TeamPodium({ v, settled }: { v: TeamHostView; settled?: boolean }) {
   const [three, onReady] = use3D();
   const [here, setHere] = useState(false);
-  const figs = useMemo(() => ({ settled, figs: v.teams.filter((x) => x.rank <= 3).flatMap((x) => x.members.slice(0, 3).map((m) => ({ id: m.id, code: v.players.find((p) => p.id === m.id)?.avatar ?? "", place: x.rank as 1 | 2 | 3 }))) }), [v.teams]); // eslint-disable-line react-hooks/exhaustive-deps
+  const figs = useMemo(() => ({ settled, figs: v.teams.filter((x) => x.rank <= 3).flatMap((x) => x.members.slice(0, 3).map((m) => ({ id: m.id, code: m.avatar, place: x.rank as 1 | 2 | 3 }))) }), [v.teams, settled]); // eslint-disable-line react-hooks/exhaustive-deps
   const places = [2, 1, 3].map((n) => ({
     n,
     rows: sorted(v).filter((x) => x.rank === n).map((x) => ({

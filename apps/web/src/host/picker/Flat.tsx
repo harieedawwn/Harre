@@ -11,6 +11,8 @@ export function Flat({ v, now, pick }: { v: PickerHostView; now: () => number; p
     const id = setInterval(() => beat((n) => n + 1), 120);
     return () => clearInterval(id);
   }, [v.phase]);
+  const pics = `/3d/map/${v.settings.map}-spots.webp`;
+  useEffect(() => { new Image().src = pics; }, [pics]); // there before the round begins
   if (v.phase === "lobby")
     return (
       <div className={s.flat} tabIndex={0} data-lobby data-pile={v.bag.length > 0 || undefined}>
@@ -38,7 +40,7 @@ export function Flat({ v, now, pick }: { v: PickerHostView; now: () => number; p
       <div className={s.flatGrid} data-n={v.spots}>
         {Array.from({ length: v.spots }, (_, i) => (
           <div key={i} className={s.flatSpot} data-here={here === i || undefined} data-seen={(v.phase === "seeking" && seen.has(i)) || undefined}
-            style={{ ["--cc" as string]: `var(--c${(i % 4) + 1})`, backgroundImage: `url(/3d/map/${v.settings.map}-spots.webp)`, backgroundPosition: `${((i % 4) / 3) * 100}% ${(Math.floor(i / 4) / 2) * 100}%` }}>
+            style={{ ["--cc" as string]: `var(--c${(i % 4) + 1})`, backgroundImage: `url(${pics})`, backgroundPosition: `${((i % 4) / 3) * 100}% ${(Math.floor(i / 4) / 2) * 100}%` }}>
             <b className={s.num} data-on={(i % 4) + 1}>{i + 1}</b>
           </div>
         ))}

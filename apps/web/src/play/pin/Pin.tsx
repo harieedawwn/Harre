@@ -1,12 +1,12 @@
-import { useRef, useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { t } from "../../text/t";
 import s from "./pin.module.css";
 
 /** Phone side of `pinpoint`: the one question type where the phone shows the image (a single request, not the media pack). */
 export function PinPad({ src, off, locked, mine, onSubmit }: { src: string | null; off: boolean; locked: boolean; mine: string | null; onSubmit: (value: string) => void }) {
-  const img = useRef<HTMLImageElement>(null);
   const [pt, setPt] = useState<[number, number] | null>(null);
-  const [ready, setReady] = useState(false);
+  /** width : height of the picture, once it is there */
+  const [ratio, setRatio] = useState(0);
   const shown = locked && mine ? (mine.split(",").map(Number) as [number, number]) : pt;
   const tap = (e: React.PointerEvent<HTMLImageElement>) => {
     if (off || locked) return;
@@ -14,17 +14,16 @@ export function PinPad({ src, off, locked, mine, onSubmit }: { src: string | nul
     const c = (v: number) => Math.min(1, Math.max(0, v));
     setPt([c((e.clientX - r.left) / r.width), c((e.clientY - r.top) / r.height)]);
   };
-  const el = img.current;
   return (
     <>
       <div className={s.wrap}>
         {src ? (
-          <img ref={img} className={s.img} src={src} alt="" decoding="async" draggable={false} onLoad={() => setReady(true)} onPointerDown={tap} data-testid="pin-img" />
+          <div className={s.frame} style={{ "--r": ratio || 1 } as CSSProperties}>
+            <img className={s.img} src={src} alt="" decoding="async" draggable={false} onLoad={(e) => setRatio(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight)} onPointerDown={tap} data-testid="pin-img" />
+            {shown && ratio > 0 && <i className={s.mark} data-testid="pin-mark" style={{ left: `${shown[0] * 100}%`, top: `${shown[1] * 100}%` }} />}
+          </div>
         ) : (
           <p className={s.hint}>{t("q.pinNoImage")}</p>
-        )}
-        {shown && ready && el && (
-          <i className={s.mark} data-testid="pin-mark" style={{ left: el.offsetLeft + shown[0] * el.offsetWidth, top: el.offsetTop + shown[1] * el.offsetHeight }} />
         )}
       </div>
       {!locked && (

@@ -83,13 +83,13 @@ export function Question({ v, left, answered, connected, scale }: { v: HostView;
     const root = rootRef.current!;
     const p = root.querySelector<HTMLElement>("[data-prompt]");
     if (p) fitText(p, p.parentElement!.clientHeight, 58 * scale, 24);
+    const b = root.querySelector<HTMLElement>("[data-body]"); // an info page has no answers
+    if (b) fitText(b, b.clientHeight, 40 * scale, 20);
     const tx = [...root.querySelectorAll<HTMLElement>("[data-tx]")];
     if (!tx.length) return;
     const sizes = tx.map((el) => fitText(el, (el.closest<HTMLElement>("[data-tile]")?.clientHeight ?? 200) - 60, 34 * scale, 16));
     const m = Math.min(...sizes);
     tx.forEach((el) => (el.style.fontSize = `${m}px`));
-    const b = root.querySelector<HTMLElement>("[data-body]");
-    if (b) fitText(b, b.clientHeight, 40 * scale, 20);
   }, [q.qid, q.type, q.prompt, q.body, q.choices.length, scale, v.phase === "reveal"]);
 
   const open = v.phase === "open";

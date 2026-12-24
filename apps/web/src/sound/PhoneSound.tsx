@@ -28,7 +28,7 @@ export default function PhoneSound({ view, you }: { view: AnyPlayerView | null; 
       };
       const submit = (e: Event) => {
         const b = (e.target as Element | null)?.closest?.("button:enabled");
-        if (b && !b.closest("[data-pad],[data-sound]") && v()?.phase === "open") sfx.play("ph.lock");
+        if (b && !b.closest("[data-pad],[data-sound],[data-leave]") && v()?.phase === "open") sfx.play("ph.lock");
       };
       addEventListener("pointerdown", down, true);
       addEventListener("click", submit, true);

@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./avatar": "./src/avatar.ts",
+    "./media": "./src/media.ts",
     "./*": "./src/*"
   },
   "scripts": {

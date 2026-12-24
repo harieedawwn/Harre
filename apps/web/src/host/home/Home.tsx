@@ -1,5 +1,5 @@
 /** Home: code field, the quizzes and the class tools. "Chơi" → mode → lobby; a tool opens its lobby at once. */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "../../text/t";
 import { MODES, type ModeId } from "../modes";
 import { go, link } from "../shell/nav";
@@ -66,10 +66,22 @@ const Tools = ({ busy, onTool, but }: { busy: boolean; onTool: (id: ModeId) => v
     </ul>
 );
 
-export function Home({ busy, err, onQuiz, onTool }: { busy: boolean; err: string | null; onQuiz: (x: LibraryItem) => void; onTool: (id: ModeId) => void }) {
+/** A room of this browser still runs: go back into it or close it. */
+export function OpenRoom({ code, busy, onBack, onEnd }: { code: string; busy: boolean; onBack: () => void; onEnd: () => void }) {
+  return (
+    <section className={s.openRoom} data-testid="open-room">
+      <p>{t("room.open", { code: `${code.slice(0, 3)} ${code.slice(3)}` })}</p>
+      <button type="button" className={s.btn} disabled={busy} onClick={onBack}>{t("room.back")}</button>
+      <button type="button" className={s.btn2} disabled={busy} onClick={onEnd}>{t("end.close")}</button>
+    </section>
+  );
+}
+
+export function Home({ busy, err, onQuiz, onTool, top }: { /** a line above everything else */ top?: ReactNode; busy: boolean; err: string | null; onQuiz: (x: LibraryItem) => void; onTool: (id: ModeId) => void }) {
   const file = useRef<HTMLInputElement>(null);
   return (
     <main className={s.home}>
+      {top}
       <header className={s.top}>
         <h1 className="x">{t("app.name")}</h1>
         <JoinField />
@@ -88,7 +100,7 @@ export function Home({ busy, err, onQuiz, onTool }: { busy: boolean; err: string
 }
 
 /** Mode chooser; also opened from the end of a game ("another mode"). A poster opens the lobby at once; the bar's button takes the marked one. */
-export function Chooser({ quiz, busy, err, onBack, onMode }: { quiz: LibraryItem; busy: boolean; err: string | null; onBack: () => void; onMode: (id: ModeId) => void }) {
+export function Chooser({ quiz, busy, err, onBack, onMode, onHide }: { /** between two games: hide-and-seek with the same people */ onHide?: () => void; quiz: LibraryItem; busy: boolean; err: string | null; onBack: () => void; onMode: (id: ModeId) => void }) {
   const list = MODES.filter((m) => m.group === "quiz");
   const [on, setOn] = useState<ModeId>(list.some((m) => m.id === quiz.mode) ? quiz.mode! : "classic");
   const mark = useRef<HTMLButtonElement>(null);
@@ -104,7 +116,7 @@ export function Chooser({ quiz, busy, err, onBack, onMode }: { quiz: LibraryItem
           </button></li>
         ))}
       </ul>
-      <Ctl primary={{ label: busy ? t("host.creating") : t("host.create"), onClick: () => onMode(on), disabled: busy }}><Sec onClick={onBack}>{t("editor.back")}</Sec></Ctl>
+      <Ctl primary={{ label: busy ? t("host.creating") : t("host.create"), onClick: () => onMode(on), disabled: busy }}><Sec onClick={onBack}>{t("editor.back")}</Sec>{onHide && <Sec onClick={onHide} disabled={busy}>{t("mode.picker.name")}</Sec>}</Ctl>
     </main>
   );
 }

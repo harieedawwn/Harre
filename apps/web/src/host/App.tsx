@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { missingPlayers, type AnyHostView, type CupHostView, type HostView, type RaceHostView, type TeamHostView, type TugHostView } from "@harre/core";
+import { missingPlayers, missingTeams, type AnyHostView, type CupHostView, type HostView, type RaceHostView, type TeamHostView, type TugHostView } from "@harre/core";
 import { Conn } from "../net/socket";
 import { hallBus, type HallMsg } from "./hall/bus";
 import { t, type TextKey } from "../text/t";
@@ -10,8 +10,10 @@ import { Film } from "./film/Film";
 import { remember, storyOf, type Past } from "./film/story";
 import { can3D, canFilm, LiveSeen, warm3D } from "./live/Live";
 import { chunk } from "./chunk";
-import { Chooser, Home, NextUp, QuizPicker, sampleItem } from "./home/Home";
+import { Chooser, Home, NextUp, OpenRoom, QuizPicker, sampleItem } from "./home/Home";
 import { library, markPlayed, picked, pickedItem, ticks, type LibraryItem, type Picked } from "./home/library";
+import { current, end, enter, forget, leftOpen, type Room } from "./room";
+import { Leave } from "./shell/Leave";
 import { MODES, modeOf, viewMode, type ModeId } from "./modes";
 import { kOf, level, loadGsap } from "./motion";
 import { Question } from "./Question";
@@ -29,11 +31,6 @@ import { Codes } from "../ui/Avatar";
 import { playBoardCues, useViewSounds } from "../sound";
 import s from "./host.module.css";
 
-const KEY = "harre.host.room";
-/** the room this browser runs, plus what it is playing (for "play again" and "another mode") */
-interface Room { code: string; hostKey: string; quizId?: string }
-const readRoom = (): Room | null => { try { return JSON.parse(localStorage.getItem(KEY) ?? "null") as Room | null; } catch { return null; } };
-const saveRoom = (r: Room | null) => { try { if (r) localStorage.setItem(KEY, JSON.stringify(r)); else localStorage.removeItem(KEY); } catch { /* storage blocked */ } };
 const itemOf = (id: string): LibraryItem => { const p = picked(id); return library().find((x) => x.id === id) ?? (p ? pickedItem(p) : { ...sampleItem(), id }); };
 const QuestionLibrary = lazy(() => import("./library/Library").then((m) => ({ default: m.QuestionLibrary })));
 const KeepSheet = lazy(() => import("./library/Save").then((m) => ({ default: m.KeepSheet })));
@@ -84,6 +81,8 @@ export function App() {
   const [note, setNote] = useState<TextKey | null>(null);
   const [prog, setProg] = useState<{ answered: number; connected: number } | null>(null);
   const [menu, setMenu] = useState(false);
+  /** a room of this browser that is still running, while this page shows home */
+  const [open, setOpen] = useState<Room | null>(null);
   const conn = useRef<Conn | null>(null);
   useViewSounds(view, () => conn.current?.now() ?? Date.now());
   const latest = useRef<AnyHostView | null>(null);
@@ -101,20 +100,27 @@ export function App() {
   }, []);
 
   const connect = useCallback((code: string, key: string) => {
+    setOpen(null);
     conn.current?.close();
     hallBus.clear();
     conn.current = new Conn({
       url: () => `/ws/${code}?role=host&key=${key}`,
       onFirstFail: (why) => {
         if (why === "overloaded") setErr("net.overloaded"); // the room is still there: a reload finds it again
-        else saveRoom(null);
+        else { forget(code); setNote("room.over"); }
         setBusy(false);
         show(null);
       },
       onStatus: (st) => setDown((d) => (st === "open" ? null : st === "overloaded" || d === "net.overloaded" ? "net.overloaded" : "net.reconnecting")),
       onOpen: () => {},
       onMsg: (m: Msg) => {
-        if (m.t === "host") {
+        if (m.t === "host" && (m.view as AnyHostView).shut) { // closed in another tab
+          conn.current?.close();
+          forget(code);
+          setDown(null);
+          setNote("room.over");
+          show(null);
+        } else if (m.t === "host") {
           setBusy(false);
           show(m.view as AnyHostView);
           setProg(null);
@@ -126,10 +132,18 @@ export function App() {
   }, [show]);
 
   useEffect(() => {
-    const r = readRoom();
+    const r = current();
     if (r) connect(r.code, r.hostKey);
     return () => conn.current?.close();
   }, [connect]);
+  useEffect(() => {
+    if (view) return;
+    let dead = false;
+    const look = () => { if (document.visibilityState === "visible" && !current()) void leftOpen().then((r) => !dead && !current() && setOpen(r)); };
+    look();
+    document.addEventListener("visibilitychange", look); // it may have ended meanwhile
+    return () => { dead = true; document.removeEventListener("visibilitychange", look); };
+  }, [!view]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!note) return;
     const id = setTimeout(() => setNote(null), 6000);
@@ -142,33 +156,38 @@ export function App() {
     try {
       const res = await fetch("/api/rooms", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...(mode === "classic" ? {} : { mode }), ...(quizId ? { quizId } : {}) }) });
       if (res.status === 503) throw new Error("net.overloaded");
+      if (res.status === 429) throw new Error("net.tooMany");
       if (!res.ok) throw new Error("host.errCreate");
       const r = (await res.json()) as Room;
-      saveRoom({ code: r.code, hostKey: r.hostKey, quizId });
+      enter({ code: r.code, hostKey: r.hostKey, quizId });
       if (modeOf(mode)?.needsQuiz) markPlayed(quizId ?? "", mode);
       connect(r.code, r.hostKey); // `busy` ends with the first view
     } catch (e) {
       const m = (e as Error).message;
-      setErr(m === "net.overloaded" ? m : "host.errCreate");
+      setErr(m.startsWith("net.") ? m : "host.errCreate");
       setBusy(false);
     }
   };
   const cmd = useCallback((c: object) => conn.current?.send(c), []);
   const leave = () => {
     conn.current?.close();
-    saveRoom(null);
+    const r = current();
+    if (r) end(r);
+    setPage({ p: "home" });
+    setMenu(false);
     setDown(null);
     show(null);
   };
   /** Same room, next game (modes.md). A server that doesn't know `switch` stays silent: open a new room instead. */
   const next = (mode: ModeId, quizId?: string, pick?: Parameters<PickGame>[2]) => {
-    const r = readRoom();
+    const r = current();
     const same = quizId === undefined || quizId === (r?.quizId ?? "");
     setBusy(true);
     cmd({ t: "switch", mode, ...(same ? {} : { quizId: quizId || "sample" }), ...pick });
     markPlayed(quizId ?? r?.quizId ?? "", mode);
-    if (r && quizId !== undefined) saveRoom({ ...r, quizId: quizId || undefined });
+    if (r && quizId !== undefined) enter({ ...r, quizId: quizId || undefined });
     setTimeout(() => {
+      if (!latest.current) return setBusy(false); // left meanwhile
       if (latest.current?.phase === "lobby" && viewMode(latest.current) === mode) { setBusy(false); return; }
       if (pick) { setBusy(false); setNote("roster.failed"); return; } // a new room would lose the people who were picked
       setNote("end.lost");
@@ -177,10 +196,10 @@ export function App() {
   };
   const [keep, setKeep] = useState<Picked | null>(null);
   const [kept, setKept] = useState(0);
-  const chosen = useMemo(() => picked(readRoom()?.quizId), [view?.code, view?.phase, kept]); // eslint-disable-line react-hooks/exhaustive-deps
+  const chosen = useMemo(() => picked(current()?.quizId), [view?.code, view?.phase, kept]); // eslint-disable-line react-hooks/exhaustive-deps
   const query = useSearch();
   const shelf = !view && page.p === "home" && new URLSearchParams(query).has("library");
-  const playing = itemOf(readRoom()?.quizId ?? "");
+  const playing = itemOf(current()?.quizId ?? "");
   const over = view && (view.phase === "podium" || view.phase === "awards" || view.phase === "ended");
   const under = useUnder(view && "boost" in view ? (view as QuizView) : null, now);
   const inRoom = view && !((over || viewMode(view) === "hall") && page.p !== "home");
@@ -190,7 +209,7 @@ export function App() {
   if (inRoom) {
     const Screen = SCREENS[viewMode(view)];
     body = Screen ? (
-      <Suspense fallback={null}><Screen v={view} cmd={cmd} now={now} onNew={leave} quizId={readRoom()?.quizId ?? ""} onGame={next} onNext={() => vt(() => setPage({ p: "next" }))} /></Suspense>
+      <Suspense fallback={null}><Screen v={view} cmd={cmd} now={now} onNew={leave} quizId={current()?.quizId ?? ""} onGame={next} onNext={() => vt(() => setPage({ p: "next" }))} /></Suspense>
     ) : (
       <>
         <Game view={under!} prog={prog} cmd={cmd} now={now} busy={busy} scale={prefs.textScale} onAgain={() => next(viewMode(view))}
@@ -198,10 +217,10 @@ export function App() {
         <BoostLayer view={view as QuizView} now={now} card={(x, at) => <Boost x={x} at={at} />} />
       </>
     );
-    if (view.phase !== "lobby") strip = <><b style={{ viewTransitionName: "code" }} aria-label={`${t("join.codeLabel")} ${view.code}`}>{view.code}</b><span data-wide>{location.host}</span>{view.locked && <Icon n="lock" />}</>;
+    if (view.phase !== "lobby") strip = <><b style={{ viewTransitionName: "code" }} aria-label={`${t("join.codeLabel")} ${view.code}`}>{view.code}</b>{view.locked && <Icon n="lock" />}<span data-wide>{location.host}</span></>;
   } else if (page.p === "mode") {
     const quiz = page.quiz;
-    body = <Chooser quiz={quiz} busy={busy} err={err} onBack={() => vt(() => setPage(page.back ?? { p: "home" }))} onMode={(m) => (view ? next(m, quiz.id) : void create(m, quiz.id || undefined))} />;
+    body = <Chooser quiz={quiz} busy={busy} err={err} onBack={() => vt(() => setPage(page.back ?? { p: "home" }))} onMode={(m) => (view ? next(m, quiz.id) : void create(m, quiz.id || undefined))} onHide={view ? () => next("picker") : undefined} />;
   } else if (page.p === "next" && view) {
     body = <NextUp busy={busy} onBack={() => vt(() => setPage({ p: "home" }))} onQuiz={(quiz) => vt(() => setPage({ p: "mode", quiz }))} onTool={(m) => next(m)} onLibrary={() => vt(() => setPage({ p: "library", back: page }))} />;
   } else if (page.p === "quiz" && view) {
@@ -211,7 +230,8 @@ export function App() {
     body = <Suspense fallback={null}><QuestionLibrary busy={busy} onBack={() => (back ? vt(() => setPage(back)) : go("/host"))}
       onPlay={(quiz) => { setErr(null); if (view && back?.p === "quiz") next(viewMode(view), quiz.id); else vt(() => setPage({ p: "mode", quiz, back: page })); }} /></Suspense>;
   } else {
-    body = <Home busy={busy} err={err} onQuiz={(quiz) => { setErr(null); vt(() => setPage({ p: "mode", quiz })); }} onTool={(m) => void create(m)} />;
+    body = <Home busy={busy} err={err} onQuiz={(quiz) => { setErr(null); vt(() => setPage({ p: "mode", quiz })); }} onTool={(m) => void create(m)}
+      top={open && <OpenRoom code={open.code} busy={busy} onBack={() => { setBusy(true); enter(open); connect(open.code, open.hostKey); }} onEnd={() => { end(open); setOpen(null); }} />} />;
   }
 
   // everybody who can be on screen: players, watchers, and names without a phone in the teams
@@ -222,7 +242,8 @@ export function App() {
   return (
     <Codes.Provider value={codes}>
     <Shell strip={strip} menuOpen={menu} onMenu={setMenu} menuLabel={view ? t("settings.menu") : t("settings.title")}
-      menu={<>{view && <RoomMenu v={view} cmd={cmd} onClose={() => setMenu(false)} onEnd={() => { cmd({ t: "end" }); setTimeout(leave, 60); }} />}<Prefs prefs={prefs} set={setPrefs} /></>}>
+      leave={view && <Leave ask={view.players.length > 0} onLeave={leave} />}
+      menu={<>{view && <RoomMenu v={view} cmd={cmd} onClose={() => setMenu(false)} />}<Prefs prefs={prefs} set={setPrefs} /></>}>
       {(down && view) || note ? <div className={s.banner} role="status">{down && view ? <><Icon n="offline" />{t(down)}</> : t(note!)}</div> : null}
       {body}
       {keep && <Suspense fallback={null}><KeepSheet item={keep} onClose={(done) => { setKeep(null); if (done) { setKept((n) => n + 1); setNote("editor.saved"); } }} /></Suspense>}
@@ -306,6 +327,7 @@ function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz, o
     return () => clearTimeout(id);
   }, [shown, film, cmd, stands]);
   const missing = missingPlayers(viewMode(v), v.players.length);
+  const teams = "teams" in v && missingTeams(v.teams) > 0;
   const screen = <LiveSeen.Provider value={setSeen}><Suspense fallback={null}><ModeScreen v={v} cmd={cmd} settled={v.phase === "podium" && film === "done"} /></Suspense></LiveSeen.Provider>;
   const msLeft = Math.max(0, v.closesAt - now());
   const next = <Ctl primary={{ label: t("q.hostNext"), onClick: () => cmd({ t: "next" }) }} />;
@@ -313,7 +335,7 @@ function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz, o
     return (
       <>
         {screen}
-        <Ctl primary={{ label: t("lobby.hostStart"), onClick: () => cmd({ t: "start" }), disabled: missing > 0 }}><Invite code={v.code} />{missing > 0 && v.players.length > 0 && <Need n={missing} />}</Ctl>
+        <Ctl primary={{ label: t("lobby.hostStart"), onClick: () => cmd({ t: "start" }), disabled: missing > 0 || teams }}><Invite code={v.code} />{v.players.length > 0 && (missing > 0 ? <Need n={missing} /> : teams && <Need teams />)}</Ctl>
       </>
     );
   if (q && (v.phase === "intro" || v.phase === "open" || v.phase === "closed" || v.phase === "reveal"))

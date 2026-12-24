@@ -12,7 +12,7 @@ export async function createRoom(body: unknown = {}): Promise<{ code: string; ho
   return r.json() as Promise<{ code: string; hostKey: string }>;
 }
 
-/** A host page that already owns `room` (host refresh path: key comes from localStorage). */
+/** A host page that already owns `room`: home offers the way back, a reload afterwards stays in the room. */
 export async function hostPage(browser: Browser, room: { code: string; hostKey: string }, prefs: object = {}, viewport = { width: 1280, height: 720 }): Promise<Page> {
   const ctx = await browser.newContext({ viewport });
   await ctx.addInitScript(
@@ -24,7 +24,14 @@ export async function hostPage(browser: Browser, room: { code: string; hostKey: 
   );
   const page = await ctx.newPage();
   await page.goto("/host");
+  await rejoin(page);
   return page;
+}
+
+/** "Vào lại" of the room this browser left open */
+export async function rejoin(page: Page) {
+  await page.getByTestId("open-room").getByRole("button", { name: vi["room.back"] }).click();
+  await page.getByTestId("open-room").waitFor({ state: "detached" });
 }
 
 /** Home → quiz card → mode card: a lobby in two clicks. Returns the room code. */

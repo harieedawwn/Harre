@@ -103,7 +103,6 @@ export default function PickerHost({ v, cmd, now, onNew, quizId = "", onGame = (
       </div>
       <Ctl primary={main && { label: main.text, onClick: main.go, disabled: main.off }}>
         {v.phase !== "ended" && v.phase !== "lobby" && <Sec onClick={() => setList(true)}>{t("picker.names")}</Sec>}
-        {v.phase === "caught" && <Sec onClick={() => { cmd({ t: "end" }); onNew(); }}>{t("host.newGame")}</Sec>}
       </Ctl>
       {list && <Names v={v} cmd={cmd} close={() => setList(false)} />}
     </main>
@@ -152,7 +151,7 @@ function Panel({ v, cmd, openList }: { v: PickerHostView; cmd: (c: object) => vo
         ))}
       </div>
       <div className={s.opts}>
-        <label className={s.wideOpt}>{t("picker.seeker")}
+        <label>{t("picker.seeker")}
           <select value={st.seeker} onChange={(e) => set({ seeker: e.target.value })}>
             <option value="bot">{t("picker.seekerBot")}</option>
             <option value="manual">{t("picker.seekerManual")}</option>

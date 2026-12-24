@@ -1,4 +1,4 @@
-Status: CLAIMED 2026-12-24T20:13Z
+Status: DONE
 Needs: none
 Touches: apps/web/src/** (not host/tug, host/cup, play/tug, play/cup), packages/core/src/** (not modes/tug, modes/cup), worker/src/**, apps/web/e2e/**, docs/**
 Model: Opus 5.6 · medium — many small fixes across core, worker and both screens; each has a clear check
@@ -49,12 +49,42 @@ Not here: tug and cup bugs of the report (P26 and P27 rebuild those modes).
 Tests first. Budget: 5 sheets, critic included (flame sizes on dark, light and phone on one of them).
 
 ## Done when
-- [ ] core and worker tests: host gone clean and unclean, back in time, reload, end by HTTP, player leaves; bugs 1, 5, 7, 9
-- [ ] e2e: close the tab, open the site → home with the line, both buttons work; reload → same screen; leave from lobby, question, board, tools; second tab as a player
-- [ ] e2e: bugs 2, 3, 4; streak of 3 at place 12 shows a flame after scrolling; miss → gone
-- [ ] every row of the table has an outcome in the Log; sweep has 0 overflow
+- [x] core and worker tests: host gone clean and unclean, back in time, reload, end by HTTP, player leaves; bugs 1, 5, 7, 9
+- [x] e2e: close the tab, open the site → home with the line, both buttons work; reload → same screen; leave from lobby, question, board, tools; second tab as a player
+- [x] e2e: bugs 2, 3, 4; streak of 3 at place 12 shows a flame after scrolling; miss → gone
+- [x] every row of the table has an outcome in the Log; sweep has 0 overflow
 
 ## Not now
 - other name effects, tug, cup
 
 ## Log
+Sheets opened: 3 of 5 (states, critic's, flames after the fix).
+
+**Built.** `core/modes/host.ts` wraps every mode (away, shut, quit); `RoomDO` only reports sockets coming and going; `host/room.ts` keeps the room per page, tab and browser; `shell/Leave`, `ui/Flame`. Rules: protocol.md "Leaving".
+
+**Decided**
+- While the projector is away classic, team and race stand still and all deadlines move by the time away. A reload costs the pupils no seconds. Modes without `Mode.shift` run on; P26 and P27 can add `shift` if they want the same.
+- "Rời phòng" asks whenever somebody is in the room, the lobby too, not only during a game: one wrong press would cost the whole class. Focus starts on "Ở lại", so Space can't close the room.
+- The "Đóng phòng" buttons in the menu and in the tools, and "Ván mới" after a catch, are gone: same action as the button that is always there.
+- A lost line is only noticed when Cloudflare closes the socket; the 10 minutes start then.
+
+| # | Outcome |
+|---|---|
+| 1 | Real, fixed: `missingTeams` in `core/modes/switch.ts` for the button and the team reducer |
+| 2 | Real, fixed. Failing test first |
+| 3 | Real, fixed. Failing test first |
+| 4 | Real in the class, not reproduced on screen (two questions with one picture also passed on the old code). Now counted per path, tested on the class |
+| 5 | Real, fixed; up to 200 per group. Failing test first |
+| 6 | Figures: the flat podium was fine, the 3D one got an empty code; now the member's own. `settled` added to both memos |
+| 7 | Fixed: 40 rooms, 120 quizzes, 120 selections per address and hour in `UsageDO`. The rate limit binding only has 10 s and 60 s windows (from memory of the docs, not looked up) |
+| 8 | Dropped: closing wakes the object and marks the phone offline; after a restart `presence` does. Tests in `worker/test/leave.test.ts` |
+| 9 | Fixed, under "Tùy chọn khác" |
+| 10 | Renamed "Nền câu hỏi trên màn chiếu" |
+| 11 | All four fixed |
+| 12 | Both fixed; "Trốn tìm" stands in the bar of "Đổi chế độ" |
+
+**Also fixed on the way:** name and score of a phone were hidden under the green of a right answer; four 3D e2e tests were red on main since P24 (`tidy()` dropped `?gl`).
+
+**Gotchas:** phone JS is at 89.5 of 90 KB (class tools and `Watch` are lazy now); P26 must keep its part lazy. `wrangler dev` answers 404 after a rebuild until it is restarted. `tools/slow.mjs` sets the room in sessionStorage now.
+
+**Not tested:** real phones and Zalo, a real network loss on Cloudflare, WebKit, `slow.mjs`. The flame is on the classic board and the phone; team, race, tug and cup have boards of their own without it.

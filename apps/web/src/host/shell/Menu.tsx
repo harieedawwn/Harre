@@ -1,4 +1,4 @@
-/** The one menu: rare room controls (skip, lock, remove a player, close) and this computer's settings. */
+/** The one menu: rare room controls (skip, lock, remove a player) and this computer's settings. */
 import type { AnyHostView, HostView, Settings as RoomSettings } from "@harre/core";
 import { t, type TextKey } from "../../text/t";
 import { Avatar } from "../../ui/Avatar";
@@ -24,6 +24,16 @@ export function Switch({ label, on, onChange }: { label: string; on: boolean; on
   return <label className={s.sw}><span>{label}</span><input type="checkbox" role="switch" checked={on} onChange={(e) => onChange(e.target.checked)} /></label>;
 }
 
+/** a pause of the game in seconds; 0 = the host presses the button */
+function Steps({ label, value, options, onChange }: { label: string; value: number; options: number[]; onChange: (ms: number) => void }) {
+  const all = options.includes(value) ? options : [value, ...options];
+  return (
+    <label className={s.steps}><span>{label}</span>
+      <select value={value} onChange={(e) => onChange(Number(e.target.value))}>{all.map((ms) => <option key={ms} value={ms}>{ms ? t("settings.seconds", { n: String(ms / 1000).replace(".", ",") }) : t("settings.byHand")}</option>)}</select>
+    </label>
+  );
+}
+
 export function Prefs({ prefs, set }: { prefs: HostPrefs; set: (p: Partial<HostPrefs>) => void }) {
   const pct = Math.round(prefs.textScale * 100);
   const [sound, setSound] = useSound();
@@ -45,12 +55,13 @@ export function Prefs({ prefs, set }: { prefs: HostPrefs; set: (p: Partial<HostP
   );
 }
 
-export function RoomMenu({ v, cmd, onClose, onEnd }: { v: AnyHostView; cmd: (c: object) => void; onClose: () => void; onEnd: () => void }) {
+export function RoomMenu({ v, cmd, onClose }: { v: AnyHostView; cmd: (c: object) => void; onClose: () => void }) {
   const quiz = "settings" in v && "qi" in v ? (v as HostView) : null;
   const rs = quiz?.settings as (RoomSettings & { speed?: boolean; guess?: boolean }) | undefined;
   const everyone = [...v.players, ...("watchers" in v ? v.watchers : [])];
   const canSkip = quiz?.question && quiz.question.type !== "info" && (v.phase === "intro" || v.phase === "open");
-  const flag = (key: "speed" | "guess", label: TextKey) =>
+  const set = (settings: Partial<RoomSettings>) => cmd({ t: "settings", settings });
+  const flag = (key: "speed" | "guess" | "partial" | "ignoreDiacritics" | "lateJoin", label: TextKey) =>
     rs && typeof rs[key] === "boolean" && <Switch key={key} label={t(label)} on={rs[key] as boolean} onChange={(on) => cmd({ t: "settings", settings: { [key]: on } })} />;
   return (
     <>
@@ -58,7 +69,6 @@ export function RoomMenu({ v, cmd, onClose, onEnd }: { v: AnyHostView; cmd: (c: 
         <div className={s.rows}>
           {canSkip && <button type="button" onClick={() => { cmd({ t: "skip" }); onClose(); }}><Icon n="skip" />{t("q.hostSkip")}</button>}
           <button type="button" onClick={() => cmd({ t: "lockRoom", on: !v.locked })}><Icon n={v.locked ? "lockOpen" : "lock"} />{v.locked ? t("host.unlock") : t("lobby.hostLock")}</button>{/* slop-ok: a text key */}
-          <button type="button" onClick={() => { onClose(); onEnd(); }}><Icon n="exit" />{t("end.close")}</button>
         </div>
       </section>
       {rs && v.phase === "lobby" && (
@@ -72,6 +82,14 @@ export function RoomMenu({ v, cmd, onClose, onEnd }: { v: AnyHostView; cmd: (c: 
               options={[["0", t("settings.hideBoard0")], ["3", t("settings.hideBoardN", { n: 3 })], ["4", t("settings.hideBoardN", { n: 4 })], ["5", t("settings.hideBoardN", { n: 5 })]]} />
           )}
           <Switch label={t("settings.phoneResult")} on={rs.phoneResult === "atBoard"} onChange={(on) => cmd({ t: "settings", settings: { phoneResult: on ? "atBoard" : "never" } })} />
+          <details className={s.more}>
+            <summary>{t("settings.more")}</summary>
+            {flag("lateJoin", "settings.lateJoin")}
+            {flag("partial", "settings.partial")}
+            {flag("ignoreDiacritics", "settings.ignoreDiacritics")}
+            <Steps label={t("settings.intro")} value={rs.introMs} options={[2000, 3000, 5000, 8000, 0]} onChange={(introMs) => set({ introMs })} />
+            <Steps label={t("settings.closed")} value={rs.closedMs} options={[1500, 3000, 5000, 0]} onChange={(closedMs) => set({ closedMs })} />
+          </details>
         </section>
       )}
       {everyone.length > 0 && (

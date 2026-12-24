@@ -49,12 +49,19 @@ textarea.input{resize:none}
 .wash{position:absolute;inset:0;z-index:-1;background:var(--win-solid)}
 .pts{margin:0;font:800 54px/1.1 var(--font-display);letter-spacing:-.025em;font-variant-numeric:tabular-nums}
 .streak{margin:0;font-weight:700;font-size:18px}
+.streak[data-flame-line]{--flare:.5s;font-size:30px;line-height:1.7}
 /* the ×2 ×3 ×4 moment and its light: over the whole window, never in the way of a tap */
 .over{position:absolute;inset:0;z-index:2;pointer-events:none}
 /* right end: the speaker button of sound/PhoneSound */
-.me{flex:none;margin-right:38px;display:flex;align-items:center;gap:10px;min-height:32px;font-size:16px;font-weight:700;transition:background-color .2s,color .2s}
-.me>span:nth-of-type(1){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* above the green of a right answer, which is painted with the screen before it */
+.me{position:relative;z-index:1;flex:none;margin-right:38px;display:flex;align-items:center;gap:10px;min-height:32px;font-size:16px;font-weight:700;transition:background-color .2s,color .2s}
+.me>span:first-of-type{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .me b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.quit{flex:none;display:grid;place-items:center;width:44px;height:44px;margin:-8px 0 -8px -12px;padding:0;border:0;background:none;color:inherit;opacity:.8}
+.me[data-down] .quit{margin-left:-8px}
+.ask{position:absolute;z-index:3;left:0;right:-38px;bottom:calc(100% + 10px);max-width:420px;display:flex;flex-direction:column;gap:10px;padding:18px;border-radius:var(--r-tile);background:var(--g1);color:#fff;box-shadow:var(--lift);animation:in .15s var(--ease-out) both}
+.ask p{margin:0 0 4px;font-size:19px;line-height:1.35}
+.stay{min-height:48px;border:0;border-radius:var(--r-ctl);background:var(--g2);color:#fff;font-weight:700;font-size:17px}
 .net{flex:none;display:flex;align-items:center;gap:8px}
 .me[data-down]{margin-left:-6px;padding:2px 10px;border-radius:6px;background:#fff;color:oklch(.2 .01 262)}
 
@@ -77,5 +84,5 @@ textarea.input{resize:none}
  .times{height:58px}
  .me{font-size:clamp(18px,1.7vw,28px);min-height:44px}
  .pads{gap:clamp(12px,1.1vw,20px)}
- .big{font-size:32px}.wait{font-size:24px}.pts{font-size:84px}.streak,.sub{font-size:24px}
+ .big{font-size:32px}.wait{font-size:24px}.pts{font-size:84px}.streak,.sub{font-size:24px}.streak[data-flame-line]{font-size:46px}
 }

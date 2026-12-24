@@ -17,11 +17,11 @@ export function useImage(pack: string | null, path: string | null): string | nul
   useEffect(() => {
     const p = packFor(pack);
     if (!p || !path || local) return setSrc(null);
-    let live = true;
-    void p.load().then(() => live && setSrc(p.url_(path)));
+    let live = true, mine: string | null = null;
+    void p.load().then(() => live && setSrc((mine = p.take(path))));
     return () => {
       live = false;
-      p.release();
+      if (mine) p.drop(path);
     };
   }, [pack, path, local]);
   return local ?? src;

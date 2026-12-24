@@ -22,7 +22,10 @@ function hostBase(phase: string, n = 45, x: object = {}) {
 }
 const rows = (n: number) => people(n).map((p, i) => ({ id: p.id, name: p.name, score: p.score, rank: i + 1, delta: [980, 0, 1240, 0, 870, 1900, 640, 0][i % 8]! }));
 const reveal = (correct: string[], extra: object = {}) => ({ correct, accept: [], regions: [], taps: [], distribution: { a: 24, b: 9, c: 3, d: 6 }, correctCount: 24, answered: 42, ...extra });
-const board = { hidden: false, top: rows(10), climbers: [{ id: people(6)[5]!.id, name: "", from: 9, to: 6 }] };
+/** right answers in a row, now and before */
+const HEAT = [[8, 7], [5, 4], [0, 4], [3, 2], [12, 11], [0, 0], [6, 6]] as const;
+const hot = rows(45).map((r, i) => { const [streak, was] = HEAT[i % 7]!; return streak || was ? { ...r, streak, was } : r; });
+const board = { hidden: false, top: hot.slice(0, 5), rest: hot.slice(5), climbers: [{ id: people(6)[5]!.id, name: "", from: 9, to: 6 }] };
 const podium = rows(3);
 const AW = ["fastest", "streak", "comeback", "accurate", "allAnswered", "hardest"];
 const awards = AW.map((id, i) => ({ id, playerId: people(6)[i]!.id, name: people(6)[i]!.name, value: 1 }));
@@ -53,7 +56,7 @@ export const HOST: Record<string, () => object> = {
     const [a, b] = [people(45)[i * 3]!, people(45)[i * 3 + 1]!], named = id !== "noneRight" && id !== "allRight";
     return [`rare_${id}`, () => hostBase("board", 45, { qi: 2 + i, board, moment: { id, rare: true, ...(named ? { playerId: a.id, name: a.name, n: { streak: 8, jump: 3, lastUp: 14, close: 30 }[id as "jump"] } : {}), ...(id === "close" ? { rivalId: b.id, rival: b.name } : {}) } })];
   })),
-  boardHidden: () => hostBase("board", 45, { board: { hidden: true, top: [], climbers: [] } }),
+  boardHidden: () => hostBase("board", 45, { board: { hidden: true, top: [], rest: [], climbers: [] } }),
   podium: () => hostBase("podium", 45, { podium }),
   podiumTie: () => hostBase("podium", 45, { podium: rows(5).map((r, i) => ({ ...r, rank: [1, 1, 3, 3, 3][i] })) }),
   awards: () => hostBase("awards", 45, { podium, awards }),
@@ -105,6 +108,8 @@ export const PLAY: Record<string, () => object> = {
   late: () => playBase("reveal", { question: pq("choice") }),
   info: () => playBase("intro", { question: { ...pq("info") } }),
   right: () => playBase("board", { you: you() }),
+  right8: () => playBase("board", { you: you({ streak: 8 }) }),
+  away: () => playBase("open", { question: pq("choice"), away: true }),
   wrong: () => playBase("board", { you: you({ correct: false, points: 0, streak: 0, rank: 31 }) }),
   podium: () => playBase("podium", { you: you({ rank: 2 }) }),
   ended: () => playBase("ended", { you: you({ rank: 12 }) }),
@@ -137,6 +142,7 @@ export const PLAY: Record<string, () => object> = {
   hallQuiet: () => pt("hall", "lobby", { hall: { hand: false, mic: false } }),
   hallHand: () => playBase("lobby", { hall: { hand: true, mic: false } }),
   hallMic: () => playBase("lobby", { hall: { hand: false, mic: true } }),
+  shut: () => playBase("ended", { shut: true }), // last: the phone hangs up
 };
 /** Parts that open on a press: panels, dialogs, notes. `act` brings the page there. */
 const pickerV = (phase: string, x: object = {}) => tool("picker", phase, { settings: { spots: 0, catches: 1, pace: "fast", durationMs: 0, map: "yard", seeker: "bot" }, spots: 12, hidden: 38, sitOut: 2, seed: null, seekAt: 0, endsAt: 0, path: null, caught: null, manual: null, hides: null, bag: people(45).slice(4, 20).map((p) => p.id), ...x });
@@ -154,6 +160,10 @@ export const PANELS: Record<string, { kind: "host" | "play"; view: () => object;
   teamHeld: { kind: "host", view: () => HOST.teamSizes!(), act: (p) => p.locator("[data-team] li button").first().click() },
   tugHeld: { kind: "host", view: () => HOST.tugLobby!(), act: (p) => p.locator("[data-team] li button").first().click() },
   menuRoom: { kind: "host", view: () => HOST.lobbyWatch!(), act: (p) => p.getByRole("button", { name: vi["settings.menu"] }).click() },
+  menuMore: { kind: "host", view: () => HOST.lobby!(), act: async (p) => { await p.getByRole("button", { name: vi["settings.menu"] }).click(); await p.locator("details summary").click(); } },
+  leaveAsk: { kind: "host", view: () => HOST.open!(), act: (p) => btn(p, "room.leave").click() },
+  quitAsk: { kind: "play", view: () => PLAY.pads!(), act: (p) => btn(p, "room.leave").click() },
+  boardEnd: { kind: "host", view: () => HOST.board!(), act: (p) => p.locator("[data-rest]").last().scrollIntoViewIfNeeded() },
   lobbyMissing: { kind: "host", view: () => ({ ...HOST.tugLobby!(), players: people(1), teams: teams(2, 1) }) },
 };
 /** pages without a socket */
@@ -172,6 +182,8 @@ const quizJson = { harre: 1, title: TITLE, lang: "vi", questions: [
 export interface Opt { theme?: "light" | "dark"; motion?: string; textScale?: number; width: number; height: number; dpr?: number }
 export async function context(browser: Browser, o: Opt, host: boolean, full = true): Promise<BrowserContext> {
   const ctx = await browser.newContext({ viewport: { width: o.width, height: o.height }, deviceScaleFactor: o.dpr ?? 1, colorScheme: o.theme ?? "dark" });
+  if (host) await ctx.route("**/api/rooms/482951", (r) => r.fulfill({ json: { ok: true } })); // left open by this browser: `open` goes back in
+  if (host) inRoom.add(ctx);
   await ctx.route("**/api/quiz/**", (r) => r.fulfill({ json: r.request().url().endsWith("/media") ? { hash: null } : quizJson }));
   await ctx.addInitScript(([prefs, room, quizzes, full]) => {
     localStorage.setItem("harre.host.prefs", prefs as string);
@@ -180,6 +192,7 @@ export async function context(browser: Browser, o: Opt, host: boolean, full = tr
   }, [JSON.stringify({ motion: o.motion ?? "off", look: o.theme ?? "dark", textScale: o.textScale ?? 1 }), host ? JSON.stringify({ code: "482951", hostKey: "k" }) : "", QUIZZES, full] as const);
   return ctx;
 }
+const inRoom = new WeakSet<BrowserContext>();
 /** Opens a page whose room socket always answers with `view()`; returns a function that pushes another view. `query` e.g. "?gl" for the 3D screens. */
 export async function open(ctx: BrowserContext, kind: "host" | "play", view: () => object, query = ""): Promise<{ page: Page; push: (v: object) => void }> {
   const page = await ctx.newPage();
@@ -196,5 +209,9 @@ export async function open(ctx: BrowserContext, kind: "host" | "play", view: () 
     });
   });
   await page.goto(kind === "host" ? `${B}${process.env.HOST_PAGE ?? "/host"}${query}` : `${B}/#482951.tok`);
+  if (kind === "host" && inRoom.has(ctx)) {
+    await page.getByTestId("open-room").getByRole("button", { name: vi["room.back"] }).click({ timeout: 20_000 });
+    await page.getByTestId("open-room").waitFor({ state: "detached" });
+  }
   return { page, push: (v) => send(kind === "host" ? { t: "host", view: v } : { t: "view", view: v }) };
 }

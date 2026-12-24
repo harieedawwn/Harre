@@ -22,6 +22,8 @@ export class Tags {
   private tags = new Map<string, Tag>();
   private wait = 0;
   private v = new THREE.Vector3();
+  /** boxes on screen that names should leave free if they can (faces): centre, half sizes; `of` = whose own it is */
+  avoid: { x: number; y: number; w: number; h: number; of: string }[] = [];
   constructor(readonly root: HTMLElement) {}
 
   /** `fixed` labels (spot numbers) never move; the others make room for them */
@@ -124,6 +126,20 @@ export class Tags {
             a.tx += s * ox * ka;
             b.tx -= s * ox * (1 - ka);
           }
+        }
+      // faces: a small step aside, never far from the person it names
+      if (this.avoid.length && it < 9)
+        for (const a of on) {
+          if (a.fixed) continue;
+          for (const f of this.avoid) {
+            const dx = a.sx + a.tx - f.x, dy = a.sy + a.ty - a.h / 2 - f.y, ox = a.w / 2 + f.w - Math.abs(dx), oy = a.h / 2 + f.h - Math.abs(dy);
+            if (ox <= 0 || oy <= 0) continue;
+            moved = true;
+            if (oy < ox * 1.3) a.ty += (Math.sign(dy) || 1) * oy * 0.6;
+            else a.tx += (Math.sign(dx) || 1) * ox * 0.6;
+          }
+          a.tx = Math.min(a.w * 0.6, Math.max(-a.w * 0.6, a.tx));
+          a.ty = Math.min(a.h * 1.5, Math.max(-a.h * 1.5, a.ty));
         }
       if (!moved) break;
     }

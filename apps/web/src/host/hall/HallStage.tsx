@@ -35,7 +35,7 @@ export function HallStage({ players, watchers, hall = FREE, cmd, card, count }: 
       <Stage fluid bg={false}>
         <div className={hs.lobby}>
           {card}
-          <div className={s.floor} data-seated={hall.seated || undefined}>
+          <div className={s.floor} data-flat={!deep || undefined} data-talk={talk || undefined} data-seated={hall.seated || undefined}>
             <div data-crowd className={s.area} onClick={deep ? (e: MouseEvent) => call(hallBus.pick?.(e.clientX, e.clientY) ?? null) : undefined}>
               {!deep && <FlatHall state={state} names={names} onPick={call} />}
             </div>
@@ -47,7 +47,7 @@ export function HallStage({ players, watchers, hall = FREE, cmd, card, count }: 
             <div className={s.hands} data-testid="hands" aria-live="polite">
               {hall.speakers.map((id) => <button key={id} type="button" data-mic onClick={() => call(id)} aria-label={t("hall.backOne", { name: who(id) })}>{names.get(id)}<b>{t("hall.back")}</b></button>)}
               {hall.hands.length > 0 && <span>{t("hall.hands", { n: hall.hands.length })}</span>}
-              {hall.hands.slice(0, 8).map((id) => <button key={id} type="button" onClick={() => call(id)} disabled={hall.speakers.length >= 4} aria-label={t("hall.call", { name: who(id) })}>{names.get(id)}</button>)}
+              {hall.hands.map((id) => <button key={id} type="button" onClick={() => call(id)} disabled={hall.speakers.length >= 4} aria-label={t("hall.call", { name: who(id) })}>{names.get(id)}</button>)}
             </div>
             {all.length > 0 && <button type="button" className={s.sit} data-testid="hall-sit" aria-pressed={hall.seated} onClick={() => cmd({ t: "hallSit", on: !hall.seated })}>{t(hall.seated ? "hall.free" : "hall.sit")}</button>}
           </div>

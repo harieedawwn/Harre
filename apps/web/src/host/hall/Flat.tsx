@@ -11,6 +11,24 @@ import s from "./hall.module.css";
 export const emoteAt = (e: Emote) => `${(EMOTES.indexOf(e) / (EMOTES.length - 1)) * 100}% 0`;
 const SHORT_MS = 2200;
 
+/** names that would cover each other move apart, at most a line or so */
+function apart(l: { x: number; y: number; w: number; h: number; dx: number; dy: number }[], width: number) {
+  for (let it = 0; it < 24; it++) {
+    let moved = false;
+    for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) {
+      const a = l[i]!, b = l[j]!, ex = a.x + a.dx - b.x - b.dx, ey = a.y + a.dy - b.y - b.dy, ox = (a.w + b.w) / 2 + 2 - Math.abs(ex), oy = (a.h + b.h) / 2 + 1 - Math.abs(ey);
+      if (ox <= 0 || oy <= 0) continue;
+      moved = true;
+      if (oy < ox) { const s = (Math.sign(ey) || (i % 2 ? 1 : -1)) * oy * 0.5; a.dy += s; b.dy -= s; } else { const s = (Math.sign(ex) || 1) * ox * 0.5; a.dx += s; b.dx -= s; }
+    }
+    for (const a of l) {
+      a.dy = Math.max(-a.h * 2.2, Math.min(a.h * 2.2, a.dy));
+      a.dx = Math.max(a.w / 2 - a.x, Math.min(width - a.w / 2 - a.x, Math.max(-a.w, Math.min(a.w, a.dx))));
+    }
+    if (!moved) return;
+  }
+}
+
 export function FlatHall({ state, names, onPick }: { state: { players: readonly Pupil[]; hall: HallHost }; names: Map<string, string>; onPick: (id: string) => void }) {
   const plan = useRef<Plan>(null);
   plan.current ??= new Plan();
@@ -50,15 +68,18 @@ export function FlatHall({ state, names, onPick }: { state: { players: readonly 
     return () => ro.disconnect();
   }, []);
   const { seated, hands, speakers } = state.hall, n = state.players.length;
-  const size = Math.max(28, Math.min(w * (seated || n > 24 ? 0.052 : n > 12 ? 0.066 : 0.085), 110));
+  const size = Math.max(28, Math.min(w * (seated || n > 24 ? 0.058 : n > 12 ? 0.07 : 0.085), 110));
+  const h = (w * PICTURE.h) / PICTURE.w, font = Math.max(13, size * 0.25);
+  const spots = state.players.map((x) => { const o = p.flock.all.get(x.id)!, q = toPicture(o.to.x, o.to.z, heightAt(HALL, o.to.x, o.to.z)); return { x: q.u * w, y: q.v * h, w: (names.get(x.id)?.length ?? 1) * font * 0.56 + font, h: font * 1.5, dx: 0, dy: 0 }; });
+  apart(spots, w);
   return (
-    <div ref={box} className={s.flat} style={{ width: w, height: (w * PICTURE.h) / PICTURE.w, ["--s" as string]: `${size}px` }} data-testid="flat-hall">
+    <div ref={box} className={s.flat} style={{ width: w, height: h, ["--s" as string]: `${size}px` }} data-testid="flat-hall">
       <i className={s.pic} />
-      {state.players.map((x) => {
-        const o = p.flock.all.get(x.id)!, q = toPicture(o.to.x, o.to.z, heightAt(HALL, o.to.x, o.to.z)), e = seated && does[x.id] !== "clap" ? undefined : does[x.id];
+      {state.players.map((x, i) => {
+        const q = spots[i]!, e = seated && does[x.id] !== "clap" ? undefined : does[x.id];
         return (
           <button key={x.id} type="button" className={s.head} data-person={x.id} data-off={!x.connected || undefined} data-hand={hands.includes(x.id) || undefined} data-mic={speakers.includes(x.id) || undefined} tabIndex={seated ? 0 : -1} onClick={() => onPick(x.id)}
-            style={{ transform: `translate(${(q.u * w).toFixed(1)}px,${(q.v * ((w * PICTURE.h) / PICTURE.w)).toFixed(1)}px)`, zIndex: Math.round(q.v * 100) }}>
+            style={{ transform: `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px)`, zIndex: Math.round((q.y / (h || 1)) * 100), ["--lx" as string]: `${q.dx.toFixed(0)}px`, ["--ly" as string]: `${q.dy.toFixed(0)}px` }}>
             <Avatar code={x.avatar} bust mood={e ? "laugh" : "smile"} className={s.face} />
             <span>{names.get(x.id)}</span>
             {e && <i className={s.does} style={{ backgroundPosition: emoteAt(e) }} />}

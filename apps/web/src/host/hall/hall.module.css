@@ -12,8 +12,11 @@
 .big[data-n="2"]{font-size:74px}.big[data-n="3"]{font-size:58px}.big[data-n="4"]{font-size:46px}
 @keyframes in{from{opacity:0;transform:translateX(-26px)}}
 :global(:root[data-motion=low]) .big,:global(:root[data-motion=off]) .big{animation:none}
+.floor[data-flat][data-talk] .area{place-items:center end}
+.floor[data-flat] .big{width:36%;font-size:72px}.floor[data-flat] .big[data-n="2"]{font-size:56px}.floor[data-flat] .big[data-n="3"],.floor[data-flat] .big[data-n="4"]{font-size:42px}
 .row{position:relative;flex:none;display:flex;align-items:center;gap:20px;min-height:60px}
-.hands{flex:1;min-width:0;display:flex;align-items:center;justify-content:flex-end;gap:10px;overflow:hidden;font:700 24px/1.2 var(--font-body)}
+.hands{flex:1;min-width:0;display:flex;align-items:center;gap:10px;overflow-x:auto;scrollbar-width:none;font:700 24px/1.2 var(--font-body)}
+.hands>:first-child{margin-left:auto}
 .hands span{flex:none}
 .hands button{flex:none;display:flex;align-items:center;gap:12px;height:52px;padding:0 18px;border:0;border-radius:var(--r-ctl);background:#fff;color:#17131f;font:inherit;cursor:pointer}
 .hands button:disabled{opacity:.6;cursor:default}
@@ -24,9 +27,9 @@
 /* flat: the picture of the hall painted like every ground, portraits on it */
 .flat{position:relative;isolation:isolate}
 .pic{position:absolute;inset:0;border-radius:var(--r-tile);background:url(/3d/map/hall-map.webp) center/100% 100%,var(--gl);background-blend-mode:hard-light}
-.head{position:absolute;left:calc(var(--s)*-.5);top:calc(var(--s)*-.88);width:var(--s);height:var(--s);padding:0;border:0;background:none;color:#fff;font:700 max(13px,calc(var(--s)*.27))/1.2 var(--font-body);transition:transform calc(1.1s*var(--k)) var(--ease-move);cursor:inherit}
+.head{position:absolute;left:calc(var(--s)*-.5);top:calc(var(--s)*-.88);width:var(--s);height:var(--s);padding:0;border:0;background:none;color:#fff;font:700 max(13px,calc(var(--s)*.25))/1.2 var(--font-body);transition:transform calc(1.1s*var(--k)) var(--ease-move);cursor:inherit}
 .face{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transition:scale .3s var(--ease-out);transform-origin:50% 100%}
-.head span{position:absolute;left:50%;top:94%;translate:-50% 0;padding:.08em .4em .12em;border-radius:.3em;background:var(--g0);white-space:nowrap}
+.head span{position:absolute;left:calc(50% + var(--lx,0px));top:calc(94% + var(--ly,0px));translate:-50% 0;padding:.08em .4em .12em;border-radius:.3em;background:var(--g0);white-space:nowrap}
 .head[data-off]{opacity:.55}
 .head[data-hand] span{background:#fff;color:#17131f}
 .head[data-mic]{z-index:200 !important}

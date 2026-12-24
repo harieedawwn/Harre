@@ -236,7 +236,7 @@ export class Hall implements Scene<HallState> {
     } else {
       // as close as the class allows, in steps, so that one walker does not pull the camera about
       const x = all.map((w) => w.to.x), z = all.map((w) => w.to.z), q = (v: number, s: number) => Math.round(v / s) * s;
-      const x0 = q(Math.min(-1.6, ...x) - 0.7, 0.8), x1 = q(Math.max(1.6, ...x) + 0.7, 0.8), z0 = q(Math.min(0, ...z), 0.9), z1 = q(Math.max(1.2, ...z), 0.6);
+      const x0 = q(Math.min(-1.6, ...x) - 0.45, 0.4), x1 = q(Math.max(1.6, ...x) + 0.45, 0.4), z0 = q(Math.min(0, ...z), 0.9), z1 = q(Math.max(1.2, ...z), 0.6);
       shot = d.fit(Math.max(-6.9, x0), Math.min(6.9, x1), z0, z1, TALL + heightAt(HALL, 0, z0), 20, FOV, 1.02);
     }
     const key = [shot.at.x, shot.at.z, shot.d, shot.az].map((v) => v.toFixed(2)).join();
@@ -263,8 +263,10 @@ export class Hall implements Scene<HallState> {
     this.fill().intensity = this.lights.fill * (1 - 0.38 * this.lamp);
     this.spot.intensity = 3.2 * this.lamp;
     const ear = talk ? f.all.get(this.hall.speakers[0]!) : null;
-    const cam = stage.camera, px = (stage.size.h * TALL) / (2 * Math.tan((cam.fov * Math.PI) / 360));
+    const cam = stage.camera, px = stage.size.h / (2 * Math.tan((cam.fov * Math.PI) / 360));
     this.discs.begin();
+    const faces = this.c.tags.avoid;
+    faces.length = 0;
     for (const [id, o] of this.ones) {
       const a = o.av, w = f.all.get(id)!, up = this.hall.speakers.includes(id);
       if (o.lift > 0 && (o.wait -= dt) <= 0) {
@@ -288,7 +290,7 @@ export class Hall implements Scene<HallState> {
       if (ear && !up) a.lookAt({ x: ear.x, y: 1.1, z: ear.z });
       else if (o.sitting) a.lookAt(null);
       if (!still && !o.sitting && !this.hall.seated) o.loiter.update(dt);
-      const far = px / this.near.set(a.x, 1, a.z).distanceTo(cam.position);
+      const far = (px * TALL) / this.near.set(a.x, 1, a.z).distanceTo(cam.position);
       a.every = up || this.frame < 5 ? 1 : Math.max(stage.every, far < (this.half ? 130 : 85) ? 2 : 1);
       a.drive({ x: w.x, z: w.z, h: w.h, v: w.v, dist: w.dist, w: w.w });
       a.update(still ? 0 : dt);
@@ -298,7 +300,12 @@ export class Hall implements Scene<HallState> {
       a.root.position.y = o.y + o.lift;
       this.discs.put(a.x, y, a.z, o.sitting ? 0.95 : 0.8, o.lift);
       // a seated person's name lies in their lap: below it begins the hat of the next row
-      tags.at(id, a.x, o.y + o.lift + (o.sitting ? 0.17 : -0.2), a.z + (o.sitting ? 0.3 : 0.12));
+      tags.at(id, a.x, o.y + o.lift + (o.sitting ? 0.19 : -0.2), a.z + (o.sitting ? 0.3 : 0.12));
+      const q = this.near.setFromMatrixPosition(a.bone("head").matrixWorld);
+      q.y += 0.15;
+      const r = (px * 0.13) / q.distanceTo(cam.position);
+      q.project(cam);
+      if (!talk && !o.sitting) faces.push({ x: (q.x / 2 + 0.5) * stage.size.w, y: (0.5 - q.y / 2) * stage.size.h, w: r * 1.15, h: r, of: id });
       tags.show(id, o.lift < 0.5 && (!talk || (!up && this.hall.hands.includes(id))));
     }
     this.discs.end();

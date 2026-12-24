@@ -33,6 +33,24 @@ export function json(data: unknown, status = 200, headers: HeadersInit = {}): Re
   return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", ...headers } });
 }
 
+/**
+ * Who asks, as a short daily hash (no address is kept). null = unknown or this machine: never limited.
+ * An IPv6 connection owns a whole /64, so only that part counts.
+ */
+export async function caller(req: Request): Promise<string | null> {
+  const ip = req.headers.get("cf-connecting-ip") ?? "";
+  if (!ip || ip === "::1" || ip.startsWith("127.")) return null;
+  const net = ip.includes(":") ? prefix64(ip) : ip;
+  return (await sha256(`${new Date().toISOString().slice(0, 10)} ${net}`)).slice(0, 12);
+}
+function prefix64(ip: string): string {
+  const [head = "", tail] = ip.split("::");
+  const a = head.split(":").filter(Boolean);
+  const b = tail?.split(":").filter(Boolean) ?? [];
+  const all = tail === undefined ? a : [...a, ...Array<string>(Math.max(0, 8 - a.length - b.length)).fill("0"), ...b];
+  return all.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, "").toLowerCase()).join(":");
+}
+
 /** Cloudflare limit / overload errors → true (shown to users as "hệ thống quá tải", key from vi.json). */
 export function isOverload(e: unknown): boolean {
   const m = e instanceof Error ? e.message : String(e);

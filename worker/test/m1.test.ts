@@ -38,7 +38,9 @@ describe("M1 invariants (worker)", () => {
     host = await Client.connect("host2", code, "host", hostKey);
     const resumed = (await host.waitPhase("open", 1)) as { view: HostView };
     expect(resumed.view.question!.qid).toBe(q2.qid);
-    expect(resumed.view.closesAt).toBe(before.closesAt);
+    // the clock stood still while nobody could read the question, and lost nothing
+    expect(resumed.view.closesAt - resumed.view.openAt).toBe(before.closesAt - before.openAt);
+    expect(resumed.view.closesAt).toBeGreaterThanOrEqual(before.closesAt);
     expect(resumed.view.answered).toBe(1);
     ps[1]!.send({ t: "answer", qid: q2.qid, value: "b", elapsed: 400 });
     ps[2]!.send({ t: "answer", qid: q2.qid, value: "a", elapsed: 400 });

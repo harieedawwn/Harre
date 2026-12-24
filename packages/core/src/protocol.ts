@@ -88,6 +88,17 @@ export type HallMe = z.infer<typeof HallMe>;
 export const HallPlace = z.object({ x: HallByte.optional(), z: HallByte.optional(), emote: z.enum(EMOTES).optional() });
 export type HallPlace = z.infer<typeof HallPlace>;
 
+/** in the views of every mode (modes/host.ts); left out when they say nothing */
+const HostExtra = {
+  /** closed for good, unlike the phase `ended` */
+  shut: z.boolean().optional(),
+};
+const PlayExtra = {
+  ...HostExtra,
+  /** no projector right now */
+  away: z.boolean().optional(),
+};
+
 /** Question as anyone may see it before reveal: never correctness. */
 export const PublicQuestion = z.object({
   qid: z.string(),
@@ -129,13 +140,18 @@ export type Moment = z.infer<typeof Moment>;
 export const AwardId = z.enum(["fastest", "streak", "comeback", "accurate", "allAnswered", "guesser", "supporter", "lastSprint", "calm", "pillar", "hardest", "steady"]);
 export type AwardId = z.infer<typeof AwardId>;
 
-const BoardRow = z.object({ id: z.string(), name: z.string(), score: z.number(), rank: z.number(), delta: z.number() });
+const BoardRow = z.object({
+  id: z.string(), name: z.string(), score: z.number(), rank: z.number(), delta: z.number(),
+  /** right answers in a row now and before the latest question; both only when one of them earns the flame (≥ 3) */
+  streak: z.number().optional(), was: z.number().optional(),
+});
 /** someone in the room, as lists show them; typed = added by the host, no phone */
 const Person = z.object({ id: z.string(), name: z.string(), avatar: z.string(), connected: z.boolean(), typed: z.boolean().optional() });
 
 export const HostView = z.object({
   role: z.literal("host"),
   hall: HallHost.optional(),
+  ...HostExtra,
   phase: Phase,
   code: z.string(),
   title: z.string(),
@@ -176,6 +192,8 @@ export const HostView = z.object({
     .object({
       hidden: z.boolean(),
       top: z.array(BoardRow),
+      /** everybody below `top`, in order; empty while the board is hidden */
+      rest: z.array(BoardRow).default([]),
       climbers: z.array(z.object({ id: z.string(), name: z.string(), from: z.number(), to: z.number() })),
     })
     .nullable(),
@@ -191,6 +209,7 @@ export type HostView = z.infer<typeof HostView>;
 export const PlayerView = z.object({
   role: z.literal("play"),
   hall: HallMe.optional(),
+  ...PlayExtra,
   phase: Phase,
   title: z.string(),
   theme: ThemeShape,
@@ -253,6 +272,7 @@ export type SeekStep = z.infer<typeof SeekStep>;
 export const PickerHostView = z.object({
   role: z.literal("host"),
   hall: HallHost.optional(),
+  ...HostExtra,
   mode: z.literal("picker"),
   phase: PickerPhase,
   code: z.string(),
@@ -287,6 +307,7 @@ export type PickerHostView = z.infer<typeof PickerHostView>;
 export const PickerPlayerView = z.object({
   role: z.literal("play"),
   hall: HallMe.optional(),
+  ...PlayExtra,
   mode: z.literal("picker"),
   phase: PickerPhase,
   map: PickerSettings.shape.map,
@@ -319,6 +340,7 @@ export type PollPhase = z.infer<typeof PollPhase>;
 export const PollHostView = z.object({
   role: z.literal("host"),
   hall: HallHost.optional(),
+  ...HostExtra,
   mode: z.literal("poll"),
   phase: PollPhase,
   code: z.string(),
@@ -338,6 +360,7 @@ export type PollHostView = z.infer<typeof PollHostView>;
 export const PollPlayerView = z.object({
   role: z.literal("play"),
   hall: HallMe.optional(),
+  ...PlayExtra,
   mode: z.literal("poll"),
   phase: PollPhase,
   round: z.number(),
@@ -362,6 +385,7 @@ export type WallDisplay = z.infer<typeof WallDisplay>;
 export const WallHostView = z.object({
   role: z.literal("host"),
   hall: HallHost.optional(),
+  ...HostExtra,
   mode: z.literal("wall"),
   phase: WallPhase,
   code: z.string(),
@@ -381,6 +405,7 @@ export type WallHostView = z.infer<typeof WallHostView>;
 export const WallPlayerView = z.object({
   role: z.literal("play"),
   hall: HallMe.optional(),
+  ...PlayExtra,
   mode: z.literal("wall"),
   phase: WallPhase,
   round: z.number(),
@@ -522,7 +547,7 @@ export const SplitParams = z.object({
   ids: z.array(z.string().max(40)).max(200),
   n: z.number().int().min(1).max(200),
   by: z.enum(["count", "size"]),
-  value: z.number().int().min(2).max(60),
+  value: z.number().int().min(2).max(ROOM_CAP),
   /** names typed by the host (classes with few phones) */
   manual: z.array(z.string().max(60)).max(200),
   /** host-chosen seed so a re-split differs */
@@ -532,6 +557,7 @@ export type SplitParams = z.infer<typeof SplitParams>;
 export const SplitHostView = z.object({
   role: z.literal("host"),
   hall: HallHost.optional(),
+  ...HostExtra,
   mode: z.literal("split"),
   phase: SplitPhase,
   code: z.string(),
@@ -545,6 +571,7 @@ export type SplitHostView = z.infer<typeof SplitHostView>;
 export const SplitPlayerView = z.object({
   role: z.literal("play"),
   hall: HallMe.optional(),
+  ...PlayExtra,
   mode: z.literal("split"),
   phase: SplitPhase,
   me: z.object({ id: z.string(), name: z.string(), avatar: z.string() }),
@@ -556,9 +583,9 @@ export type SplitPlayerView = z.infer<typeof SplitPlayerView>;
 
 // ---------- hall as a class tool ----------
 const HallPhase = z.enum(["lobby", "ended"]);
-export const HallHostView = z.object({ role: z.literal("host"), hall: HallHost.optional(), mode: z.literal("hall"), phase: HallPhase, code: z.string(), locked: z.boolean(), players: z.array(Person) });
+export const HallHostView = z.object({ role: z.literal("host"), hall: HallHost.optional(), ...HostExtra, mode: z.literal("hall"), phase: HallPhase, code: z.string(), locked: z.boolean(), players: z.array(Person) });
 export type HallHostView = z.infer<typeof HallHostView>;
-export const HallPlayerView = z.object({ role: z.literal("play"), hall: HallMe.optional(), mode: z.literal("hall"), phase: HallPhase, me: z.object({ id: z.string(), name: z.string(), avatar: z.string() }) });
+export const HallPlayerView = z.object({ role: z.literal("play"), hall: HallMe.optional(), ...PlayExtra, mode: z.literal("hall"), phase: HallPhase, me: z.object({ id: z.string(), name: z.string(), avatar: z.string() }) });
 export type HallPlayerView = z.infer<typeof HallPlayerView>;
 
 export type AnyHostView = HostView | PickerHostView | PollHostView | WallHostView | TeamHostView | TugHostView | RaceHostView | CupHostView | SplitHostView | HallHostView;
@@ -641,6 +668,8 @@ export const ClientMsg = z.discriminatedUnion("t", [
   /** c = client clock; rtt = client's best measured rtt so far (lets the server clamp elapsed fairly) */
   z.object({ t: z.literal("sync"), c: z.number(), rtt: z.number().min(0).max(10000).optional() }),
   z.object({ t: z.literal("answer"), qid: z.string().max(16), value: AnswerValueSchema, elapsed: z.number() }),
+  /** leave the room for good: gone, not offline */
+  z.object({ t: z.literal("quit") }),
   /** lobby only; changes nothing but the look */
   z.object({ t: z.literal("setAvatar"), avatar: z.string().max(8) }),
   /** class guess after answering: 0 = 0–20 % … 4 = 80–100 % */

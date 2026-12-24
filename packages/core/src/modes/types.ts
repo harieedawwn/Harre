@@ -7,6 +7,11 @@ import type { AnswerValue } from "../scoring.js";
 export type RoomEvent =
   | { e: "join"; name: string; token?: string; newId: string; newToken: string; avatar?: string; last?: RestoredAnswer }
   | { e: "leave"; playerId: string }
+  /** a player left on purpose: out of the room, not offline (modes/host.ts) */
+  | { e: "quit"; playerId: string }
+  /** the last projector socket went away; clean = the page was closed, not the line lost */
+  | { e: "hostGone"; clean: boolean }
+  | { e: "hostBack" }
   | { e: "rtt"; playerId: string; rtt: number }
   | { e: "answer"; playerId: string; qid: string; value: AnswerValue; elapsed: number }
   | { e: "hide"; playerId: string; spot: number | null }
@@ -85,6 +90,11 @@ export interface Mode<S, H extends AnyHostView = AnyHostView, P extends AnyPlaye
   alarmAt(state: S): number | null;
   /** what a soft step must keep for this player */
   soft?(state: S, playerId: string): Soft | null;
+  /**
+   * Moves every clock of the state by `ms`. A mode that has it stands still while the projector is away: events get the
+   * time at which it left, and the clocks go on when it is back. Leave it out when a mode can go on without a projector.
+   */
+  shift?(state: S, ms: number): S;
   /** after a switch: the host's teams (person id → team), or null to deal */
   seat?(state: S, teams: Record<string, number> | null): void;
 }

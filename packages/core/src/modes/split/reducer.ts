@@ -86,6 +86,7 @@ function hostCmd(s: S, cmd: HostCmd, out: Out[]) {
       const parsed = SplitParamsSchema.safeParse(cmd.params);
       if (!parsed.success || s.phase === "ended") return;
       const r = splitPeople(s.players, parsed.data, s.typed ?? []);
+      if (r.teams.reduce((n, x) => n + x.ids.length, 0) < 2) return; // nobody to divide
       if (r.typed.length) s.typed = r.typed;
       s.round++;
       s.phase = "done";

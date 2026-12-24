@@ -71,6 +71,8 @@ const ANSWER_SAVE_MS = 2500;
 const ANSWER_SAVES = 1;
 /** after a restart, phones get this long before the missing ones count as offline */
 const PRESENCE_MS = 8000;
+/** close codes of a page that said goodbye; a client that gives up on a dead line closes with 4000 (net/socket.ts) */
+const CLEAN: ReadonlySet<number> = new Set([1000, 1001, 1005]);
 const CROWD: ReadonlySet<string> = new Set(["join", "leave", "avatar", "presence", "hand"]);
 
 export class RoomDO extends DurableObject<Env> {
@@ -125,10 +127,12 @@ export class RoomDO extends DurableObject<Env> {
     this.unsaved = soft.length > 0;
     if (restarted) this.presenceAt = Date.now() + PRESENCE_MS;
     this.syncAlarm(step.hardAlarmAt !== undefined ? step.hardAlarmAt : step.alarmAt);
+    // a restart takes the projector's socket without a word
+    if (!this.s.away && !this.s.shut && !this.ctx.getWebSockets("host").length) this.run({ e: "hostGone", clean: false }, null);
   }
 
   private active(now = Date.now()): boolean {
-    return !!this.s && this.s.phase !== "ended" && now - this.s.lastActivity < ROOM_TTL_MS;
+    return !!this.s && this.s.phase !== "ended" && !this.s.shut && now - this.s.lastActivity < ROOM_TTL_MS;
   }
 
   /** RPC from the Worker. false = code taken by a live room. */
@@ -147,7 +151,14 @@ export class RoomDO extends DurableObject<Env> {
 
   /** RPC: does this code lead to a room? (a refused WebSocket tells the browser nothing) */
   exists(): boolean {
-    return !!this.s && Date.now() - this.s.lastActivity < ROOM_TTL_MS;
+    return !!this.s && !this.s.shut && Date.now() - this.s.lastActivity < ROOM_TTL_MS;
+  }
+
+  /** RPC: the host closes the room without a socket (page closed, line down). false = wrong key or no room. */
+  async end(hostKey: string): Promise<boolean> {
+    if (!this.s || !this.meta || (await sha256(hostKey)) !== this.meta.hostHash) return false;
+    this.run({ e: "host", cmd: { t: "end" } }, null);
+    return true;
   }
 
   private begin(quiz: Quiz, state: State) {
@@ -182,12 +193,14 @@ export class RoomDO extends DurableObject<Env> {
     if (role === "host") {
       const key = url.searchParams.get("key") ?? "";
       if (!this.meta || (await sha256(key)) !== this.meta.hostHash) return new Response("bad key", { status: 403 });
+      if (this.s.shut) return new Response("closed", { status: 404 });
     }
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server, [role]);
     server.serializeAttachment({ role, playerId: null } satisfies Attachment);
     if (role === "host") {
+      if (this.s.away) this.run({ e: "hostBack" }, null);
       this.send(server, { t: "host", view: this.mode().hostView(this.s) });
       this.sendPlaces(server);
       this.moreAt = 0; // a hint sent before this socket existed will not be answered by it
@@ -224,6 +237,10 @@ export class RoomDO extends DurableObject<Env> {
       this.relay(ws, att, msg);
     } else if (msg.t === "hand" && att.playerId) {
       if (this.onTime(ws, "hand", GO_GAP_MS)) this.run({ e: "hand", playerId: att.playerId, up: msg.up }, ws);
+    } else if (msg.t === "quit" && att.playerId) {
+      ws.serializeAttachment({ role: "play", playerId: null } satisfies Attachment); // nothing more is sent to this phone
+      this.run({ e: "quit", playerId: att.playerId }, null);
+      ws.close(1000, "left");
     } else if (msg.t === "setAvatar" && att.playerId) {
       this.run({ e: "avatar", playerId: att.playerId, avatar: msg.avatar }, ws);
     } else if (msg.t === "guess" && att.playerId) {
@@ -249,7 +266,7 @@ export class RoomDO extends DurableObject<Env> {
     } catch {
       /* already closed */
     }
-    await this.onGone(ws);
+    await this.onGone(ws, CLEAN.has(code));
   }
 
   override async webSocketError(ws: WebSocket): Promise<void> {
@@ -283,8 +300,13 @@ export class RoomDO extends DurableObject<Env> {
     return m;
   }
 
-  private async onGone(ws: WebSocket) {
+  private async onGone(ws: WebSocket, clean = false) {
     const att = ws.deserializeAttachment() as Attachment | null;
+    if (att?.role === "host" && this.s) {
+      const other = this.ctx.getWebSockets("host").some((o) => o !== ws && o.readyState === WebSocket.OPEN);
+      if (!other && !this.s.shut) this.run({ e: "hostGone", clean }, null);
+      return;
+    }
     if (!att?.playerId || !this.s) return;
     const id = att.playerId;
     ws.serializeAttachment({ role: att.role, playerId: null } satisfies Attachment);

@@ -10,6 +10,7 @@ import { cup } from "./cup/reducer.js";
 import { team } from "./team/reducer.js";
 import { hall } from "./hall/reducer.js";
 import { inHall } from "./hall/hall.js";
+import { withHost } from "./host.js";
 import type { Mode } from "./types.js";
 
 const all: Record<string, Mode<any>> = {
@@ -24,9 +25,10 @@ const all: Record<string, Mode<any>> = {
   split,
   hall,
 };
-/** every lobby is the hall: sitting down, hands, speakers */
-export const modes: Record<string, Mode<any>> = Object.fromEntries(Object.entries(all).map(([id, m]) => [id, inHall(m)]));
-export { canSwitch, missingPlayers, switchRoom, type RosterPick } from "./switch.js";
+/** every lobby is the hall (sitting down, hands, speakers); every room can lose its projector, be closed and be left */
+export const modes: Record<string, Mode<any>> = Object.fromEntries(Object.entries(all).map(([id, m]) => [id, withHost(inHall(m))]));
+export { HOST_LEFT_MS, HOST_LOST_MS } from "./host.js";
+export { canSwitch, missingPlayers, missingTeams, switchRoom, type RosterPick } from "./switch.js";
 export type { Mode, Out, RoomEvent, Step, Target, InitParams, Soft, RestoredAnswer, Typed } from "./types.js";
 export { classic, type ClassicState } from "./classic/reducer.js";
 export { picker, type PickerState } from "./picker/reducer.js";

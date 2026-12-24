@@ -109,4 +109,5 @@ export const race: Mode<RaceState, RaceHostView, RacePlayerView> = {
   playerView,
   alarmAt: (s) => classic.alarmAt(asClassic(s)),
   soft: (s, id) => classic.soft!(asClassic(s), id),
+  shift: (s, ms) => classic.shift!(asClassic(s), ms) as unknown as S,
 };

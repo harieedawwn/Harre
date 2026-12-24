@@ -17,6 +17,7 @@ import {
 } from "../../protocol.js";
 import { dealInto, evenSizes, rankScores, rebalance, resizeTeam, seededRng, smallestTeam, teamAverage, teamSizes } from "../../teams.js";
 import { cloneState, type InitParams, type Mode, type Out, type RoomEvent, type Soft, type Step } from "../types.js";
+import { missingTeams } from "../switch.js";
 import { patchOut } from "../classic/extend.js";
 import { computeAwards } from "../classic/fun.js";
 import { classic, type ClassicState } from "../classic/reducer.js";
@@ -182,6 +183,7 @@ function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
   if (ev.e === "host" && ev.cmd.t === "start") {
     if (s.phase !== "lobby" || Object.keys(s.teamOf).length === 0) return { state: s, out: [], alarmAt: classic.alarmAt(asClassic(s)), persist: false };
     if (s.cfg.device === "person" && !s.custom) rebalance(s.teamOf, ids(s), s.cfg.count, kept(s));
+    if (missingTeams(rows(s)) > 0) return { state, out: [], alarmAt: classic.alarmAt(asClassic(s)), persist: false };
   }
   if (ev.e === "wake") for (const x of ev.soft) if (typeof x.team === "number") s.teamOf[x.id] ??= x.team;
   if (ev.e === "wake") {
@@ -264,4 +266,5 @@ export const team: Mode<TeamState, TeamHostView, TeamPlayerView> = {
   alarmAt: (s) => classic.alarmAt(asClassic(s)),
   soft,
   seat,
+  shift: (s, ms) => classic.shift!(asClassic(s), ms) as unknown as S,
 };

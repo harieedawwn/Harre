@@ -32,13 +32,22 @@ interface Person {
 const NEED: Record<string, number> = { classic: 1, race: 1, team: 2, tug: 2, cup: 2 };
 export const missingPlayers = (mode: string, phones: number): number => Math.max(0, (NEED[mode] ?? 0) - phones);
 
+const TEAMS_NEEDED = 2;
+/**
+ * Teams that still need somebody who can answer (a phone that is connected) before a game of teams may start.
+ * The same rule for the start button and the reducers; `teams` are the rows of the host view.
+ */
+export const missingTeams = (teams: readonly { members: readonly { connected: boolean; typed?: boolean }[] }[]): number =>
+  Math.max(0, TEAMS_NEEDED - teams.filter((x) => x.members.some((m) => m.connected && !m.typed)).length);
+
 /** Who plays the next game: ids, and their teams in the same order. */
 export interface RosterPick {
   roster?: readonly string[];
   teams?: readonly number[];
 }
 
-export function canSwitch(s: Pick<AnyState, "mode" | "phase">): boolean {
+export function canSwitch(s: Pick<AnyState, "mode" | "phase"> & { shut?: boolean }): boolean {
+  if (s.shut) return false;
   return RESTING.has(s.phase) || (s.phase === "closed" && (s.mode === "poll" || s.mode === "wall"));
 }
 

@@ -129,7 +129,7 @@ export class Conn {
       if (this.ws !== ws || this.dead) return;
       // close() on a dead line can take a minute to report back, so don't wait for it
       this.ws = null;
-      ws?.close();
+      ws?.close(4000); // not a goodbye: the room waits longer for a lost line
       this.o.onStatus?.("down");
       this.open();
     }, ms);

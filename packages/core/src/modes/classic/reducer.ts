@@ -27,6 +27,8 @@ import { resolveTheme } from "../../theme.js";
 import { cloneState, type InitParams, type Mode, type Out, type RestoredAnswer, type RoomEvent, type Soft, type Step, type Typed } from "../types.js";
 import { computeAwards, pickMoment } from "./fun.js";
 
+/** from this many right answers in a row a name carries a flame */
+export const FLAME_FROM = 3;
 /** ms between the `open` broadcast and pads enabling, so slow phones get the message in time */
 export const OPEN_LEAD_MS = 400;
 export const PROGRESS_EVERY_MS = 250;
@@ -45,6 +47,8 @@ export interface Player {
   token: string;
   score: number;
   streak: number;
+  /** the streak before the latest closed question: the board shows it grow, or go out */
+  wasStreak: number;
   bestStreak: number;
   correct: number;
   /** questions this player could have answered (scored) */
@@ -71,7 +75,7 @@ export interface Player {
   /** out of the cup (losers "out"): never asked for an answer */
   out: boolean;
 }
-const FRESH = { score: 0, streak: 0, bestStreak: 0, correct: 0, answerable: 0, answered: 0, fastSum: 0, worstRank: 0, boardRank: 0, you: null, avatar: "00000000", timeSum: 0, guessErr: 0, guessN: 0, swing: 0, lastClimb: 0, out: false };
+const FRESH = { score: 0, streak: 0, wasStreak: 0, bestStreak: 0, correct: 0, answerable: 0, answered: 0, fastSum: 0, worstRank: 0, boardRank: 0, you: null, avatar: "00000000", timeSum: 0, guessErr: 0, guessN: 0, swing: 0, lastClimb: 0, out: false };
 
 export interface Answer {
   value: AnswerValue;
@@ -105,7 +109,7 @@ export interface ClassicState {
   closeAt: number;
   answers: Record<string, Answer>;
   reveal: HostView["reveal"];
-  board: HostView["board"];
+  board: Omit<NonNullable<HostView["board"]>, "rest"> | null;
   awards: HostView["awards"];
   /** class guesses for the current question: player id → band 0–4 */
   guesses: Record<string, number>;
@@ -234,6 +238,7 @@ function enterClosed(s: S, now: number, out: Out[]) {
   const qq = q(s)!;
   s.phase = "closed";
   s.phaseAt = now;
+  for (const p of s.players) p.wasStreak = p.streak;
   if (scored(qq)) {
     const before = new Map(ranking(s.players).map(({ p, rank }) => [p.id, rank]));
     for (const p of s.players) {
@@ -620,6 +625,11 @@ const boost = (s: S): HostView["boost"] => {
 /** The question is scored when it closes; until the reveal the host sees the scores from before it. */
 function hostView(s: S): HostView {
   const qq = q(s);
+  const flame = (id: string) => {
+    const p = s.players.find((x) => x.id === id);
+    return p && Math.max(p.streak, p.wasStreak) >= FLAME_FROM ? { streak: p.streak, was: p.wasStreak } : {};
+  };
+  const top = s.board?.top ?? [];
   const showQ = qq && s.phase !== "lobby" && s.phase !== "boost" && s.phase !== "podium" && s.phase !== "awards" && s.phase !== "ended";
   return {
     role: "host",
@@ -643,7 +653,18 @@ function hostView(s: S): HostView {
     connected: connectedEligible(s),
     reveal: s.phase === "reveal" || s.phase === "explain" ? s.reveal : null,
     explain: s.phase === "explain" ? (qq?.explain ?? null) : null,
-    board: s.phase === "board" ? s.board : null,
+    board:
+      s.phase === "board" && s.board
+        ? {
+            ...s.board,
+            top: top.map((r) => ({ ...r, ...flame(r.id) })),
+            rest: s.board.hidden
+              ? []
+              : ranking(s.players)
+                  .filter(({ p }) => !top.some((r) => r.id === p.id))
+                  .map(({ p, rank }) => ({ id: p.id, name: p.name, score: p.score, rank, delta: p.you?.qid === qq?.qid ? p.you!.points : 0, ...flame(p.id) })),
+          }
+        : null,
     moment: s.phase === "board" ? s.moment : null,
     podium:
       s.phase === "podium" || s.phase === "awards" || s.phase === "ended"
@@ -812,4 +833,10 @@ function init(p: InitParams): S {
   };
 }
 
-export const classic: Mode<ClassicState, HostView, PlayerView> = { id: "classic", init, reduce, hostView, playerView, alarmAt, soft };
+/** the projector was away: every clock goes on where it stopped */
+function shift(s: S, ms: number): S {
+  for (const k of ["phaseAt", "openAt", "closesAt", "closeAt", "progressSentAt"] as const) if (s[k]) s[k] += ms;
+  return s;
+}
+
+export const classic: Mode<ClassicState, HostView, PlayerView> = { id: "classic", init, reduce, hostView, playerView, alarmAt, soft, shift };

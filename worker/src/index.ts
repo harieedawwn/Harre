@@ -2,6 +2,7 @@
  * Routes (docs/spec/architecture.md "Routing"):
  *   POST /api/rooms            {quizId? | quiz?, settings?, mode?: any id in core modes} → {code, hostKey, warn}
  *   GET  /api/rooms/<code>     → {ok} | 404 | 503: why a WebSocket could not open
+ *   POST /api/rooms/<code>/end {hostKey} → {ok}: closes the room for everybody, also when the host has no socket
  *   GET  /ws/<code>?role=host&key=<hostKey> | ?role=play  → RoomDO WebSocket
  *   POST /api/quiz             quiz JSON → {id, editKey}
  *   GET  /api/quiz/<id>        → quiz
@@ -22,7 +23,7 @@ import { loadQuiz, quizStub } from "./quiz/QuizDO.js";
 import { sampleQuiz } from "./quiz/sample.js";
 import { roomStub } from "./room/RoomDO.js";
 import { usageStub } from "./usage.js";
-import { isOverload, json, randomCode, randomId, randomKey, sha256 } from "./util.js";
+import { caller, isOverload, json, randomCode, randomId, randomKey, sha256 } from "./util.js";
 
 export { QuizDO } from "./quiz/QuizDO.js";
 export { RoomDO } from "./room/RoomDO.js";
@@ -61,6 +62,7 @@ async function pick(req: Request, env: Env): Promise<Response> {
   const from = body.from;
   if (!Array.isArray(from) || from.length !== r.quiz.questions.length) throw new HttpError(400, "bad_from");
   const sources = from.map((x: unknown) => (typeof x === "string" && QUIZ_ID.test(x) ? x : null));
+  if (!(await usageStub(env).make(await caller(req), "pick"))) throw new HttpError(429, "slow");
   const editKey = randomKey();
   const editHash = await sha256(editKey);
   for (let i = 0; i < 4; i++) {
@@ -89,8 +91,9 @@ async function createRoom(req: Request, env: Env): Promise<Response> {
   } else {
     quiz = sampleQuiz();
   }
-  const usage = await usageStub(env).hit();
+  const usage = await usageStub(env).hit(await caller(req));
   if (usage.full) throw new HttpError(503, "overloaded");
+  if (usage.slow) throw new HttpError(429, "slow");
   const hostKey = randomKey();
   const settings = body.settings && typeof body.settings === "object" ? body.settings : undefined;
   for (let i = 0; i < 8; i++) {
@@ -106,6 +109,7 @@ async function quizRoutes(req: Request, env: Env, id: string | null): Promise<Re
   if (req.method === "POST" && id === null) {
     const r = parseQuiz(await readJson(req));
     if (!r.ok) throw new HttpError(400, "invalid_quiz", { issues: r.issues });
+    if (!(await usageStub(env).make(await caller(req), "quiz"))) throw new HttpError(429, "slow");
     const editKey = randomKey();
     const editHash = await sha256(editKey);
     for (let i = 0; i < 4; i++) {
@@ -205,6 +209,12 @@ export default {
       if (path === "/api/rooms" && req.method === "POST") return await createRoom(req, env);
       const rm = path.match(/^\/api\/rooms\/(\d{6})$/);
       if (rm && req.method === "GET") return (await roomStub(env, rm[1]!).exists()) ? json({ ok: true }) : json({ error: "no_room" }, 404);
+      const re = path.match(/^\/api\/rooms\/(\d{6})\/end$/);
+      if (re && req.method === "POST") {
+        const { hostKey } = ((await readJson(req)) ?? {}) as { hostKey?: unknown };
+        if (typeof hostKey !== "string" || !(await roomStub(env, re[1]!).end(hostKey))) throw new HttpError(404, "no_room");
+        return json({ ok: true });
+      }
       const qm = path.match(/^\/api\/quiz(?:\/([^/]+))?$/);
       if (qm) return await quizRoutes(req, env, qm[1] ?? null);
       if (path === "/api/pick" && req.method === "POST") return await pick(req, env);

@@ -32,8 +32,8 @@ export class Plan {
     const was = hallBus.stood.get(id), a = hallBus.asked.get(id), n = this.flock.all.size;
     const p = was ?? (a?.x !== undefined && a.z !== undefined ? hallPoint(a.x, a.z) : null);
     // the first ones stand together in the middle, the class grows outwards
-    const r = 0.62 * Math.sqrt(n), k = n * SPREAD;
-    const w = this.flock.add(id, p ?? { x: Math.sin(k) * r * 1.55 - 0.1, z: 0.85 + Math.cos(k) * r * 0.55 });
+    const r = 0.74 * Math.sqrt(n), k = n * SPREAD;
+    const w = this.flock.add(id, p ?? { x: Math.sin(k) * r * 1.55 - 0.1, z: 0.85 + Math.cos(k) * r * 0.62 });
     w.h = w.face = was?.h ?? this.face(w);
     if (p && !was && inside(tiers, p)) this.sits.add(id);
     if (this.seated) {

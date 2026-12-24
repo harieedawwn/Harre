@@ -70,10 +70,10 @@ export function FlatHall({ state, names, onPick }: { state: { players: readonly 
   const { seated, hands, speakers } = state.hall, n = state.players.length;
   const size = Math.max(28, Math.min(w * (seated || n > 24 ? 0.058 : n > 12 ? 0.07 : 0.085), 110));
   const h = (w * PICTURE.h) / PICTURE.w, font = Math.max(13, size * 0.25);
-  const spots = state.players.map((x) => { const o = p.flock.all.get(x.id)!, q = toPicture(o.to.x, o.to.z, heightAt(HALL, o.to.x, o.to.z)); return { x: q.u * w, y: q.v * h, w: (names.get(x.id)?.length ?? 1) * font * 0.56 + font, h: font * 1.5, dx: 0, dy: 0 }; });
+  const spots = state.players.map((x) => { const o = p.flock.all.get(x.id)!, q = toPicture(o.to.x, o.to.z, heightAt(HALL, o.to.x, o.to.z)); return { x: q.u * w, y: q.v * h, w: Math.min(names.get(x.id)?.length ?? 1, n > 24 ? 9 : 40) * font * 0.56 + font, h: font * 1.5, dx: 0, dy: 0 }; });
   apart(spots, w);
   return (
-    <div ref={box} className={s.flat} style={{ width: w, height: h, ["--s" as string]: `${size}px` }} data-testid="flat-hall">
+    <div ref={box} className={s.flat} data-many={n > 24 || undefined} style={{ width: w, height: h, ["--s" as string]: `${size}px` }} data-testid="flat-hall">
       <i className={s.pic} />
       {state.players.map((x, i) => {
         const q = spots[i]!, e = seated && does[x.id] !== "clap" ? undefined : does[x.id];

@@ -5,8 +5,9 @@
 | Surface | How loud |
 |---|---|
 | Home, creator, settings, class tools | charcoal; the only colour is the quizzes' own covers |
-| Chooser, lobby, podium | the quiz's ground, large avatars, huge type |
+| Chooser, podium | the quiz's ground, large avatars, huge type |
 | Question, reveal, board, explain | the ground darkened, colour only in the four answers. No 3D behind text |
+| Lobby | the 3D hall in the quiz's colour is the screen |
 | Picker, tug, race | the 3D yard is the screen; text sits on solid steps of the hue |
 | Player (phone, tablet, laptop) | the quiz's hue, one thing per screen, no 3D engine except the figure you turn in the wardrobe; the pads take all the space there is |
 
@@ -30,13 +31,13 @@
 ## Layout
 Host frame (`host/shell`): the screen on top, one bar below. In the bar: menu left, room code, actions right; the primary button is always the bottom-right one. Forms and editor share it.
 Projector canvas (`Stage fluid`): at least 1600×900 and as wide or tall as the box, so 4:3 and 16:10 projectors have no dead bands; a phone held upright gets a 760-wide portrait canvas with one column of answers. The picker fills the screen above the bar with the 3D world.
-Home: name, code field, "new quiz"; the latest quiz as one wide cover with two models, four more beside it, the rest in rows; class tools below. Chooser: five posters, each a render of what the mode is (`tools/3d/covers.mjs`; the class tools have a wide one below their name), a click opens the lobby, the last mode is marked. Lobby: code 200px, QR 256px at the right, up to 12 players as full models in a row, more as busts with names.
+Home: name, code field, "new quiz"; the latest quiz as one wide cover with two models, four more beside it, the rest in rows; class tools below. Chooser: five posters, each a render of what the mode is (`tools/3d/covers.mjs`; the class tools have a wide one below their name), a click opens the lobby, the last mode is marked. Lobby: the hall in the quiz's colour fills the screen; code 200px and QR 256px stand on its plain upper wall, the class below, names off the faces; one quiet button seats everybody. A speaker is shown from the front, the rest of the picture goes dark, the name in 104px beside them. Without 3D: the picture of the hall with portraits.
 Question screen at 1600×900:
 - Header at top: "Câu 3 / 12" 27px left, "31 / 45 đã trả lời" in the middle, the timer (display 64px, red with a pulse in the last 5 s) right. A ×2, ×3 or ×4 question keeps its small card beside the timer.
 - Question: display 58px, 34px lines for the choices.
 - Answers: a 2×2 grid, gap 18px, radius 11px, a full-height letter block 118px wide, text weight 700 34px.
 
-Player (`play/`): the ground fills the window, side padding 14–48px with the width. Counter top-left, seconds top-right, name and score at the bottom. Fields and buttons are white blocks, 56 and 52px high; a model stands above the field before joining and on the lobby, result and end screens. The result fills the screen green with the points at 54px. Pads take all the space left: 2×2, five or six pads three in a row when wider than tall. From 700 px everything grows with the window; there is no phone-shaped column. Keys 1–6 and A–F press pads, Enter sends. No helper sentences. After a reload the chosen pad is ringed again.
+Player (`play/`): the ground fills the window, side padding 14–48px with the width. Counter top-left, seconds top-right, name and score at the bottom. Fields and buttons are white blocks, 56 and 52px high; a model stands above the field before joining and on the result and end screens. In the lobby: the picture of the hall with your own portrait, twelve emotes as small figures, "Đổi đồ" for the wardrobe; while the class listens two large buttons. The result fills the screen green with the points at 54px. Pads take all the space left: 2×2, five or six pads three in a row when wider than tall. From 700 px everything grows with the window; there is no phone-shaped column. Keys 1–6 and A–F press pads, Enter sends. No helper sentences. After a reload the chosen pad is ringed again.
 Editor: question list, form, and beside it the projector tile live (the real component) with the points as picture cards, 8 colour tiles and 5 ground tiles under it, no names; under 1180px these move above the form, under 760px the list becomes a row of numbers.
 
 ## Tile states

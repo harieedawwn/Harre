@@ -17,7 +17,7 @@ const views = [
   ["planted z-fight", "view=wide&map=yard&zfight", 1, true],
 ];
 /** the quiz scenes, as scenes.mjs shows them: [case, seconds, mm per frame]; people are twice as large as in the wide shot, so half a millimetre is the same 0.06 px */
-const live = [["lobby-45", 1, 0.5], ["podium", 4, 0.5], ["tug-even", 2, 0.5], ["race-mid", 1.4, 0.5], ["race-end", 7, 0.3], ["rare-allRight", 2, 0.5], ["rare-solo", 2.2, 0.3]];
+const live = [["lobby-45", 1, 0.5], ["hall-hands", 2, 0.5], ["hall-speak", 2, 0.3], ["podium", 4, 0.5], ["tug-even", 2, 0.5], ["race-mid", 1.4, 0.5], ["race-end", 7, 0.3], ["rare-allRight", 2, 0.5], ["rare-solo", 2.2, 0.3]];
 /** moments of the film: [story of film-cases.mjs, seconds, mm per frame]; three faces fill the picture in film-team (0.72 px per mm), so less there */
 const film = [["film-classic", 12.4, 0.3], ["film-close", 18, 0.5], ["film-team", 10.5, 0.2], ["film-tug", 16, 0.5]];
 const only = process.argv[2] ?? "";

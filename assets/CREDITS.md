@@ -24,6 +24,7 @@
 | "Clock Tick (Tik Tak)" by Skullfire2099 | freesound.org/s/403001/, via FSD50K | CC0 1.0 | apps/web/public/sfx |
 | "running in grass" by ETM654 | freesound.org/s/411148/, via FSD50K | CC0 1.0 | apps/web/public/sfx |
 | FSD50K dataset (index and mirror of the clips above) | Fonseca et al., zenodo.org/records/4060432 | CC BY 4.0 (dataset); each clip CC0 | source of the clips |
+| Eight dances: takes 15_05, 20_01, 55_12, 55_20, 55_25, 60_08 of the CMU Graphics Lab Motion Capture Database, BVH conversion by Bruce Hahne, via github.com/una-dinosauria/cmu-mocap. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. | mocap.cs.cmu.edu | free for research and commercial use | apps/web/public/3d/avatar/dances.glb (tools/3d/build-dances.mjs) |
 | Avatar skeleton, rest pose and 12 clips (Adventurers pack, commit 672074b) | github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0 (Kay Lousberg) | CC0 1.0 | apps/web/public/3d/avatar; meshes, faces, clothes, the other clips and yard props are our own (tools/blender) |
 
 - `apps/web/public/ground/{class,hill,track}*.webp`: made by the user with Gemini (2026-12-23), turned grey and resized by `tools/ground.py`. `silk` and `blocks` are drawn by the same script.

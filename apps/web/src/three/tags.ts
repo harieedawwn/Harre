@@ -139,7 +139,7 @@ export class Tags {
             else a.tx += (Math.sign(dx) || 1) * ox * 0.6;
           }
           a.tx = Math.min(a.w * 0.6, Math.max(-a.w * 0.6, a.tx));
-          a.ty = Math.min(a.h * 1.5, Math.max(-a.h * 1.5, a.ty));
+          a.ty = Math.min(a.h * 1.1, Math.max(-a.h * 1.1, a.ty));
         }
       if (!moved) break;
     }

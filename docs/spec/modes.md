@@ -4,6 +4,14 @@ All quiz modes reuse the classic question flow, secrecy, clock, scoring and phon
 ## Registry
 `apps/web/src/host/modes.ts`: one entry per mode `{ id, group: "quiz" | "tool", needsQuiz, load }`; names and descriptions are `mode.<id>.name` / `mode.<id>.desc` in vi.json. Home and the mode chooser render from it. Core registry: `packages/core/src/modes/index.ts`.
 
+## hall · Sảnh lớp
+The lobby of every mode with a crowd (classic, race, cup, poll, wall) and a class tool of its own (`mode: "hall"`, only a lobby; "Chơi gì tiếp?" goes on to a quiz or a tool with the same people). Team battle, tug, group splitter and hide-and-seek keep their own lobbies. One place for everybody, watchers included; it survives `switch`.
+- Data: `core/modes/hall/map.ts` (floor, steps, stage, block, lamp, seats, microphones, and the picture ↔ floor mapping), `flock.ts` (who stands where and how they get there), `pace.ts` (constants, emotes, the phone's limits), `hall.ts` (`inHall` wraps every mode of the registry with sitting, hands and speakers). What a tap means is in `apps/web/src/host/hall/plan.ts`, shared by the 3D scene (`host/live/hall.ts`) and the flat picture (`host/hall/Flat.tsx`).
+- WHEN a pupil taps the picture on the phone THE SYSTEM SHALL walk their figure to the nearest free place. On a step they sit down, on the stage they face the audience, at the lamp and the block they turn to it. A place is taken when somebody sets out for it; whoever stands in the way steps aside and back.
+- Emotes: eight dances (go on until the next tap; three or more doing the same within 2.6 m of each other keep time), wave, clap, jump, laugh.
+- WHEN the host presses "Cho cả lớp ngồi nghe" THE SYSTEM SHALL seat everybody within 6 s, latecomers at once. Phones show only "Giơ tay" and "Vỗ tay". Raised hands are white names on the figures and buttons for the host, in the order they went up. A press on a name, a figure or a portrait calls up to 4 people to the microphone; "Về chỗ" or a second press sends them back. "Cho cả lớp đứng dậy" sends all back to where they stood.
+- A hand goes down when its phone leaves. A speaker whose phone goes dark keeps the microphone; a kicked one does not. When a game starts everybody is on their feet.
+
 ## tug · Kéo co
 Two teams (balanced shuffle, reshuffle in the lobby; supports one device per team like `team`). Rope position p from −100 to 100, start 0.
 - WHEN a question closes THE SYSTEM SHALL move p toward the stronger team by `40 × (avgA − avgB) / 1000`, where avg is the team's mean points for that question over members present at open (missed = 0), clamped to ±40 (a boosted question too).

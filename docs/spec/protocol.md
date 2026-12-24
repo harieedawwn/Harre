@@ -52,6 +52,12 @@ Host commands: `switch{mode, quizId?, settings?}` (between games only; unknown q
 - A server restart loses memory and sockets. `locked` therefore carries a receipt (HMAC over token, qid, value, accepted elapsed). The phone sends it back as `join.last` and the answer is restored with its original time. An open question waits at least 8 s after a restart. In the lobby a phone keeps its own token.
 - An answer that got no ack is resent after `welcome`; the normal clock rules apply to it.
 
+### Hall (lobby of every mode; rules in modes.md)
+- Phone → `{t:"go", x, z}` (one byte each way over the hall's floor) and `{t:"emote", id}`. They skip the reducer: the DO checks phase, seated and rate, keeps the last place and dance in the socket's attachment (`at`), and forwards `{t:"go", id, x, z}` / `{t:"emote", id, emote}` to host sockets only. No row, no frame to a phone. While seated only `emote clap` passes.
+- Limits: one `go` per 0.7 s, one emote per 1.2 s, the last tap wins; after 8 messages a phone sends one per 1.2 s (`Pace`). The DO lets one early message through and drops the rest.
+- A host that connects gets `{t:"places", at: {playerId: {x, z, emote?}}}` after its view. The attachment follows a player to a new socket when the old one is still there.
+- `{t:"hand", up}` is a reducer step, soft (hand kept in the attachment, saved with the next transition). Host: `hallSit {on}`, `hallCall {playerId}`, `hallBack {playerId?}`, saved at once. Views in the lobby: host `hall {seated, hands, speakers}`; phone `hall {hand, mic}`, only while the class sits.
+
 ### Sending
 - `{to:"views"}` = phase change: host view at once, each phone its view unless identical to the last one. Joins, leaves and avatar changes only touch the host view, at most 5/s.
 - A host update that was held back is announced with `{t:"more", ms}`; the host replies `{t:"flush"}` after `ms`. That replaces a timer or an alarm row in the object.

@@ -24,8 +24,8 @@ const TAKES = {
   egypt: { take: "15_05", within: [97.8, 104.5], min: 3.6, big: 1.2, reach: 0.2 },
   cabbage: { take: "15_05", within: [116.8, 123.6], big: 1.3, arms: [0.08, -0.05, 0.2], reach: 0.7 },
   salsa: { take: "60_08", from: 5.73, secs: 4.83, big: 1.05, arms: [0.06, -0.04, 0.05] },
-  monkey: { take: "55_25", from: 4.33, secs: 2.4, big: 1.15, reach: 0.25 },
-  hippo: { take: "55_20", from: 28.07, secs: 5.13, big: 1.15 },
+  monkey: { take: "55_25", from: 4.33, secs: 2.4, big: 1.25, reach: 0.45 },
+  hippo: { take: "55_20", from: 28.07, secs: 5.13, big: 1.35, reach: 0.4 },
   bear: { take: "55_12", from: 8.6, secs: 4.13, big: 1.3, reach: 0.4 },
 };
 

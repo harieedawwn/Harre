@@ -14,7 +14,7 @@ const shoot = async (width, height, query, file) => {
   const p = await open({ width, height, log: true });
   try { await p.go(query); await p.page.screenshot({ path: join(dir, file), omitBackground: true }); } finally { await p.close(); }
 };
-await Promise.all([shoot(W, H, "view=hall&what=map", "map.png"), shoot(144 * 12, 164, "view=hall&what=emotes&at=.3,.25,.12,.3,.55,.3,.45,.3", "emotes.png")]);
+await Promise.all([shoot(W, H, "view=hall&what=map", "map.png"), shoot(144 * 12, 164, "view=hall&what=emotes", "emotes.png")]);
 execFileSync("python3", ["-c", `
 import sys
 from PIL import Image

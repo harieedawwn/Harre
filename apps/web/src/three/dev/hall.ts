@@ -45,12 +45,21 @@ export async function run(q: URLSearchParams) {
   list.forEach(([clip, t], i) => {
     const row = Math.floor(i / cols), a = f.spawn(code ?? looks[strip ? 0 : row % 8]!, "x", { id: "p" });
     a.play(clip, { fade: 0, hold: true });
-    a.update(t * a.length(clip));
+    let when = t;
+    if (strip && clip.startsWith("Dance_")) {
+      // the moment that is furthest from how this dance looks on average
+      const at = Array.from({ length: 24 }, () => (a.update(a.length(clip) / 24), a.root.updateMatrixWorld(true), ["wrist.l", "wrist.r", "toes.l", "toes.r", "head"].map((b) => a.bone(b).getWorldPosition(new THREE.Vector3()))));
+      const mean = at[0]!.map((_, k) => at.reduce((v, f2) => v.add(f2[k]!), new THREE.Vector3()).divideScalar(24));
+      const far = at.map((f2) => f2.reduce((v, p, k) => v + Math.hypot(p.x - mean[k]!.x, p.y - mean[k]!.y), 0));
+      when = (far.indexOf(Math.max(...far)) + 1) / 24;
+    }
+    a.update(when * a.length(clip));
     a.update(0);
     a.h = strip ? 0.25 : 0.3;
     a.setExpr("laugh");
     a.update(0);
-    a.root.position.set(((i % cols) - (cols - 1) / 2) * 1.44, ((rows - 1) / 2 - row) * 1.64 - 0.62, 0);
+    a.root.position.set(((i % cols) - (cols - 1) / 2) * 1.44, ((rows - 1) / 2 - row) * 1.64 - (strip ? 0.68 : 0.62), 0);
+    if (strip) a.root.scale.setScalar(1.1);
     s.add(a.root);
   });
   r.render(s, cam);

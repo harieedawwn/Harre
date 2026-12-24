@@ -12,7 +12,7 @@ If the user's whole message is `chạy`, `tiếp` or `run`, follow `docs/EXECUTO
 
 `chạy P##` means the same with that phase.
 
-Classroom web app (Vietnam, Vietnamese UI). Two halves: in-lesson class tools (hide-and-seek name picker, poll, anonymous wall/word cloud) and Kahoot-like quiz games. One projector screen (host, rich motion) + student phones (controllers, ultra-light, often inside Zalo's in-app browser on 4G). Free tier only, budget 0.
+Classroom web app (Vietnam, Vietnamese UI). Two halves: in-lesson class tools (a hall to walk, dance and listen in, hide-and-seek name picker, poll, anonymous wall/word cloud) and Kahoot-like quiz games. One projector screen (host, rich motion) + student phones (controllers, ultra-light, often inside Zalo's in-app browser on 4G). Free tier only, budget 0.
 
 ## Stack
 - npm workspaces. `packages/core` pure TypeScript: quiz schema (zod), protocol types, mode reducers, scoring. No DOM, no Cloudflare APIs. Unit-tested with vitest.

@@ -131,7 +131,7 @@ export class Hall implements Scene<HallState> {
       const el = tags.add(p.id, names.get(p.id)!, css.tag!);
       el.toggleAttribute("data-off", !p.connected);
       el.toggleAttribute("data-few", list.length <= 8);
-      el.toggleAttribute("data-many", list.length > 28);
+      el.toggleAttribute("data-many", this.c.region().w / this.c.u / list.length < 54);
       el.toggleAttribute("data-first", s.hall.hands.includes(p.id));
     }
     this.plan.hall(s.hall, this.first || still);
@@ -236,7 +236,8 @@ export class Hall implements Scene<HallState> {
     } else {
       // as close as the class allows, in steps, so that one walker does not pull the camera about
       const x = all.map((w) => w.to.x), z = all.map((w) => w.to.z), q = (v: number, s: number) => Math.round(v / s) * s;
-      const x0 = q(Math.min(-1.6, ...x) - 0.45, 0.4), x1 = q(Math.max(1.6, ...x) + 0.45, 0.4), z0 = q(Math.min(0, ...z), 0.9), z1 = q(Math.max(1.2, ...z), 0.6);
+      const side = all.length ? 2.6 : 6; // an empty hall is shown whole
+      const x0 = q(Math.min(-side, ...x) - 0.45, 0.4), x1 = q(Math.max(side, ...x) + 0.45, 0.4), z0 = q(Math.min(0, ...z), 0.9), z1 = q(Math.max(1.2, ...z), 0.6);
       shot = d.fit(Math.max(-6.9, x0), Math.min(6.9, x1), z0, z1, TALL + heightAt(HALL, 0, z0), 20, FOV, 1.02);
     }
     const key = [shot.at.x, shot.at.z, shot.d, shot.az].map((v) => v.toFixed(2)).join();

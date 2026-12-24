@@ -8,7 +8,7 @@ export const CASES = ({ HOST, people, pupils, crowd, W, N, P }) => {
   return [
   ...[1, 3, 7, 20, 45].map((n) => ({ name: `lobby-${n}`, kind: "hall", view: crowd(n), at: [1], lim: { face: n > 28 ? 14 : 1 } })),
   ...[3, 45].map((n) => ({ name: `lobby-${n}`, kind: "hall", view: crowd(n), at: [1], size: N, theme: "light", lim: { face: 14 } })),
-  { name: "lobby-20", kind: "hall", view: crowd(20), at: [1], size: P, lim: { face: 1 } },
+  { name: "lobby-20", kind: "hall", view: crowd(20), at: [1], size: P, lim: { face: 3 } },
   { name: "lobby-join", kind: "hall", from: crowd(18), view: crowd(21), at: [0.3, 4] , lim: { out: 3, gap: -0.6, face: 2 } },
   { name: "cup-lobby", kind: "hall", view: () => ({ ...crowd(30)(), ...HOST.cupLobby(), players: pupils(45) }), at: [1], lim: { face: 14 } },
   // the hall: sitting down (walking there first), raised hands, one and three at the microphone

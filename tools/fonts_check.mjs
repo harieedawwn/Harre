@@ -14,7 +14,7 @@ const LIVE = {
   tags: { kind: "host", view: PANELS.pickerLobby.view, wait: "[data-ready=true]" },
   rare3d: { kind: "host", view: HOST.rare_solo, query: "?gl", wait: "[data-live][data-on]" },
   film: { kind: "host", view: HOST.lobby, then: HOST.podium, query: "?gl", wait: "[data-live=film][data-on]" },
-  wardrobe: { kind: "play", view: PLAY.lobby, act: async (p) => { for (const b of await p.getByRole("tab").all()) await b.click(); } },
+  wardrobe: { kind: "play", view: PLAY.lobby, act: async (p) => { await p.getByRole("button", { name: "Đổi đồ" }).click(); for (const b of await p.getByRole("tab").all()) await b.click(); } },
   lostLine: { kind: "host", view: HOST.lobbyWatch, act: (p) => p.context().setOffline(true) },
 };
 const names = [...Object.keys(PANELS).map((k) => ["panel", k]), ...Object.keys(LIVE).map((k) => ["live", k]),...Object.keys(HOST).map((k) => ["host", k]), ...Object.keys(PLAY).map((k) => ["play", k]), ...Object.keys(PAGES).map((k) => ["page", k])];

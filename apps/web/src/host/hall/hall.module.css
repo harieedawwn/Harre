@@ -1,5 +1,5 @@
 /* The hall fills the stage; the code and QR stand on its plain upper wall. */
-.shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(in oklch,transparent 74%,color-mix(in oklch,var(--g0) 82%,transparent))}
+.shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(in oklch,color-mix(in oklch,var(--g0) 78%,transparent),color-mix(in oklch,var(--g0) 62%,transparent) 26%,transparent 40%,transparent 74%,color-mix(in oklch,var(--g0) 82%,transparent))}
 .shade::after{content:"";position:absolute;inset:0;background:linear-gradient(in oklch to right,var(--g0) 18%,color-mix(in oklch,var(--g0) 70%,transparent) 44%,transparent 64%);opacity:0;transition:opacity calc(.6s*var(--k)) var(--ease-out)}
 .shade[data-talk]::after{opacity:.94}
 .floor{position:relative;flex:1;min-height:0;margin:0 -24px}
@@ -30,6 +30,7 @@
 .head{position:absolute;left:calc(var(--s)*-.5);top:calc(var(--s)*-.88);width:var(--s);height:var(--s);padding:0;border:0;background:none;color:#fff;font:700 max(13px,calc(var(--s)*.25))/1.2 var(--font-body);transition:transform calc(1.1s*var(--k)) var(--ease-move);cursor:inherit}
 .face{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transition:scale .3s var(--ease-out);transform-origin:50% 100%}
 .head span{position:absolute;left:calc(50% + var(--lx,0px));top:calc(94% + var(--ly,0px));translate:-50% 0;padding:.08em .4em .12em;border-radius:.3em;background:var(--g0);white-space:nowrap}
+.flat[data-many] .head:not([data-hand],[data-mic]) span{max-width:6em;overflow:hidden;text-overflow:ellipsis}
 .head[data-off]{opacity:.55}
 .head[data-hand] span{background:#fff;color:#17131f}
 .head[data-mic]{z-index:200 !important}

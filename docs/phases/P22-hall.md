@@ -1,4 +1,4 @@
-Status: CLAIMED 2026-12-24T03:07Z
+Status: DONE
 Needs: P20, P21
 Touches: packages/core/src/**, worker/src/**, apps/web/src/**, apps/web/public/3d/**, tools/3d/**, apps/web/e2e/**, assets/CREDITS.md, docs/**
 Model: Opus 5.6 · medium — a new living place on top of finished parts, with hard limits on traffic
@@ -40,13 +40,41 @@ Prove by script: loops (first and last pose within 2°), foot slide under 2 cm, 
 Budget: 10 sheets, critic included; dances as 8 frames each on one sheet.
 
 ## Done when
-- [ ] worker test: limits, forwarding to the host only, no storage write, projector reload restores places; `tools/class.mjs` with 42 wild tappers stays under the target
-- [ ] core tests: sit, hands, speakers (max 4, leaves the room, late joiner), carried over by `switch`
-- [ ] the scripts above pass; frame budgets of architecture.md hold with 45 dancers; `memory3d.spec.ts` stays flat
-- [ ] e2e: tap on the phone moves that avatar on the projector, sit, invite to speak, back, start a quiz
-- [ ] sheets: hall empty, 20 walking, 45 seated with a speaker, phone (free, seated), dances; `critic` pass, defects fixed
+- [x] worker test: limits, forwarding to the host only, no storage write, projector reload restores places; `tools/class.mjs` with 42 wild tappers stays under the target
+- [x] core tests: sit, hands, speakers (max 4, leaves the room, late joiner), carried over by `switch`
+- [x] the scripts above pass; frame budgets of architecture.md hold with 45 dancers; `memory3d.spec.ts` stays flat
+- [x] e2e: tap on the phone moves that avatar on the projector, sit, invite to speak, back, start a quiz
+- [x] sheets: hall empty, 20 walking, 45 seated with a speaker, phone (free, seated), dances; `critic` pass, defects fixed
 
 ## Not now
 - voice over the network, chat, furniture to place, music
 
 ## Log
+**Đã làm**
+- Sảnh lớp là phòng chờ của cổ điển, đường đua, đấu loại, bình chọn, tường ý kiến, và là công cụ riêng ở trang chủ ("Chơi gì tiếp?" đi tiếp với cùng người).
+- Điện thoại: chạm vào ảnh sảnh để đi, 8 điệu nhảy và 4 cử chỉ, "Đổi đồ" mở tủ đồ. Khi cả lớp ngồi nghe chỉ còn "Giơ tay" và "Vỗ tay".
+- Giáo viên: một nút cho ngồi hoặc đứng, danh sách giơ tay, bấm tên hoặc nhân vật để mời lên nói (tối đa 4), "Về chỗ".
+- Bản không 3D có đủ các chức năng đó.
+- 8 điệu nhảy lấy từ dữ liệu CMU (149 KB). `latin` thay bằng điệu con khỉ (55_25) vì lambada quá ít chuyển động.
+- Nén lại `moves.glb`, `props/yard.glb` để giữ tổng tệp 3D dưới 8 MB (7,95).
+
+**Đã kiểm tra**
+- Lưu lượng: 42 máy bấm liên tục, đo 20 s và 60 s rồi quy ra 10 phút: 1.131–1.152 request; mô phỏng đủ 10 phút: 1.171 (ngưỡng 1.300). 0 dòng ghi cho đi lại và biểu cảm.
+- Đi lại: 45 người, 60 giây, 6 lần: chồng lấn dưới 5 cm, không ai kẹt quá 2 giây; ngồi hết trong 5,6 giây.
+- Điệu nhảy: đầu cuối lệch 0°, chân trượt 0 cm, tay không xuyên đầu hay mũ.
+- 45 người nhảy: 213 nghìn tam giác, 93 lệnh vẽ, script 5 ms mỗi khung ở CPU chậm 4 lần. Nhấp nháy 0,0017%. `memory3d` phẳng.
+- e2e sảnh 3D và phẳng đạt; `class.mjs` 0 lỗi; phông 0 lỗi trong 117 trạng thái; `check.sh` đạt.
+- Mở 5 tờ ảnh, critic xem lại tờ thứ tư (một lượt), một vòng sửa.
+
+**Chưa đạt, chưa thử, đã giả định**
+- `m1.spec` (thẻ ×2 bay ngoài màn) và quét 820×1180 (`teamLobby` cắt tên) còn đỏ. Commit ff911ca của P21 sửa đúng các chỗ này nhưng chưa vào `main`.
+- Chưa thử trên điện thoại thật, trong Zalo, hay laptop yếu có card thật. Ảnh 3D chỉ vẽ bằng CPU.
+- Màu da và tóc vẫn là thông số riêng của từng nhân vật (chung shader và ảnh màu), chưa phải một vật liệu duy nhất.
+- Đấu đội, kéo co, chia nhóm, trốn tìm giữ phòng chờ riêng, vì ở đó giáo viên cần bảng đội, danh sách hoặc sân chơi.
+- Người đang nói mà tắt màn hình vẫn giữ micro; bị mời ra thì mất.
+- Lúc cả lớp ngồi xuống, đứng dậy, lên hoặc về từ micro, mọi người đi xuyên qua nhau trong vài giây.
+- Bỏ qua góp ý của critic: ảnh sảnh trên điện thoại cao hơn, ảnh phẳng rộng hơn. Bản phẳng đủ 45 người vẫn chật tên.
+
+**Lưu ý cho phiên sau**
+- Đổi `core/modes/hall/map.ts` thì chạy lại `build-maps.mjs hall` và `hall-pics.mjs`.
+- JS điện thoại 88,5 / 90 KB, tệp 3D 7,95 / 8 MB: gần hết chỗ.

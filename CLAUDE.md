@@ -42,6 +42,7 @@ Classroom web app (Vietnam, Vietnamese UI). Two halves: in-lesson class tools (a
 - No emoji in UI, no neon-purple + glass cards, no bells/folk drums/ASMR sounds (see DESIGN.md bans).
 
 ## Screen split (do not "fix" this)
+- One exception, wanted by the user: in tug (`kéo co`) every phone shows its own questions in full (docs/spec/modes.md).
 - The question, its text, images and formulas live ONLY on the projector/TV (/host). Phones show letter pads (A B C D), counter, seconds, own result. Phones never load the media pack and show no prompt or choice text. Text/multi types still need an input / confirm button on the phone.
 
 ## Phases

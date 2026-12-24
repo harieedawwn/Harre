@@ -20,6 +20,10 @@ export interface StageOptions {
   room?: string;
   /** the hour before sunset: low warm light, long shadows, an apricot sky */
   golden?: boolean;
+  /** a weak machine: starts at a low resolution */
+  weak?: boolean;
+  /** once, after some seconds below 25 pictures a second */
+  onSlow?: () => void;
 }
 
 export const hasWebGL2 = (): boolean => {
@@ -44,6 +48,9 @@ const LEVELS = [
   { dpr: 0.6, shadow: 1024, every: 3 },
 ] as readonly { dpr: number; shadow: number; every?: number }[];
 
+/** so long below 25 fps, and the machine counts as weak */
+const SLOW_S = 5;
+
 export class Stage3D {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(28, 16 / 9, 0.25, 110);
@@ -59,6 +66,8 @@ export class Stage3D {
   private hooks = new Set<(dt: number, t: number) => void>();
   private level: number;
   private calm = 0;
+  /** seconds in a row below 25 fps */
+  private slow = 0;
   private busy = 0;
   private ro: ResizeObserver;
   private el: HTMLElement;
@@ -67,7 +76,7 @@ export class Stage3D {
   private drawn = false;
   private active = true;
 
-  constructor(el: HTMLElement, opt: StageOptions = {}) {
+  constructor(el: HTMLElement, private opt: StageOptions = {}) {
     this.el = el;
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: !!opt.clear, powerPreference: "high-performance", stencil: false }));
     const cast = (!opt.clear && !opt.room) || !!opt.shadows;
@@ -101,7 +110,7 @@ export class Stage3D {
     else if (!opt.clear) this.scene.add(sky(opt.golden));
     this.director = new Director(this.camera);
     // start in the middle: strong machines climb, weak ones step down, both at the next cut
-    this.level = (navigator.hardwareConcurrency || 4) >= 8 ? 1 : 2;
+    this.level = opt.weak ? 4 : (navigator.hardwareConcurrency || 4) >= 8 ? 1 : 2;
     this.applyLevel();
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(el);
@@ -143,7 +152,9 @@ export class Stage3D {
     const raw = Math.max(0, now - this.last);
     this.last = now;
     this.step(Math.min(raw / 1000, 0.1));
-    if (raw < 400) this.frameMs += (raw - this.frameMs) * 0.06;
+    this.frameMs += (Math.min(raw, 400) - this.frameMs) * 0.06;
+    this.slow = this.frameMs > 40 ? this.slow + raw / 1000 : 0;
+    if (this.slow > SLOW_S) (this.slow = -Infinity), this.opt.onSlow?.();
     if (this.frameMs > 21) this.busy += raw / 1000;
     else if (this.frameMs < 14) this.calm += raw / 1000;
   };

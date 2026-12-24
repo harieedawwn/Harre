@@ -2,6 +2,8 @@
 import * as THREE from "three";
 import { AvatarFactory, type Avatar } from "../../three/avatars";
 import { Fx } from "../../three/fx";
+import { Pace } from "../../three/pace";
+import { upload } from "../../three/upload";
 import { Stage3D } from "../../three/stage";
 import { Tags } from "../../three/tags";
 import type { CueId, PlayOpts } from "../../sound";
@@ -28,10 +30,16 @@ export interface Env {
   say: (id: CueId, o?: PlayOpts) => void;
   onLost: () => void;
   dead: () => boolean;
+  /** a weak machine: a lower resolution from the first picture on */
+  weak: boolean;
+  /** the machine cannot keep up with 3D */
+  onSlow: () => void;
+  /** resolves when no transition between screens is running */
+  quiet: () => Promise<void>;
 }
 export interface Rect { x: number; y: number; w: number; h: number }
 /** what a scene gets to work with */
-export interface Ctx extends Omit<Env, "say" | "area" | "onLost" | "dead"> {
+export interface Ctx extends Pick<Env, "still" | "k" | "calm" | "css"> {
   el: HTMLElement;
   stage: Stage3D;
   f: AvatarFactory;
@@ -48,6 +56,8 @@ export interface Ctx extends Omit<Env, "say" | "area" | "onLost" | "dead"> {
   vec: (x: number, y: number, z: number) => THREE.Vector3;
 }
 export interface Scene<S> {
+  /** the slow part of `set`, before it, in pieces */
+  ahead?(s: S, pace: Pace): Promise<void>;
   set(s: S): void;
   update(dt: number): void;
   /** the picture changed size */
@@ -57,24 +67,32 @@ export interface Scene<S> {
 }
 type Area = { x: number; z: number; size: number };
 /** `field` = a world of its own on the sports ground; without it the page's ground shows through. `props` = needs yard.glb */
-const SCENES: { [K in SceneKind]: { make: (c: Ctx, set: THREE.Group | null) => Scene<SceneState[K]>; field?: Area; props?: boolean; /** an indoor set of its own */ room?: Area; set?: (s: SceneState[K]) => { field?: Area; golden?: boolean; shadows?: boolean; area?: Area } } } = {
-  hall: { make: (c, set) => new Hall(c, set!), room: { x: 0, z: 0, size: 9 } },
-  podium: { make: (c) => new PodiumPeople(c) },
-  moment: { make: (c) => new MomentScene(c) },
-  tug: { make: (c) => new Tug(c), field: { x: 0, z: -3, size: 17 } },
-  race: { make: (c) => new Race(c), field: { x: 0, z: -3, size: 17 } },
-  film: { make: (c) => new Film(c), props: true, set: (s) => (s.set === "yard" ? { field: { x: 0, z: -2, size: 15 }, golden: true } : { area: { x: 0, z: -0.5, size: 6.5 }, shadows: true }) },
+const SCENES: { [K in SceneKind]: { make: (c: Ctx, set: THREE.Group | null) => Scene<SceneState[K]>; /** codes of the people it will show */ who: (s: SceneState[K]) => string[]; field?: Area; props?: boolean; /** an indoor set of its own */ room?: Area; set?: (s: SceneState[K]) => { field?: Area; golden?: boolean; shadows?: boolean; area?: Area } } } = {
+  hall: { make: (c, set) => new Hall(c, set!), who: (s) => s.players.map((p) => p.avatar), room: { x: 0, z: 0, size: 9 } },
+  podium: { make: (c) => new PodiumPeople(c), who: (s) => s.figs.map((p) => p.code) },
+  moment: { make: (c) => new MomentScene(c), who: (s) => s.who.map((p) => p.code) },
+  tug: { make: (c) => new Tug(c), who: (s) => s.sides.flatMap((x) => x.members.slice(0, 28).map((m) => s.code(m.id))), field: { x: 0, z: -3, size: 17 } },
+  race: { make: (c) => new Race(c), who: (s) => [...s.runners, ...s.others.slice(0, 33)].map((p) => s.code(p.id)), field: { x: 0, z: -3, size: 17 } },
+  film: { make: (c) => new Film(c), who: (s) => [...s.acts.flatMap((a) => a.people), ...s.rest].map((p) => p.code), props: true, set: (s) => (s.set === "yard" ? { field: { x: 0, z: -2, size: 15 }, golden: true } : { area: { x: 0, z: -0.5, size: 6.5 }, shadows: true }) },
 };
 
 export const warm = (field: boolean) => Promise.all([AvatarFactory.load(), field ? Props.load() : null]);
+
+/** The scene before is taken apart after the transition has gone, in pieces; the next one waits for that, so there is one WebGL context at a time. */
+let cleared: Promise<void> = Promise.resolve();
 
 export async function start<K extends SceneKind>(kind: K, el: HTMLElement, state: SceneState[K], env: Env): Promise<Runner<K> | null> {
   const S = SCENES[kind];
   const [f, props, set] = await Promise.all([AvatarFactory.load(), S.field || S.props ? Props.load() : null, S.room ? loadHall() : null]);
   if (S.room) await f.dances();
+  // built in small pieces while the old screen leaves; what cannot be cut up waits until nothing moves
+  const pace = new Pace();
+  await f.prepare(S.who(state), pace);
+  await env.quiet();
+  await cleared;
   if (env.dead()) return null;
   const { field, area, golden, shadows } = { field: S.field, ...S.set?.(state) } as ReturnType<NonNullable<typeof S.set>>;
-  const stage = new Stage3D(el, { onLost: env.onLost, clear: !field && !S.room, room: S.room && "#20242c", area: S.room ?? field ?? area, golden, shadows, perf: new URLSearchParams(location.search).has("perf") });
+  const stage = new Stage3D(el, { onLost: env.onLost, clear: !field && !S.room, room: S.room && "#20242c", area: S.room ?? field ?? area, golden, shadows, weak: env.weak, onSlow: env.onSlow, perf: new URLSearchParams(location.search).has("perf") });
   stage.run(false);
   const layer = document.createElement("div");
   layer.style.cssText = "position:absolute;inset:0";
@@ -101,8 +119,25 @@ export async function start<K extends SceneKind>(kind: K, el: HTMLElement, state
     tags.remeasure();
   };
   measure();
+  await pace.breathe(true);
   const scene = S.make(ctx, set) as Scene<SceneState[K]>;
+  const undo: (() => void)[] = [() => scene.dispose(), () => tags.clear(), () => f.release(), () => props?.release(), () => stage.dispose(), () => layer.remove()];
+  const dispose = () => {
+    stage.run(false);
+    cleared = cleared.then(env.quiet).then(async () => {
+      for (const g of undo) {
+        try { g(); } catch (e) { console.warn("scene not cleared", e); }
+        await pace.breathe(true);
+      }
+    });
+  };
+  await pace.breathe(true);
+  await scene.ahead?.(state, pace);
+  await pace.breathe(true);
+  if (env.dead()) return dispose(), null;
   scene.set(state);
+  await pace.breathe(true);
+  if (!(await upload(stage, scene.people(), pace, env.dead))) return dispose(), null;
   const each = (dt: number) => {
     scene.update(dt);
     fx.update(dt);
@@ -115,6 +150,7 @@ export async function start<K extends SceneKind>(kind: K, el: HTMLElement, state
     scene.layout();
   });
   ro.observe(el);
+  undo.unshift(() => ro.disconnect());
   const a = env.area();
   if (a) ro.observe(a);
   stage.step(0);
@@ -122,14 +158,6 @@ export async function start<K extends SceneKind>(kind: K, el: HTMLElement, state
   if (new URLSearchParams(location.search).has("gl")) (window as unknown as Record<string, unknown>).live = { kind, stage, scene, ctx };
   return {
     set: (s) => scene.set(s),
-    dispose() {
-      ro.disconnect();
-      scene.dispose();
-      tags.clear();
-      f.release();
-      props?.release();
-      stage.dispose();
-      layer.remove();
-    },
+    dispose,
   };
 }

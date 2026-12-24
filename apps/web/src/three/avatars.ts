@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import type { Pace } from "./pace";
 import { planLeg, sampleLeg, wrapPi, type Leg, type P2 } from "./walk";
 import { vinylMaterial, type ToyMaterial } from "./look";
 import { SEEKER_CODE, Wardrobe, type Expression } from "./wardrobe";
@@ -61,6 +62,12 @@ export class AvatarFactory {
   private bones: string[];
   private inverses: THREE.Matrix4[];
   private anon: THREE.BufferGeometry | null = null;
+  /** built bodies by code, the last ones used at the end: the same class stands in every scene of a lesson. `n` = who wears it now */
+  private bodies = new Map<string, { geo: THREE.BufferGeometry; n: number }>();
+  /** how many bodies are kept without a wearer */
+  private keep = 72;
+  /** skeletons cloned ahead by `prepare` */
+  private rigs: ReturnType<AvatarFactory["cloneRig"]>[] = [];
 
   private constructor(rig: THREE.Object3D, readonly wardrobe: Wardrobe, sources: THREE.AnimationClip[][]) {
     this.rig = rig;
@@ -122,7 +129,9 @@ export class AvatarFactory {
     const [model, clips] = await Promise.all(["base", "clips"].map((n) => loadIfPresent(`${base}/wear/${n}.glb`)));
     if (!model || !clips) throw new Error("no avatar files");
 const wardrobe = await Wardrobe.from(model.scene, base);
-    return new AvatarFactory(wardrobe.rig, wardrobe, [clips.animations]);
+    const f = new AvatarFactory(wardrobe.rig, wardrobe, [clips.animations]);
+    f.keep = 2; // a phone tries on dozens of things
+    return f;
   }
   /** fetches what a code wears and is not here yet */
   async need(code: string, base = "/3d") {
@@ -140,8 +149,41 @@ const wardrobe = await Wardrobe.from(model.scene, base);
     this.anon?.dispose();
   }
 
+  /** Bodies and skeletons for these people, built a few at a time; `spawn` then only puts them together. */
+  async prepare(codes: readonly string[], pace: Pace) {
+    const some = codes.slice(0, this.keep);
+    for (const c of some) {
+      if (this.bodies.has(c)) continue;
+      this.giveBack(c, this.takeBody(c));
+      await pace.breathe();
+    }
+    this.rigs.length = Math.min(this.rigs.length, some.length);
+    while (this.rigs.length < some.length) {
+      this.rigs.push(this.cloneRig());
+      await pace.breathe();
+    }
+  }
+  takeBody(code: string): THREE.BufferGeometry {
+    const old = this.bodies.get(code), b = old ?? { geo: this.wardrobe.body(code), n: 0 };
+    if (!old && this.wardrobe.missing(code).length) return b.geo; // half dressed: not worth keeping
+    b.n++;
+    this.bodies.delete(code);
+    this.bodies.set(code, b);
+    let spare = this.bodies.size - this.keep;
+    if (spare > 0) for (const [k, x] of this.bodies) if (!x.n && this.bodies.delete(k) && --spare <= 0) break;
+    return b.geo;
+  }
+  /** off the graphics card when nobody wears it; the numbers stay for the next scene */
+  giveBack(code: string, geo: THREE.BufferGeometry) {
+    const b = this.bodies.get(code);
+    if (b?.geo !== geo || --b.n <= 0) geo.dispose();
+  }
+
   /** Bones cloned, geometry built or picked for this code. */
-  skeletonOf(): { rig: THREE.Object3D; skeleton: THREE.Skeleton; bone: (n: string) => THREE.Object3D } {
+  skeletonOf() {
+    return this.rigs.pop() ?? this.cloneRig();
+  }
+  private cloneRig(): { rig: THREE.Object3D; skeleton: THREE.Skeleton; bone: (n: string) => THREE.Object3D } {
     const rig = this.rig.clone(true);
     const by = new Map<string, THREE.Object3D>();
     rig.traverse((n) => by.set(n.name, n));
@@ -154,7 +196,7 @@ const wardrobe = await Wardrobe.from(model.scene, base);
     const w = this.wardrobe;
     const shared = kind === "shadow";
     const [skin, hair] = w.colours(code);
-    return { geo: shared ? (this.anon ??= w.plain()) : w.body(code), mat: vinylMaterial(w.atlas, skin, hair), shared };
+    return { geo: shared ? (this.anon ??= w.plain()) : this.takeBody(code), mat: vinylMaterial(w.atlas, skin, hair), shared };
   }
 
   spawn(code: string, name: string, opt: { kind?: AvatarKind; id?: string; scale?: number } = {}): Avatar {
@@ -342,9 +384,10 @@ export class Avatar {
   /** other clothes on the same body, in the middle of whatever it does */
   wear(code: string) {
     const [skin, hair] = this.f.wardrobe.colours(code);
-    if (!this.shared) this.mesh.geometry.dispose();
+    const geo = this.f.takeBody(code);
+    if (!this.shared) this.f.giveBack(this.code, this.mesh.geometry);
     this.shared = false;
-    this.mesh.geometry = this.f.wardrobe.body(code);
+    this.mesh.geometry = geo;
     (this.material.u.uSkin!.value as THREE.Color).setHex(skin);
     (this.material.u.uHair!.value as THREE.Color).setHex(hair);
     this.code = code;
@@ -569,7 +612,7 @@ export class Avatar {
     this.root.removeFromParent();
     this.mixer.stopAllAction();
     this.mixer.uncacheRoot(this.rig);
-    if (!this.shared) this.mesh.geometry.dispose();
+    if (!this.shared) this.f.giveBack(this.code, this.mesh.geometry);
     this.material.dispose();
     this.mesh.skeleton.dispose();
   }

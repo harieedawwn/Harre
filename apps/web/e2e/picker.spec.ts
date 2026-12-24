@@ -40,7 +40,7 @@ test("picker: 45 players hide on a phone picture, the seeker searches and catche
   const hostCtx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const host = await hostCtx.newPage();
   watch(host, "host");
-  await host.goto("/host");
+  await host.goto("/host?gl");
   const code = await startTool(host, "picker");
 
   const small = await browser.newContext({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
@@ -94,7 +94,7 @@ for (const flat of [false, true])
     watch(host, "host");
     const frames: string[] = [];
     host.on("websocket", (ws) => ws.on("framereceived", (f) => String(f.payload).startsWith("{") && frames.push(String(f.payload))));
-    await host.goto(flat ? "/host?flat" : "/host");
+    await host.goto(flat ? "/host?flat" : "/host?gl");
     await host.getByRole("button", { name: vi["picker.hostCreate"] }).click();
     const code = (await host.getByTestId("code").textContent())!.trim();
     await host.getByRole("combobox", { name: vi["picker.seeker"] }).selectOption("manual");

@@ -8,7 +8,7 @@ import { BoostLayer } from "../ui/BoostLayer";
 import { Boost, warmBoost } from "./boost/Boost";
 import { Film } from "./film/Film";
 import { remember, storyOf, type Past } from "./film/story";
-import { canFilm, warm3D } from "./live/Live";
+import { can3D, canFilm, LiveSeen, warm3D } from "./live/Live";
 import { chunk } from "./chunk";
 import { Chooser, Home, NextUp, QuizPicker, sampleItem } from "./home/Home";
 import { library, markPlayed, type LibraryItem } from "./home/library";
@@ -242,6 +242,8 @@ function ModeScreen({ v, cmd, settled }: { v: QuizView; cmd: (c: object) => void
 
 /** the last pull of the rope and the cheer after it */
 const ROPE_MS = 5200;
+/** longest wait for a scene that does not come */
+const LATE_MS = 9000;
 interface GameProps { view: QuizView; prog: { answered: number; connected: number } | null; cmd: (c: object) => void; now: () => number; scale: number; busy: boolean; onAgain: () => void; onMode: () => void; onQuiz: () => void }
 
 function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz }: GameProps) {
@@ -272,23 +274,26 @@ function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz }:
   const [film, setFilm] = useState<"wait" | "on" | "done">("wait");
   const ending = v.phase === "podium" && opened.current !== v.code + v.qi && film !== "done" && canFilm();
   const story = useMemo(() => (ending ? storyOf(v, past.current) : null), [ending]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [seen, setSeen] = useState(false);
+  // what is timed waits for its scene; never forever
+  const stands = seen || !can3D() || (viewMode(v) === "cup" && (v as CupHostView).rounds.length > 0);
   const rope = ending && viewMode(v) === "tug" && film === "wait"; // first the last pull
   const roll = useCallback(() => void vt(() => setFilm("on")), []);
   const settle = useCallback(() => void vt(() => setFilm("done")), []);
   useEffect(() => {
     if (!rope) return;
-    const id = setTimeout(roll, ROPE_MS);
+    const id = setTimeout(roll, stands ? ROPE_MS : ROPE_MS + LATE_MS);
     return () => clearTimeout(id);
-  }, [rope, roll]);
+  }, [rope, roll, stands]);
   // phones say their place once the projector has: after the film, or when the podium stands
   const shown = v.phase === "podium" && !ending;
   useEffect(() => {
     if (!shown) return;
-    const id = setTimeout(() => cmd({ t: "told" }), film === "done" ? 300 : 2600 * kOf(level()));
+    const id = setTimeout(() => cmd({ t: "told" }), (film === "done" ? 300 : 2600 * kOf(level())) + (stands ? 0 : LATE_MS));
     return () => clearTimeout(id);
-  }, [shown, film, cmd]);
+  }, [shown, film, cmd, stands]);
   const missing = missingPlayers(viewMode(v), v.players.length);
-  const screen = <Suspense fallback={null}><ModeScreen v={v} cmd={cmd} settled={v.phase === "podium" && film === "done"} /></Suspense>;
+  const screen = <LiveSeen.Provider value={setSeen}><Suspense fallback={null}><ModeScreen v={v} cmd={cmd} settled={v.phase === "podium" && film === "done"} /></Suspense></LiveSeen.Provider>;
   const msLeft = Math.max(0, v.closesAt - now());
   const next = <Ctl primary={{ label: t("q.hostNext"), onClick: () => cmd({ t: "next" }) }} />;
   if (v.phase === "lobby")

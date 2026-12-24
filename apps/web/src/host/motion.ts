@@ -1,17 +1,28 @@
 /** Motion levels: high | medium | low | off (prefers-reduced-motion already mapped to low by settings.ts). */
 export type Level = "high" | "medium" | "low" | "off";
 export const level = (): Level => (document.documentElement.dataset.motion as Level) || "high";
-/** A machine that should not blur whole screens: few cores or little memory, or it was seen dropping frames before. */
+export type SlowMode = "auto" | "on" | "off";
+const SLOW = "harre.slow";
+const kept = () => { try { return localStorage.getItem(SLOW); } catch { return null; } };
+/** A weak machine ("Máy yếu" in the settings): no blur over the whole screen, 3D at a lower resolution, no small crowd effects. Auto = few cores, little memory, or it was seen drawing 3D below 25 fps. */
 export const weak = (): boolean => {
+  const mode = document.documentElement.dataset.slow as SlowMode | undefined;
+  if (mode === "on" || mode === "off") return mode === "on";
+  if (kept() === "1") return true;
   const n = navigator as Navigator & { deviceMemory?: number };
-  try { if (localStorage.getItem("harre.slow") === "1") return true; } catch { /* no storage */ }
   return (n.hardwareConcurrency || 8) <= 4 || (n.deviceMemory ?? 8) <= 4;
 };
+/** what the 3D stage found out: counts from the next screen on */
+export const learnSlow = () => { try { localStorage.setItem(SLOW, "1"); } catch { /* no storage */ } };
+export const forgetSlow = () => { try { localStorage.removeItem(SLOW); } catch { /* no storage */ } };
 export const kOf = (l: Level) => ({ high: 1, medium: 0.85, low: 0, off: 0 })[l];
 type Gsap = typeof import("gsap").gsap;
 let g: Promise<Gsap> | null = null;
 /** GSAP is host-only and loaded on first animation, so the lobby paints without it. */
-export const loadGsap = (): Promise<Gsap> => (g ??= import("gsap").then((m) => m.gsap));
+export const loadGsap = (): Promise<Gsap> => (g ??= import("gsap").then((m) => {
+  if (new URLSearchParams(location.search).has("gl")) (window as unknown as { gsap: Gsap }).gsap = m.gsap; // tools/slow.mjs asks it what is moving
+  return m.gsap;
+}));
 
 /** colour spreads from the letter block */
 const ORG = "0% 50%";
@@ -43,7 +54,7 @@ export function playIntro(gsap: Gsap, o: { stage: HTMLElement; root: HTMLElement
     .set(cn, { autoAlpha: 1 }, 2.05 * K).set(g, { autoAlpha: 0 }, 2.05 * K);
   const E = 1.35 * K;
   // ground and header come with the transition between the screens
-  tl.from(words, { autoAlpha: 0, filter: "blur(12px)", y: 18, duration: 0.7 * K, ease: "power3.out", stagger: { amount: Math.min(0.035 * words.length, 0.6) * K } }, E + 0.05 * K)
+  tl.from(words, { autoAlpha: 0, ...(weak() ? {} : { filter: "blur(12px)" }), y: 18, duration: 0.7 * K, ease: "power3.out", stagger: { amount: Math.min(0.035 * words.length, 0.6) * K } }, E + 0.05 * K)
     .from(tiles, { autoAlpha: 0, scale: 0.96, duration: 0.45 * K, ease: "power3.out", stagger: 0.06 * K, clearProps: "opacity,visibility,transform,scale,transition" }, E + 0.3 * K)
     .fromTo(fills, { clipPath: `circle(0% at ${ORG})` }, { clipPath: `circle(160% at ${ORG})`, duration: 0.95 * K, ease: "expo.inOut", clearProps: "clipPath" }, E + 0.55 * K)
     .add(() => tiles.forEach((t) => t.setAttribute("data-lit", "")), E + 0.97 * K);

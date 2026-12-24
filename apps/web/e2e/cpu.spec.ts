@@ -1,4 +1,4 @@
-/** A cheap phone: the CPU slowed 4 and 6 times. Every tap while answering paints within 100 ms, and nothing blocks for 200 ms. */
+/** A cheap phone: the CPU slowed 4 and 6 times. Every tap in the hall, the wardrobe and while answering paints within 100 ms, and nothing blocks for 200 ms. */
 import { expect, test } from "@playwright/test";
 import { createRoom, vi } from "./m1.helpers";
 
@@ -31,7 +31,30 @@ for (const slow of [4, 6])
     await p.getByLabel(vi["join.nameLabel"]).fill("Máy chậm");
     await p.getByRole("button", { name: vi["join.nameSubmit"] }).click();
     await expect.poll(() => v?.players.length, { timeout: 15_000 }).toBe(1);
-    await p.waitForTimeout(2500); // the wardrobe loads in the lobby, before the game
+    const slowest = async (what: string) => {
+      await p.waitForTimeout(300);
+      const t = await p.evaluate(() => (window as unknown as { taps: { ms: number }[] }).taps.splice(0).map((x) => x.ms));
+      console.log(`${slow}× ${what}: ${t.length} tap events, slowest ${Math.max(...t)} ms`);
+      expect(t.length, what).toBeGreaterThan(0);
+      expect(Math.max(...t), what).toBeLessThanOrEqual(100);
+    };
+    const map = p.getByTestId("hall-map");
+    await expect(map).toBeVisible({ timeout: 15_000 });
+    await p.waitForTimeout(2500); // the page has settled
+    await p.evaluate(() => { (window as unknown as { taps: unknown[] }).taps.length = 0; });
+    const box = (await map.boundingBox())!;
+    for (const [x, y] of [[0.3, 0.8], [0.7, 0.6], [0.5, 0.9]] as const) { await map.tap({ position: { x: box.width * x, y: box.height * y } }); await p.waitForTimeout(150); }
+    await slowest("hall map");
+    await p.locator("[data-emote=twist]").tap();
+    await p.locator("[data-emote=wave]").tap();
+    await slowest("dances");
+    await p.getByRole("button", { name: vi["hall.wear"] }).tap();
+    await expect(p.getByTestId("wardrobe")).toBeVisible();
+    await p.waitForTimeout(1500);
+    await p.getByRole("tab", { name: vi["avatar.hat"] }).tap();
+    await p.getByRole("button", { name: `${vi["avatar.hat"]} 2`, exact: true }).tap();
+    await p.getByRole("button", { name: vi["avatar.random"] }).tap();
+    await slowest("wardrobe");
     ws.send('{"t":"start"}');
     await p.evaluate(() => { const w = window as unknown as { taps: unknown[]; long: unknown[] }; w.taps.length = w.long.length = 0; });
     const pad = (i: number) => p.locator("[data-pad]").nth(i);

@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PickerHostView, PickHistory } from "@harre/core";
 import { t } from "../../text/t";
+import { hasGl } from "../live/Live";
 import { level } from "../motion";
 import { Qr } from "../Qr";
 import { Pile } from "../roster/Pile";
@@ -57,16 +58,9 @@ interface Props {
 }
 const PANEL_U = 452; // width of the lobby panel with its margins, in 1/1600 of the stage
 
-const webgl2 = () => {
-  try {
-    return !!document.createElement("canvas").getContext("webgl2");
-  } catch {
-    return false;
-  }
-};
 
 export default function PickerHost({ v, cmd, now, onNew, quizId = "", onGame = () => {} }: Props) {
-  const [flat, setFlat] = useState(() => new URLSearchParams(location.search).has("flat") || !webgl2());
+  const [flat, setFlat] = useState(() => new URLSearchParams(location.search).has("flat") || !hasGl());
   const [hero, setHero] = useState(false);
   const [list, setList] = useState(false);
   const caught = v.phase === "caught" || v.phase === "ended" ? (v.caught ?? []) : [];

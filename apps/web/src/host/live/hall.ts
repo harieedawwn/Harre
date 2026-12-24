@@ -111,7 +111,7 @@ export class Hall implements Scene<HallState> {
         this.plan.remove(id);
         this.ones.delete(id);
       }
-    const fresh: One[] = [];
+    const fresh: One[] = [], many = this.c.region().w / this.c.u / list.length < 54; // asked once: every question costs a layout
     for (const p of list) {
       let o = this.ones.get(p.id);
       if (!o) {
@@ -131,7 +131,7 @@ export class Hall implements Scene<HallState> {
       const el = tags.add(p.id, names.get(p.id)!, css.tag!);
       el.toggleAttribute("data-off", !p.connected);
       el.toggleAttribute("data-few", list.length <= 8);
-      el.toggleAttribute("data-many", this.c.region().w / this.c.u / list.length < 54);
+      el.toggleAttribute("data-many", many);
       el.toggleAttribute("data-first", s.hall.hands.includes(p.id));
     }
     this.plan.hall(s.hall, this.first || still);

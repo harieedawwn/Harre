@@ -1,5 +1,5 @@
 /** Team battle on the projector: team lobby, team board, team podium. Lazy-loaded for team rooms only. */
-import { useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { useState, useEffect, useMemo, useRef, type CSSProperties } from "react";
 import { TeamGrid } from "./TeamGrid";
 import { teamColorVar, type TeamHostView, type TeamRow, type TugHostView } from "@harre/core";
 import { t } from "../../text/t";
@@ -113,6 +113,7 @@ export function TeamBoard({ v }: { v: TeamHostView }) {
 /** Podium of teams: up to three members cheer on the step, all names small on the plate. */
 export function TeamPodium({ v, settled }: { v: TeamHostView; settled?: boolean }) {
   const [three, onReady] = use3D();
+  const [here, setHere] = useState(false);
   const figs = useMemo(() => ({ settled, figs: v.teams.filter((x) => x.rank <= 3).flatMap((x) => x.members.slice(0, 3).map((m) => ({ id: m.id, code: v.players.find((p) => p.id === m.id)?.avatar ?? "", place: x.rank as 1 | 2 | 3 }))) }), [v.teams]); // eslint-disable-line react-hooks/exhaustive-deps
   const places = [2, 1, 3].map((n) => ({
     n,
@@ -131,8 +132,8 @@ export function TeamPodium({ v, settled }: { v: TeamHostView; settled?: boolean 
   return (
     <>
       <Scene />
-      {three && <Live kind="podium" state={figs} flat={null} onReady={onReady} />}
-      <Stage fluid bg={false}><h1 className={hs.sceneTitle}>{t("podium.title")}</h1><Podiums places={places} settled={settled} /></Stage>
+      {three && <Live kind="podium" state={figs} flat={null} onReady={(ok) => { onReady(ok); setHere(true); }} />}
+      <Stage fluid bg={false}><h1 className={hs.sceneTitle}>{t("podium.title")}</h1><Podiums places={places} settled={settled} go={!three || here} /></Stage>
     </>
   );
 }

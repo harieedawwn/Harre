@@ -3,8 +3,9 @@
  * run at all, shows the flat version until the first frame is ready or when there is no usable graphics card, and cleans up.
  * One scene is mounted at a time, so there is one WebGL context at a time.
  */
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { level } from "../motion";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { learnSlow, level, weak } from "../motion";
+import { quiet } from "../shell/vt";
 import { sfx } from "../../sound";
 import { own } from "./own";
 import type { SceneKind, SceneState, Runner } from "./scenes";
@@ -13,7 +14,7 @@ import s from "./live.module.css";
 /** A browser that draws WebGL on the processor is slower than the flat screens: it gets those. `?gl` forces 3D (tests). */
 let gl: boolean | undefined;
 const forced = new URLSearchParams(location.search).has("gl");
-function hasGl(): boolean {
+export function hasGl(): boolean {
   if (gl !== undefined) return gl;
   try {
     const g = document.createElement("canvas").getContext("webgl2", forced ? {} : { failIfMajorPerformanceCaveat: true });
@@ -25,6 +26,8 @@ function hasGl(): boolean {
     return (gl = false);
   }
 }
+/** Told when the scene on the screen can be seen (or the flat version stands in for it), and with false when it goes: what is timed starts from there. */
+export const LiveSeen = createContext<(on: boolean) => void>(() => {});
 /** [is this screen in 3D, `onReady` for <Live>]: places for the figures or the flat pictures */
 export const use3D = (): [boolean, (ok: boolean) => void] => useState(can3D);
 /** twelve lanes need a wide picture */
@@ -50,15 +53,17 @@ export function Live<K extends SceneKind>({ kind, state, area, flat, onReady }: 
   const [on, setOn] = useState<"wait" | "3d" | "flat">(() => (can3D() ? "wait" : "flat"));
   const told = useRef(onReady);
   told.current = onReady;
+  const seen = useContext(LiveSeen);
   useEffect(() => {
-    if (on === "flat") { told.current?.(false); return; }
+    if (on === "flat") { told.current?.(false); seen(true); return; }
+    seen(false);
     let dead = false;
     const lv = level();
     const release = lv === "low" ? () => {} : own(OWN[kind]);
     const fail = () => { if (!dead) { release(); setOn("flat"); } };
     void chunk().then((m) => m.start(kind, box.current!, last.current, {
       area: () => (area ? document.querySelector<HTMLElement>(area) : null),
-      still: lv === "low", k: lv === "medium" ? 0.85 : 1, calm: lv !== "high", css: s,
+      still: lv === "low", k: lv === "medium" ? 0.85 : 1, calm: lv !== "high" || weak(), weak: weak(), onSlow: learnSlow, quiet, css: s,
       say: (id, o) => void sfx.play(id, o), onLost: fail, dead: () => dead,
     })).then((r) => {
       if (!r) return;
@@ -67,8 +72,9 @@ export function Live<K extends SceneKind>({ kind, state, area, flat, onReady }: 
       r.set(last.current);
       setOn("3d");
       told.current?.(true);
+      seen(true);
     }).catch(fail);
-    return () => { dead = true; release(); run.current?.dispose(); run.current = null; };
+    return () => { dead = true; release(); if (run.current) seen(false); run.current?.dispose(); run.current = null; };
   }, [kind, on === "flat"]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { run.current?.set(state); }, [state]);
   return (

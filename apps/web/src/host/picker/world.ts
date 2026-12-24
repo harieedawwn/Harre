@@ -12,6 +12,10 @@ import { HABITS, MOOD } from "../../three/habits";
 import { ContactShadows, Fx, Hen, Sack } from "../../three/fx";
 import { MapScene } from "../../three/maps";
 import { Stage3D } from "../../three/stage";
+import { Pace } from "../../three/pace";
+import { upload } from "../../three/upload";
+import { learnSlow, weak } from "../motion";
+import { quiet } from "../shell/vt";
 import { Tags } from "../../three/tags";
 import { shortNames } from "../names";
 import type { Shot } from "../../three/camera";
@@ -88,7 +92,7 @@ export class PickerWorld {
   private gone = false;
 
   private constructor(el: HTMLElement, tagRoot: HTMLElement, private f: AvatarFactory, private o: WorldOptions) {
-    this.stage = new Stage3D(el, { onLost: o.onLost, perf: o.perf });
+    this.stage = new Stage3D(el, { onLost: o.onLost, perf: o.perf, weak: weak(), onSlow: learnSlow });
     this.tags = new Tags(tagRoot);
     this.seeker = f.spawn("seeker00", "", { id: "seeker", kind: "seeker", scale: 1.12 });
     this.seeker.gaits = { walk: "Walk", run: "Run" };
@@ -108,11 +112,20 @@ export class PickerWorld {
 
   static async create(el: HTMLElement, tagRoot: HTMLElement, v: PickerHostView, o: WorldOptions): Promise<PickerWorld> {
     const [f, map] = await Promise.all([AvatarFactory.load(), MapScene.load(v.settings.map)]);
+    const pace = new Pace();
+    await f.prepare(v.players.map((p) => p.avatar), pace);
+    await quiet();
     const w = new PickerWorld(el, tagRoot, f, o);
+    w.stage.run(false);
+    await pace.breathe(true);
     w.setMap(map);
+    await pace.breathe(true);
     w.sync(v);
     w.stage.director.inset(v.phase === "lobby" ? o.panel() : 0, 0, true);
     w.stage.director.cut(w.wide());
+    await pace.breathe(true);
+    await upload(w.stage, [...w.actors.values()].map((a) => a.av), pace, () => w.gone);
+    w.stage.run(true);
     return w;
   }
 

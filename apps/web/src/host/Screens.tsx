@@ -6,7 +6,7 @@ import { Rich } from "../ui/Rich";
 import { QImage } from "../ui/QImage";
 import { Stage } from "../ui/base";
 import { fitText, useRefit } from "./fit";
-import { confetti, kOf, level, loadGsap, playBoard, playMoment } from "./motion";
+import { confetti, kOf, level, loadGsap, playBoard, playMoment, weak } from "./motion";
 import { HallStage } from "./hall/HallStage";
 import { Live, use3D } from "./live/Live";
 import { Qr } from "./Qr";
@@ -158,27 +158,31 @@ export function Board({ v, title }: { v: HostView; title?: string }) {
 }
 
 /** Columns 3 → 2 → 1 rise with whoever stands on them; shared by the single and team podium. `settled` = after the film: all is in place. */
-export function Podiums({ places, settled }: { settled?: boolean; places: { n: number; rows: { key: string | number; node: ReactNode; top: ReactNode; vt?: string }[] }[] }) {
+export function Podiums({ places, settled, go = true }: { settled?: boolean; /** false = the people are not there yet: the blocks wait below */ go?: boolean; places: { n: number; rows: { key: string | number; node: ReactNode; top: ReactNode; vt?: string }[] }[] }) {
   const ref = useRef<HTMLDivElement>(null);
   const paper = useRef<HTMLDivElement>(null);
+  const rise = useRef<{ play(): unknown } | null>(null), now = useRef(go);
+  now.current = go;
   useEffect(() => {
     const lv = level(), el = ref.current;
     if (!el || settled || lv === "low" || lv === "off") return;
     let dead = false;
     void loadGsap().then((g) => {
       if (dead) return;
-      const K = kOf(lv);
+      const K = kOf(lv), tl = (rise.current = g.timeline({ paused: true }));
       [3, 2, 1].forEach((n, i) => {
         const c = el.querySelector<HTMLElement>(`[data-place="${n}"]`);
         if (!c) return;
         const at = (0.2 + i * 0.75) * K;
-        g.from(c.querySelector("[data-plinth]"), { yPercent: 100, duration: 0.7 * K, ease: "expo.out", delay: at });
-        g.from(c.querySelectorAll("[data-who]"), { autoAlpha: 0, y: 60, duration: 0.6 * K, ease: "back.out(1.7)", delay: at + 0.25 * K });
+        tl.from(c.querySelector("[data-plinth]"), { yPercent: 100, duration: 0.7 * K, ease: "expo.out", immediateRender: true }, at);
+        tl.from(c.querySelectorAll("[data-who]"), { autoAlpha: 0, y: 60, duration: 0.6 * K, ease: "back.out(1.7)", immediateRender: true }, at + 0.25 * K);
       });
-      if (lv === "high") g.delayedCall(2.1 * K, () => !dead && paper.current && confetti(g, paper.current));
+      if (lv === "high" && !weak()) tl.call(() => { if (!dead && paper.current) confetti(g, paper.current); }, [], 2.1 * K);
+      if (now.current) tl.play();
     });
-    return () => { dead = true; };
+    return () => { dead = true; rise.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (go) rise.current?.play(); }, [go]);
   return (
     <>
       <div ref={paper} className={s.paper} aria-hidden="true" />
@@ -200,6 +204,7 @@ export function Podiums({ places, settled }: { settled?: boolean; places: { n: n
 
 export function Podium({ v, score = String, settled }: { v: HostView; settled?: boolean; score?: (n: number) => string }) {
   const [three, onReady] = use3D();
+  const [here, setHere] = useState(false);
   const figs = useMemo(() => ({ settled, figs: (v.podium ?? []).filter((r) => r.rank <= 3).map((r) => ({ id: r.id, code: v.players.find((p) => p.id === r.id)?.avatar ?? "", place: r.rank as 1 | 2 | 3 })) }), [v.podium]); // eslint-disable-line react-hooks/exhaustive-deps
   if (v.phase !== "podium" && v.awards) return <Awards v={v} />;
   const places = [2, 1, 3].map((n) => ({
@@ -213,8 +218,8 @@ export function Podium({ v, score = String, settled }: { v: HostView; settled?: 
   return (
     <>
       <Scene />
-      {three && <Live kind="podium" state={figs} flat={null} onReady={onReady} />}
-      <Stage fluid bg={false}><h1 className={s.sceneTitle}>{t("podium.title")}</h1><Podiums places={places} settled={settled} /></Stage>
+      {three && <Live kind="podium" state={figs} flat={null} onReady={(ok) => { onReady(ok); setHere(true); }} />}
+      <Stage fluid bg={false}><h1 className={s.sceneTitle}>{t("podium.title")}</h1><Podiums places={places} settled={settled} go={!three || here} /></Stage>
     </>
   );
 }

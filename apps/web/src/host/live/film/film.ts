@@ -8,6 +8,7 @@ import { MOOD } from "../../../three/habits";
 import { planLeg } from "../../../three/walk";
 import type { CueId } from "../../../sound";
 import { shortNames } from "../../names";
+import type { Pace } from "../../../three/pace";
 import type { Ctx, Scene } from "../scenes";
 import { hue, risers, studio, yard } from "./set";
 import { cutFor, type Actor, type Beat, type Cam, type Shot, type StoryId, type Who } from "./shots";
@@ -79,8 +80,10 @@ export class Film implements Scene<FilmState> {
   get now() { return this.shots[this.i]; }
   get time() { return this.shots.slice(0, Math.max(0, this.i)).reduce((n, s) => n + s.len, 0) * this.c.k + this.t; }
 
-  set(s: FilmState) {
-    if (this.s) return;
+  set(_: FilmState) {
+    if (this.i < 0 && this.s) this.cut(0); // `ahead` has the state; the film never changes it
+  }
+  async ahead(s: FilmState, pace: Pace) {
     this.s = s;
     const { f, stage, tags, css } = this.c;
     (s.set === "yard" ? yard : studio)(this.c);
@@ -94,8 +97,12 @@ export class Film implements Scene<FilmState> {
       stage.scene.add(av.root);
       this.ones.push({ av, act, k, r: (n) => (hashOf(`${p.id}:${n}`) % 1000) / 1000, shade: 0, y: 0, at: 0, pose: "" });
     };
-    s.acts.forEach((a, i) => a.people.forEach((p, k) => add(p, i, k)));
-    s.rest.forEach((p, k) => add(p, 9, k));
+    await pace.breathe();
+    for (const [i, a] of s.acts.entries()) for (const [k, p] of a.people.entries()) add(p, i, k);
+    for (const [k, p] of s.rest.entries()) {
+      add(p, 9, k);
+      await pace.breathe();
+    }
     const short = shortNames([...s.acts.flatMap((a) => a.people), ...s.rest]);
     s.acts.forEach((a, i) => {
       tags.add(`p${i + 1}`, a.people.length === 1 ? short.get(a.people[0]!.id)! : a.name, css.tag!).toggleAttribute("data-few", true);
@@ -113,7 +120,11 @@ export class Film implements Scene<FilmState> {
       if (run && s.set === "yard") this.c.fx.dust(avatar.x, 0, avatar.z, 2, 0.05, 0xfff0d0);
     };
     this.shots = cutFor(s.story, s.acts.length);
-    this.cut(0);
+    // the steps of the class photo now, not in the middle of the film
+    const last = this.shots.find((x) => x.photo);
+    await pace.breathe(true);
+    if (last) this.arrange(last.cam[1], last.fov ?? 22);
+    await pace.breathe(true);
   }
 
   private who(w: Who): One[] {

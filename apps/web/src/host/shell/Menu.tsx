@@ -4,6 +4,7 @@ import { t, type TextKey } from "../../text/t";
 import { Avatar } from "../../ui/Avatar";
 import { Icon } from "../../ui/Icon";
 import { useSound } from "../../sound";
+import { forgetSlow } from "../motion";
 import type { HostPrefs } from "../settings";
 import s from "./shell.module.css";
 
@@ -33,6 +34,8 @@ export function Prefs({ prefs, set }: { prefs: HostPrefs; set: (p: Partial<HostP
         <input type="range" min="0.8" max="1.5" step="0.1" value={prefs.textScale} onChange={(e) => set({ textScale: Number(e.target.value) })} />
       </label>
       <Seg label={t("settings.motion")} value={prefs.motion} onChange={(motion) => set({ motion })} options={[["high", t("settings.motionHigh")], ["medium", t("settings.motionMedium")], ["low", t("settings.motionLow")], ["off", t("settings.motionOff")]]} />
+      {/* "Tự động" starts over: what was learned before is forgotten */}
+      <Seg label={t("settings.slow")} value={prefs.slow} onChange={(slow) => { forgetSlow(); set({ slow }); }} options={[["auto", t("settings.slowAuto")], ["on", t("settings.slowOn")], ["off", t("settings.slowOff")]]} />
       <Seg label={t("settings.theme")} value={prefs.look} onChange={(look) => set({ look })} options={[["light", t("settings.themeLight")], ["dark", t("settings.themeDark")]]} />
       <Switch label={t("settings.sound")} on={sound.on} onChange={(on) => setSound({ on })} />
       <label className={s.range}><span>{t("settings.volume")}<b>{Math.round(sound.volume * 100)}%</b></span>

@@ -10,8 +10,8 @@ import type { MomentState, RareKind } from "../live/moment";
 import { Crowd, Scene } from "../Screens";
 import s from "./rare.module.css";
 
-/** ms on screen once the picture is there, and the longest wait for it */
-const SHOW = 2500, WAIT = 1200;
+/** ms on screen once the picture is there, and the longest wait for the scene: after that the flat picture plays instead */
+const SHOW = 2500, WAIT = 5000;
 
 /** the name as called in class, one word per line: "Gia / Huy"; longer when two people share it */
 export function lines(name: string, all: readonly { name: string }[]): string[] {
@@ -27,7 +27,7 @@ export function Rare({ v, m, onDone }: { v: Pick<HostView, "players">; m: Moment
   const kind = m.id as RareKind;
   const root = useRef<HTMLDivElement>(null);
   const [three, onReady] = use3D();
-  const [go, setGo] = useState(false);
+  const [go, setGo] = useState(!three);
   const done = useRef(onDone);
   done.current = onDone;
   const who = useMemo(() => {
@@ -37,7 +37,7 @@ export function Rare({ v, m, onDone }: { v: Pick<HostView, "players">; m: Moment
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const state = useMemo<MomentState>(() => ({ id: kind, who }), [kind, who]);
   useEffect(() => {
-    const id = setTimeout(() => (go ? done.current() : setGo(true)), go ? SHOW : WAIT);
+    const id = setTimeout(() => (go ? done.current() : (onReady(false), setGo(true))), go ? SHOW : WAIT);
     return () => clearTimeout(id);
   }, [go]);
   useRefit(root, () => root.current?.querySelectorAll<HTMLElement>("[data-big]").forEach((el) => fitText(el, el.clientHeight, 340, 48)), [m]);

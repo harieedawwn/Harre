@@ -2,11 +2,11 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { t } from "../../text/t";
 import { Stage } from "../../ui/base";
-import { useRefit } from "../fit";
+import { largest, useRefit } from "../fit";
 import { Live } from "../live/Live";
 import type { Shot } from "../live/film/shots";
 import type { FilmState } from "../live/film/film";
-import { kOf, level } from "../motion";
+import { kOf, level, weak } from "../motion";
 import { lines } from "../rare/Rare";
 import { Scene } from "../Screens";
 import type { Story } from "./story";
@@ -14,17 +14,18 @@ import s from "./film.module.css";
 
 /** the biggest size at which every line has room; lines may be set flush right, where overflow does not show in scrollWidth */
 function fitLines(el: HTMLElement) {
-  for (let px = 300; px >= 40; px -= 4) {
+  const fits = (px: number) => {
     el.style.fontSize = `${px}px`;
     const own = [...el.children] as HTMLElement[], row = getComputedStyle(el).flexDirection === "row";
     const w = row ? own.reduce((n, x) => n + x.offsetWidth + px * 0.24, 0) : Math.max(...own.map((x) => x.offsetWidth));
     const h = row ? Math.max(...own.map((x) => x.offsetHeight)) : own.reduce((n, x) => n + x.offsetHeight, 0);
-    if (w <= el.clientWidth && h <= parseFloat(getComputedStyle(el).maxHeight)) return;
-  }
+    return w <= el.clientWidth && h <= parseFloat(getComputedStyle(el).maxHeight);
+  };
+  if (!fits(300)) largest(40, 300, fits, 4);
 }
 
-/** longest wait for the first picture, ms */
-const WAIT = 4000;
+/** longest wait for the first picture, ms: an old laptop needs a few seconds, and without it the film would be lost */
+const WAIT = 9000;
 
 export function Film({ story, all, onDone }: { story: Story; all: readonly { name: string }[]; onDone: () => void }) {
   const [shot, setShot] = useState<Shot | null>(null);
@@ -46,7 +47,7 @@ export function Film({ story, all, onDone }: { story: Story; all: readonly { nam
   const team = !!act && act.people.length > 1;
   const name = act && (w!.who === "top" && ties.length > 1 ? ties.map((a) => lines(a.name, all).join(" ")) : team ? [act.name] : lines(act.name, all));
   const place = act && !story.draw && (ties.length > 1 ? t("film.tie", { n: act.place }) : team && act.place === 1 ? t("film.team") : t("film.place", { n: act.place }));
-  const css = { "--len": `${(shot?.len ?? 1) * k}s`, "--at": `${(w?.t ?? 0) * k}s`, "--blur": `${shot?.blur ?? 0}px`, "--dark": shot?.dark ?? 0, "--photo": `${(shot?.photo ?? 0) * k}s` } as CSSProperties;
+  const css = { "--len": `${(shot?.len ?? 1) * k}s`, "--at": `${(w?.t ?? 0) * k}s`, "--blur": `${weak() ? 0 : (shot?.blur ?? 0)}px`, "--dark": shot?.dark ?? 0, "--photo": `${(shot?.photo ?? 0) * k}s` } as CSSProperties;
   return (
     <div className={s.film} data-testid="film" data-story={story.id} data-set={story.set} data-shot={shot?.id} data-side={shot?.side ?? "mid"} style={css}>
       {story.set === "studio" && <div key={`g${shot?.id}`} className={s.ground}><Scene /><i className={s.dark} /></div>}

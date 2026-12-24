@@ -3,6 +3,7 @@
  * light (tools/3d/sprites.mjs), put together here pixel by pixel. Each part brings its depth, so a braid falls over the
  * shoulder and behind the strap exactly as in 3D, and its skin and hair are tinted like the 3D material does.
  */
+import { Pace } from "../three/pace";
 import { PARTS, VIEW } from "./look-data";
 
 export type Mood = "smile" | "laugh";
@@ -48,15 +49,25 @@ function pic(name: string): Promise<HTMLImageElement> {
 const TOUCH = 0.003; // metres a higher rank wins by: about what the coded depth is good for
 let work: CanvasRenderingContext2D | null = null;
 
+/** one figure after the other, in small pieces: a board full of people must not stop the page while its rows are moving */
+const pace = new Pace(12);
+let line: Promise<unknown> = Promise.resolve();
+
 /** k = 1 for the big figure, 2 for lists (half the size) */
 async function build(code: string, mood: Mood, k: 1 | 2): Promise<HTMLCanvasElement> {
   const parts = partsOf(code, mood);
   const ims = await Promise.all(parts.map((p) => pic(p.name)));
+  const mine = line.then(() => paint(code, parts, ims, k));
+  line = mine.catch(() => {});
+  return mine;
+}
+async function paint(code: string, parts: Part[], ims: HTMLImageElement[], k: 1 | 2): Promise<HTMLCanvasElement> {
   const W = VIEW.W / k, H = VIEW.H / k;
   const rgb = new Float32Array(W * H * 3), al = new Float32Array(W * H), z = new Float32Array(W * H).fill(1e9);
   const c = code.padEnd(8, "0"), skin = tint(SKINS[(parseInt(c[1]!, 36) || 0) % 5]!), hair = tint(HAIRS[(parseInt(c[3]!, 36) || 0) % 8]!);
   work ??= document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
-  parts.forEach((p, i) => {
+  for (const [i, p] of parts.entries()) {
+    await pace.breathe();
     const im = ims[i]!, w = p.w / k, h = p.h / k, hw = p.w / 2, hh = p.h / 2;
     const cv = work!.canvas;
     cv.width = Math.ceil(w); cv.height = Math.ceil(h);
@@ -80,7 +91,8 @@ async function build(code: string, mood: Mood, k: 1 | 2): Promise<HTMLCanvasElem
       al[o] = wNew + wOld;
       if (front && a > 0.5) z[o] = d;
     }
-  });
+  }
+  await pace.breathe();
   const out = document.createElement("canvas");
   out.width = W; out.height = H;
   const g = out.getContext("2d")!, img = g.createImageData(W, H);

@@ -1,44 +1,47 @@
 /**
- * The projector's ×2 ×3 ×4 moment, laid over whatever screen is there (that screen shows through, blurred and dark).
- * Parent: positioned, `container-type: size`. `at` = seconds since the step began. `<Aura>` is a separate layer, because it outlives this one.
+ * The projector's ×2 ×3 ×4 moment, laid over whatever screen is there. Pictures of a 3D card on real planes, moved by the compositor:
+ * no WebGL, nothing to build when it starts. `at` = seconds since the step began. `<Aura>` is a separate layer, because it outlives this one.
  */
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { BoostX } from "@harre/core";
 import { BoostTitle, boostClass, startAt } from "../../ui/BoostParts";
 import s from "../../ui/boost.module.css";
-import { level } from "../motion";
-import type { BoostCard } from "./card";
+import { level, weak } from "../motion";
+import { BOOST_SECS, cardFrames, glintFrames, still, veilFrames } from "./pose";
+
+const src = (x: BoostX) => [`/3d/cut/x${x}-l.webp`, `/3d/cut/x${x}-bl.webp`] as const;
+const kept = new Map<string, HTMLImageElement>();
+/** fetch and decode during the screen before; the pictures stay decoded because they are held here */
+export const warmBoost = (x: BoostX) => src(x).forEach((u) => {
+  if (kept.has(u)) return;
+  const im = new Image();
+  im.src = u;
+  kept.set(u, im);
+  im.decode().catch(() => kept.delete(u));
+});
+const EDGES = [-2, -1, 0, 1, 2];
 
 export function Boost({ x, at }: { x: BoostX; at: number }) {
-  const cv = useRef<HTMLCanvasElement>(null), veil = useRef<HTMLDivElement>(null);
-  const [flat, setFlat] = useState(false);
+  const card = useRef<HTMLDivElement>(null), veil = useRef<HTMLDivElement>(null);
   const [quiet] = useState(() => level() === "low" || level() === "off");
+  const [soft] = useState(() => !weak());
   const [from] = useState(at);
-  useEffect(() => {
-    let raf = 0, dead = false, card: BoostCard | null = null;
-    const t0 = performance.now() - from * 1000;
-    const size = () => card?.resize();
-    import("./card").then(async (m) => {
-      if (!cv.current) return;
-      const c = await m.createCard(cv.current, x);
-      if (dead) return c.dispose();
-      card = c;
-      if (quiet) return c.render(1.9);
-      const frame = () => {
-        const t = (performance.now() - t0) / 1000;
-        c.render(Math.min(t, m.BOOST_SECS));
-        if (veil.current) veil.current.style.opacity = String(m.pose(t).veil);
-        if (t < m.BOOST_SECS) raf = requestAnimationFrame(frame);
-      };
-      frame();
-    }).catch(() => { if (!dead) setFlat(true); });
-    addEventListener("resize", size);
-    return () => { dead = true; cancelAnimationFrame(raf); removeEventListener("resize", size); card?.dispose(); };
-  }, [x, from, quiet]);
+  useLayoutEffect(() => {
+    if (quiet) return void Object.assign(card.current!.style, still());
+    const o: KeyframeAnimationOptions = { duration: BOOST_SECS * 1000, delay: -from * 1000, fill: "both", easing: "linear" };
+    const glints = [...card.current!.querySelectorAll("[data-glint]")];
+    const all = [card.current!.animate(cardFrames(), o), veil.current!.animate(veilFrames(), o), ...glints.map((g) => g.animate(glintFrames(), o))];
+    return () => all.forEach((a) => a.cancel());
+  }, [from, quiet]);
+  const [front, back] = src(x);
   return (
-    <div className={`${boostClass(x)} ${quiet || flat ? s.quiet : ""}`} style={{ position: "absolute", inset: 0, ...startAt(from) }}>
-      <div ref={veil} className={s.veil} />
-      {flat ? <img className={s.still} src={`/3d/cut/x${x}.webp`} alt="" /> : <canvas ref={cv} className={s.card} />}
+    <div className={`${boostClass(x)} ${s.room} ${quiet ? s.quiet : ""}`} style={startAt(from)}>
+      <div ref={veil} className={s.veil} data-soft={soft || undefined} />
+      <div ref={card} className={s.solid}>
+        {EDGES.map((i) => <i key={i} className={s.edge} style={{ transform: `translateZ(${i * 0.36}cqh)` }} />)}
+        <div className={s.face}><img src={front} alt="" /><i data-glint="" /></div>
+        <div className={s.face} data-back=""><img src={back} alt="" /><i data-glint="" /></div>
+      </div>
       <BoostTitle x={x} />
     </div>
   );

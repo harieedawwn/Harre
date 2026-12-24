@@ -4,7 +4,7 @@ import { Conn } from "../net/socket";
 import { t, type TextKey } from "../text/t";
 import { Icon } from "../ui/Icon";
 import { BoostLayer } from "../ui/BoostLayer";
-import { Boost } from "./boost/Boost";
+import { Boost, warmBoost } from "./boost/Boost";
 import { Film } from "./film/Film";
 import { remember, storyOf, type Past } from "./film/story";
 import { canFilm, warm3D } from "./live/Live";
@@ -63,7 +63,7 @@ function useUnder(v: QuizView | null, now: () => number): QuizView | null {
     const id = setTimeout(() => setSwapped(at), Math.max(0, SWAP_S * 1000 - (now() - at)));
     return () => clearTimeout(id);
   }, [at, now]);
-  useEffect(() => { if (v?.nextBoost) void import("./boost/card"); }, [v?.nextBoost]);
+  useEffect(() => { if (v?.nextBoost) warmBoost(v.nextBoost); }, [v?.nextBoost]);
   useEffect(() => { if (v && v.phase !== "boost") before.current = v; }, [v]);
   const b = before.current;
   return at && swapped !== at && b && b.code === v!.code && b.phase !== "lobby" ? b : v;

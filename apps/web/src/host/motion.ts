@@ -1,6 +1,12 @@
 /** Motion levels: high | medium | low | off (prefers-reduced-motion already mapped to low by settings.ts). */
 export type Level = "high" | "medium" | "low" | "off";
 export const level = (): Level => (document.documentElement.dataset.motion as Level) || "high";
+/** A machine that should not blur whole screens: few cores or little memory, or it was seen dropping frames before. */
+export const weak = (): boolean => {
+  const n = navigator as Navigator & { deviceMemory?: number };
+  try { if (localStorage.getItem("harre.slow") === "1") return true; } catch { /* no storage */ }
+  return (n.hardwareConcurrency || 8) <= 4 || (n.deviceMemory ?? 8) <= 4;
+};
 export const kOf = (l: Level) => ({ high: 1, medium: 0.85, low: 0, off: 0 })[l];
 type Gsap = typeof import("gsap").gsap;
 let g: Promise<Gsap> | null = null;

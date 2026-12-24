@@ -73,7 +73,7 @@ test("with motion off the card is a still picture with its title", async ({ brow
   const bot = new Bot(room.code, "Bạn 1", "silent", 0);
   await bot.connect();
   await host.getByRole("button", { name: vi["lobby.hostStart"] }).click();
-  await expect(host.getByTestId("boost").locator("canvas,img")).toBeVisible();
+  await expect(host.getByTestId("boost").locator("img").first()).toBeVisible();
   await expect(host.getByTestId("boost").getByText("Nhân")).toHaveCSS("opacity", "1");
   await expect(host.getByTestId("boost")).toHaveCount(0);
   bot.close();

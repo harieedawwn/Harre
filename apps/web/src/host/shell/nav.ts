@@ -15,3 +15,5 @@ export const takeFile = () => { const f = handed; handed = null; return f; };
 export const useSearch = () => useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), () => location.search);
 /** for plain left clicks on links */
 export const link = (url: string) => ({ href: url, onClick: (e: React.MouseEvent) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); go(url); } });
+/** the page is something else now: a reload must not come back here */
+export const tidy = () => { if (location.search) { history.replaceState(null, "", location.pathname); ping(); } };

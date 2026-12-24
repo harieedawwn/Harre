@@ -66,6 +66,9 @@
  .acts:has(.sec+.sec){width:100%;flex-wrap:wrap}
  .acts:has(.sec+.sec) .pri{flex:1 0 100%}
  .acts:has(.sec+.sec) .sec{flex:1}
+ /* short labels that fit side by side */
+ .app .bar:has([data-onerow]) .acts{flex-wrap:nowrap;gap:6px}
+ .app .bar:has([data-onerow]) .acts :is(.pri,.sec){flex:1 1 auto;padding-inline:8px;font-size:15px;white-space:nowrap}
  .panel{bottom:calc(66px + env(safe-area-inset-bottom));max-height:calc(100% - 78px)}
 }
 @media (max-height:480px){.bar{min-height:52px;padding-block:4px}.menuBtn{width:44px;height:44px}.pri,.sec,.acts{min-height:44px}.panel{bottom:58px;max-height:calc(100% - 66px)}}

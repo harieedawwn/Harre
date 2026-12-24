@@ -6,6 +6,9 @@
  *   POST /api/quiz             quiz JSON → {id, editKey}
  *   GET  /api/quiz/<id>        → quiz
  *   PUT  /api/quiz/<id>        quiz JSON, header X-Edit-Key → {ok}
+ *   PUT  /api/quiz/<id>/keep   {title, theme?}, header X-Edit-Key → the quiz (a played selection stays)
+ *   POST /api/pick             {title, theme?, questions, from: (quizId|null)[], keep?} → {id, editKey, n, missing: [{i, why}]}
+ *                              (questions out of any quizzes become one quiz; pictures are copied here; deleted after 7 days unless kept)
  *   GET  /api/usage            → {day, rooms, warn}
  *   PUT  /api/quiz/<id>/img?path=images/a.webp   image bytes (≤ 1 MB), header X-Edit-Key → {ok}
  *   GET  /api/quiz/<id>/media  → {hash|null}  (hash of the media pack)
@@ -48,6 +51,26 @@ class HttpError extends Error {
   ) {
     super(code);
   }
+}
+
+/** One quiz out of questions from many. What can't be put together is reported, the rest is made. */
+async function pick(req: Request, env: Env): Promise<Response> {
+  const body = ((await readJson(req)) ?? {}) as { title?: unknown; theme?: unknown; questions?: unknown; from?: unknown; keep?: unknown };
+  const r = parseQuiz({ harre: 1, title: body.title, theme: body.theme, questions: body.questions });
+  if (!r.ok) throw new HttpError(400, "invalid_quiz", { issues: r.issues });
+  const from = body.from;
+  if (!Array.isArray(from) || from.length !== r.quiz.questions.length) throw new HttpError(400, "bad_from");
+  const sources = from.map((x: unknown) => (typeof x === "string" && QUIZ_ID.test(x) ? x : null));
+  const editKey = randomKey();
+  const editHash = await sha256(editKey);
+  for (let i = 0; i < 4; i++) {
+    const id = randomId(8);
+    const made = await quizStub(env, id).assemble(r.quiz, sources, editHash, body.keep !== true);
+    if (made.taken) continue;
+    if (!made.n) throw new HttpError(404, "nothing_left", { missing: made.missing });
+    return json({ id, editKey, n: made.n, missing: made.missing }, 201);
+  }
+  throw new HttpError(503, "no_id");
 }
 
 async function createRoom(req: Request, env: Env): Promise<Response> {
@@ -111,6 +134,18 @@ async function quizRoutes(req: Request, env: Env, id: string | null): Promise<Re
 
 const IMG_PATH = /^images\/[\w.\-]{1,100}$/;
 
+async function keepQuiz(req: Request, env: Env, id: string): Promise<Response> {
+  if (req.method !== "PUT") throw new HttpError(405, "method");
+  if (!QUIZ_ID.test(id)) throw new HttpError(404, "not_found");
+  const body = ((await readJson(req)) ?? {}) as { title?: unknown; theme?: unknown };
+  const r = parseQuiz({ harre: 1, title: body.title, theme: body.theme, questions: [{ type: "info", prompt: "-" }] });
+  if (!r.ok) throw new HttpError(400, "invalid_quiz", { issues: r.issues });
+  const res = await quizStub(env, id).keep(r.quiz.title, r.quiz.theme, await sha256(req.headers.get("X-Edit-Key") ?? ""));
+  if (res === "missing") throw new HttpError(404, "not_found");
+  if (res === "forbidden") throw new HttpError(403, "forbidden");
+  return json(res);
+}
+
 async function quizMedia(req: Request, env: Env, id: string, kind: "img" | "media", url: URL): Promise<Response> {
   if (!QUIZ_ID.test(id)) throw new HttpError(404, "not_found");
   const stub = quizStub(env, id);
@@ -172,6 +207,9 @@ export default {
       if (rm && req.method === "GET") return (await roomStub(env, rm[1]!).exists()) ? json({ ok: true }) : json({ error: "no_room" }, 404);
       const qm = path.match(/^\/api\/quiz(?:\/([^/]+))?$/);
       if (qm) return await quizRoutes(req, env, qm[1] ?? null);
+      if (path === "/api/pick" && req.method === "POST") return await pick(req, env);
+      const qk = path.match(/^\/api\/quiz\/([^/]+)\/keep$/);
+      if (qk) return await keepQuiz(req, env, qk[1]!);
       const qs = path.match(/^\/api\/quiz\/([^/]+)\/(img|media)$/);
       if (qs) return await quizMedia(req, env, qs[1]!, qs[2] as "img" | "media", url);
       if (path === "/api/usage" && req.method === "GET") return json(await usageStub(env).read());

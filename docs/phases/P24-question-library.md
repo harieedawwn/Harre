@@ -39,14 +39,20 @@ Every question the teacher ever made is in one place. Before a lesson they open 
 Storage, merge and server by tests first. Budget: 4 sheets, critic included.
 
 ## Done when
-- [ ] tests: bringing in old quizzes, update after saving, move, same question twice, delete and undo, copy out and in twice, rebuild after a wipe
-- [ ] worker tests: selection from 3 quizzes with pictures, a missing source, 100 questions, deletes itself, kept when saved
-- [ ] e2e: make two quizzes (one from a ZIP with pictures), tick 3 questions across them, play them with a bot in the classic mode with the right pictures, points and order; the home list still has two quizzes
-- [ ] e2e: answers are not in the page before "Hiện đáp án"
-- [ ] typing in the search with 2,000 questions answers within 100 ms at 4× slower CPU
-- [ ] sweep: 0 overflow at both sizes with long questions and formulas; `critic` pass done
+- [x] tests: bringing in old quizzes, update after saving, move, same question twice, delete and undo, copy out and in twice, rebuild after a wipe
+- [x] worker tests: selection from 3 quizzes with pictures, a missing source, 100 questions, deletes itself, kept when saved
+- [x] e2e: make two quizzes (one from a ZIP with pictures), tick 3 questions across them, play them with a bot in the classic mode with the right pictures, points and order; the home list still has two quizzes
+- [x] e2e: answers are not in the page before "Hiện đáp án"
+- [x] typing in the search with 2,000 questions answers within 100 ms at 4× slower CPU
+- [x] sweep: 0 overflow at both sizes with long questions and formulas; `critic` pass done
 
 ## Not now
 - accounts, sync between computers, sharing a library, AI writing questions, folders and tags
 
 ## Log
+**Changed**: `packages/core/src/quiz/library.ts` (rules) and `library-file.ts` (copy), `POST /api/pick` and `PUT /api/quiz/<id>/keep`, `apps/web/src/host/library/`, entry points on home, in the editor, after a game and in "next". Spec: docs/spec/library.md.
+**Checked**: core tests 1-2 lines per Done-when item in `library.test.ts`; `worker/test/pick.test.ts`; `e2e/library.spec.ts` (6 tests); old specs editor, media, game, keyboard, sweep pages and panels; `fonts_check --title` 0 in 118 states; search with 2,000 questions at 4x: worst 82 ms over 5 runs. A running room took its next quiz from the library in a one-off script (same code kept). Sheets opened: 3 of 4 (one by the critic).
+**Critic**: 7 points, 6 fixed. Not done: moving "Tải/Nạp bản sao" away from the top on phones, they scroll out of sight with the header.
+**Chosen**: questions with the same words but other seconds or points count as one, the last saved wins. A question whose picture is gone is left out, not played without it. Pictures no quiz uses any more now stay on the server (≤ 120 per quiz), otherwise a question taken out of its quiz would lose its picture. Loaded copies keep full pictures in IndexedDB, beyond "small previews", in case the server lost them.
+**Gotchas**: a rebuild empties dist and a running `wrangler dev` then answers 404: restart it. There is no button to take a quiz off the home list; the library would keep its questions.
+**Not tested**: real phones and Zalo's browser, Safari's storage, the real 7-day wait (the alarm was fired by hand).

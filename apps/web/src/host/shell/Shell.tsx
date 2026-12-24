@@ -6,8 +6,14 @@ import { t } from "../../text/t";
 import s from "./shell.module.css";
 
 const Slot = createContext<HTMLElement | null>(null);
+const StripSlot = createContext<HTMLElement | null>(null);
+/** Text of the current screen beside the menu button. */
+export function Strip({ children }: { children: ReactNode }) {
+  const slot = useContext(StripSlot);
+  return slot && createPortal(children, slot);
+}
 
-export interface Primary { label: string; onClick?: () => void; disabled?: boolean; /** submits this form instead of calling onClick */ form?: string }
+export interface Primary { label: string; onClick?: () => void; disabled?: boolean; /** submits this form instead of calling onClick */ form?: string; /** false where Space and → are for reading, not for starting something */ keys?: boolean }
 
 /** Actions of the current screen, rendered into the bar. `children` = secondary buttons (class `s.sec` via <Sec>). */
 export function Ctl({ primary, children }: { primary?: Primary | null; children?: ReactNode }) {
@@ -16,7 +22,7 @@ export function Ctl({ primary, children }: { primary?: Primary | null; children?
   return createPortal(
     <>
       {primary && (
-        <button className={s.pri} data-primary type={primary.form ? "submit" : "button"} form={primary.form} disabled={primary.disabled} onClick={primary.onClick}>{primary.label}</button>
+        <button className={s.pri} data-primary={primary.keys === false ? undefined : true} type={primary.form ? "submit" : "button"} form={primary.form} disabled={primary.disabled} onClick={primary.onClick}>{primary.label}</button>
       )}
       {children}
     </>,
@@ -47,6 +53,7 @@ function onKey(e: KeyboardEvent) {
 
 export function Shell({ children, strip, menu, menuOpen, onMenu, menuLabel, keys = true }: { children: ReactNode; strip?: ReactNode; menu?: ReactNode; menuOpen: boolean; onMenu: (open: boolean) => void; menuLabel: string; /** false where Space and → belong to the content (editor) */ keys?: boolean }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [side, setSide] = useState<HTMLElement | null>(null);
   useEffect(() => {
     if (!keys) return;
     window.addEventListener("keydown", onKey);
@@ -59,12 +66,12 @@ export function Shell({ children, strip, menu, menuOpen, onMenu, menuLabel, keys
     return () => window.removeEventListener("keydown", esc);
   }, [menuOpen, onMenu]);
   return (
-    <Slot.Provider value={slot}>
+    <Slot.Provider value={slot}><StripSlot.Provider value={side}>
       <div className={s.app}>
         <div className={s.view}>{children}</div>
         <footer className={s.bar}>
           {menu && <button type="button" className={s.menuBtn} aria-expanded={menuOpen} aria-label={menuLabel} onClick={() => onMenu(!menuOpen)}><Icon n={menuOpen ? "close" : "menu"} size={24} /></button>}
-          <div className={s.strip}>{strip}</div>
+          <div ref={setSide} className={s.strip}>{strip}</div>
           <div ref={setSlot} className={s.acts} />
         </footer>
         {menuOpen && (
@@ -74,6 +81,6 @@ export function Shell({ children, strip, menu, menuOpen, onMenu, menuLabel, keys
           </>
         )}
       </div>
-    </Slot.Provider>
+    </StripSlot.Provider></Slot.Provider>
   );
 }

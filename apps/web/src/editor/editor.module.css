@@ -20,6 +20,10 @@
 [data-file][data-disabled]{opacity:.5}
 @media (hover:hover){.btn:hover:not(:disabled),.ico:hover:not(:disabled),.back:hover{background:var(--g2)}}
 
+/* names of picture buttons, in our font (a native tooltip is the system's) */
+[data-tip]{position:relative}
+@media (hover:hover){[data-tip]:hover::after,[data-tip]:focus-visible::after{content:attr(data-tip);position:absolute;z-index:5;right:0;top:calc(100% + 6px);padding:5px 10px;border-radius:6px;background:var(--ink);color:var(--bg);font:600 14px/1.4 var(--font-body);white-space:nowrap;pointer-events:none}}
+
 .guide{flex:none;display:flex;align-items:center;gap:12px;padding:16px 16px 16px 20px;border-radius:var(--r-tile);background:var(--g1)}
 .guide ol{flex:1;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1.2fr 1fr 1.4fr;gap:12px 28px}
 .guide li{display:flex;align-items:center;flex-wrap:wrap;gap:10px;font-weight:600}
@@ -43,6 +47,7 @@
 .list [aria-current] b{background:var(--ink);color:var(--bg)}
 .list [aria-current] span{font-weight:600}
 .addQ{flex:none;display:flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:8px 16px;border:0;border-radius:var(--r-ctl);background:var(--g2);color:var(--ink);font-weight:700;transition:transform .14s var(--ease-out)}
+.addQ[data-quiet]{background:var(--g1);font-weight:600}
 .addQ:active{transform:scale(.97)}
 
 .form{grid-area:form;min-height:0;overflow:auto;overscroll-behavior:contain;margin:0 -6px;padding:0 6px 32px;display:flex;flex-direction:column;gap:16px}

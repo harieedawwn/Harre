@@ -27,13 +27,14 @@ Worker: ~3 per phone (ws upgrade, media pack, join) + host ≈ 130. DO: 42 conne
 - Images reach phones as ONE media pack per game (`GET /m/<quizId>/<hash>`), never one request per image. Phones may hide images (host setting).
 - Clients rate-limit themselves; the DO drops >10 msgs/s per socket.
 - The hall (42 phones tapping wildly for 10 minutes; `node tools/class.mjs hall`, `worker/test/hall.test.ts`): at most 507 messages a phone, 1,171 billed requests with keepalive and connects (limit 1,300), 0 rows for walking and emotes.
+- A selection from the question library (30 questions with 30 pictures; library.md): 1 Worker request, 1 DO request plus 1 per quiz the pictures come from (another per 8 MB), 62 rows written (2 per picture with its index, the quiz, its alarm). It deletes itself after 7 days: 1 alarm request. Browsing the library: 0 requests.
 - Keepalive uses `setWebSocketAutoResponse` ("p"→"q"): answered without waking the object. Clock sync messages only at join and once before each question.
 - `worker/src/usage.ts`: count rooms created per UTC day in a singleton DO; above 70% of the daily budget (400 rooms) show a soft warning in the host, at 100% refuse new rooms so that running ones keep their rows; on that and on DO limit errors show a friendly "hệ thống quá tải, thử lại sau 7 giờ sáng" screen (text from vi.json).
 
 ## Routing (one Worker, `wrangler.jsonc`)
 - Static assets from `apps/web/dist`, `not_found_handling: single-page-application`, `run_worker_first: ["/api/*", "/ws/*", "/m/*"]`.
 - `/` player join page (lightest); from 900 px without a code in the address it loads the home of `/host`. `/#123456` = join code from QR (strip anything that isn't a digit; Zalo appends `?zarsrc=` even after `#`). `/host` home and projector, `/host?edit=<quizId>` editor, `/q/<quizId>` share link (preview + "play" + "copy to edit").
-- `POST /api/rooms` → creates room code, returns `{code, hostKey}`. `GET /api/rooms/<code>` → 200 | 404 | 503. `GET /ws/<code>?role=host|play` → RoomDO. `POST/GET/PUT /api/quiz[/<id>]` → QuizDO (editKey in header for writes). `GET /m/<quizId>/<hash>` media pack, `Cache-Control: public, max-age=31536000, immutable`.
+- `POST /api/rooms` → creates room code, returns `{code, hostKey}`. `GET /api/rooms/<code>` → 200 | 404 | 503. `GET /ws/<code>?role=host|play` → RoomDO. `POST/GET/PUT /api/quiz[/<id>]` → QuizDO (editKey in header for writes). `POST /api/pick`, `PUT /api/quiz/<id>/keep`: selections (library.md). `/host?library` question library. `GET /m/<quizId>/<hash>` media pack, `Cache-Control: public, max-age=31536000, immutable`.
 
 ## Durable Objects
 - `RoomDO` (name = `room:<code>`), `locationHint: "apac"`. Shell around core reducers; see protocol.md. Expires itself 2 h after last activity (alarm → `deleteAll`).

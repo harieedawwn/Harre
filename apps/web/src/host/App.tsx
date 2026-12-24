@@ -11,7 +11,7 @@ import { remember, storyOf, type Past } from "./film/story";
 import { can3D, canFilm, LiveSeen, warm3D } from "./live/Live";
 import { chunk } from "./chunk";
 import { Chooser, Home, NextUp, QuizPicker, sampleItem } from "./home/Home";
-import { library, markPlayed, type LibraryItem } from "./home/library";
+import { library, markPlayed, picked, pickedItem, ticks, type LibraryItem, type Picked } from "./home/library";
 import { MODES, modeOf, viewMode, type ModeId } from "./modes";
 import { kOf, level, loadGsap } from "./motion";
 import { Question } from "./Question";
@@ -20,6 +20,7 @@ import { Board, Explain, Invite, Lobby, Podium } from "./Screens";
 import { usePrefs } from "./settings";
 import type { PickGame } from "./roster/Sheet";
 import { Prefs, RoomMenu } from "./shell/Menu";
+import { go, tidy, useSearch } from "./shell/nav";
 import { Ctl, Need, Sec, Shell } from "./shell/Shell";
 import { vt } from "./shell/vt";
 import { Stage } from "../ui/base";
@@ -33,7 +34,9 @@ const KEY = "harre.host.room";
 interface Room { code: string; hostKey: string; quizId?: string }
 const readRoom = (): Room | null => { try { return JSON.parse(localStorage.getItem(KEY) ?? "null") as Room | null; } catch { return null; } };
 const saveRoom = (r: Room | null) => { try { if (r) localStorage.setItem(KEY, JSON.stringify(r)); else localStorage.removeItem(KEY); } catch { /* storage blocked */ } };
-const itemOf = (id: string): LibraryItem => library().find((x) => x.id === id) ?? { ...sampleItem(), id };
+const itemOf = (id: string): LibraryItem => { const p = picked(id); return library().find((x) => x.id === id) ?? (p ? pickedItem(p) : { ...sampleItem(), id }); };
+const QuestionLibrary = lazy(() => import("./library/Library").then((m) => ({ default: m.QuestionLibrary })));
+const KeepSheet = lazy(() => import("./library/Save").then((m) => ({ default: m.KeepSheet })));
 
 /** lazy screens of the modes that own the whole stage */
 const SCREENS = Object.fromEntries(MODES.filter((m) => m.load).map((m) => [m.id, lazy(m.load!)]));
@@ -46,7 +49,7 @@ const CupBoard = CUP.pick((m) => m.CupBoard), CupConfig = CUP.pick((m) => m.CupC
 type QuizView = HostView | TeamHostView | TugHostView | RaceHostView | CupHostView;
 type Msg = Record<string, unknown> & { t: string };
 /** What is on screen without a room, or over a finished game. */
-type Page = { p: "home" } | { p: "mode"; quiz: LibraryItem } | { p: "quiz" } | { p: "next" };
+type Page = { p: "home" } | { p: "mode"; quiz: LibraryItem; back?: Page } | { p: "quiz" } | { p: "next" } | { p: "library"; back: Page };
 
 /** Screens that differ by this key are joined by a shared-element transition; inside one key the screen animates itself. */
 const sceneOf = (v: AnyHostView | null) => (!v ? "" : v.phase === "intro" || v.phase === "open" || v.phase === "closed" || v.phase === "reveal" ? `${viewMode(v)}:play` : `${viewMode(v)}:${v.phase}`);
@@ -89,7 +92,7 @@ export function App() {
   const show = useCallback((v: AnyHostView | null) => {
     const prev = latest.current;
     latest.current = v;
-    const put = () => { setView(latest.current); if (latest.current?.phase === "lobby" && sceneOf(prev) !== sceneOf(latest.current)) setPage({ p: "home" }); };
+    const put = () => { setView(latest.current); if (latest.current?.phase === "lobby" && sceneOf(prev) !== sceneOf(latest.current)) { setPage({ p: "home" }); ticks.write([]); tidy(); } };
     // the picker runs its own scene; everything else morphs between screens
     if (prev && v && toNext(prev, v)) vt(put, "blur");
     else if (v?.phase === "boost" && prev && prev.phase !== "lobby") put(); // the card arrives over the screen that is there
@@ -172,6 +175,11 @@ export function App() {
       void create(mode, (quizId ?? r?.quizId) || undefined);
     }, 1500);
   };
+  const [keep, setKeep] = useState<Picked | null>(null);
+  const [kept, setKept] = useState(0);
+  const chosen = useMemo(() => picked(readRoom()?.quizId), [view?.code, view?.phase, kept]); // eslint-disable-line react-hooks/exhaustive-deps
+  const query = useSearch();
+  const shelf = !view && page.p === "home" && new URLSearchParams(query).has("library");
   const playing = itemOf(readRoom()?.quizId ?? "");
   const over = view && (view.phase === "podium" || view.phase === "awards" || view.phase === "ended");
   const under = useUnder(view && "boost" in view ? (view as QuizView) : null, now);
@@ -186,18 +194,22 @@ export function App() {
     ) : (
       <>
         <Game view={under!} prog={prog} cmd={cmd} now={now} busy={busy} scale={prefs.textScale} onAgain={() => next(viewMode(view))}
-          onMode={() => vt(() => setPage({ p: "mode", quiz: playing }))} onQuiz={() => vt(() => setPage({ p: "quiz" }))} />
+          onMode={() => vt(() => setPage({ p: "mode", quiz: playing }))} onQuiz={() => vt(() => setPage({ p: "quiz" }))} onKeep={chosen && (() => setKeep(chosen))} />
         <BoostLayer view={view as QuizView} now={now} card={(x, at) => <Boost x={x} at={at} />} />
       </>
     );
     if (view.phase !== "lobby") strip = <><b style={{ viewTransitionName: "code" }} aria-label={`${t("join.codeLabel")} ${view.code}`}>{view.code}</b><span data-wide>{location.host}</span>{view.locked && <Icon n="lock" />}</>;
   } else if (page.p === "mode") {
     const quiz = page.quiz;
-    body = <Chooser quiz={quiz} busy={busy} err={err} onBack={() => vt(() => setPage({ p: "home" }))} onMode={(m) => (view ? next(m, quiz.id) : void create(m, quiz.id || undefined))} />;
+    body = <Chooser quiz={quiz} busy={busy} err={err} onBack={() => vt(() => setPage(page.back ?? { p: "home" }))} onMode={(m) => (view ? next(m, quiz.id) : void create(m, quiz.id || undefined))} />;
   } else if (page.p === "next" && view) {
-    body = <NextUp busy={busy} onBack={() => vt(() => setPage({ p: "home" }))} onQuiz={(quiz) => vt(() => setPage({ p: "mode", quiz }))} onTool={(m) => next(m)} />;
+    body = <NextUp busy={busy} onBack={() => vt(() => setPage({ p: "home" }))} onQuiz={(quiz) => vt(() => setPage({ p: "mode", quiz }))} onTool={(m) => next(m)} onLibrary={() => vt(() => setPage({ p: "library", back: page }))} />;
   } else if (page.p === "quiz" && view) {
-    body = <QuizPicker busy={busy} onBack={() => vt(() => setPage({ p: "home" }))} onPick={(x) => next(viewMode(view), x.id)} />;
+    body = <QuizPicker busy={busy} onBack={() => vt(() => setPage({ p: "home" }))} onPick={(x) => next(viewMode(view), x.id)} onLibrary={() => vt(() => setPage({ p: "library", back: page }))} />;
+  } else if (shelf || (page.p === "library" && view)) {
+    const back = page.p === "library" ? page.back : null;
+    body = <Suspense fallback={null}><QuestionLibrary busy={busy} onBack={() => (back ? vt(() => setPage(back)) : go("/host"))}
+      onPlay={(quiz) => { setErr(null); if (view && back?.p === "quiz") next(viewMode(view), quiz.id); else vt(() => setPage({ p: "mode", quiz, back: page })); }} /></Suspense>;
   } else {
     body = <Home busy={busy} err={err} onQuiz={(quiz) => { setErr(null); vt(() => setPage({ p: "mode", quiz })); }} onTool={(m) => void create(m)} />;
   }
@@ -213,6 +225,7 @@ export function App() {
       menu={<>{view && <RoomMenu v={view} cmd={cmd} onClose={() => setMenu(false)} onEnd={() => { cmd({ t: "end" }); setTimeout(leave, 60); }} />}<Prefs prefs={prefs} set={setPrefs} /></>}>
       {(down && view) || note ? <div className={s.banner} role="status">{down && view ? <><Icon n="offline" />{t(down)}</> : t(note!)}</div> : null}
       {body}
+      {keep && <Suspense fallback={null}><KeepSheet item={keep} onClose={(done) => { setKeep(null); if (done) { setKept((n) => n + 1); setNote("editor.saved"); } }} /></Suspense>}
     </Shell>
     </Codes.Provider>
   );
@@ -244,9 +257,9 @@ function ModeScreen({ v, cmd, settled }: { v: QuizView; cmd: (c: object) => void
 const ROPE_MS = 5200;
 /** longest wait for a scene that does not come */
 const LATE_MS = 9000;
-interface GameProps { view: QuizView; prog: { answered: number; connected: number } | null; cmd: (c: object) => void; now: () => number; scale: number; busy: boolean; onAgain: () => void; onMode: () => void; onQuiz: () => void }
+interface GameProps { view: QuizView; prog: { answered: number; connected: number } | null; cmd: (c: object) => void; now: () => number; scale: number; busy: boolean; onAgain: () => void; onMode: () => void; onQuiz: () => void; /** the game was a selection from the library, not a saved quiz */ onKeep?: () => void }
 
-function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz }: GameProps) {
+function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz, onKeep }: GameProps) {
   const q = v.question;
   const [, setTick] = useState(0);
   useEffect(() => {
@@ -323,7 +336,7 @@ function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz }:
       {v.phase === "podium" ? (
         <Ctl primary={{ label: t("podium.hostShowAwards"), onClick: () => cmd({ t: "next" }) }} />
       ) : (
-        <Ctl primary={{ label: t("end.again"), onClick: onAgain, disabled: busy }}><Sec onClick={onMode} disabled={busy}>{t("end.otherMode")}</Sec><Sec onClick={onQuiz} disabled={busy}>{t("end.otherQuiz")}</Sec></Ctl>
+        <Ctl primary={{ label: t("end.again"), onClick: onAgain, disabled: busy }}><Sec onClick={onMode} disabled={busy}>{t("end.otherMode")}</Sec><Sec onClick={onQuiz} disabled={busy}>{t("end.otherQuiz")}</Sec>{onKeep && <Sec onClick={onKeep} disabled={busy}>{t("lib.save")}</Sec>}</Ctl>
       )}
     </>
   );

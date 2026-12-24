@@ -6,17 +6,12 @@ import { go, link } from "../shell/nav";
 import { Ctl, Sec } from "../shell/Shell";
 import { Cover, ModePic } from "./Cover";
 import { fillCounts, lastMode, library, type LibraryItem } from "./library";
+import { when } from "./when";
 import s from "./home.module.css";
 
 const SAMPLE_N = 8;
 /** the built-in quiz; its theme is the one in core's sample-vi.json */
 export const sampleItem = (): LibraryItem => ({ id: "", title: t("home.sample"), n: SAMPLE_N, theme: { color: "bronze", ground: "class" }, mode: lastMode("") });
-const rel = new Intl.RelativeTimeFormat("vi", { numeric: "auto" });
-const when = (at: number) => {
-  const day = (n: number) => new Date(n).setHours(0, 0, 0, 0);
-  const d = Math.round((day(Date.now()) - day(at)) / 864e5);
-  return d < 30 ? rel.format(-d, "day") : new Intl.DateTimeFormat("vi-VN", { day: "numeric", month: "numeric" }).format(at);
-};
 const facts = (x: LibraryItem) => [x.n !== undefined && t("home.questionCount", { n: x.n }), x.at && t("home.lastPlayed", { when: when(x.at) })].filter(Boolean).join(", ");
 /** the first five covers make the shelf, the rest follow in rows */
 const SHELF = 5;
@@ -66,7 +61,7 @@ export function JoinField() {
 const Tools = ({ busy, onTool, but }: { busy: boolean; onTool: (id: ModeId) => void; but?: ModeId }) => (
     <ul className={s.tools}>
       {MODES.filter((m) => m.group === "tool" && m.id !== but).map((m) => (
-        <li key={m.id}><button type="button" disabled={busy} onClick={() => onTool(m.id)} title={t(`mode.${m.id}.desc`)}><ModePic id={m.id} /><span className="x">{t(`mode.${m.id}.name`)}</span></button></li>
+        <li key={m.id}><button type="button" disabled={busy} onClick={() => onTool(m.id)}><ModePic id={m.id} /><span className="x">{t(`mode.${m.id}.name`)}</span><small>{t(`mode.${m.id}.desc`)}</small></button></li>
       ))}
     </ul>
 );
@@ -78,6 +73,7 @@ export function Home({ busy, err, onQuiz, onTool }: { busy: boolean; err: string
       <header className={s.top}>
         <h1 className="x">{t("app.name")}</h1>
         <JoinField />
+        <a className={s.btn2} {...link("/host?library")}>{t("lib.title")}</a>
         <a className={s.btn} {...link("/host?edit")}>{t("home.newQuiz")}</a>
       </header>
       {err && <p role="alert" className={s.err}>{t(err as "net.overloaded")}</p>}
@@ -99,11 +95,11 @@ export function Chooser({ quiz, busy, err, onBack, onMode }: { quiz: LibraryItem
   useEffect(() => mark.current?.focus({ preventScroll: true }), []);
   return (
     <main className={`gr ${s.chooser}`} style={{ viewTransitionName: "scene" }}>
-      <h1 className="x">{t("home.chooseMode")}</h1>
+      <div className={s.what}><h1 className="x">{t("home.chooseMode")}</h1><p aria-live="polite">{t(`mode.${on}.desc`)}</p></div>
       {err && <p role="alert" className={s.err}>{t(err as "net.overloaded")}</p>}
       <ul className={s.posters}>
         {list.map((m) => (
-          <li key={m.id}><button ref={on === m.id ? mark : undefined} type="button" data-on={on === m.id || undefined} disabled={busy} title={t(`mode.${m.id}.desc`)} onFocus={() => setOn(m.id)} onClick={() => { setOn(m.id); onMode(m.id); }}>
+          <li key={m.id}><button ref={on === m.id ? mark : undefined} type="button" data-on={on === m.id || undefined} disabled={busy} onPointerEnter={(e) => e.pointerType === "mouse" && setOn(m.id)} onFocus={() => setOn(m.id)} onClick={() => { setOn(m.id); onMode(m.id); }}>
             <ModePic id={m.id} /><b className="x">{t(`mode.${m.id}.name`)}</b>
           </button></li>
         ))}
@@ -114,10 +110,10 @@ export function Chooser({ quiz, busy, err, onBack, onMode }: { quiz: LibraryItem
 }
 
 /** "Another quiz" from the end of a game. */
-export function QuizPicker({ busy, onBack, onPick }: { busy: boolean; onBack: () => void; onPick: (x: LibraryItem) => void }) {
+export function QuizPicker({ busy, onBack, onPick, onLibrary }: { busy: boolean; onBack: () => void; onLibrary: () => void; onPick: (x: LibraryItem) => void }) {
   return (
     <main className={s.home}>
-      <header className={s.top}><h1 className="x">{t("home.pickQuiz")}</h1></header>
+      <header className={s.top}><h1 className="x">{t("home.pickQuiz")}</h1><button type="button" className={s.btn2} onClick={onLibrary}>{t("lib.title")}</button></header>
       <section><Library onOpen={onPick} busy={busy} edit={false} /></section>
       <Ctl><Sec onClick={onBack}>{t("editor.back")}</Sec></Ctl>
     </main>
@@ -125,10 +121,10 @@ export function QuizPicker({ busy, onBack, onPick }: { busy: boolean; onBack: ()
 }
 
 /** The hall goes on: a quiz (then its mode) or another class tool, with the same people. */
-export function NextUp({ busy, onBack, onQuiz, onTool }: { busy: boolean; onBack: () => void; onQuiz: (x: LibraryItem) => void; onTool: (id: ModeId) => void }) {
+export function NextUp({ busy, onBack, onQuiz, onTool, onLibrary }: { busy: boolean; onBack: () => void; onLibrary: () => void; onQuiz: (x: LibraryItem) => void; onTool: (id: ModeId) => void }) {
   return (
     <main className={s.home}>
-      <header className={s.top}><h1 className="x">{t("hall.next")}</h1></header>
+      <header className={s.top}><h1 className="x">{t("hall.next")}</h1><button type="button" className={s.btn2} onClick={onLibrary}>{t("lib.title")}</button></header>
       <section aria-label={t("home.quizzes")}><Library onOpen={onQuiz} busy={busy} edit={false} /></section>
       <section aria-label={t("home.tools")}><Tools busy={busy} onTool={onTool} but="hall" /></section>
       <Ctl><Sec onClick={onBack}>{t("editor.back")}</Sec></Ctl>

@@ -6,6 +6,7 @@ export * from "./theme.js";
 export * from "./quiz/schema.js";
 export * from "./quiz/export.js";
 export * from "./quiz/order.js";
+export * from "./quiz/library.js";
 export * from "./media.js";
 export * from "./modes/index.js";
 export * from "./teams.js";

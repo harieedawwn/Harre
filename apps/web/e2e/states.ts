@@ -158,7 +158,7 @@ export const PANELS: Record<string, { kind: "host" | "play"; view: () => object;
 };
 /** pages without a socket */
 const B = process.env.BASE_URL ?? "http://127.0.0.1:8787";
-export const PAGES = { home: `${B}/host`, homeFull: `${B}/host`, chooser: `${B}/host`, editor: `${B}/host?edit`, editorFull: `${B}/host?edit=quiz0abc`, share: `${B}/host?view=quiz0abc`, join: `${B}/`, name: `${B}/#482951` } as const;
+export const PAGES = { home: `${B}/host`, homeFull: `${B}/host`, library: `${B}/host?library`, chooser: `${B}/host`, editor: `${B}/host?edit`, editorFull: `${B}/host?edit=quiz0abc`, share: `${B}/host?view=quiz0abc`, join: `${B}/`, name: `${B}/#482951` } as const;
 
 const QUIZZES = JSON.stringify([TITLE, "Phản ứng hóa học 8", "Từ vựng Unit 5: Food and Drink", "Hình học: tam giác đồng dạng"].map((title, i) => ({ id: `quiz${i}abc`, editKey: "k", title, n: 12 + i * 5 })));
 /** a saved quiz as GET /api/quiz/<id> returns it */

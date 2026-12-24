@@ -45,6 +45,8 @@ const explain = z.object({
 });
 
 const common = {
+  /** stable name of the question inside its quiz (the library follows it); anything else in this field is ignored */
+  id: z.string().regex(/^[\w-]{1,40}$/).optional().catch(undefined),
   prompt: str(LIMITS.prompt, "prompt_long"),
   image: imagePath.nullable().optional(),
   timeSec: timeSec.optional(),
@@ -135,7 +137,10 @@ export interface Explain {
   image: string | null;
 }
 interface QBase {
+  /** position in this quiz: q1, q2, … */
   qid: string;
+  /** stays with the question when it moves or changes; missing in older files */
+  id?: string;
   prompt: string;
   image: string | null;
   timeMs: number;
@@ -296,9 +301,13 @@ export function parseQuiz(raw: unknown, opts: ParseOptions = {}): ParseResult {
   }
   if (issues.length || !res.success) return { ok: false, issues };
   const d = res.data;
+  const ids = new Set<string>();
   const questions: Question[] = d.questions.map((q, i) => {
+    const id = q.id && !ids.has(q.id) ? q.id : undefined;
+    if (id) ids.add(id);
     const base: QBase = {
       qid: `q${i + 1}`,
+      ...(id ? { id } : {}),
       prompt: q.prompt,
       image: q.image ?? null,
       timeMs: (q.timeSec ?? d.defaults.timeSec) * 1000,
@@ -334,8 +343,13 @@ export function parseQuiz(raw: unknown, opts: ParseOptions = {}): ParseResult {
   return { ok: true, quiz };
 }
 
+/** Paths of every picture of one question. */
+export function questionImages(q: Question): string[] {
+  return imageRefs({ questions: [q] }).map(([, p]) => p);
+}
+
 /** All image references with their JSON path. */
-export function imageRefs(quiz: Quiz): [string, string][] {
+export function imageRefs(quiz: Pick<Quiz, "questions">): [string, string][] {
   const out: [string, string][] = [];
   quiz.questions.forEach((q, i) => {
     if (q.image) out.push([`questions[${i}].image`, q.image]);

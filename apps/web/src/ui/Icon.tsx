@@ -18,6 +18,9 @@ const P = {
   offline: "M4 19v-3M9.3 19v-7M14.7 19v-3M20 19V9M3 3l18 18",
   check: "M5 12.5l4.5 4.5L19 7.5",
   exit: "M14 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h8M10 12h10M16.5 8.5 20 12l-3.5 3.5",
+  library: "M5 4v16M9 4v16M13 4.5l4.5 15.5M3 20h18",
+  search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16.2 16.2 21 21",
+  drag: "M5 9h14M5 15h14",
   copy: "M9 9h11v11H9zM5 15H4V4h11v1",
 } as const;
 export type IconName = keyof typeof P;

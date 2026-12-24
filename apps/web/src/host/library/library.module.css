@@ -1,0 +1,146 @@
+/* Question library: a dense, quiet list; one question or the chosen ones beside it (over it on a phone) */
+.lib{position:absolute;inset:0;display:flex;background:var(--g0);font-size:16px}
+/* the formula sheet loads later than the tokens and would win: formulas keep the font and size of their text */
+:is(.lib,.sheet) :global(.katex){font:inherit}
+:is(.lib,.sheet) :global(.katex) :is(:global(.mathrm),:global(.textrm)){font-family:inherit;font-weight:inherit}
+.lib p,.lib h1,.lib h2{margin:0}
+.scroll{flex:1;min-width:0;overflow:auto;overscroll-behavior:contain;padding:0 max(20px,calc((100% - 1520px)/2)) 24px}
+.top{display:flex;align-items:center;gap:10px;padding:16px 0 12px}
+.top h1{flex:1;min-width:0;font-size:28px;line-height:1.25}
+.back{flex:none;display:grid;place-items:center;width:46px;height:46px;margin-left:-8px;border:0;border-radius:var(--r-ctl);background:none}
+.btn,.white,.ico{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:46px;padding:8px 16px;border:0;border-radius:var(--r-ctl);background:var(--g1);color:var(--ink);font-weight:600;font-size:16px;line-height:1.35;text-decoration:none;transition:transform .14s var(--ease-out),background-color .15s}
+.white{background:var(--ink);color:var(--bg)}
+.btn[aria-pressed=true],.pane .btn[aria-pressed=true]{background:var(--g3);box-shadow:inset 0 0 0 2px var(--ink)}
+.white{font-weight:700;padding-inline:26px}
+.ico{flex:none;width:44px;min-height:44px;padding:0;background:none}
+:is(.btn,.white,.ico):active:not(:disabled){transform:scale(.97)}
+.btn[data-file] input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
+.btn[data-file]:focus-within{outline:3px solid var(--ring);outline-offset:2px}
+.btn[data-disabled]{opacity:.5}
+@media (hover:hover){:is(.btn,.ico):hover:not(:disabled,[aria-pressed=true]),.back:hover{background:var(--g2)}.white:hover:not(:disabled){background:var(--g5)}}
+.note{margin-bottom:10px !important;padding:12px 16px;border-radius:var(--r-ctl);background:var(--g1)}
+.blank{display:grid;justify-items:center;gap:20px;padding:18vh 0;color:var(--muted);font-size:19px;text-align:center}
+.blank .white{min-height:56px;font-size:19px;color:var(--bg)}
+
+.find{position:sticky;top:0;z-index:3;display:flex;gap:10px;padding:6px 0 8px;background:var(--g0)}
+.find select,.search,.rnd input,.name input{min-height:46px;min-width:0;border:0;border-radius:var(--r-ctl);background-color:var(--surf);box-shadow:inset 0 0 0 2px var(--line);color:var(--ink);font:400 17px/1.4 var(--font-body)}
+.find select{flex:0 1 230px;appearance:none;padding:9px 38px 9px 14px;text-overflow:ellipsis;background-image:linear-gradient(45deg,transparent 50%,var(--ink) 50%),linear-gradient(-45deg,transparent 50%,var(--ink) 50%);background-position:calc(100% - 21px) 55%,calc(100% - 15px) 55%;background-size:6px 6px;background-repeat:no-repeat} /* slop-ok: the arrow of the select */
+.find select option{background:var(--g1)}
+.find select:focus-visible,.rnd input:focus-visible,.name input:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--ink)} /* slop-ok: the ink ring is the focus mark */
+.search{flex:1 1 300px;display:flex;align-items:center;gap:10px;padding:0 6px 0 14px;color:var(--muted)}
+.search:focus-within{box-shadow:inset 0 0 0 2px var(--ink)}
+.search input{flex:1;min-width:0;height:46px;padding:0;border:0;outline:none;background:none;color:var(--ink)} /* slop-ok: the ring goes around the whole field */
+.search input::placeholder{color:var(--muted);opacity:1}
+.search input::-webkit-search-cancel-button{filter:grayscale(1) invert(1)}
+.find .btn{flex:none}
+.bulk{display:flex;align-items:center;gap:10px;padding:2px 0 10px}
+.bulk>p{margin-right:auto !important;font-weight:600}
+.rnd{display:flex;gap:4px}
+.rnd .btn{border-radius:var(--r-ctl) 0 0 var(--r-ctl)}
+.rnd input{width:68px;padding:9px 6px;border-radius:0 var(--r-ctl) var(--r-ctl) 0;text-align:center;appearance:textfield}
+.rnd input::-webkit-inner-spin-button{display:none}
+
+.list{--row:64px;position:relative;list-style:none;margin:0;padding:0}
+.row{position:absolute;left:0;right:0;top:0;height:var(--row);display:grid;grid-template-columns:52px minmax(0,1fr) 76px minmax(0,470px);align-items:center;border-top:1px solid var(--line);contain:strict}
+.row[data-on]{background:var(--g1)}
+.row[data-open]{background:var(--g2)}
+@media (hover:hover){.row:hover:not([data-on],[data-open]){background:color-mix(in oklch,var(--g1) 55%,transparent)}}
+.tick{position:relative;display:grid;place-items:center;height:100%;cursor:pointer}
+.tick input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.tick span{pointer-events:none;display:grid;place-items:center;width:26px;height:26px;border-radius:6px;box-shadow:inset 0 0 0 2px var(--g4)}
+.tick svg{opacity:0}
+.tick input:checked+span{background:var(--ink);color:var(--bg);box-shadow:none}
+.tick input:checked+span svg{opacity:1}
+.tick input:focus-visible+span{outline:3px solid var(--ring);outline-offset:2px}
+.text{height:100%;min-width:0;padding:0 14px 0 4px;border:0;background:none;text-align:left;font-weight:600;font-size:17px;line-height:1.35}
+.text:focus-visible{outline-offset:-3px}
+.text>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.row>img{width:64px;height:48px;object-fit:cover;border-radius:5px}
+.facts{display:grid;grid-template-columns:130px minmax(0,1fr) 122px;gap:14px;padding-right:12px;color:var(--muted);font-size:15px}
+.facts span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.pane{flex:none;width:min(440px,42%);overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;align-items:stretch;gap:14px;padding:14px 20px 24px;background:var(--g1);outline:none} /* slop-ok: focus is moved here by script, the pane itself is no control */
+.pane>*{flex:none}
+.pane header{display:flex;align-items:center;gap:8px;margin-right:-8px}
+.pane h2,.sheet h2{flex:1;margin:0;font:700 17px/1.4 var(--font-body)}
+.pane header h2{color:var(--muted)}
+.pane .btn{align-self:flex-start;background:var(--g2)}
+@media (hover:hover){.pane .btn:hover:not(:disabled,[aria-pressed=true]){background:var(--g3)}}
+.ask{font-weight:600;font-size:20px;line-height:1.4}
+.pane :is(.ask,.choices span,.explain,p){overflow-wrap:anywhere}
+.pane :is(.ask,.explain),.choices li>span{overflow-x:auto;overflow-y:hidden}
+.pic{position:relative;align-self:flex-start;display:block;width:fit-content;max-width:100%}
+.pic img{display:block;max-width:100%;border-radius:6px}
+.pic i{position:absolute;border:3px solid var(--win);border-radius:4px}
+.choices{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.choices li{--cc:var(--c1);--ton:white;display:flex;align-items:center;gap:12px;min-height:44px;padding-right:10px;border-radius:var(--r-ctl);background:var(--g2)}
+.choices li[data-i="1"]{--cc:var(--c2)}.choices li[data-i="2"]{--cc:var(--c3);--ton:var(--on3)}.choices li[data-i="3"]{--cc:var(--c4)}.choices li[data-i="4"]{--cc:var(--c5)}.choices li[data-i="5"]{--cc:var(--c6)}
+.choices li[data-i=n]{--cc:var(--g3)}
+.choices b{align-self:stretch;flex:none;display:grid;place-items:center;width:44px;min-height:44px;border-radius:var(--r-ctl) 0 0 var(--r-ctl);background:var(--cc);color:var(--ton);font:800 18px/1 var(--font-display)}
+.choices li>span{flex:1;min-width:0;padding:8px 0;line-height:1.4}
+.choices .pic{margin-top:6px}.choices .pic img{max-height:110px}
+.choices li[data-ok]{box-shadow:inset 0 0 0 3px var(--ink);font-weight:700}
+.explain{display:grid;gap:10px;line-height:1.5}
+.pane [data-answer]{padding:12px 14px;border-radius:var(--r-ctl);background:var(--g2)}
+.dim{color:var(--muted);font-size:15px}
+.foot{display:flex;flex-wrap:wrap;gap:10px}
+
+/* always in reach, however long the question is */
+.stick{position:sticky;bottom:-24px;display:flex;gap:10px;margin:auto -20px -24px;padding:12px 20px 14px;background:var(--g1)}
+.stick .btn{flex:1;padding-inline:10px;white-space:nowrap}
+
+.order{list-style:none;margin:0 -8px;padding:0}
+.order li{display:flex;align-items:center;gap:4px;height:58px;border-top:1px solid var(--line);background:var(--g1)}
+.order li[data-held]{background:var(--g3);border-radius:var(--r-ctl)}
+.order b{flex:none;width:28px;font-weight:700;text-align:center}
+.grip{flex:none;display:grid;place-items:center;width:40px;height:100%;color:var(--muted);cursor:grab;touch-action:none}
+.what{flex:1;min-width:0;padding:0 6px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.35;font-size:15px;overflow-wrap:anywhere}
+
+.toast{position:absolute;z-index:8;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100% - 24px);min-height:52px;padding:6px 8px 6px 18px;border-radius:var(--r-ctl);background:var(--ink);color:var(--bg);font-weight:600;animation:up .22s var(--ease-out) both}
+.toast span{padding-right:10px;overflow-wrap:anywhere}
+.toast button{min-height:44px;padding:6px 16px;border:0;border-radius:6px;background:var(--bg);color:var(--ink);font-weight:600;white-space:nowrap}
+@keyframes up{from{opacity:0;transform:translate(-50%,12px)}}
+
+.sheet{width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:22px;border:0;border-radius:var(--r-tile);background:var(--g1);color:var(--ink);font-size:16px;box-shadow:var(--lift)}
+.sheet::backdrop{background:oklch(0 0 0/.6)}
+.sheet form{display:grid;gap:16px}
+.sheet h2{font-size:20px}
+.sheet .btn{background:var(--g2)}
+.sheet .foot{flex-direction:row-reverse}
+.sheet [role=group] button[aria-pressed=true]{box-shadow:inset 0 0 0 4px #fff,inset 0 0 0 6px var(--g0)}
+.name{display:grid;gap:7px;font-weight:600}
+.name input{width:100%;padding:9px 14px;background-color:var(--g0);font-size:18px}
+.err{margin:0;padding:12px 16px;border-radius:var(--r-ctl);background:oklch(.42 .15 25);font-weight:700}
+.lost{list-style:none;margin:14px 0 18px;padding:0}
+.lost li{display:grid;gap:2px;padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.lost li>span{overflow-x:auto;overflow-y:hidden}
+.lost small{color:var(--muted);font-size:15px}
+
+@media (max-width:1180px){
+ .row{grid-template-columns:52px minmax(0,1fr) 76px 230px}
+ .facts{grid-template-columns:1fr;gap:0;font-size:14px;line-height:1.35}.facts span:nth-child(3){display:none}
+}
+/* with something open beside it the list keeps to the question and its picture */
+@media (min-width:761px){.lib[data-pane] .row{grid-template-columns:52px minmax(0,1fr) 76px}.lib[data-pane] .facts{display:none}.lib[data-pane] .find{flex-wrap:wrap}.lib[data-pane] .search{flex-basis:100%}.lib[data-pane] .find select{flex:1 1 0}}
+@media (max-width:760px){
+ .scroll{padding:0 12px 16px}
+ .top{flex-wrap:wrap;gap:8px;padding:8px 0}
+ .top h1{flex:1 1 calc(100% - 60px);font-size:22px}
+ .top .btn{flex:1}
+ .find{flex-wrap:wrap;gap:8px}
+ .search{flex-basis:100%}
+ .find select{flex:1 1 0;padding-left:10px;font-size:15px}
+ .find .btn{padding-inline:10px;font-size:15px}
+ .bulk{gap:6px;flex-wrap:wrap}.bulk .btn{padding-inline:9px;font-size:15px;white-space:nowrap}.bulk>p{font-size:15px;white-space:nowrap}.rnd input{width:44px}
+ .list{--row:84px}
+ .row,.lib[data-pane] .row{grid-template-columns:44px minmax(0,1fr) auto;grid-template-rows:1fr 26px}
+ .tick{grid-row:1/3}
+ .text{padding-right:8px;font-size:16px}
+ .row>img{grid-column:3;margin-top:6px}
+ .facts{grid-area:2/2/3/4;display:flex;gap:12px;align-self:start;padding:0 4px;font-size:14px}
+ .facts span{flex:none}.facts span:nth-child(2){flex:0 1 auto;min-width:0}.facts span:nth-child(3){display:block}
+ .pane{position:absolute;inset:0;z-index:6;width:auto;padding:10px 14px 20px}
+ .pane{gap:10px}.pane>.pic img{max-height:20vh}
+ .stick{bottom:-20px;margin:auto -14px -20px;padding:10px 14px}
+ .order .ico{width:38px}.order .grip{width:32px}.order b{width:22px}.order li{gap:0}
+}

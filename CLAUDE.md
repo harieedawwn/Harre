@@ -19,7 +19,7 @@ Classroom web app (Vietnam, Vietnamese UI). Two halves: in-lesson class tools (a
 - npm workspaces. `packages/core` pure TypeScript: quiz schema (zod), protocol types, mode reducers, scoring. No DOM, no Cloudflare APIs. Unit-tested with vitest.
 - `worker/` Cloudflare Worker + Durable Objects (`RoomDO` per live room, `QuizDO` per saved quiz). Serves static assets of `apps/web`.
 - `apps/web/` Vite + React 19 + TS + CSS Modules. Two entries: `/` = player (light; in a window from 900 px without a room code it loads the home of `/host` instead) and `/host` = home, projector, editor (rich; GSAP; heavy parts lazy-loaded).
-- Specs: docs/spec/{product,modes,protocol,quiz-format,architecture,art-kit,sound}.md. Taste: docs/DESIGN.md. Reference images: docs/ref/.
+- Specs: docs/spec/{product,modes,protocol,quiz-format,library,architecture,art-kit,sound}.md. Taste: docs/DESIGN.md. Reference images: docs/ref/.
 
 ## Commands
 - `npm ci` · `npm run build` · `npm test` (core + worker, quiet) · `npm run e2e` (Playwright, uses `$CHROME_PATH` when set; slow, run only the touched spec: `npm run e2e -- game.spec.ts`) · `npm run dev` (wrangler dev, background it).

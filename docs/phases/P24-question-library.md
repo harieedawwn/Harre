@@ -1,4 +1,4 @@
-Status: CLAIMED 2026-12-24T10:58Z
+Status: DONE
 Needs: none
 Touches: apps/web/src/host/**, apps/web/src/editor/**, apps/web/src/text/vi.json, apps/web/e2e/**, packages/core/src/quiz/**, worker/src/**, docs/**
 Model: Opus 5.6 · medium — new storage, a small server contract and one new screen
@@ -55,4 +55,5 @@ Storage, merge and server by tests first. Budget: 4 sheets, critic included.
 **Critic**: 7 points, 6 fixed. Not done: moving "Tải/Nạp bản sao" away from the top on phones, they scroll out of sight with the header.
 **Chosen**: questions with the same words but other seconds or points count as one, the last saved wins. A question whose picture is gone is left out, not played without it. Pictures no quiz uses any more now stay on the server (≤ 120 per quiz), otherwise a question taken out of its quiz would lose its picture. Loaded copies keep full pictures in IndexedDB, beyond "small previews", in case the server lost them.
 **Gotchas**: a rebuild empties dist and a running `wrangler dev` then answers 404: restart it. There is no button to take a quiz off the home list; the library would keep its questions.
+**Manager check (2026-12-24)**: check.sh ok; library, lookbook, editor e2e ok except the search timing, which peaks at 94–128 ms at 4x slower CPU (usual 15–45 ms).
 **Not tested**: real phones and Zalo's browser, Safari's storage, the real 7-day wait (the alarm was fired by hand).

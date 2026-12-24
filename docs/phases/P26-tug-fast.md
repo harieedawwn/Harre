@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-24T20:13Z
 Needs: none
 Touches: packages/core/src/modes/tug/**, packages/core/src/protocol.ts, packages/core/src/modes/{index,types}.ts, worker/src/room/**, worker/src/index.ts, apps/web/src/host/tug/**, apps/web/src/host/live/tug.ts, apps/web/src/play/tug/**, apps/web/src/play/ask/**, apps/web/src/text/vi.json, apps/web/e2e/**, tools/**, docs/**
 Model: Opus 5.6 · medium — a new self-paced core with secrecy and traffic limits, and it must feel fast

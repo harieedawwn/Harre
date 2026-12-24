@@ -13,7 +13,7 @@ JSON messages over one WebSocket per client, shape `{ t: "<type>", ... }`. Unkno
 - **Opening the site shows home.** Only a reload of the same tab (sessionStorage + navigation type) goes straight back into its room. Otherwise home asks `GET /api/rooms/<code>` about the room this browser left open and shows one line: back in, or close it. 404 = forgotten without a word.
 - **Closing**: `{t:"end"}` or `POST /api/rooms/<code>/end {hostKey}`; the projector always uses HTTP, and sends it later when there is no network. The room is `shut`: every view carries `shut: true`, commands and `switch` do nothing, `GET /api/rooms/<code>` and a host socket get 404, the code is free again. This is not the phase `ended`, after which the same room can play on.
 - **Projector away**: when the last host socket goes, the state gets `away {at, endAt}` and phones `away: true` (shown after 2.5 s, so a reload is not seen). Closed page (close code 1000, 1001, 1005): the room shuts after 60 s. Lost line (any other code, also 4000 from a client that gave up, or a server restart): after 10 min. One storage alarm. Coming back clears it.
-- **Clocks meanwhile**: classic, team and race stand still (`Mode.shift`): nobody can read the question, so nothing opens, closes or is revealed; answers that arrive count with the time at which the projector left; on return all deadlines move by the time away. A mode without `shift` goes on without a projector (tools; tug and cup decide for themselves).
+- **Clocks meanwhile**: classic, team and race stand still (`Mode.shift`): nobody can read the question, so nothing opens, closes or is revealed, also when everybody has answered; answers that arrive count with the time at which the projector left; on return all deadlines move by the time away. A mode without `shift` goes on without a projector (tools; tug and cup decide for themselves).
 - **A player leaves**: `{t:"quit"}` → removed like a kick but not banned, socket closed, the phone forgets its token. Coming back means a new player with 0 points.
 
 ## Clock and fairness
@@ -56,6 +56,7 @@ Host commands: `switch{mode, quizId?, settings?, roster?, teams?}` (between game
 ### Saving (every key put and every setAlarm is one billed row)
 - A reducer step returns `persist`: `true` = save now (every phase or question change, commands, late joiners), `false` = nothing to save, `"soft"` = lobby joins, avatar, answers, class guesses.
 - Soft data lives in memory and in the player's socket attachment (`Mode.soft`), which survives hibernation and is not billed. It reaches storage with the next transition, when the socket that held it closes, at most every 15 s in the lobby, and once per question after 2.5 s.
+- Each save has a number (`rev`, in the stored state); an attachment carries the number it came after. On waking only those newer than the stored state count: anything older is in it already, or was undone since (a hand that was called, a vote of a stopped tournament).
 - A server restart loses memory and sockets. `locked` therefore carries a receipt (HMAC over token, qid, value, accepted elapsed). The phone sends it back as `join.last` and the answer is restored with its original time. An open question waits at least 8 s after a restart. In the lobby a phone keeps its own token.
 - An answer that got no ack is resent after `welcome`; the normal clock rules apply to it.
 
@@ -97,7 +98,7 @@ Phases `lobby → bracket → wait? → enter → turn? → open ⇄ result → 
 - A question is **one** phase, `open`: `ask {at, ansAt, standAt, ringAt, closesAt}` carries the server time of every step and the projector shows each at its time. So a question costs two saves, and a step no message. `until` = when the phase ends by itself (null = the host).
 - A pause sets `pausedAt`; when it ends every time in the state moves on by its length. Clients count with `pausedAt ?? now`. Without a projector the mode stands still the same way (`shift`).
 - Host → `cupSettings{settings}` and `cupLine{ids}` (lobby; the browser draws), `start`, `next` (bracket, wait = the other one wins, enter, won), `skip`, `cupPause{on}`, `cupSwap{out, in}`, `cupHold` (the first bracket waits 2.5 s more for the stage, 15 s at most), `cupStop`, `end`.
-- Phone → `answer` with `question.qid` (`d1`, `d2` … never repeated), `back{side}` until `backUntil`; both soft. `emote` is forwarded to the projector during the whole game.
+- Phone → `answer` with `question.qid` (`d1`, `d2` … never repeated in a room, also after "Dừng đấu"), `back{side}` until `backUntil`; both soft. `emote` is forwarded to the projector during the whole game.
 - A fighter's phone gets `question {qid, n}` (pads only), `openAt` = pads on, `ringAt`, `closesAt`; accepted from 0.25 s before `openAt`. Everybody else gets phase `duel` from the first question to the last: a new frame only when a score moves.
 - `duel.fans` = ids per side. `sent` = who has locked, `result {correct, picks, right, gain}` only in `result`.
 
@@ -108,7 +109,7 @@ Lobby, teams and end are the team battle's; phases `lobby → intro (3 s, "ready
 - Phone → `answer{qid: String(ask.n), value, elapsed}`, `elapsed` since the question was shown → `{t:"judged", n, ok, key?, right, next}`: the result, the right answer (`key`: `ids`, `accept` or `regions`) only when it was wrong, and the next question, so "Câu tiếp" never waits. Otherwise `rejected`: `stale`, `early` (< 350 ms), `closed` (paused, over), `invalid`.
 - `{t:"rope", pos, right}`: to the host at most 5 a second, to phones 1. A held-back one goes with the next answer; after 0.5 s without any the host gets `more`, and drops its `flush` when a rope comes first (`net/socket.ts`).
 - **Secrecy**: `key` leaves the server only for a question that player has just answered. These frames carry whole questions and may be larger than 1 KB.
-- **Saving**: answers are soft. One save per 2 s at most (`Mode.saveMs`); each player's `run` (deck, place, right, own pull) is also in their socket attachment. `pos` is the sum of all pulls, so waking up restores it exactly. A server restart loses at most the answers since the last save: a phone then goes on with the question the server knows.
+- **Saving**: answers are soft. One save per 2 s at most (`Mode.saveMs`); each player's `run` (deck, place, right, own pull) is also in their socket attachment. `pos` is the sum of all pulls, so waking up restores it exactly. A server restart loses at most the answers since the last save: a phone then goes on with the question the server knows, also from the result of a later one.
 - A question on the phone is `play/ask/Ask.tsx`, which knows nothing about the mode.
 
 ## As built in P01 (packages/core/src/protocol.ts is the source of truth; deviations from the text above, with reasons)

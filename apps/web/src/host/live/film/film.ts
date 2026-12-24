@@ -148,8 +148,9 @@ export class Film implements Scene<FilmState> {
     if (this.steps) this.steps.visible = !!shot.photo;
     (this.s!.acts).forEach((_, n) => tags.show(`p${n + 1}`, !!shot.photo));
     // already in motion when the picture opens
-    const pre = Math.round((shot.pre ?? 0.1) * k * 30);
-    for (let n = 0; n < pre; n++) for (const o of this.on) o.av.update(1 / 30);
+    // (a whole class in steps of a slow frame: posing everybody three times in one frame holds up a weak machine)
+    const pre = (shot.pre ?? 0.1) * k, steps = Math.max(1, Math.round(pre * (this.on.length > 8 ? 10 : 30)));
+    for (let n = 0; n < steps; n++) for (const o of this.on) o.av.update(pre / steps);
     this.frame(shot, true);
     this.s!.onShot?.(shot);
     stage.govern();

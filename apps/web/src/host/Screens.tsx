@@ -12,6 +12,7 @@ import { HallStage } from "./hall/HallStage";
 import { Live, use3D } from "./live/Live";
 import { Qr } from "./Qr";
 import { Sec } from "./shell/Shell";
+import { quiet } from "./shell/vt";
 import s from "./host.module.css";
 
 const scale = () => Number(document.documentElement.style.getPropertyValue("--scale")) || 1;
@@ -108,11 +109,26 @@ export function MomentLine({ m, id }: { m: Moment; id: string }) {
   );
 }
 
+/** Rows below the edge come a few at a time once the screen has changed: forty at once would hold up the change itself. */
+function useMore(all: number): number {
+  const [n, setN] = useState(() => (level() === "low" || level() === "off" ? Infinity : 0));
+  useEffect(() => {
+    if (n >= all) return;
+    let id = 0, dead = false;
+    const add = () => { if (!dead) id = window.setTimeout(() => setN(n + 5), n ? 40 : 0); };
+    if (n) add();
+    else void quiet().then(add);
+    return () => { dead = true; clearTimeout(id); };
+  }, [n, all]);
+  return n;
+}
+
 export function Board({ v, title }: { v: HostView; title?: string }) {
   const root = useRef<HTMLDivElement>(null);
   const top = v.board?.top.slice(0, 7) ?? [];
   const m = momentOf(v);
   const rest = v.board?.rest ?? [];
+  const more = useMore(rest.length);
   const lead = Math.max(1, ...top.map((r) => r.score));
   const scroller = useRef<HTMLOListElement>(null);
   useEffect(() => {
@@ -151,7 +167,7 @@ export function Board({ v, title }: { v: HostView; title?: string }) {
           <p className={s.hiddenNote}>{t("board.hidden")}</p>
         ) : (
           <ol ref={scroller} className={s.board} tabIndex={rest.length ? 0 : undefined} aria-label={t("board.title")} data-no-clip style={{ "--n": Math.max(5, top.length), "--flare": `${(1.9 * kOf(level()) + (m ? 2.1 : 0)).toFixed(2)}s` } as CSSProperties}>
-            {[...top, ...rest].map((r, i) => {
+            {[...top, ...rest.slice(0, more)].map((r, i) => {
               const c = v.board?.climbers.find((x) => x.id === r.id);
               return (
                 <li key={r.id} className={s.row} data-row={i < top.length || undefined} data-rest={i >= top.length || undefined} data-rank={r.rank} style={i < top.length && r.rank <= 3 ? who(r.id) : undefined}>

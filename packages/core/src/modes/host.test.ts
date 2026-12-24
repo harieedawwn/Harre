@@ -83,6 +83,23 @@ describe("the projector is away", () => {
     expect(r.s.phase).toBe("closed");
   });
 
+  for (const mode of ["classic", "team", "race"])
+    it(`${mode}: everybody has answered while it is away: the question closes when it is back`, () => {
+      const r = new Room(mode, 2, { introMs: 0, closedMs: 1000, count: 2 });
+      r.cmd({ t: "start" });
+      r.cmd({ t: "next" });
+      r.now = r.s.openAt + 500;
+      r.answer("p0");
+      r.ev({ e: "hostGone", clean: false }, 500);
+      r.answer("p1");
+      r.ev({ e: "tick" }, 5000);
+      expect(r.s.phase).toBe("open");
+      expect(r.view("p1")).toMatchObject({ answered: true });
+      r.ev({ e: "hostBack" }, 1000);
+      r.alarm();
+      expect([r.s.phase, r.s.phaseAt]).toEqual(["closed", r.now]);
+    });
+
   it("nothing is revealed to an empty wall, and a kick, a quit or a join while away do not start the clock", () => {
     const r = new Room("classic", 3, { introMs: 3000, closedMs: 1000 });
     r.cmd({ t: "start" });

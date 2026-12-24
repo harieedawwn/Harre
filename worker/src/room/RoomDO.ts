@@ -43,6 +43,8 @@ interface Attachment {
   playerId: string | null;
   /** unsaved data of this player; survives hibernation, not billed */
   soft?: Soft | null;
+  /** the save `soft` came after: what is older is in storage already, or was undone since */
+  rev?: number;
   /** hall: where this player was sent last and what they do there; never in storage */
   at?: HallPlace;
 }
@@ -85,6 +87,8 @@ export class RoomDO extends DurableObject<Env> {
   /** soft data not in storage yet */
   private unsaved = false;
   private savedAt = 0;
+  /** saves of this room so far, kept in the stored state */
+  private rev = 0;
   private saves = { key: "", n: 0 };
   private hostSentAt = 0;
   private hostDirty = false;
@@ -105,6 +109,7 @@ export class RoomDO extends DurableObject<Env> {
       this.meta = (got.get("meta") as Meta) ?? null;
       this.alarmAt = await ctx.storage.getAlarm();
       if (!this.s) return;
+      this.rev = this.s.rev ?? 0;
       this.quiz = (got.get("quiz") as Quiz) ?? this.s.quiz ?? null; // rooms saved by an older version hold it in the state
       if ("quiz" in this.s || this.hasQuiz()) this.s.quiz = this.quiz;
       this.wake();
@@ -120,7 +125,7 @@ export class RoomDO extends DurableObject<Env> {
   private wake() {
     const atts = this.ctx.getWebSockets("play").map((w) => w.deserializeAttachment() as Attachment);
     const online = atts.flatMap((a) => (a.playerId ? [a.playerId] : []));
-    const soft = atts.flatMap((a) => (a.playerId && a.soft ? [a.soft] : []));
+    const soft = atts.flatMap((a) => (a.playerId && a.soft && (a.rev ?? 0) >= this.rev ? [a.soft] : []));
     const restarted = !online.length && [...this.s.players, ...(this.s.watchers ?? [])].some((p: { connected: boolean }) => p.connected);
     const step = this.mode().reduce(this.s, { e: "wake", online, soft, restarted }, Date.now());
     this.s = step.state;
@@ -396,7 +401,7 @@ export class RoomDO extends DurableObject<Env> {
   }
 
   private save(more: Record<string, unknown> = {}) {
-    const state = { ...this.s };
+    const state = { ...this.s, rev: ++this.rev };
     delete state.quiz;
     this.unsaved = false;
     this.savedAt = Date.now();
@@ -483,7 +488,7 @@ export class RoomDO extends DurableObject<Env> {
 
   private keepSoft(ws: WebSocket) {
     const a = ws.deserializeAttachment() as Attachment;
-    if (a.playerId) ws.serializeAttachment({ ...a, soft: this.mode().soft?.(this.s, a.playerId) ?? null } satisfies Attachment);
+    if (a.playerId) ws.serializeAttachment({ ...a, soft: this.mode().soft?.(this.s, a.playerId) ?? null, rev: this.rev } satisfies Attachment);
   }
 
   /** `crowd`: the event came from people coming and going, so the host view may be throttled. */

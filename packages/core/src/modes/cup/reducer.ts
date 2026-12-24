@@ -61,7 +61,7 @@ export interface CupState {
   rounds: Round[];
   cur: number;
   duel: Duel | null;
-  /** questions asked since the start; also makes their ids unique */
+  /** questions asked in this room so far, over all tournaments: makes their ids unique */
   qi: number;
   /** position in the list of usable questions of the next one */
   next: number;
@@ -110,8 +110,7 @@ function start(s: S, now: number, out: Out[]) {
   const by = new Map(s.players.map((p) => [p.id, p]));
   s.fan = {};
   s.champions = [];
-  s.qi = 0;
-  s.next = 0;
+  s.next = 0; // `qi` goes on: an id of the last tournament must not name a question of this one
   s.rounds = [];
   openRound(s, s.line.map((id) => fresh(by.get(id)!)), null, now, out);
 }
@@ -137,6 +136,10 @@ function begin(s: S, now: number, out: Out[]) {
   s.duel = { n: 0, endsAt: null, turn: null, ties: 0 };
   if (absent(s).length) enter(s, "wait", now, ABSENT_MS, out);
   else enter(s, "enter", now, ENTER_MS, out);
+}
+/** both are here now: no more waiting */
+function come(s: S, now: number, out: Out[]) {
+  if (s.phase === "wait" && s.pausedAt === null && !absent(s).length) begin(s, now, out);
 }
 /** nobody came for one of the places: the other one goes on; both away: who stands first in the line */
 function walkover(s: S, now: number, out: Out[]) {
@@ -203,8 +206,9 @@ function ask(s: S, now: number, out: Out[]) {
 function maybeClose(s: S, now: number, out: Out[]) {
   const m = match(s)!, got = asked(s).map((i) => s.answers[sides(m)[i].id]);
   if (got.some((a) => !a)) return;
-  const first = Math.min(...got.map((a) => a!.at));
-  if (got.length > 1 && now < first + GAP_MS) s.ask!.closeAt = first + GAP_MS;
+  const at = got.length > 1 ? Math.min(...got.map((a) => a!.at)) + GAP_MS : now;
+  // without the projector (modes/host.ts) nobody would see the result: it comes when it is back
+  if (now < at || (s as { away?: unknown }).away) s.ask!.closeAt = Math.max(now, at);
   else close(s, now, out);
 }
 function close(s: S, now: number, out: Out[]) {
@@ -325,6 +329,7 @@ function hostCmd(s: S, cmd: HostCmd, now: number, out: Out[]): boolean {
     case "cupPause":
       if (!pause(s, cmd.on, now)) return false;
       out.push(views);
+      come(s, now, out);
       return true;
     case "cupHold":
       if (s.phase !== "bracket" || s.until === null || s.pausedAt !== null) return false;
@@ -334,7 +339,7 @@ function hostCmd(s: S, cmd: HostCmd, now: number, out: Out[]): boolean {
     case "cupSwap":
       if (!swap(s, cmd.out, cmd.in)) return false;
       out.push(views);
-      if (s.phase === "wait" && s.pausedAt === null && !absent(s).length) begin(s, now, out);
+      come(s, now, out);
       return true;
     case "next":
       if (s.pausedAt !== null || !BY_HAND.has(s.phase)) return false;
@@ -421,7 +426,7 @@ function join(s: S, ev: Extract<RoomEvent, { e: "join" }>, now: number, out: Out
   if (!p) return false;
   if (known && ev.last) restore(s, p.id, ev.last, now);
   out.push({ to: "self", msg: { t: "welcome", playerId: p.id, token: p.token, view: playerView(s, p.id)! } }, { to: "hostView" });
-  if (s.phase === "wait" && s.pausedAt === null && !absent(s).length) begin(s, now, out);
+  come(s, now, out);
   return known || inLobby(s) ? "soft" : true;
 }
 

@@ -490,7 +490,7 @@ async function tug() {
   await host.until((v) => v.players.length === N, "everyone in the lobby");
   host.send({ t: "start" });
   await host.until((v) => v.phase === "open", "the match");
-  const t0 = performance.now(), over = () => performance.now() - t0 > secs * 1000 || host.view.phase !== "open";
+  const t0 = performance.now(), over = () => performance.now() - t0 > secs * 1000 || (!!host.view && host.view.phase !== "open"); // no view while the host page reloads
   let stop = false;
   const play = async (p) => {
     await sleep(500 + Math.random() * 2500);

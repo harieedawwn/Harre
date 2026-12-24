@@ -15,16 +15,19 @@ import s from "./tug.module.css";
 /** the screen: a question, what was sent, what came back */
 interface Now { ask: TugAsk; sent: { value: string | string[]; elapsed: number } | null; result: TugResult | null; next: TugAsk | null; right: number }
 type Act = { a: "view"; view: TugPlayerView } | { a: "send"; value: string | string[]; elapsed: number } | { a: "judged"; r: TugResult; next: TugAsk; right: number } | { a: "again"; n: string } | { a: "next" };
+const same = (a: TugAsk, b: TugAsk) => a.n === b.n && a.prompt === b.prompt && a.choices.every((c, i) => c.text === b.choices[i]?.text && c.image === b.choices[i]?.image);
 const fresh = (ask: TugAsk, right: number): Now => ({ ask, sent: null, result: null, next: null, right });
 
 function step(x: Now | null, a: Act): Now | null {
   if (a.a === "view") {
     const run = a.view.run;
     if (!run?.ask) return x;
-    if (!x) return fresh(run.ask, run.right);
-    if (run.ask.n <= x.ask.n || x.result) return run.ask.n < x.ask.n ? fresh(run.ask, run.right) : x; // the server lost the last seconds: it decides
+    // what the room will take an answer to next: the question here, or the one behind "Câu tiếp"
+    if (x && same(run.ask, x.next ?? x.ask)) return x;
     // the answer arrived, but its result was lost with the line
-    return x.sent && run.was?.n === x.ask.n ? { ...x, result: run.was, next: run.ask, right: run.right } : fresh(run.ask, run.right);
+    if (x?.sent && !x.result && run.ask.n === x.ask.n + 1 && run.was?.n === x.ask.n) return { ...x, result: run.was, next: run.ask, right: run.right };
+    // a server restart forgot the last seconds, or this is another match: the room decides
+    return fresh(run.ask, run.right);
   }
   if (!x) return x;
   switch (a.a) {
@@ -43,7 +46,7 @@ export default function Match({ view, send, now }: { view: TugPlayerView; send: 
     // a view comes after the line was lost: what has no result yet is sent again (a second one counts for nothing)
     const c = cur.current, ask = view.run?.ask;
     act({ a: "view", view });
-    if (view.phase === "open" && view.paused === null && c?.sent && !c.result && ask?.n === c.ask.n) send({ t: "answer", qid: String(c.ask.n), ...c.sent });
+    if (view.phase === "open" && view.paused === null && c?.sent && !c.result && ask && same(ask, c.ask)) send({ t: "answer", qid: String(c.ask.n), ...c.sent });
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => tugBus.on((m) => {
     if (m.t === "judged") {

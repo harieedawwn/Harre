@@ -63,7 +63,8 @@ Awards in addition to fastest, streak, comeback, accurate: `allAnswered` (no mis
 `settings.speed: false` gives full points to every correct answer regardless of time.
 
 ## Same room, next game
-Host command `{t:"switch", mode, quizId?, settings?}` from lobby, podium, awards or ended: the room keeps code, host key, players, tokens, avatars and bans, and opens the new mode's lobby. Phones follow without rejoining. Scores start fresh.
+Host command `{t:"switch", mode, quizId?, settings?}` from lobby, podium, awards or ended: the room keeps code, host key, players, tokens, avatars and bans, and opens the new mode's lobby. Phones follow without rejoining. Scores start fresh. Without an answer within 8 s, or when the quiz is gone, the room stays as it is and the projector says so; it never opens another room by itself.
+- The projector remembers the settings of each mode in the browser (`harre.sets`, the duels `harre.cup`) and sends them with `switch` and with a new room. Teams the host brings count more than the remembered device.
 - `roster` (ids) says who plays a quiz mode, `teams` their team in the same order. Everybody else, and whoever joins later, **watches**: a watcher is not in `players` at all, so no count, ranking, moment, award, film or wait can include one. Their phone says so and follows the question number; the three leaders appear once the projector has shown them. The next switch has everybody again unless it brings a roster. Tools always have everybody.
 - Names typed by the host (picker, split) have no phone. They go along through every switch, stand in the teams of team and tug, and play only in the picker.
 - Minimum phones: team, tug and cup 2, the others 1 (`missingPlayers`); the start buttons say how many are missing.

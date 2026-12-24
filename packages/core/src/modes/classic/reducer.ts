@@ -467,7 +467,10 @@ function hostCmd(s: S, cmd: HostCmd, now: number, out: Out[]) {
 }
 
 function maybeAllAnswered(s: S, now: number, out: Out[]) {
-  if (s.phase === "open" && connectedEligible(s) > 0 && waiting(s).length === 0) enterClosed(s, now, out);
+  if (s.phase !== "open" || connectedEligible(s) === 0 || waiting(s).length > 0) return;
+  // without the projector (modes/host.ts) nothing closes: it does when it is back
+  if ((s as { away?: unknown }).away) s.closeAt = Math.min(s.closeAt, now);
+  else enterClosed(s, now, out);
 }
 
 function join(s: S, ev: Extract<RoomEvent, { e: "join" }>, now: number, out: Out[]): Step<S>["persist"] {

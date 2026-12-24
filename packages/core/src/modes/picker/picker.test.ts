@@ -115,7 +115,7 @@ describe("path", () => {
 });
 
 describe("maps and movement", () => {
-  it("every place a character stands is free floor, and any spot can be reached from any other", () => {
+  it("every place a character stands is free floor, and any spot can be reached from any other", () => { // about 2 s alone, more beside other work
     for (const id of MAP_IDS) {
       const m = PICKER_MAPS[id];
       expect(m.spots).toHaveLength(12);
@@ -127,7 +127,7 @@ describe("maps and movement", () => {
           for (const p of route(m, a, b)) expect(clearance(m, p.x, p.z)).toBeGreaterThan(0.24);
         }
     }
-  });
+  }, 30_000);
 
   it("the seeker never slides through things, jumps in speed or snaps round", () => {
     for (let seed = 1; seed <= 30; seed++) {

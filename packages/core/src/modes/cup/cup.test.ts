@@ -222,6 +222,19 @@ describe("the tournament", () => {
     g.host({ t: "start" });
     expect(g.s.phase).toBe("bracket");
   });
+  it("stop and start again: questions get new ids, an answer proven for the last tournament counts for nothing", () => {
+    const g = new G(4).draw(2);
+    g.host({ t: "start" });
+    g.to("open");
+    const first = g.v.question!.qid;
+    g.host({ t: "cupStop" });
+    g.host({ t: "start" });
+    g.to("open");
+    expect(g.v.question!.qid).not.toBe(first);
+    // the phone was away meanwhile and hands back its receipt
+    g.ev({ e: "join", name: "", token: "t1", newId: "x", newToken: "x", last: { qid: first, value: "a", elapsed: 500 } });
+    expect(g.v.sent).toEqual([false, false]);
+  });
   it("the first duel waits for the stage of the projector, not forever", () => {
     const g = started(2);
     g.now += 4900;
@@ -326,6 +339,22 @@ describe("when something goes wrong", () => {
     h.tick();
     expect(h.match).toMatchObject({ winner: 1, by: "absent" });
   });
+  it("the absent one comes back, or somebody is swapped in, while the host has paused the wait: the duel begins, nobody loses it", () => {
+    for (const how of ["back", "swap"] as const) {
+      const g = new G(3).draw(2);
+      g.host({ t: "start" });
+      g.leave(2);
+      g.to("wait");
+      g.host({ t: "cupPause", on: true });
+      if (how === "back") g.again(2);
+      else g.host({ t: "cupSwap", out: "p2", in: "p3" });
+      expect(g.s.phase).toBe("wait");
+      g.now += 5000;
+      g.host({ t: "cupPause", on: false });
+      expect([how, g.s.phase, g.match.winner]).toEqual([how, "enter", null]);
+    }
+  });
+
   it("offline in the middle: the duel goes on, a miss is a miss", () => {
     const g = started(2).to("open");
     g.leave(2);
@@ -408,6 +437,21 @@ describe("when something goes wrong", () => {
     g.ev({ e: "hostBack" });
     g.host({ t: "cupPause", on: false });
     expect(g.v.ask!.closesAt).toBe(a.closesAt + 35_000);
+  });
+  it("no projector: the second answer is taken, the result waits until somebody can see it", () => {
+    const g = new G(2).draw(2);
+    g.host({ t: "start" });
+    g.to("open");
+    g.say("p1", true);
+    g.now += 1000;
+    g.ev({ e: "hostGone", clean: false });
+    g.now += 5000;
+    g.ev({ e: "answer", playerId: "p2", qid: g.v.question!.qid, value: "b", elapsed: 900 });
+    expect([g.s.phase, g.v.sent]).toEqual(["open", [true, true]]);
+    expect(g.me("p2").right).toBeNull();
+    g.ev({ e: "hostBack" });
+    g.tick();
+    expect([g.s.phase, g.v.result!.right]).toEqual(["result", [true, false]]);
   });
   it("after a restart answers and votes come back from the sockets, a cup of the old version opens a fresh lobby", () => {
     const g = started(2, {}, 4);

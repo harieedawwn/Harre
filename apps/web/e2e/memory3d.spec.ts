@@ -1,7 +1,7 @@
 /** Five games in one room through `switch`, with every 3D scene on: one WebGL context at a time, and the heap and the GPU's
  * geometries and textures at the lobby stay where they were. Every mode is opened once before the count starts: the first time loads its code, and that stays. */
 import { test, expect, type Page } from "@playwright/test";
-import { Bot, SAMPLE, createRoom, hostPage, vi, watch } from "./m1.helpers";
+import { Bot, SAMPLE, createRoom, hostPage, rejoin, vi, watch } from "./m1.helpers";
 
 type Win = Window & { live?: { kind: string; stage: { counters(): { geometries: number; textures: number } } }; gls: WeakRef<WebGL2RenderingContext>[] };
 const WARM = ["tug", "race", "team"] as const;
@@ -35,6 +35,7 @@ test("five games in a row: memory and GPU resources stay flat", async ({ browser
   });
   watch(host, "host", errors);
   await host.goto("/host?gl");
+  await rejoin(host);
   const bots = Array.from({ length: 12 }, (_, i) => new Bot(room.code, `Bạn ${i + 1}`, i % 4 ? "right" : "mixed", i));
   for (const b of bots) await b.connect();
 

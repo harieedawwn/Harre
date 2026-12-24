@@ -1,5 +1,5 @@
 /** P22: walking and emotes go past the reducer to the projector only, cost no row, and a reloaded projector gets everybody's place back. */
-import { DANCES, Pace, modes, type AnyHostView, type HallHost } from "@harre/core";
+import { DANCES, Pace, modes, type AnyHostView, type CupHostView, type HallHost } from "@harre/core";
 import { env, evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import type { Env } from "../src/env.js";
@@ -9,8 +9,8 @@ import { Client, createRoom, joinPlayer, tick } from "./client.js";
 const E = env as unknown as Env;
 const moves = (c: Client) => c.msgs.filter((m) => m.t === "go" || m.t === "emote");
 const hallOf = (c: Client) => (c.view as AnyHostView & { hall?: HallHost }).hall;
-async function open(mode: string, n: number) {
-  const { code, hostKey } = await createRoom({ mode });
+async function open(mode: string, n: number, quiz?: object) {
+  const { code, hostKey } = await createRoom({ mode, quiz });
   const host = await Client.connect("host", code, "host", hostKey);
   const ps: Client[] = [];
   for (let i = 0; i < n; i++) ps.push(await joinPlayer(code, `HS ${i + 1}`));
@@ -82,6 +82,43 @@ describe("hall", () => {
     await tick(100);
     expect(moves(host).length).toBe(1);
     expect(Object.keys(modes)).toContain("hall");
+  });
+
+  it("what a phone's socket kept before the last save is not taken for news after a sleep: a hand that was called stays down", async () => {
+    const { code, host, ps } = await open("classic", 2);
+    host.send({ t: "hallSit", on: true });
+    await ps[0]!.wait((m) => m.t === "view" && !!(m.view as { hall?: unknown }).hall);
+    ps[0]!.send({ t: "hand", up: true });
+    await host.wait((m) => m.t === "host" && !!(m.view as { hall?: HallHost }).hall?.hands.length);
+    host.send({ t: "hallCall", playerId: ps[0]!.playerId });
+    await host.wait((m) => m.t === "host" && !!(m.view as { hall?: HallHost }).hall?.speakers.length);
+    host.send({ t: "hallBack" });
+    await tick(300);
+    expect(hallOf(host)).toEqual({ seated: true, hands: [], speakers: [] });
+    await evictDurableObject(roomStub(E, code), { webSockets: "hibernate" });
+    const from = host.msgs.length;
+    host.send({ t: "lockRoom", on: true });
+    await host.wait((m) => m.t === "host" && (m.view as AnyHostView).locked, from);
+    expect(hallOf(host)!.hands).toEqual([]);
+  });
+
+  it("a vote of a stopped tournament is no vote in the next one after a sleep", async () => {
+    const { code, host, ps } = await open("cup", 3, { harre: 1, title: "Đấu", questions: Array.from({ length: 5 }, () => ({ type: "choice", prompt: "?", choices: [{ text: "a", correct: true }, { text: "b" }] })) });
+    const fans = (c: Client) => (c.view as CupHostView).duel?.fans.flat().length;
+    const start = async () => { const from = host.msgs.length; host.send({ t: "start" }); await host.wait((m) => m.t === "host" && m.view.phase === "bracket", from); };
+    host.send({ t: "cupSettings", settings: { auto: false } });
+    host.send({ t: "cupLine", ids: ps.slice(0, 2).map((p) => p.playerId) });
+    await start();
+    ps[2]!.send({ t: "back", side: 1 });
+    await host.wait((m) => m.t === "host" && (m.view as CupHostView).duel?.fans.flat().length === 1);
+    host.send({ t: "cupStop" });
+    await start();
+    expect(fans(host)).toBe(0);
+    await evictDurableObject(roomStub(E, code), { webSockets: "hibernate" });
+    const from = host.msgs.length;
+    host.send({ t: "lockRoom", on: true });
+    await host.wait((m) => m.t === "host" && (m.view as AnyHostView).locked, from);
+    expect(fans(host)).toBe(0);
   });
 
   it("ten wild minutes of 42 phones stay under 1,300 billed requests", () => {

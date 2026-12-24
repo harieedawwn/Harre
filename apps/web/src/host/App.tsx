@@ -20,6 +20,7 @@ import { kOf, level, loadGsap } from "./motion";
 import { Question } from "./Question";
 import { Rare } from "./rare/Rare";
 import { Board, Explain, Invite, Lobby, Podium } from "./Screens";
+import { keepSets, setsOf } from "./sets";
 import { usePrefs } from "./settings";
 import type { PickGame } from "./roster/Sheet";
 import { Prefs, RoomMenu } from "./shell/Menu";
@@ -45,6 +46,8 @@ const TeamLobby = TEAM.pick((m) => m.TeamLobby), TeamBoard = TEAM.pick((m) => m.
 const TugStage = TUG.pick((m) => m.TugStage), RaceBoard = RACE.pick((m) => m.RaceBoard);
 type QuizView = HostView | TeamHostView | TugHostView | RaceHostView;
 type Msg = Record<string, unknown> & { t: string };
+/** a switch may have to fetch a quiz, over a slow line */
+const SWITCH_MS = 8000;
 /** What is on screen without a room, or over a finished game. */
 type Page = { p: "home" } | { p: "mode"; quiz: LibraryItem; back?: Page } | { p: "quiz" } | { p: "next" } | { p: "library"; back: Page };
 
@@ -84,6 +87,8 @@ export function App() {
   /** a room of this browser that is still running, while this page shows home */
   const [open, setOpen] = useState<Room | null>(null);
   const conn = useRef<Conn | null>(null);
+  /** the room refused what `next` asked for */
+  const lost = useRef<(() => void) | null>(null);
   useViewSounds(view, () => conn.current?.now() ?? Date.now());
   const latest = useRef<AnyHostView | null>(null);
   const now = useCallback(() => conn.current?.now() ?? Date.now(), []);
@@ -124,7 +129,8 @@ export function App() {
           setBusy(false);
           show(m.view as AnyHostView);
           setProg(null);
-        } else if (m.t === "go" || m.t === "emote") hallBus.push(m as unknown as HallMsg);
+        } else if (m.t === "error") lost.current?.(); // the quiz of the next game is gone
+        else if (m.t === "go" || m.t === "emote") hallBus.push(m as unknown as HallMsg);
         else if (m.t === "rope") ropeBus.push(m as unknown as RopeMsg);
         else if (m.t === "places") hallBus.places(m.at as Parameters<typeof hallBus.places>[0]);
         else if (m.t === "progress") setProg({ answered: m.answered as number, connected: m.connected as number });
@@ -155,7 +161,7 @@ export function App() {
     setBusy(true);
     setErr(null);
     try {
-      const res = await fetch("/api/rooms", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...(mode === "classic" ? {} : { mode }), ...(quizId ? { quizId } : {}) }) });
+      const res = await fetch("/api/rooms", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...(mode === "classic" ? {} : { mode }), ...(quizId ? { quizId } : {}), settings: setsOf(mode) }) });
       if (res.status === 503) throw new Error("net.overloaded");
       if (res.status === 429) throw new Error("net.tooMany");
       if (!res.ok) throw new Error("host.errCreate");
@@ -169,7 +175,10 @@ export function App() {
       setBusy(false);
     }
   };
-  const cmd = useCallback((c: object) => conn.current?.send(c), []);
+  const cmd = useCallback((c: object) => {
+    if (latest.current) keepSets(viewMode(latest.current), c);
+    conn.current?.send(c);
+  }, []);
   const leave = () => {
     conn.current?.close();
     const r = current();
@@ -179,21 +188,27 @@ export function App() {
     setDown(null);
     show(null);
   };
-  /** Same room, next game (modes.md). A server that doesn't know `switch` stays silent: open a new room instead. */
+  /** Same room, next game (modes.md). Without an answer the room stays as it is: a new one would leave the class behind. */
   const next = (mode: ModeId, quizId?: string, pick?: Parameters<PickGame>[2]) => {
     const r = current();
     const same = quizId === undefined || quizId === (r?.quizId ?? "");
+    const kept = setsOf(mode);
+    // teams made by hand need everybody on their own phone
+    const settings = { ...kept, ...pick?.settings, ...(pick?.teams ? { device: "person" } : {}) };
     setBusy(true);
-    cmd({ t: "switch", mode, ...(same ? {} : { quizId: quizId || "sample" }), ...pick });
+    cmd({ t: "switch", mode, ...(same ? {} : { quizId: quizId || "sample" }), ...pick, settings });
     markPlayed(quizId ?? r?.quizId ?? "", mode);
     if (r && quizId !== undefined) enter({ ...r, quizId: quizId || undefined });
-    setTimeout(() => {
-      if (!latest.current) return setBusy(false); // left meanwhile
-      if (latest.current?.phase === "lobby" && viewMode(latest.current) === mode) { setBusy(false); return; }
-      if (pick) { setBusy(false); setNote("roster.failed"); return; } // a new room would lose the people who were picked
-      setNote("end.lost");
-      void create(mode, (quizId ?? r?.quizId) || undefined);
-    }, 1500);
+    const check = () => {
+      clearTimeout(timer);
+      lost.current = null;
+      setBusy(false);
+      if (!latest.current || (latest.current.phase === "lobby" && viewMode(latest.current) === mode)) return; // left meanwhile, or there
+      if (r && current()?.code === r.code) enter(r);
+      setNote("roster.failed");
+    };
+    const timer = setTimeout(check, SWITCH_MS);
+    lost.current = check;
   };
   const [keep, setKeep] = useState<Picked | null>(null);
   const [kept, setKept] = useState(0);

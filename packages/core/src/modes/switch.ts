@@ -18,6 +18,7 @@ interface AnyState {
   typed?: Typed[];
   bag?: string[];
   hall?: HallState;
+  away?: { at: number; endAt: number };
 }
 interface Person {
   id: string;
@@ -80,6 +81,7 @@ export function switchRoom(old: AnyState, to: Mode<any>, quiz: Quiz, settings: R
   } else s.typed = typed.map((p) => ({ ...p, on: plays(p.id) }));
   to.seat?.(s, some && pick.teams?.length ? Object.fromEntries(pick.roster!.flatMap((id, i) => (pick.teams![i] === undefined ? [] : [[id, pick.teams![i]!]]))) : null);
   s.locked = old.locked;
+  if (old.away) s.away = { ...old.away }; // the projector went while the quiz was loading
   if (old.hall) s.hall = structuredClone(old.hall); // whoever sits stays seated
   return s;
 }

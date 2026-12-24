@@ -298,7 +298,7 @@ function World({ v, now, onLost, onHero, onPick }: { v: PickerHostView; now: () 
   return (
     <div className={s.world} data-ready={ready} {...handlers}>
       <div ref={el} className={s.canvas} />
-      <div ref={dark} className={s.dark} />
+      <div ref={dark} className={s.dark} data-testid="dark" />
       <div ref={tags} className={s.tags} aria-hidden="true" />
     </div>
   );

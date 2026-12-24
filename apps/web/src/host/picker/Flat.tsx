@@ -13,7 +13,7 @@ export function Flat({ v, now, pick }: { v: PickerHostView; now: () => number; p
   }, [v.phase]);
   if (v.phase === "lobby")
     return (
-      <div className={s.flat} data-lobby data-pile={v.bag.length > 0 || undefined}>
+      <div className={s.flat} tabIndex={0} data-lobby data-pile={v.bag.length > 0 || undefined}>
         <ul className={s.chips}>{v.players.map((p) => <li key={p.id} data-offline={!p.connected}>{p.name}</li>)}</ul>
       </div>
     );

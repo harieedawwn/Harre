@@ -1,4 +1,4 @@
-Status: CLAIMED 2026-12-24T01:48Z
+Status: DONE
 Needs: none
 Touches: packages/core/src/**, worker/src/**, apps/web/src/host/** (not home/), apps/web/src/play/** (not wardrobe/), apps/web/src/ui/**, apps/web/src/text/vi.json, apps/web/e2e/**, tools/**, docs/spec/**
 Model: Opus 5.6 · medium — rules that cross core, worker and both screens
@@ -42,13 +42,37 @@ The teacher catches 16 pupils in hide-and-seek, presses one button, and those 16
 Budget: 6 sheets, critic included.
 
 ## Done when
-- [ ] core tests: caught list over rounds, roster in every mode, watchers never counted, late joiner, typed names, team sizes (sum, minimum, uneven score), self change on and off and when full, rank held back until the film ends
-- [ ] e2e: 6 bots, catch 4, "Cho vào trận", teams 3 + 1, play one question, the two others watch
-- [ ] e2e: picker, three rounds, computer seeker: every character stands at the spot its phone sent
-- [ ] `fonts_check.mjs` with the new states reports 0, also with the font files delayed by 3 s (after they arrive)
-- [ ] sweep has 0 overflow for the new panels at 1366×768 and 360×640
+- [x] core tests: caught list over rounds, roster in every mode, watchers never counted, late joiner, typed names, team sizes (sum, minimum, uneven score), self change on and off and when full, rank held back until the film ends
+- [x] e2e: 6 bots, catch 4, "Cho vào trận", teams 3 + 1, play one question, the two others watch
+- [x] e2e: picker, three rounds, computer seeker: every character stands at the spot its phone sent
+- [x] `fonts_check.mjs` with the new states reports 0, also with the font files delayed by 3 s (after they arrive)
+- [x] sweep has 0 overflow for the new panels at 1366×768 and 360×640
 
 ## Not now
 - the hall (P22), new modes
 
 ## Log
+**Đã làm**
+- Trốn tìm có danh sách "Đã bắt: n" cộng dồn qua các lượt và các ván. Nút "Cho vào trận" mở bảng chọn người, chế độ, bộ câu hỏi, đội; kết quả chia nhóm cũng có nút này và mang đội theo. Bộ câu hỏi mẫu giờ chọn được ngay trong phòng cũ.
+- Người ngoài danh sách và người vào muộn chỉ xem: không bị đếm, chờ, xếp hạng. Tên gõ tay đứng được trong đội.
+- Phòng chờ đấu đội, kéo co: − và + từng đội, "Chia đều", "Xáo lại", kéo hoặc bấm để chuyển người, công tắc cho học sinh tự đổi đội.
+- Trốn tìm: máy tìm thì nhân vật chạy đúng chỗ chủ nó chọn; giáo viên tìm thì cả lớp cùng biến mất sau một nhịp tối.
+- Điện thoại chỉ hiện hạng cuối sau khi phim trên bảng xong (chậm nhất 45 giây).
+- Chữ: tải trước 4 file phông, phông dự phòng cùng bề rộng, phông rộng chỉ còn ở tiêu đề, số và chữ cái.
+
+**Đã kiểm tra**
+- `scripts/check.sh` đạt. `roster.test.ts` có 24 test cho các luật mới.
+- e2e đạt: bắt 4 trong 6, đội 3 + 1, một câu, hai người xem; ba lượt trốn tìm, mọi nhân vật đúng chỗ.
+- `tools/class.mjs` (6 phần: team, tug, cup, switch, picker, split): 0 lỗi. `fonts_check.mjs`: 0 phông lạ trong 109 trạng thái, cả khi file phông đến muộn 3 giây.
+- Các bảng mới không tràn ở 1600×900, 1366×768, 1024×768, 360×640. Mở 3 tờ ảnh; các vai chữ nằm trong tờ thứ hai (ảnh tạm, không lưu vào repo).
+
+**Chưa thử được / đã giả định**
+- Chưa thử trên điện thoại thật và trong Zalo. Không chạy lượt critic, không quét lại đủ 9 cỡ màn × 2 giao diện.
+- "Tự đổi đội": ai chưa tự chọn thì có thể bị hoán đổi khi bạn khác vào đội đó, nhờ vậy cỡ đội luôn giữ nguyên.
+- Số tối thiểu: đấu đội, kéo co, đấu loại cần 2 điện thoại; cổ điển, đường đua cần 1.
+- Phông lạ được báo nhiều khả năng là chú thích nổi khi rê chuột lên thẻ chế độ (hệ điều hành vẽ). Nó nằm ở `host/home/`, thuộc P20 đang chạy, nên chưa sửa; đã ghi ở INBOX.
+
+**Lưu ý cho phiên sau**
+- Build lại khi `wrangler dev` đang chạy có thể làm trang trả 404: khởi động lại server.
+- `film.spec.ts` có một lần chọn nhầm chuyện phim khi chạy 3 bài song song, chạy riêng thì đạt.
+- JS điện thoại 87.9 / 90 KB: P22 gần như hết chỗ, phải tải lười.

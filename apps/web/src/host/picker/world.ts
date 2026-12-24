@@ -215,7 +215,10 @@ export class PickerWorld {
       if (v.phase !== "lobby" && v.phase !== "hiding") this.vanish(a);
       else if (!first && fresh.length < 12 && !this.o.still) this.drop(a);
     }
-    for (const p of v.players) this.tags.add(p.id, short.get(p.id)!, this.o.css.name).toggleAttribute("data-off", !p.connected);
+    for (const p of v.players) {
+      this.tags.add(p.id, short.get(p.id)!, this.o.css.name).toggleAttribute("data-off", !p.connected);
+      if (this.actors.get(p.id)!.st === "gone") this.tags.show(p.id, false); // joined while people are being searched for
+    }
   }
 
   private enter(v: PickerHostView, from: string) {

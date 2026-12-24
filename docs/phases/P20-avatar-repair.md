@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-24T01:47Z
 Needs: none
 Touches: tools/3d/**, assets/3d/**, apps/web/public/3d/**, apps/web/src/three/**, apps/web/src/play/wardrobe/**, apps/web/src/host/home/**, apps/web/e2e/**, docs/spec/art-kit.md, docs/DESIGN.md
 Model: Opus 5.6 · medium — geometry repaired by code, judged by eye once and by numbers every time

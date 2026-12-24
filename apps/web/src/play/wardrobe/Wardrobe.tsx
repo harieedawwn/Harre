@@ -1,10 +1,10 @@
-/** The phone lobby: your avatar large and alive, one tab per slot, one button for a surprise. Pictures only, no 3D engine. */
+/** The phone lobby: your avatar large and alive, one tab per slot, one button for a surprise. */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { AVATAR_SLOTS, cleanAvatar, randomAvatar } from "@harre/core/avatar";
 import { soundPrefs } from "../../sound/prefs";
 import { t } from "../../text/t";
-import { Avatar } from "../../ui/Avatar";
 import { HAIR_CSS, SKIN_CSS } from "../../ui/look";
+import { Figure } from "./Figure";
 import { keepAvatar } from "./mine";
 import s from "./wardrobe.module.css";
 
@@ -47,7 +47,7 @@ export default function Wardrobe({ avatar, send, children }: { avatar: string; s
     <div className={s.root} data-testid="wardrobe">
       <div className={s.stage}>
         <div className={s.head}>{children}</div>
-        <div ref={fig} className={s.fig}><Avatar code={code} className={s.me} /></div>
+        <div ref={fig} className={s.fig}><Figure code={code} /></div>
         <button type="button" className={s.random} onClick={() => wear(randomAvatar(Math.random))}>{t("avatar.random")}</button>
       </div>
       <div className={s.panel}>

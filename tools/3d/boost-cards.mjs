@@ -27,7 +27,7 @@ for (const n of [2, 3, 4]) for (const [ry, tag] of [[0, ""], [Math.PI, "-b"]]) {
   execFileSync("python3", ["-c", `import sys
 from PIL import Image
 i=Image.open(sys.argv[1]);i=i.crop(i.getchannel('A').point(lambda v:255*(v>40)).getbbox())
-for w,o,q in ((600,sys.argv[2],70),(1000,sys.argv[3],80)):
+for w,o,q in ((600,sys.argv[2],70),(1000,sys.argv[3],64)):
     j=i.copy();j.thumbnail((w,w),Image.LANCZOS);j.save(o,quality=q,alpha_quality=85,method=6);print(o.split('/')[-1],j.size)`, f, join(OUT, `x${n}${tag}.webp`), join(OUT, `x${n}${tag || "-"}l.webp`)]);
 }
 await p.close?.();

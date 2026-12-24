@@ -26,4 +26,6 @@ const shot = (id: string, code: string, clip: string, t: number, ex: Expression,
   a.dispose();
   return url;
 };
-Object.assign(window, { shot, ready: true });
+/** scalp and hair of a style under a hat exactly as the app builds them, in metres (tools/3d/hair-check.mjs compares) */
+const hair = (style: number, hat: number) => f.wardrobe.hair(style, hat).map((g) => ({ n: g.index!.count / 3, pos: Array.from(g.getAttribute("position").array, (v) => Math.round(v * f.wardrobe.rig.scale.x * 1e4) / 1e4) }));
+Object.assign(window, { shot, hair, ready: true });

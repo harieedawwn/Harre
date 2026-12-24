@@ -1,6 +1,7 @@
 /** avatar.glb (P11): bodies, hair, clothes and sculpted faces by slot, prepared so that one avatar is one body mesh and one face mesh. */
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { press, readFits, type Fits } from "./press";
 
 export const EXPRESSIONS = ["neutral", "smile", "laugh", "proud", "smug", "wink", "surprised", "worried", "sad", "cry_happy", "determined", "sleepy", "shy", "angry_cute", "kiss", "dizzy"] as const;
 export type Expression = (typeof EXPRESSIONS)[number];
@@ -23,10 +24,14 @@ export class Wardrobe {
   readonly bones: string[];
   readonly atlas: THREE.Texture | null;
   private parts = new Map<string, THREE.BufferGeometry>();
-  private hides = new Map<string, string>();
+  /** per vertex of a hairstyle: which tail or bun it belongs to */
+  private tails = new Map<string, Uint8Array>();
   private faces = new Map<string, THREE.BufferGeometry>();
 
-  private constructor(readonly rig: THREE.Object3D, private set: FaceSet) {
+  /** brings positions into the space of the rig */
+  private q: THREE.Matrix4;
+
+  private constructor(readonly rig: THREE.Object3D, private set: FaceSet, private fits: Fits) {
     const meshes: THREE.SkinnedMesh[] = [];
     rig.traverse((n) => (n as THREE.SkinnedMesh).isSkinnedMesh && meshes.push(n as THREE.SkinnedMesh));
     const skin = meshes[0]!.skeleton;
@@ -34,25 +39,35 @@ export class Wardrobe {
     this.atlas = (meshes[0]!.material as THREE.MeshStandardMaterial).map;
     // positions are quantised, their scale sits in the inverse bind matrices: bring them into rig space once
     rig.updateMatrixWorld(true);
-    const q = rig.matrixWorld.clone().invert().multiply(skin.bones[0]!.matrixWorld).multiply(skin.boneInverses[0]!);
-    for (const m of meshes) {
-      this.parts.set(m.name, this.bake(m, q));
-      if (m.userData.hides) this.hides.set(m.name, m.userData.hides as string);
-    }
+    this.q = rig.matrixWorld.clone().invert().multiply(skin.bones[0]!.matrixWorld).multiply(skin.boneInverses[0]!);
+    for (const m of meshes) this.add(m);
     // only the skeleton stays in the rig that every avatar clones
     const root = skin.bones.find((b) => !(b.parent as THREE.Bone | null)?.isBone)!;
     for (const c of [...rig.children]) if (c !== root) c.removeFromParent();
   }
 
   static async from(scene: THREE.Object3D, base: string): Promise<Wardrobe> {
-    const r = await fetch(`${base}/avatar/faces.json`);
-    if (!r.ok) throw new Error("faces.json missing");
+    const [set, fits] = await Promise.all(["faces", "hats"].map(async (n) => {
+      const r = await fetch(`${base}/avatar/${n}.json`);
+      if (!r.ok) throw new Error(`${n}.json missing`);
+      return r.json() as Promise<unknown>;
+    }));
     const rig = scene.getObjectByName("Rig") ?? scene;
     rig.removeFromParent();
-    return new Wardrobe(rig, (await r.json()) as FaceSet);
+    return new Wardrobe(rig, set as FaceSet, readFits(fits as Parameters<typeof readFits>[0]));
   }
 
-  private bake(m: THREE.SkinnedMesh, q: THREE.Matrix4): THREE.BufferGeometry {
+  /** a garment that came later (dressing room on the phone) */
+  add(m: THREE.Mesh) {
+    this.parts.set(m.name, this.bake(m, this.q));
+  }
+  /** the parts of a code that are not here yet */
+  missing(code: string): string[] {
+    const c = slots(code);
+    return [`hair_${two(c[2]!)}`, ...this.worn(c)].filter((n) => n && !this.parts.has(n));
+  }
+  private worn = (c: number[]) => [`body_${c[0]! % 2}`, `outfit_${two(c[4]!)}`, c[5] ? `hat_${two(c[5])}` : "", c[6] ? `face_${two(c[6])}` : "", c[7] ? `back_${two(c[7])}` : ""];
+  private bake(m: THREE.Mesh, q: THREE.Matrix4): THREE.BufferGeometry {
     const src = m.geometry;
     const n = src.getAttribute("position").count;
     const g = new THREE.BufferGeometry();
@@ -77,6 +92,7 @@ export class Wardrobe {
     const mask = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) mask.set([col ? col.getX(i) : 0, col ? col.getY(i) : 0, eye], i * 3);
     g.setAttribute("mask", new THREE.BufferAttribute(mask, 3));
+    if (/^hair|^scalp/.test(m.name)) this.tails.set(m.name, Uint8Array.from({ length: n }, (_, i) => Math.round((col?.getZ(i) ?? 0) * 4)));
     const ji = src.getAttribute("skinIndex");
     const J = new Uint8Array(n * 4);
     for (let i = 0; i < n * 4; i++) J[i] = ji.getComponent(i >> 2, i & 3);
@@ -86,14 +102,25 @@ export class Wardrobe {
     return g;
   }
 
+  /** scalp and hair of a style as they sit under a hat (0 = none) */
+  hair(style: number, hat: number): THREE.BufferGeometry[] {
+    const fit = this.fits.hats[two(hat)], name = `hair_${two(style)}`;
+    return ["scalp", name].map((n) => {
+      const g = this.parts.get(n)!;
+      if (!fit) return g;
+      const o = g.clone(), pos = o.getAttribute("position").array as Float32Array, nor = o.getAttribute("normal").array as Float32Array;
+      // hats.json is in metres, the parts are in the space of the rig, which is scaled
+      const k = this.rig.scale.x;
+      for (let i = 0; i < pos.length; i++) pos[i]! *= k;
+      o.setIndex(press(pos, nor, this.tails.get(n)!, g.index!.array, fit, this.fits.skull, fit.slides[two(style)]));
+      for (let i = 0; i < pos.length; i++) pos[i]! /= k;
+      return o;
+    });
+  }
   /** everything but the face, one geometry */
   body(code: string): THREE.BufferGeometry {
     const c = slots(code);
-    const hat = c[5] ? `hat_${two(c[5])}` : "";
-    const hide = this.hides.get(hat) ?? "none";
-    const hair = `hair_${two(c[2]!)}`;
-    const names = [`body_${c[0]! % 2}`, hide === "all" ? "" : hair, hide === "none" ? `${hair}_top` : "", `outfit_${two(c[4]!)}`, hat, c[6] ? `face_${two(c[6])}` : "", c[7] ? `back_${two(c[7])}` : ""];
-    return mergeGeometries(names.flatMap((n) => this.parts.get(n) ?? []))!;
+    return mergeGeometries([...this.hair(c[2]! % 20, c[5]!), ...this.worn(c).flatMap((n) => this.parts.get(n) ?? [])])!;
   }
   /** some parts by name as one geometry (tools/3d/sprites.mjs) */
   pick(names: string[]): THREE.BufferGeometry | null {
@@ -105,10 +132,9 @@ export class Wardrobe {
     for (const g of this.faces.values()) g.dispose();
     this.atlas?.dispose();
   }
-  hidesOf = (hat: string) => this.hides.get(hat) ?? "none";
   /** the anonymous shadow: a plain small person */
   plain(): THREE.BufferGeometry {
-    return mergeGeometries(["body_0", "outfit_00", "hair_05", "hair_05_top"].flatMap((n) => this.parts.get(n) ?? []))!;
+    return mergeGeometries(["body_0", "outfit_00", "scalp", "hair_05"].flatMap((n) => this.parts.get(n) ?? []))!;
   }
   /** shared by everybody with the same face; never dispose it */
   face(code: string, e: Expression, blink: boolean): THREE.BufferGeometry {

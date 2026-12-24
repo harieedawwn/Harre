@@ -666,7 +666,7 @@ export class PickerWorld {
   private last: P2 | null = null;
   private pose(a: Actor) {
     const p = a.av.personality;
-    a.av.setExpr(p === "shy" || p === "sleepy" ? "shy" : p === "silly" || p === "dramatic" ? "cry_happy" : p === "cool" ? "smug" : "laugh");
+    a.av.setExpr("dizzy"); // caught: spiral eyes until the next round
     a.av.play(p === "shy" || p === "sleepy" ? "Pose_Shy" : p === "confident" || p === "cool" ? "Pose_Proud" : p === "sweet" ? "Pose_Heart" : "Pose_Silly", { hold: true });
   }
   private setHero(on: boolean) {
@@ -755,7 +755,7 @@ export class PickerWorld {
       const az = this.clearSide(p, [stand, ...this.shadows.filter((q, k) => k !== slot && q.root.visible), ...[...this.actors.values()].filter((b) => b.st === "found" && b !== a).map((b) => b.av)]);
       a.av.place(p.x, p.z, az / DEG);
       this.tags.show(a.id, i < all.length - 1);
-      if (i < all.length - 1) return a.av.play("Pose_Shy", { hold: true });
+      if (i < all.length - 1) return a.av.setExpr("dizzy"), a.av.play("Pose_Shy", { hold: true });
       this.last = p;
       a.av.setExpr("surprised", 1.3);
       a.av.play("Startled", { fade: 0, then: () => a.st === "found" && this.pose(a) });

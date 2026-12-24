@@ -74,9 +74,9 @@ function softRamp(): THREE.DataTexture {
   return soft;
 }
 
-/** avatar.glb: atlas colour, `mask` = how much skin tone, hair colour and "eye" (the pale part of an anonymous shadow) a vertex takes. */
+/** avatar.glb: atlas colour, `mask` = how much skin tone, hair colour and "eye" (the pale part of an anonymous shadow) a vertex takes. Both sides are drawn: brims, locks and hems are one layer thin. */
 export function vinylMaterial(atlas: THREE.Texture | null, skin: number, hair: number): ToyMaterial {
-  const m = new THREE.MeshToonMaterial({ gradientMap: softRamp(), map: atlas }) as unknown as ToyMaterial;
+  const m = new THREE.MeshToonMaterial({ gradientMap: softRamp(), map: atlas, side: THREE.DoubleSide, shadowSide: THREE.BackSide }) as unknown as ToyMaterial;
   m.u = { uRim: { value: 0.4 }, uSkin: { value: new THREE.Color(skin) }, uHair: { value: new THREE.Color(hair) }, uSil: { value: 0 }, uInk: { value: INK } };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, m.u);

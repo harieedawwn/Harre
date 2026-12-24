@@ -93,6 +93,23 @@ export class AvatarFactory {
     const wardrobe = await Wardrobe.from(model.scene, base);
     return new AvatarFactory(wardrobe.rig, wardrobe, [clips.animations, moves.animations]);
   }
+  /** The dressing room on a phone: skeleton, faces and a few clips; garments come one by one with `need`. */
+  static async light(base = "/3d"): Promise<AvatarFactory> {
+    const [model, clips] = await Promise.all(["base", "clips"].map((n) => loadIfPresent(`${base}/wear/${n}.glb`)));
+    if (!model || !clips) throw new Error("no avatar files");
+const wardrobe = await Wardrobe.from(model.scene, base);
+    return new AvatarFactory(wardrobe.rig, wardrobe, [clips.animations]);
+  }
+  /** fetches what a code wears and is not here yet */
+  async need(code: string, base = "/3d") {
+    await Promise.all(this.wardrobe.missing(code).map(async (n) => {
+      const g = await loadIfPresent(`${base}/wear/${n}.glb`);
+      const m = g?.scene.getObjectByProperty("isMesh", true) as THREE.Mesh | undefined;
+      if (!m) throw new Error(`no ${n}`);
+      m.name = n;
+      this.wardrobe.add(m);
+    }));
+  }
   release() {
     this.onStep = null;
     this.wardrobe.release();
@@ -196,7 +213,7 @@ export class Avatar {
   private rnd: () => number;
   readonly bone: (n: string) => THREE.Object3D;
 
-  constructor(private f: AvatarFactory, readonly code: string, readonly name: string, readonly kind: AvatarKind, readonly id: string, scale: number) {
+  constructor(private f: AvatarFactory, public code: string, readonly name: string, readonly kind: AvatarKind, readonly id: string, scale: number) {
     let s = hashOf(id);
     this.rnd = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
     this.personality = personalityFor(id);
@@ -287,6 +304,18 @@ export class Avatar {
     this.busyUntil = 0;
     this.after = null;
     this.toward("Idle", fade);
+  }
+
+  /** other clothes on the same body, in the middle of whatever it does */
+  wear(code: string) {
+    const [skin, hair] = this.f.wardrobe.colours(code);
+    if (!this.shared) this.mesh.geometry.dispose();
+    this.shared = false;
+    this.mesh.geometry = this.f.wardrobe.body(code);
+    (this.material.u.uSkin!.value as THREE.Color).setHex(skin);
+    (this.material.u.uHair!.value as THREE.Color).setHex(hair);
+    this.code = code;
+    this.face(false);
   }
 
   // ---------- face ----------

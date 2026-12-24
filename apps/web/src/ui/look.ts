@@ -3,11 +3,11 @@
  * light (tools/3d/sprites.mjs), put together here pixel by pixel. Each part brings its depth, so a braid falls over the
  * shoulder and behind the strap exactly as in 3D, and its skin and hair are tinted like the 3D material does.
  */
-import { HIDES, PARTS, VIEW } from "./look-data";
+import { PARTS, VIEW } from "./look-data";
 
 export type Mood = "smile" | "laugh";
 interface Part { name: string; x: number; y: number; w: number; h: number; skin: number; hair: number; near: number; span: number; rank: number }
-const META = new Map(PARTS.split(";").map((l) => { const [k, v] = l.split(":") as [string, string]; return [k, v.split(",").map(Number)] as const; }));
+const META = new Map<string, string>(PARTS.split(";").map((l) => { const [k, v] = l.split(":") as [string, string]; return [k, v] as const; }));
 /** the same numbers as three/wardrobe.ts */
 const SKINS = [0xffe0c7, 0xf7cba8, 0xe2aa80, 0xb27650, 0x926046];
 const HAIRS = [0x342b3a, 0x5c3c30, 0x8c5232, 0xdea85c, 0x9e9cac, 0x922e42, 0x384a80, 0xf6a8bc];
@@ -22,14 +22,13 @@ const tint = (hex: number) => [16, 8, 0].map((s) => LIN[(hex >> s) & 255]! / VIE
 export function partsOf(code: string, mood: Mood = "smile"): Part[] {
   const c = [...code.padEnd(8, "0")].map((x) => parseInt(x, 36) || 0) as number[];
   const two = (n: number) => String(n).padStart(2, "0");
-  const b = c[0]! % 2, hide = Number(HIDES[c[5]!] ?? 0);
+  const b = c[0]! % 2;
   const list: [string, number][] = [[`body_${b}`, 0], [`outfit_${two(c[4]!)}`, 0.6], [`mood_${mood}_${b}`, 1.6]];
-  if (hide < 2) list.push([`hair_${two(c[2]!)}`, 1]);
-  if (hide < 1) list.push([`hair_${two(c[2]!)}_top`, 1]);
+  list.push([`hair_${two(c[2]!)}${c[5] ? `-${two(c[5])}` : ""}`, 1]);
   if (c[6]) list.push([`face_${two(c[6])}`, 2.2]);
   if (c[5]) list.push([`hat_${two(c[5])}`, 1.8]);
   if (c[7]) list.push([`back_${two(c[7])}`, 0.8]);
-  return list.flatMap(([name, rank]) => { const m = META.get(name); return m ? [{ name, rank, x: m[0]!, y: m[1]!, w: m[2]!, h: m[3]!, skin: m[4]!, hair: m[5]!, near: m[6]! / 1000, span: (m[7]! - m[6]!) / 1000 }] : []; });
+  return list.flatMap(([name, rank]) => { let as = name, v = META.get(name); if (v && !v.includes(",")) v = META.get((as = v)); const m = v?.split(",").map(Number); return m ? [{ name: as, rank, x: m[0]!, y: m[1]!, w: m[2]!, h: m[3]!, skin: m[4]!, hair: m[5]!, near: m[6]! / 1000, span: (m[7]! - m[6]!) / 1000 }] : []; });
 }
 
 /** decoded parts, kept while they are in use a lot: a class shares most of them */

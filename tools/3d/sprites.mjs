@@ -23,16 +23,19 @@ const png = (name, url) => writeFileSync(join(tmp, `${name}.png`), Buffer.from(u
 const parts = { ...Object.fromEntries([0, 1].map((b) => [`body_${b}`, [`body_${b}`]])) };
 // two faces a body: the calm smile and the one after a right answer
 for (const b of [0, 1]) for (const [n, eyes, brows, mouth] of [["smile", "open", "up", "smile"], ["laugh", "happy", "up", "laugh"]]) parts[`mood_${n}_${b}`] = [b ? `eyes_${eyes}_f` : `eyes_${eyes}`, `brows_${brows}`, `mouth_${mouth}`];
-for (let i = 0; i < 20; i++) { parts[`hair_${two(i)}`] = [`hair_${two(i)}`]; parts[`hair_${two(i)}_top`] = [`hair_${two(i)}_top`]; }
+for (let i = 0; i < 20; i++) { for (let h = 0; h < 20; h++) parts[`hair_${two(i)}${h ? `-${two(h)}` : ""}`] = [i, h]; }
 for (const [slot, n] of [["outfit", 36], ["hat", 20], ["face", 10], ["back", 12]]) for (let i = slot === "outfit" ? 0 : 1; i < n; i++) parts[`${slot}_${two(i)}`] = [`${slot}_${two(i)}`];
 
-const meta = {}, hides = {};
+const meta = {}, same = {};
 for (const [name, list] of Object.entries(parts)) {
+  if (typeof list[0] === "number" && list[1]) {
+    const h = await page.evaluate((l) => window.twin(...l), list);
+    if (h >= 0) { same[name] = `hair_${two(list[0])}${h ? `-${two(h)}` : ""}`; continue; }
+  }
   const x = await page.evaluate((l) => window.part(l), list);
   if (!x) { console.log("nothing to see:", name); continue; }
   png(name, x.url);
   meta[name] = x.m;
-  if (name.startsWith("hat")) hides[name] = await page.evaluate((n) => window.hides(n), name);
 }
 // the buttons: on a plain figure, so a hat is seen worn
 const SIZE = 104;
@@ -55,7 +58,7 @@ tmp, out = sys.argv[1:3]
 for f in sorted(glob.glob(tmp + "/*.png")):
     n = os.path.basename(f)[:-4]
     if n.startswith("t-"): continue
-    Image.open(f).save(f"{out}/{n}.webp", quality=95 if n.startswith("back") else 90 if n.startswith("outfit") else 80, method=6, alpha_quality=80)
+    Image.open(f).save(f"{out}/{n}.webp", quality=95 if n.startswith("back") else 85 if n.startswith("outfit") else 58 if "-" in n else 80, method=6, alpha_quality=80)
 for slot in "body hair outfit hat face back".split():
     fs = sorted(glob.glob(f"{tmp}/t-{slot}-*.png"))
     ims = [Image.open(f) for f in fs]; s = ims[0].width
@@ -64,15 +67,13 @@ for slot in "body hair outfit hat face back".split():
     sheet.save(f"{out}/tab-{slot}.webp", quality=72, method=6, alpha_quality=70)
 `, tmp, OUT], { stdio: "inherit" });
 // places of the parts, small enough to live in the bundle
-const lines = Object.entries(meta).map(([k, m]) => `${k}:${m.join()}`).join(";");
-const hide = Object.entries(hides).map(([k, h]) => (h === "all" ? 2 : h === "top" ? 1 : 0)).join("");
-writeFileSync(join(ROOT, "apps/web/src/ui/look-data.ts"), `/** Made by tools/3d/sprites.mjs: x, y, width, height, skin and hair mask (0 none, 1 all, 2 panel), nearest and farthest depth in mm of each part, and what each hat hides. */
+const lines = [...Object.entries(meta).map(([k, m]) => `${k}:${m.join()}`), ...Object.entries(same).map(([k, m]) => `${k}:${m}`)].join(";");
+writeFileSync(join(ROOT, "apps/web/src/ui/look-data.ts"), `/** Made by tools/3d/sprites.mjs: x, y, width, height, skin and hair mask (0 none, 1 all, 2 panel), nearest and farthest depth in mm of each part. hair_XX-HH = hairstyle XX as it sits under hat HH; a name instead of numbers = the same picture. */
 export const VIEW = ${JSON.stringify(info)};
-export const HIDES = "0${hide}"; // by hat: 0 nothing, 1 the hair above the brim, 2 all hair
 export const PARTS = "${lines}";
 `);
 rmSync(tmp, { recursive: true });
 const size = (re) => readdirSync(OUT).filter((f) => re.test(f)).map((f) => statSync(join(OUT, f)).size);
 const sum = (a) => a.reduce((x, y) => x + y, 0);
-console.log(`${Object.keys(meta).length} parts ${(sum(size(/^(?!tab)/)) / 1024).toFixed(0)} KB, largest ${(Math.max(...size(/^(?!tab)/)) / 1024).toFixed(1)} KB, tabs ${readdirSync(OUT).filter((f) => f.startsWith("tab")).map((f) => `${f} ${(statSync(join(OUT, f)).size / 1024).toFixed(0)}`).join(", ")}`);
+console.log(`${Object.keys(meta).length} parts (${Object.keys(same).length} shared) ${(sum(size(/^(?!tab)/)) / 1024).toFixed(0)} KB, largest ${(Math.max(...size(/^(?!tab)/)) / 1024).toFixed(1)} KB, tabs ${readdirSync(OUT).filter((f) => f.startsWith("tab")).map((f) => `${f} ${(statSync(join(OUT, f)).size / 1024).toFixed(0)}`).join(", ")}`);
 process.exit(0);

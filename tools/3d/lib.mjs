@@ -1,6 +1,6 @@
 /** Shared by the 3D builders: module lookup from apps/web, source packs, GLB writing. */
 
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -30,4 +30,20 @@ export async function gltfIO() {
   await MeshoptDecoder.ready;
   await MeshoptEncoder.ready;
   return new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.decoder": MeshoptDecoder, "meshopt.encoder": MeshoptEncoder });
+}
+
+/** Leaves out what a GLB says although it is the default: these files hold a hundred small meshes, a quarter of their size was table of contents. */
+export function slim(file) {
+  const b = readFileSync(file), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n).toString()), rest = b.subarray(20 + n);
+  delete j.asset.generator;
+  const zero = (o) => { if (o.byteOffset === 0) delete o.byteOffset; };
+  for (const a of j.accessors ?? []) { zero(a); if (!a.normalized) delete a.normalized; }
+  for (const v of j.bufferViews ?? []) { zero(v); delete v.target; for (const x of Object.values(v.extensions ?? {})) zero(x); }
+  let s = JSON.stringify(j);
+  s += " ".repeat((4 - (Buffer.byteLength(s) % 4)) % 4);
+  const head = Buffer.alloc(20), text = Buffer.from(s);
+  b.copy(head, 0, 0, 20);
+  head.writeUInt32LE(20 + text.length + rest.length, 8);
+  head.writeUInt32LE(text.length, 12);
+  writeFileSync(file, Buffer.concat([head, text, rest]));
 }

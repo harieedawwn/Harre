@@ -1,5 +1,6 @@
 /** Renders avatar.glb part by part for the phone and the lists (ui/look.ts puts them together). Driven by tools/3d/sprites.mjs. */
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { AvatarFactory } from "../avatars";
 import { cleanAvatar } from "@harre/core";
 import { figure } from "../../ui/look";
@@ -31,6 +32,7 @@ const color = vinylMaterial(w.atlas, 0, 0);
 (color.u.uHair!.value as THREE.Color).copy(grey);
 /** r = depth, g = skin, b = hair */
 const data = new THREE.ShaderMaterial({
+  side: THREE.DoubleSide,
   vertexShader: `#include <common>
 #include <skinning_pars_vertex>
 attribute vec3 mask; varying vec3 vMask; varying float vZ;
@@ -106,13 +108,23 @@ function spread(v: Float32Array, has: Uint8Array, cw: number, ch: number) {
 }
 
 /** One part → its sheet (colour on top, half-size depth and masks below) and its place in the picture. */
-function part(names: string[]): { url: string; m: number[] } | null {
-  const geo = w.pick(names);
+function part(names: string[] | [hair: number, hat: number]): { url: string; m: number[] } | null {
+  const geo = typeof names[0] === "number" ? mergeGeometries(w.hair(names[0], names[1] as number)) : w.pick(names as string[]);
   if (!geo) return null;
   const { img, px } = shoot(geo);
+  if (typeof names[0] === "number") {
+    // what the hat and the head hide is not drawn either way: leave it out of the file
+    const front = shoot(w.pick([...(names[1] ? [`hat_${String(names[1]).padStart(2, "0")}`] : []), "body_0"])!).px, hid = new Uint8Array(W * H);
+    for (let i = 0; i < W * H; i++) hid[i] = front[i * 4 + 3]! > 0 && (px[i * 4 + 3] === 0 || front[i * 4]! < px[i * 4]! - 0.008) ? 1 : 0;
+    for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
+      let all = 1;
+      for (let b = -2; b <= 2 && all; b++) for (let a = -2; a <= 2; a++) all &= hid[(y + b) * W + x + a]!;
+      if (all) (img.data[((H - 1 - y) * W + x) * 4 + 3] = 0), (px[(y * W + x) * 4 + 3] = 0);
+    }
+  }
   let x0 = W, y0 = H, x1 = 0, y1 = 0;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (img.data[(y * W + x) * 4 + 3]! > 2) (x0 = Math.min(x0, x)), (x1 = Math.max(x1, x)), (y0 = Math.min(y0, y)), (y1 = Math.max(y1, y));
-  if (x1 < x0) return null;
+  if (x1 < x0) return typeof names[0] === "number" ? { url: canvas(2, 4).toDataURL("image/png"), m: [W / 2, H / 2, 2, 2, 0, 1, NEAR * 1000, NEAR * 1000 + 1] } : null;
   // even boxes: the half-size panels line up
   x0 &= ~1; y0 &= ~1;
   const cw = Math.min(W - x0, (x1 - x0 + 2) & ~1), ch = Math.min(H - y0, (y1 - y0 + 2) & ~1), hw = cw / 2, hh = ch / 2;
@@ -146,6 +158,39 @@ function part(names: string[]): { url: string; m: number[] } | null {
     g.putImageData(o, (i % 2) * hw, ch + Math.floor(i / 2) * hh);
   });
   return { url: c.toDataURL("image/png"), m: [x0, y0, cw, ch, flag(skin), flag(hair), ...[d.lo, d.hi].map((x) => Math.round((NEAR + x * (FAR - NEAR)) * 1000))] };
+}
+
+/** Hats of one kind leave the same hair to see. small[style] = the hats whose pictures exist; returns one that can stand in for `hat`, or -1. */
+const smallW = 240, smallH = 360, small = new THREE.WebGLRenderTarget(smallW, smallH, { samples: 4 }), kept = new Map<number, number[]>();
+function tiny(geo: THREE.BufferGeometry): Uint8Array {
+  const old = rigMesh.geometry, px = new Uint8Array(smallW * smallH * 4);
+  rigMesh.geometry = geo;
+  rigMesh.visible = true;
+  rigMesh.material = color;
+  r.setRenderTarget(small);
+  r.clear();
+  r.render(scene, cam);
+  r.readRenderTargetPixels(small, 0, 0, smallW, smallH, px);
+  r.setRenderTarget(null);
+  rigMesh.geometry = old;
+  rigMesh.visible = false;
+  geo.dispose();
+  return px;
+}
+function twin(style: number, hat: number): number {
+  const list = kept.get(style) ?? [0], on = w.pick([`hat_${String(hat).padStart(2, "0")}`, "body_0"])!;
+  if (!kept.has(style)) kept.set(style, list);
+  const at = (h: number) => tiny(mergeGeometries([...w.hair(style, h), on]));
+  const want = at(hat);
+  let best = -1, least = 31; // at most thirty pixels of half size
+  for (const h of list) {
+    const got = at(h);
+    let n = 0;
+    for (let i = 0; i < want.length && n < least; i += 4) if (Math.abs(want[i]! - got[i]!) + Math.abs(want[i + 1]! - got[i + 1]!) + Math.abs(want[i + 2]! - got[i + 2]!) + Math.abs(want[i + 3]! - got[i + 3]!) > 70) n++;
+    if (n < least) (least = n), (best = h);
+  }
+  if (best < 0) list.push(hat);
+  return best;
 }
 
 /** the real thing, for comparison */
@@ -183,4 +228,4 @@ function thumb(slot: string, code: string, size: number) {
   a.dispose();
   return c.toDataURL("image/png");
 }
-Object.assign(window, { part, whole, codeFor, flat: async (code: string) => (await figure(code)).toDataURL("image/png"), thumb, hides: (n: string) => w.hidesOf(n), info: { W, H, REF }, ready: true });
+Object.assign(window, { part, twin, whole, codeFor, flat: async (code: string) => (await figure(code)).toDataURL("image/png"), thumb, info: { W, H, REF }, ready: true });

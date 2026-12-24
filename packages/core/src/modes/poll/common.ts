@@ -54,6 +54,15 @@ export function kickPlayer<P extends BasePlayer>(s: BaseState<P>, playerId: stri
   out.push({ to: { player: p.id }, msg: { t: "kicked" }, close: true }, views);
 }
 
+/** The object waking up or its own alarm is not somebody using the room: a room nobody touches must expire. */
+export const isActivity = (ev: RoomEvent) => !["tick", "rtt", "wake", "presence"].includes(ev.e);
+
+/** After a server restart: whoever has not come back is offline. Names typed by the host have no phone to lose. */
+export function presence(s: { players: { id: string; connected: boolean; typed?: boolean }[] }, ev: Extract<RoomEvent, { e: "presence" }>, out: Out[]) {
+  for (const p of s.players) if (!p.typed) p.connected = ev.online.includes(p.id);
+  out.push(views);
+}
+
 /** Lobby only: cosmetic, nothing else changes. */
 export function setAvatar(s: { players: { id: string; avatar: string }[]; phase: string }, ev: Extract<RoomEvent, { e: "avatar" }>, out: Out[]) {
   const p = s.players.find((x) => x.id === ev.playerId);

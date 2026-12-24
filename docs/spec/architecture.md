@@ -20,6 +20,7 @@ Verified 2026-12-19 on developers.cloudflare.com/durable-objects/platform/pricin
 | Frame size to a phone | ≤ 1 KB outside `welcome` |
 | Lost connection | an answer that was acked survives hibernation, socket loss and a server restart; the phone resends an unacked one |
 How: protocol.md "Saving" and "Sending". Checked by `worker/test/load.test.ts` (rows, lost connections, 200 joins) and `node tools/load.mjs` (rooms × phones against a running server; a remote target needs `--remote` and at most 3 rooms).
+Whole class against a local server: `node tools/class.mjs` (42 bots in every mode, scores worked out apart from core, secrecy, every `switch`; 45 s) · `node --experimental-transform-types tools/messy.mjs` (slow 4G, silent drops, host asleep; 3 min) · `tools/browsers.mjs` (stock Firefox and WebKitGTK over WebDriver, no Playwright browser download needed) · `e2e/cpu.spec.ts` (CPU 4× and 6× slower) · `e2e/network.spec.ts` (dead lines).
 
 ## Request budget per game (42 phones, 20 questions)
 Worker: ~3 per phone (ws upgrade, media pack, join) + host ≈ 130. DO: 42 connects + ~1,100 incoming msgs/20 ≈ 100. → several hundred games/day fit. The real risks are chatty clients and image requests, so:

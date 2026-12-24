@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { startQuiz } from "./m1.helpers";
+import { Bot, startQuiz } from "./m1.helpers";
 import vi from "../src/text/vi.json" with { type: "json" };
 
 interface Hit { id: string; at: number; end: number }
@@ -147,4 +147,29 @@ test("audition page plays every cue", async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   if (process.env.SHOTS) { await page.evaluate(() => scrollTo(0, 0)); await page.screenshot({ path: `${process.env.SHOTS}/audition.png` }); }
   expect(errors).toEqual([]);
+});
+
+test("sound comes back after a tab switch and after an interruption", async ({ browser }) => {
+  const host = await (await browser.newContext()).newPage();
+  await host.addInitScript(() => {
+    const A = window.AudioContext;
+    window.AudioContext = class extends A { constructor(o?: AudioContextOptions) { super(o); (window as unknown as { __ctx: AudioContext }).__ctx = this; } };
+  });
+  const state = () => host.evaluate(() => (window as unknown as { __ctx?: AudioContext }).__ctx?.state);
+  const stop = () => host.evaluate(() => (window as unknown as { __ctx: AudioContext }).__ctx.suspend()); // what a call, a lock or a sleeping tab leaves behind
+  await host.goto("/host");
+  const code = await startQuiz(host);
+  await expect.poll(state).toBe("running");
+  await stop();
+  expect(await state()).toBe("suspended");
+  await host.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); // back on the tab
+  await expect.poll(state).toBe("running");
+  await stop();
+  await host.keyboard.press("Shift"); // or the next key or click, where the browser insists on one
+  await expect.poll(state).toBe("running");
+  const n = (await read(host)).length;
+  const b = new Bot(code, "Lan", "silent", 0);
+  await b.connect(); // lands in the lobby
+  await expect.poll(async () => (await read(host)).length).toBeGreaterThan(n);
+  b.close();
 });

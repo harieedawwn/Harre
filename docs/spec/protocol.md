@@ -18,6 +18,7 @@ JSON messages over one WebSocket per client, shape `{ t: "<type>", ... }`. Unkno
 ## Secrecy ("cúi xuống chốt, ngẩng lên hóng")
 - Question payloads to anyone contain `{qid, type, prompt, media, choices:[{id,text}], timeMs}` and never correctness. `reveal` carries `correct` and the answer distribution.
 - Phones get no right/wrong at reveal. They show "look at the board". Personal result `{t:"you", correct, points, total, rank, streak}` is sent when the host advances to `board` (setting `phoneResult: "atBoard" | "never"`, default atBoard).
+- Scores and team scores in host views stay at their old values through `closed` and move at `reveal`.
 - The host receives answered counts only (`{t:"progress", answered, connected}`, throttled to 4/s).
 - Class guess `{t:"guess", qid, band: 0–4}` after answering, until reveal: kept secret like answers; `reveal.guess = {avg, real, n}` in %.
 
@@ -38,9 +39,11 @@ Host commands: `switch{mode, quizId?, settings?}` (between games only; unknown q
 
 ## Durable Object rules
 - Storage keys: `state` (JSON without the quiz), `quiz` (once per game), `meta` (host key hash, receipt secret). Rebuilt in the constructor inside `blockConcurrencyWhile`, then the reducer gets `wake`.
+- `switch` clears `soft` on every socket: answers of the last game must not come back after a sleep.
+- Waking up, `presence` and alarms are not activity: a room expires 2 h after somebody last did something.
 - Socket identity via `serializeAttachment({role, playerId, soft?})`; recover sockets with `getWebSockets()` after wake.
 - One storage alarm for real deadlines; an earlier alarm that is already set is left alone. No setTimeout/setInterval.
-- `setWebSocketAutoResponse(new WebSocketRequestResponsePair("p","q"))` for keepalive; clients ping every 20 s.
+- `setWebSocketAutoResponse(new WebSocketRequestResponsePair("p","q"))` for keepalive; clients ping every 20 s and when the page becomes visible or online.
 - Per-socket rate limit 10 msgs/s (host 40/s); text fields capped (answers 80 chars, wall posts 140).
 
 ### Saving (every key put and every setAlarm is one billed row)
@@ -55,6 +58,8 @@ Host commands: `switch{mode, quizId?, settings?}` (between games only; unknown q
 
 ### Lost connections and limits (apps/web/src/net/socket.ts)
 - Reconnect after a random delay: up to 2, 2, 4, 8 s, so that a deploy doesn't bring everyone back in the same second; at once when the page becomes visible or online. Close code 4001 (another tab took over) waits for visibility.
+- A dead line often sends no close (a laptop that slept, a phone that changed networks). No sign of life within 6 s of a ping, 3.5 s of an answer, vote or hiding spot, or 10 s of opening = the client drops the socket and opens a new one.
+- After `welcome` the client also resends a vote or hiding spot that no view has confirmed, if the round is the same. An unacked answer is resent only when the question has the same `openAt`: ids start over with the next game.
 - When a socket is refused, the client asks `GET /api/rooms/<code>` once: 404 = no room, 503 = overloaded screen.
 - New rooms are refused first (`UsageDO`, 400 a day; 503 `overloaded`). When storage refuses writes, a running game goes on from memory.
 

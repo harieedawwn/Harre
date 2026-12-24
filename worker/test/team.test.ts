@@ -16,10 +16,10 @@ describe("team + split rooms over sockets", () => {
     host.send({ t: "next" }); // open
     await Promise.all(ps.map((p) => p.waitPhase("open")));
     ps.forEach((p, i) => p.send({ t: "answer", qid: "q2", value: i < 2 ? "a" : "b", elapsed: 100 }));
-    await host.waitPhase("closed");
+    await host.waitPhase("reveal");
     for (const w of wire.slice(mark)) {
       const v = JSON.parse(w.raw);
-      if (v.view && ["intro", "open"].includes(v.view.phase)) expect(w.raw).not.toMatch(/"correct"|"accept"/);
+      if (v.view && ["intro", "open", "closed"].includes(v.view.phase)) expect(w.raw).not.toMatch(/"correct"|"accept"/);
     }
     const hv = host.view as TeamHostView;
     expect(hv.teams.reduce((n, t) => n + t.score, 0)).toBeGreaterThan(0);

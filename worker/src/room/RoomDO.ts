@@ -155,6 +155,11 @@ export class RoomDO extends DurableObject<Env> {
     if (!this.s || !canSwitch(this.s)) return; // the room moved on while the quiz loaded
     this.meta = { ...this.meta!, secret: randomKey() };
     this.begin(quiz, switchRoom(this.s, mode, quiz, cmd.settings, Date.now()));
+    // answers kept on the sockets belong to the last game; question ids start over
+    for (const w of this.ctx.getWebSockets("play")) {
+      const a = w.deserializeAttachment() as Attachment;
+      if (a.soft) w.serializeAttachment({ role: a.role, playerId: a.playerId } satisfies Attachment);
+    }
     this.deliver([{ to: "views" }], null, false);
   }
 

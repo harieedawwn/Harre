@@ -257,17 +257,17 @@ function enterClosed(s: S, now: number, out: Out[]) {
 
 function computeReveal(s: S, qq: Question): NonNullable<HostView["reveal"]> {
   const answers = Object.values(s.answers);
-  const distribution: Record<string, number> = {};
+  let distribution: Record<string, number> = {};
   if (qq.type === "choice" || qq.type === "multi") {
     for (const c of qq.choices) distribution[c.id] = 0;
     for (const a of answers) for (const v of Array.isArray(a.value) ? a.value : [a.value]) distribution[v] = (distribution[v] ?? 0) + 1;
   } else if (qq.type === "text") {
-    const counts: Record<string, number> = {};
+    const counts = new Map<string, number>(); // typed text as a key: "constructor" must not find Object's own
     for (const a of answers) {
       const k = normalizeAnswer(String(a.value));
-      counts[k] = (counts[k] ?? 0) + 1;
+      counts.set(k, (counts.get(k) ?? 0) + 1);
     }
-    for (const [k, n] of Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 8)) distribution[k] = n;
+    distribution = Object.fromEntries([...counts].sort((a, b) => b[1] - a[1]).slice(0, 8));
   }
   let taps: [number, number][] = [];
   if (qq.type === "order") {
@@ -584,6 +584,7 @@ const boost = (s: S): HostView["boost"] => {
   const x = s.phase === "boost" ? boostOf(q(s)) : null;
   return x && { x, at: s.phaseAt };
 };
+/** The question is scored when it closes; until the reveal the host sees the scores from before it. */
 function hostView(s: S): HostView {
   const qq = q(s);
   const showQ = qq && s.phase !== "lobby" && s.phase !== "boost" && s.phase !== "podium" && s.phase !== "awards" && s.phase !== "ended";
@@ -596,7 +597,7 @@ function hostView(s: S): HostView {
     pack: s.quiz.pack ?? null,
     locked: s.locked,
     settings: s.settings,
-    players: s.players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, score: p.score, connected: p.connected })),
+    players: s.players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, score: p.score - (s.phase === "closed" && p.you?.qid === qq?.qid ? p.you!.points : 0), connected: p.connected })),
     qi: s.qi,
     total: s.quiz.questions.length,
     question: showQ ? publicQuestion(qq) : null,

@@ -18,7 +18,7 @@ import {
 } from "../../protocol.js";
 import { cleanAvatar, randomAvatar } from "../../avatar.js";
 import { cleanName, uniqueName } from "../../text-normalize.js";
-import { setAvatar } from "../poll/common.js";
+import { isActivity, presence, setAvatar } from "../poll/common.js";
 import type { InitParams, Mode, Out, RoomEvent, Step } from "../types.js";
 import { crowdSlots, hash32, MANUAL_GRAB_MS, manualLeg, planSeek, rng, spotCount } from "./logic.js";
 import { PICKER_MAPS } from "./maps.js";
@@ -337,6 +337,9 @@ function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
       }
       break;
     }
+    case "presence":
+      presence(s, ev, out);
+      break;
     case "hide":
       hide(s, ev, out);
       break;
@@ -349,7 +352,7 @@ function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
     default:
       persist = false; // rtt, answer: not used here
   }
-  if (ev.e !== "tick" && ev.e !== "rtt") s.lastActivity = now;
+  if (isActivity(ev)) s.lastActivity = now;
   return { state: s, out, alarmAt: alarmAt(s), persist };
 }
 

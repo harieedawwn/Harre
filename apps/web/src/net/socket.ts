@@ -21,7 +21,14 @@ interface Sent {
   value: unknown;
   elapsed: number;
   sig?: string;
+  /** which opening of the question: ids start over when the same room plays another game */
+  openAt?: number;
 }
+/** no sign of life this long after a ping: the connection is dead, whatever the browser says (a laptop that slept, a phone that changed networks) */
+const DEAD_MS = 6000;
+/** … and after an answer, whose ack normally takes one round trip: the sooner the line is replaced, the likelier it still counts */
+const ACK_MS = 3500;
+const CONNECT_MS = 10000;
 
 /** WebSocket with backoff reconnect, keepalive "p"/"q", clock sync and visibility rejoin. */
 export class Conn {
@@ -29,10 +36,14 @@ export class Conn {
   private tries = 0;
   private everOpen = false;
   private dead = false;
-  private missed = 0;
   private pingTimer = 0;
   private retryTimer = 0;
   private sent: Sent | null = null;
+  private openAt = 0;
+  private round = 0;
+  /** a vote or a hiding spot no view has confirmed yet */
+  private choice: { m: { t?: string; spot?: number | null }; round: number } | null = null;
+  private deadTimer = 0;
   private samples: { rtt: number; off: number }[] = [];
 
   constructor(private o: ConnOpts) {
@@ -53,9 +64,12 @@ export class Conn {
 
   send(m: object): void {
     const x = m as { t?: string } & Sent;
-    if (x.t === "answer") this.sent = { qid: x.qid, value: x.value, elapsed: x.elapsed };
-    if (x.t === "join" && this.sent?.sig) m = { ...m, last: this.sent };
-    if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(m));
+    if (x.t === "answer") this.sent = { qid: x.qid, value: x.value, elapsed: x.elapsed, openAt: this.openAt };
+    if (x.t === "vote" || x.t === "hide") this.choice = { m, round: this.round };
+    if (x.t === "join" && this.sent?.sig) m = { ...m, last: { qid: this.sent.qid, value: this.sent.value, elapsed: this.sent.elapsed, sig: this.sent.sig } };
+    if (this.ws?.readyState !== 1) return;
+    this.ws.send(JSON.stringify(m));
+    if (x.t === "answer" || x.t === "vote" || x.t === "hide") this.watch(ACK_MS);
   }
 
   /** Answer bookkeeping: receipts, resend after a lost connection, and the host's `more` → `flush`. */
@@ -63,10 +77,16 @@ export class Conn {
     if (m.t === "more") setTimeout(() => this.send({ t: "flush" }), Number(m.ms) || 200);
     else if (m.t === "locked" && this.sent?.qid === m.qid && typeof m.sig === "string") this.sent = { ...this.sent!, elapsed: Number(m.elapsed), sig: m.sig };
     else if (m.t === "rejected" && m.reason !== "dup" && this.sent?.qid === m.qid) this.sent = null;
-    else if ((m.t === "welcome" || m.t === "view") && this.sent) {
-      const v = m.view as { phase?: string; answered?: boolean; question?: { qid: string } | null };
-      // a new question or a new game in the same room
-      if (v.phase === "intro" || v.phase === "lobby") this.sent = null;
+    if (m.t === "welcome" || m.t === "view") {
+      const v = m.view as { phase?: string; round?: number; mine?: unknown; openAt?: number; answered?: boolean; question?: { qid: string } | null };
+      this.openAt = v.openAt ?? 0;
+      this.round = v.round ?? 0;
+      const c = this.choice;
+      if (c && (c.round !== this.round || (v.phase !== "open" && v.phase !== "hiding") || (c.m.t === "vote" ? v.mine != null : v.mine === (c.m.spot ?? "out")))) this.choice = null;
+      else if (c && m.t === "welcome") this.send(c.m);
+      if (!this.sent) return;
+      // a new question, or a new game in the same room (also one that began while this phone was away)
+      if (v.phase === "intro" || v.phase === "lobby" || (v.phase === "open" && this.sent.openAt !== this.openAt)) this.sent = null;
       else if (m.t === "welcome" && v.phase === "open" && !v.answered && v.question?.qid === this.sent.qid)
         this.send({ t: "answer", qid: this.sent.qid, value: this.sent.value, elapsed: this.sent.elapsed });
     }
@@ -83,6 +103,7 @@ export class Conn {
     removeEventListener("online", this.onVis);
     clearInterval(this.pingTimer);
     clearTimeout(this.retryTimer);
+    clearTimeout(this.deadTimer);
     this.ws?.close();
   }
 
@@ -96,12 +117,22 @@ export class Conn {
   };
 
   private ping(): void {
-    if (this.missed >= 2) {
-      this.ws?.close();
-      return;
-    }
-    this.missed++;
     this.ws?.send("p");
+    this.watch(DEAD_MS);
+  }
+
+  /** Gives up on the current socket unless it shows a sign of life in time. */
+  private watch(ms: number): void {
+    const ws = this.ws;
+    clearTimeout(this.deadTimer);
+    this.deadTimer = window.setTimeout(() => {
+      if (this.ws !== ws || this.dead) return;
+      // close() on a dead line can take a minute to report back, so don't wait for it
+      this.ws = null;
+      ws?.close();
+      this.o.onStatus?.("down");
+      this.open();
+    }, ms);
   }
 
   private open(): void {
@@ -109,10 +140,11 @@ export class Conn {
     this.o.onStatus?.("connecting");
     const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${this.o.url()}`);
     this.ws = ws;
+    this.watch(CONNECT_MS);
     ws.onopen = () => {
+      clearTimeout(this.deadTimer);
       this.tries = 0;
       this.everOpen = true;
-      this.missed = 0;
       clearInterval(this.pingTimer);
       this.pingTimer = window.setInterval(() => this.ping(), PING_MS);
       this.o.onStatus?.("open");
@@ -120,12 +152,10 @@ export class Conn {
       this.sync(3);
     };
     ws.onmessage = (ev) => {
+      if (this.ws !== ws) return;
+      clearTimeout(this.deadTimer);
       const d = String(ev.data);
-      if (d === "q") {
-        this.missed = 0;
-        return;
-      }
-      this.missed = 0;
+      if (d === "q") return;
       let m: (Record<string, unknown> & { t: string }) | null = null;
       try {
         m = JSON.parse(d);
@@ -145,6 +175,7 @@ export class Conn {
     ws.onclose = (ev) => {
       if (this.ws !== ws) return;
       clearInterval(this.pingTimer);
+      clearTimeout(this.deadTimer);
       if (this.dead) return;
       const first = !this.everOpen && this.tries === 0 && !!this.o.onFirstFail;
       if (!first) this.o.onStatus?.("down");

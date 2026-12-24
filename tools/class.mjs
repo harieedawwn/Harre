@@ -4,11 +4,13 @@
  *   npm run dev   then   node tools/class.mjs [mode …]
  * 42 bots per room: answers on every question type and ×2 ×3 ×4, a lost and a dead connection, a late joiner, a kick,
  * a locked door, a host page that reloads at every question; then `switch` between every pair of modes.
+ * `hall [seconds]`: 42 phones tapping wildly in the hall, and what ten minutes of that cost.
  * Every frame is read for answers, names behind shadows and authors that must not be on the wire yet. Exit code 1 on any problem.
  */
+import { EMOTES, Pace } from "../packages/core/src/modes/hall/pace.ts";
 const BASE = "http://127.0.0.1:8787", N = 42;
-const QUIZZES = ["classic", "team", "tug", "race", "cup"], TOOLS = ["picker", "poll", "wall", "split"];
-const only = process.argv.slice(2);
+const QUIZZES = ["classic", "team", "tug", "race", "cup"], TOOLS = ["picker", "poll", "wall", "split"], PLACES = ["hall"];
+const only = process.argv.slice(2).filter((a) => !/^\d+$/.test(a)), HALL_S = Number(process.argv.find((a) => /^\d+$/.test(a)) ?? 20);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const problems = [];
 const bad = (who, what) => problems.push(`${who}: ${what}`);
@@ -301,7 +303,7 @@ async function toolMode(mode) {
 
 /** every pair of modes, in both orders, with the same people; typed names of the picker must not follow into a quiz */
 async function switching() {
-  const all = [...QUIZZES, ...TOOLS], host = await room("classic", { introMs: 300 }), ps = await fill(host, 6);
+  const all = [...QUIZZES, ...TOOLS, ...PLACES], host = await room("classic", { introMs: 300 }), ps = await fill(host, 6);
   let n = 0, prev = "classic";
   for (const a of all) for (const b of all) for (const mode of [a, b]) {
     if (mode === prev && mode === b && a !== b) continue;
@@ -321,7 +323,44 @@ async function switching() {
   return `${n} switches`;
 }
 
-const jobs = [...QUIZZES.map((m) => [m, quizMode]), ...TOOLS.map((m) => [m, toolMode]), ["switch", switching]].filter(([m]) => !only.length || only.includes(m));
+/** 42 phones, ten taps a second each, with the phone's own limits; plus a pushy client without them */
+async function hall() {
+  const host = await room("hall"), ps = await fill(host, N);
+  const got = {}, base = ps.map((p) => p.frames);
+  host.ws.addEventListener("message", (e) => { const m = JSON.parse(e.data); if (m.t === "go" || m.t === "emote") (got[m.id] ??= []).push(performance.now()); });
+  const paces = ps.map(() => new Pace()), t0 = performance.now();
+  let sent = 0, pings = 0, rude = 0;
+  const rnd = (n) => Math.floor(Math.random() * n);
+  while (performance.now() - t0 < HALL_S * 1000) {
+    ps.forEach((p, i) => {
+      if (i === 0) { if (rude++ % 2 === 0) p.send({ t: "go", x: rnd(256), z: rnd(256) }); return; }
+      paces[i].put(rnd(3) ? { t: "go", x: rnd(256), z: rnd(256) } : { t: "emote", id: EMOTES[rnd(12)] });
+      for (const m of paces[i].due(performance.now()).send) { p.send(m); sent++; }
+    });
+    await sleep(100);
+  }
+  await sleep(300);
+  pings = (N * HALL_S) / 20;
+  const heard = ps.slice(1).reduce((a, p) => a + (got[p.id]?.length ?? 0), 0);
+  eq("hall", "forwarded to the projector", heard, sent);
+  if (ps.some((p, i) => p.frames !== base[i])) bad("hall", "a phone got a frame from somebody else's tap");
+  if (got[ps[0].id].length > HALL_S / 0.7 + 3) bad("hall", `a pushy phone got ${got[ps[0].id].length} taps through`);
+  // the eight free messages count once, the rest grows with the time
+  const free = 41 * 8, in10 = ((free + Math.max(0, sent - free) * (600 / HALL_S)) * N) / 41;
+  const billed = Math.ceil((in10 + (pings * 600) / HALL_S) / 20) + N + 1;
+  if (billed > 1300) bad("hall", `ten minutes cost ${billed} requests`);
+  const mark = Object.values(got).flat().length;
+  host.send({ t: "hallSit", on: true });
+  await sleep(300);
+  ps.slice(0, 5).forEach((p) => p.send({ t: "go", x: 1, z: 1 }));
+  await sleep(200);
+  if (Object.values(got).flat().length !== mark) bad("hall", "somebody walked while seated");
+  if (ps.some((p) => !p.view.hall)) bad("hall", "a phone does not know it sits");
+  host.ws.close(); ps.forEach((p) => p.ws.close());
+  return `${HALL_S} s: ${sent} messages, ten minutes = ${billed} billed requests`;
+}
+
+const jobs = [...QUIZZES.map((m) => [m, quizMode]), ...TOOLS.map((m) => [m, toolMode]), ["switch", switching], ["hall", hall]].filter(([m]) => !only.length || only.includes(m));
 const t0 = Date.now();
 await Promise.all(jobs.map(async ([m, f]) => {
   const line = await f(m).catch((e) => (e.message === "stuck" || bad(m, e.stack), "FAILED"));

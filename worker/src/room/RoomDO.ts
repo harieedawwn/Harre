@@ -8,6 +8,9 @@
  *   signed receipt the phone hands back after a server restart.
  */
 import {
+  DANCES,
+  EMOTE_GAP_MS,
+  GO_GAP_MS,
   HOST_CMDS,
   KEEPALIVE_PING,
   KEEPALIVE_PONG,
@@ -18,6 +21,8 @@ import {
   parseClientMsg,
   randomAvatar,
   switchRoom,
+  type ClientMsg,
+  type HallPlace,
   type HostCmd,
   type Out,
   type Quiz,
@@ -38,6 +43,8 @@ interface Attachment {
   playerId: string | null;
   /** unsaved data of this player; survives hibernation, not billed */
   soft?: Soft | null;
+  /** hall: where this player was sent last and what they do there; never in storage */
+  at?: HallPlace;
 }
 interface Meta {
   hostHash: string;
@@ -64,7 +71,7 @@ const ANSWER_SAVE_MS = 2500;
 const ANSWER_SAVES = 1;
 /** after a restart, phones get this long before the missing ones count as offline */
 const PRESENCE_MS = 8000;
-const CROWD: ReadonlySet<string> = new Set(["join", "leave", "avatar", "presence"]);
+const CROWD: ReadonlySet<string> = new Set(["join", "leave", "avatar", "presence", "hand"]);
 
 export class RoomDO extends DurableObject<Env> {
   private s: State | null = null;
@@ -84,6 +91,8 @@ export class RoomDO extends DurableObject<Env> {
   private last = new WeakMap<WebSocket, string>();
   /** per-socket rate window; in memory only (fine to lose on hibernation) */
   private rate = new WeakMap<WebSocket, { w: number; n: number }>();
+  /** hall: when the next tap, emote or hand of a socket is on time */
+  private pace = new WeakMap<WebSocket, Record<string, number>>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -159,7 +168,7 @@ export class RoomDO extends DurableObject<Env> {
     // answers kept on the sockets belong to the last game; question ids start over
     for (const w of this.ctx.getWebSockets("play")) {
       const a = w.deserializeAttachment() as Attachment;
-      if (a.soft) w.serializeAttachment({ role: a.role, playerId: a.playerId } satisfies Attachment);
+      if (a.soft) w.serializeAttachment({ role: a.role, playerId: a.playerId, ...(a.at ? { at: a.at } : {}) } satisfies Attachment);
     }
     this.deliver([{ to: "views" }], null, false);
   }
@@ -180,6 +189,7 @@ export class RoomDO extends DurableObject<Env> {
     server.serializeAttachment({ role, playerId: null } satisfies Attachment);
     if (role === "host") {
       this.send(server, { t: "host", view: this.mode().hostView(this.s) });
+      this.sendPlaces(server);
       this.moreAt = 0; // a hint sent before this socket existed will not be answered by it
     }
     return new Response(null, { status: 101, webSocket: client });
@@ -210,6 +220,10 @@ export class RoomDO extends DurableObject<Env> {
       const last = msg.last && msg.token && (await this.sign(msg.token, msg.last)) === msg.last.sig ? msg.last : undefined;
       const avatar = msg.avatar && /^[0-9a-z]{8}$/.test(msg.avatar) ? msg.avatar : randomAvatar(Math.random);
       this.run({ e: "join", name: msg.name, token: msg.token, newId: randomId(10), newToken: randomKey(), avatar, last }, ws);
+    } else if ((msg.t === "go" || msg.t === "emote") && att.playerId) {
+      this.relay(ws, att, msg);
+    } else if (msg.t === "hand" && att.playerId) {
+      if (this.onTime(ws, "hand", GO_GAP_MS)) this.run({ e: "hand", playerId: att.playerId, up: msg.up }, ws);
     } else if (msg.t === "setAvatar" && att.playerId) {
       this.run({ e: "avatar", playerId: att.playerId, avatar: msg.avatar }, ws);
     } else if (msg.t === "guess" && att.playerId) {
@@ -293,6 +307,40 @@ export class RoomDO extends DurableObject<Env> {
     }
     r.n++;
     return r.n > max;
+  }
+
+  /** One message per `gap` on average; one that the network delivered early is still fine. */
+  private onTime(ws: WebSocket, kind: string, gap: number): boolean {
+    const now = Date.now();
+    const p = this.pace.get(ws) ?? {};
+    this.pace.set(ws, p);
+    const due = p[kind] ?? 0;
+    if (now < due - gap) return false;
+    p[kind] = Math.max(now, due) + gap;
+    return true;
+  }
+
+  /** Walking and emotes in the lobby: to the projector and into the socket, past the reducer. No row, no frame to a phone. */
+  private relay(ws: WebSocket, att: Attachment, msg: Extract<ClientMsg, { t: "go" | "emote" }>) {
+    const id = att.playerId!;
+    if (this.s.phase !== "lobby") return;
+    // who sits can only clap
+    if (this.s.hall?.seated && !(msg.t === "emote" && msg.id === "clap")) return;
+    if (!this.onTime(ws, msg.t, msg.t === "go" ? GO_GAP_MS : EMOTE_GAP_MS)) return;
+    if (msg.t === "go") ws.serializeAttachment({ ...att, at: { x: msg.x, z: msg.z } } satisfies Attachment);
+    else if (!this.s.hall?.seated) ws.serializeAttachment({ ...att, at: { ...att.at, emote: DANCES.includes(msg.id) ? msg.id : undefined } } satisfies Attachment);
+    const json = JSON.stringify(msg.t === "go" ? { t: "go", id, x: msg.x, z: msg.z } : { t: "emote", id, emote: msg.id });
+    for (const w of this.ctx.getWebSockets("host")) this.raw(w, json);
+  }
+
+  private sendPlaces(host: WebSocket) {
+    if (this.s.phase !== "lobby") return;
+    const at: Record<string, HallPlace> = {};
+    for (const w of this.ctx.getWebSockets("play")) {
+      const a = w.deserializeAttachment() as Attachment;
+      if (a.playerId && a.at) at[a.playerId] = a.at;
+    }
+    if (Object.keys(at).length) this.send(host, { t: "places", at });
   }
 
   private send(ws: WebSocket, msg: ServerMsg) {
@@ -430,8 +478,13 @@ export class RoomDO extends DurableObject<Env> {
       if (o.msg.t === "welcome" && self) {
         // bind this socket to the player; drop older sockets of the same player
         const id = o.msg.playerId;
-        for (const w of sockets) if (w !== self && atts.get(w)?.playerId === id) drop(w);
-        const a: Attachment = { role: "play", playerId: id };
+        let at: HallPlace | undefined;
+        for (const w of sockets)
+          if (w !== self && atts.get(w)?.playerId === id) {
+            at = atts.get(w)!.at;
+            drop(w);
+          }
+        const a: Attachment = { role: "play", playerId: id, ...(at ? { at } : {}) };
         self.serializeAttachment(a);
         atts.set(self, a);
         this.last.set(self, JSON.stringify(o.msg.view));

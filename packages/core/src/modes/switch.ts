@@ -1,6 +1,7 @@
 /** Same room, next game: a fresh state of another mode with the same people (docs/spec/modes.md "Same room, next game"). */
 import type { Quiz } from "../quiz/schema.js";
 import { uniqueName } from "../text-normalize.js";
+import type { HallState } from "./hall/hall.js";
 import type { Mode, Typed } from "./types.js";
 
 /** Phases between games. Tools also rest after a result: closed (poll, wall), done (split), caught (picker). */
@@ -16,6 +17,7 @@ interface AnyState {
   watchers?: Person[];
   typed?: Typed[];
   bag?: string[];
+  hall?: HallState;
 }
 interface Person {
   id: string;
@@ -69,5 +71,6 @@ export function switchRoom(old: AnyState, to: Mode<any>, quiz: Quiz, settings: R
   } else s.typed = typed.map((p) => ({ ...p, on: plays(p.id) }));
   to.seat?.(s, some && pick.teams?.length ? Object.fromEntries(pick.roster!.flatMap((id, i) => (pick.teams![i] === undefined ? [] : [[id, pick.teams![i]!]]))) : null);
   s.locked = old.locked;
+  if (old.hall) s.hall = structuredClone(old.hall); // whoever sits stays seated
   return s;
 }

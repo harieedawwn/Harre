@@ -5,4 +5,4 @@ User writes bugs and wishes here. Executors fix small items in their own area an
 - Wall: the approval list opens on the projector itself, on purpose and with a note; a second screen for the teacher would be better.
 
 ## Later
-- Background music, Google sign-in.
+- Music made for duels and tug, Google sign-in.

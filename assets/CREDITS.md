@@ -29,3 +29,5 @@
 
 - `apps/web/public/ground/{class,hill,track}*.webp`: made by the user with Gemini (2026-12-23), turned grey and resized by `tools/ground.py`. `silk` and `blocks` are drawn by the same script.
 - `apps/web/public/3d/cut/*.webp`: renders of our own avatars and boost card.
+
+- `apps/web/public/music/*.mp3`: ten countdown tracks made by the user (2026-12-25), original files.

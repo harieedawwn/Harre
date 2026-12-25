@@ -1,4 +1,4 @@
-/** The music under a whole match (tug: `rope`, race: `race`): fetched in the lobby, soft at both ends. A match longer than the track hears it again from the beginning. */
+/** The music under a whole match (tug: `rope`, race: `race`, a duel of the cup: `duel`): fetched in the lobby, soft at both ends. A match longer than the track hears it again from the beginning. */
 import type { AnyHostView } from "@harre/core";
 import { BEDS } from "../../sound/music/plan";
 import { soundPrefs } from "../../sound/prefs";
@@ -10,7 +10,7 @@ import { musicPrefs } from "./prefs";
 const IN = 1.2, OUT = 1.2, TURN = 2;
 type Bed = (typeof BEDS)[keyof typeof BEDS];
 /** modes with a match of their own clock: `open` … `closesAt` */
-const MODES: Record<string, Bed> = { tug: BEDS.tug, race: BEDS.race };
+const MODES: Record<string, Bed> = { tug: BEDS.tug, race: BEDS.race, cup: BEDS.cup };
 
 let el: HTMLAudioElement | null = null, fade: GainNode, even: GainNode;
 /** the whole file at hand: the server sends no parts of a file, and without them the browser cannot go to a second of it */
@@ -41,9 +41,11 @@ function off() {
 
 /** Called on every view and several times a second while it runs. `other` = a song of the host is heard instead. */
 export function bed(view: AnyHostView | null, now: () => number, live: boolean, other: boolean): void {
-  const p = musicPrefs(), b = view ? MODES[viewMode(view)] : undefined, v = view as { phase: string; openAt: number; closesAt: number; minutes?: number; paused?: number | null; pausedAt?: number | null } | null;
+  const p = musicPrefs(), b = view ? MODES[viewMode(view)] : undefined, v = view as { phase: string; openAt: number; closesAt: number; minutes?: number; paused?: number | null; pausedAt?: number | null; duel?: { endsAt: number | null } | null } | null;
+  // a duel has a clock of its own, over many questions; silent again when it is at zero
+  const zero = v?.duel?.endsAt ?? null, runs = !!v && (v.duel === undefined ? v.phase === "open" : (v.phase === "open" || v.phase === "result") && zero !== null && zero > now());
   const src = b && p.q && p.qVolume > 0 && soundPrefs().on ? fetched(b.id) : undefined;
-  if (!b || !v || v.phase !== "open" || (v.paused ?? v.pausedAt ?? null) !== null || other || !live || !p.q || p.qVolume <= 0 || !soundPrefs().on || document.hidden) return off();
+  if (!b || !v || !runs || (v.paused ?? v.pausedAt ?? null) !== null || other || !live || !p.q || p.qVolume <= 0 || !soundPrefs().on || document.hidden) return off();
   const bus = musicBus();
   if (!src || !bus || bus.ctx.state !== "running") return;
   if (!el) {
@@ -67,7 +69,7 @@ export function bed(view: AnyHostView | null, now: () => number, live: boolean, 
   on = true;
   // a reload or a pause comes back at the place the match has reached
   const from = v.minutes ? v.closesAt - v.minutes * 60_000 : v.openAt; // a pause moves the end, not `openAt`
-  const at = Math.max(0, (now() - from) / 1000) % b.secs;
+  const at = zero !== null ? (b.secs - (((zero - now()) / 1000) % b.secs)) % b.secs : Math.max(0, (now() - from) / 1000) % b.secs;
   if (at > 2 && Math.abs(el.currentTime - at) > 1) el.currentTime = at; else if (at <= 2) el.currentTime = 0;
   ramp(1, IN);
   el.play().catch(() => { on = false; }); // blocked until a click: tried again then

@@ -40,6 +40,8 @@ export const TRACKS: readonly Track[] = [
 export const BEDS = {
   tug: { id: "rope", gain: -1.6, secs: 174 },
   race: { id: "race", gain: -1.5, secs: 173 },
+  /** one minute that builds up to a last beat; its end is the end of the duel's clock, so a shorter clock hears the last part and a longer one hears it again */
+  cup: { id: "duel", gain: -1.5, secs: 60 },
 } as const;
 
 const FAMILIES: readonly Family[] = ["A", "B", "C", "D", "E"];

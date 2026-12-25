@@ -42,3 +42,27 @@ test("the name of the quiz comes before the first question; a second press skips
     await page.context().close();
   }
 });
+
+test("a duel has its music, and its end is the end of the clock", async ({ browser }) => {
+  const { Bot } = await import("./m1.helpers");
+  const room = await createRoom({ mode: "cup", quiz: { harre: 1, title: "T", questions: Array.from({ length: 8 }, (_, i) => ({ type: "choice", prompt: `Câu ${i}`, choices: ["a", "b"], answer: "a" })) }, settings: { clock: 30, answer: 3, pace: "fast" } }), page = await hostPage(browser, room);
+  const bots = ["An", "Bình"].map((n, i) => new Bot(room.code, n, "silent", i));
+  for (const b of bots) await b.connect();
+  await page.evaluate(() => { const P = HTMLMediaElement.prototype, play = P.play; P.play = function () { (window as any).el = this; return play.call(this); }; });
+  await page.mouse.click(400, 200);
+  const eye = new WebSocket(`ws://127.0.0.1:8787/ws/${room.code}?role=host&key=${room.hostKey}`);
+  let v: any = null;
+  eye.onmessage = (e) => { const m = JSON.parse(String(e.data)); if (m.t === "host") v = m.view; };
+  await expect.poll(() => v?.players.length).toBe(2);
+  eye.send(JSON.stringify({ t: "cupLine", ids: v.players.map((p: any) => p.id) }));
+  await expect.poll(() => v.line.length).toBe(2);
+  eye.send(JSON.stringify({ t: "start" }));
+  await expect.poll(() => { if (["bracket", "enter"].includes(v.phase)) eye.send(JSON.stringify({ t: "next" })); return v.duel?.endsAt ? "clock" : v.phase; }, { timeout: 20_000 }).toBe("clock");
+  await page.waitForTimeout(3000);
+  const at = await page.evaluate(() => { const e = (window as any).el as HTMLAudioElement | undefined; return e ? { t: e.currentTime, off: e.paused, now: Date.now() } : null; });
+  expect(at).not.toBeNull();
+  expect(at!.off).toBe(false);
+  expect(Math.abs(60 - at!.t - (v.duel.endsAt - at!.now) / 1000)).toBeLessThan(0.6);
+  await expect.poll(() => page.evaluate(() => (window as any).el.paused), { timeout: 45_000 }).toBe(true);
+  eye.close();
+});

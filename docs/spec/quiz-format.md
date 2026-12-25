@@ -59,7 +59,7 @@ Upload as `quiz.json`, or a `.zip` containing `quiz.json` + an `images/` folder.
 ```
 
 ## Fields
-- Root: `harre` (=1, required), `title` (1–120), `lang` ("vi"), `defaults` {timeSec 5–240 (default 20), points}, `questions` (1–100).
+- Root: `harre` (=1, required), `title` (1–120), `lang` ("vi"), `defaults` {timeSec 10, 15, 20, 25 or 30 (default 20; any other number from 5 to 240 becomes the nearest of these, `TIMES` in core/quiz/times.ts: only lengths with a countdown track), points}, `questions` (1–100).
 - `theme` (optional): `color` one of `ink sea emerald moss bronze brick wine plum`, `ground` one of `silk blocks class hill track`; both optional. Missing or unknown: the colour is picked from the quiz id and the ground is silk (`packages/core/src/theme.ts`). The look itself: DESIGN.md.
 - Common per question: `id` (optional, letters, digits, `-`, `_`, ≤ 40; written by the editor so the library can follow a question; a bad or repeated one is dropped, AIs needn't write it), `type`, `prompt` (1–300 chars), `image` (path inside the zip, optional), `timeSec`, `points` ("standard" | "double" | "triple" | "quadruple" | "none"), `explain` {text ≤ 1500, image}.
 - `choice`: 2–6 choices, exactly 1 correct. `multi`: 2–6 choices, ≥1 correct. Choice `text` ≤ 120 chars or `image`.

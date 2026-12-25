@@ -1,5 +1,5 @@
 /** One saved quiz per object (name = "quiz:<id>"): JSON + editKey hash + image rows (SQLite) + media pack builder. */
-import { buildPack, imageRefs, questionImages, resolveTheme, sha256Hex, type PackInput, type Question, type Quiz, type QuizTheme } from "@harre/core";
+import { buildPack, imageRefs, onOffer, questionImages, resolveTheme, sha256Hex, type PackInput, type Question, type Quiz, type QuizTheme } from "@harre/core";
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "../env.js";
 
@@ -42,7 +42,8 @@ export class QuizDO extends DurableObject<Env> {
     return true;
   }
   async read(): Promise<Quiz | null> {
-    return (await this.ctx.storage.get<Stored>("q"))?.quiz ?? null;
+    const quiz = (await this.ctx.storage.get<Stored>("q"))?.quiz;
+    return quiz ? onOffer(quiz) : null;
   }
   /** "missing" | "forbidden" | "ok" */
   async update(quiz: Quiz, editHash: string): Promise<"missing" | "forbidden" | "ok"> {

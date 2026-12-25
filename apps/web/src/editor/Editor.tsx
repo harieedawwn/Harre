@@ -1,6 +1,6 @@
 /** Quiz editor: question list, the edited question, and the projector tile as the class will see it. */
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
-import { CHOICE_IDS, resolveTheme, THEME_COLORS, type Choice, type Question, type Quiz, type QuizIssue, type Region } from "@harre/core";
+import { CHOICE_IDS, resolveTheme, THEME_COLORS, TIMES, type Choice, type Question, type Quiz, type QuizIssue, type Region } from "@harre/core";
 import { newId, withIds } from "@harre/core/quiz/library.js";
 import { importJsonText, importZip, issuesReport } from "@harre/core/quiz/import.js";
 import { MediaPack } from "../net/media";
@@ -521,7 +521,7 @@ function QuestionForm({ i, n, q, img, onPatch, setQ, drop, onType, onMove, onDel
         </>
       )}
       {q.type !== "info" && (
-        <label className={s.field}>{t("editor.time")}<Seconds ms={q.timeMs} onChange={(timeMs) => onPatch({ timeMs })} /></label>
+        <div className={s.field}>{t("editor.time")}<Seconds ms={q.timeMs} onChange={(timeMs) => onPatch({ timeMs })} /></div>
       )}
       <label className={s.field}>{t("editor.explain")}
         <textarea rows={2} maxLength={1500} value={q.explain?.text ?? ""} onChange={(e) => onPatch({ explain: e.target.value || q.explain?.image ? { text: e.target.value, image: q.explain?.image ?? null } : null })} />
@@ -542,13 +542,13 @@ function Points({ value, onChange }: { value: Question["points"]; onChange: (p: 
   );
 }
 
-/** 5–240 seconds. Free typing; clamped when the field is left. */
+/** Only the lengths that have a track of their own. */
 function Seconds({ ms, onChange }: { ms: number; onChange: (ms: number) => void }) {
-  const [v, setV] = useState(String(ms / 1000));
-  useEffect(() => setV(String(ms / 1000)), [ms]);
-  const ok = (n: number) => n >= 5 && n <= 240;
-  return <input type="number" inputMode="numeric" min={5} max={240} value={v} onChange={(e) => { setV(e.target.value); const n = Number(e.target.value); if (ok(n)) onChange(n * 1000); }}
-    onBlur={() => { const n = Math.min(240, Math.max(5, Number(v) || 20)); setV(String(n)); if (n * 1000 !== ms) onChange(n * 1000); }} />;
+  return (
+    <div className={s.times} role="group" aria-label={t("editor.time")}>
+      {TIMES.map((n) => <button key={n} type="button" aria-pressed={n * 1000 === ms} onClick={() => onChange(n * 1000)}>{n}</button>)}
+    </div>
+  );
 }
 
 /** Draw correct areas on the image by dragging (0–1 coordinates, so they survive any image size). */

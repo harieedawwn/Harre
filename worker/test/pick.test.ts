@@ -35,7 +35,7 @@ describe("selection", () => {
     expect(made).toMatchObject({ n: 4, missing: [] });
     const quiz = await (await api(`/api/quiz/${made.id}`)).json<any>();
     expect(quiz.questions.map((x: any) => [x.qid, x.prompt])).toEqual([["q1", "c"], ["q2", "a"], ["q3", "a2"], ["q4", "b"]]);
-    expect(quiz.questions[1]).toMatchObject({ id: "qa", timeMs: 45000, points: "double" });
+    expect(quiz.questions[1]).toMatchObject({ id: "qa", timeMs: 30000, points: "double" });
     expect(quiz.theme).toEqual({ color: "wine" });
     const pack = await packOf(made.id);
     expect(pack.bytes(quiz.questions[0].choices[0].image)).toEqual(pic(7));

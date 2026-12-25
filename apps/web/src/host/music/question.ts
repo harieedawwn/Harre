@@ -1,7 +1,7 @@
-/** Music of the questions: gets the tracks ready ahead of time and keeps the closing hit on the server's deadline. */
+/** Music of the questions: gets the tracks ready ahead of time and keeps the gong on the server's deadline. */
 import type { AnyHostView, HostView } from "@harre/core";
-import { setCarried } from "../../sound/music/carried";
-import { familyFor, MIN_SECS, musicFor, TRACKS, type Piece } from "../../sound/music/plan";
+import { setCarried, setGong } from "../../sound/music/carried";
+import { TIMES, trackFor } from "../../sound/music/plan";
 import { FALL, perform, type Run } from "../../sound/music/score";
 import { soundPrefs } from "../../sound/prefs";
 import { viewMode } from "../modes";
@@ -13,6 +13,8 @@ const MODES = new Set(["classic", "team", "race"]);
 const DRIFT = 0.02;
 /** with less than this left it does not come back in, s */
 const TOO_LATE = 3;
+/** the ring of the gong gives way to the reveal, s */
+const RING = 1;
 const GAME = "harre.music.game";
 
 /** the same order after a reload: room code and the number of the game in this room */
@@ -48,7 +50,7 @@ async function decode(ctx: BaseAudioContext, id: string) {
 
 let run: Run | null = null;
 /** question this run or this silence belongs to */
-let key = "", missed = "", seen = "";
+let key = "", missed = "", seen = "", last = 20;
 /**
  * The context time that comes out of the loudspeaker right now. `currentTime` alone moves in steps of the output buffer and runs ahead
  * of the ear; and the audio clock slips against the wall clock whenever a busy machine drops a buffer, so this is read afresh each time.
@@ -66,6 +68,7 @@ function drop(fade: number, fall = false) {
   if (run) { run.stop(fade, fall); busy = performance.now() + fade * 1000; }
   run = null;
   setCarried(false);
+  setGong(null);
 }
 /** ms until the own song may start */
 export const questionBusy = () => Math.max(0, busy - performance.now());
@@ -78,27 +81,27 @@ export function question(view: AnyHostView | null, now: () => number, live: bool
   const seed = seedOf(v.code, count(v));
   const on = p.q && p.qVolume > 0 && soundPrefs().on;
   const q = v.question, secs = q && q.type !== "info" ? q.timeMs / 1000 : 0;
-  const mine = (v.phase === "intro" || v.phase === "open") && secs >= MIN_SECS;
-  const pieces: Piece[] = mine ? musicFor(seed, v.qi, v.total, secs) : [];
+  const track = v.phase === "intro" || v.phase === "open" ? trackFor(seed, v.qi, v.total, secs) : null;
 
-  // ready ahead of time: this question's tracks decoded, the next theme as files
+  // Ready ahead of time. The view does not say how long the next question is, so between questions the next track of every length is
+  // fetched, the length of the last one first; they stay in the browser's cache. Decoded is only the one in use.
   const bus = on ? musicBus() : null;
   if (bus) {
-    const next = v.phase === "lobby" ? 0 : v.phase === "boost" ? v.qi : v.qi + 1, over = v.phase === "podium" || v.phase === "awards" || v.phase === "ended";
-    const ahead = mine || over || next >= v.total ? null : familyFor(seed, next, v.total);
-    const keep = new Set([...pieces.map((x) => x.track.id), ...TRACKS.filter((x) => x.family === ahead).map((x) => x.id)]);
-    for (const id of files.keys()) if (!keep.has(id)) { files.delete(id); bufs.delete(id); }
-    for (const id of keep) if (mine) void decode(bus.ctx, id); else void fetched(id);
+    const over = v.phase === "podium" || v.phase === "awards" || v.phase === "ended", next = v.phase === "lobby" ? 0 : v.phase === "boost" ? v.qi : v.qi + 1;
+    if (secs) last = secs;
+    const ahead = track || over || next >= v.total ? [] : [last, ...TIMES].flatMap((x) => trackFor(seed, next, v.total, x)?.id ?? []);
+    if (track) for (const id of bufs.keys()) if (id !== track.id) bufs.delete(id);
+    if (track) void decode(bus.ctx, track.id); else void ahead.reduce<Promise<unknown>>((p, id) => p.then(() => fetched(id)), Promise.resolve());
   }
 
   const k = `${v.code}:${seed}:${v.qi}`;
   if (v.phase === "intro") seen = k;
-  if (v.phase !== "open" || !mine) {
+  if (v.phase !== "open" || !track) {
     if (!run) return;
     const t = musicBus()!.ctx.currentTime;
     if (t < run.hit - 0.06) drop(FALL, true); // everybody has answered
-    else if (v.phase !== "closed") drop(0.25);
-    else setCarried(false); // the hit rings on under the closing cues
+    else if (v.phase !== "closed") drop(RING);
+    else setCarried(false); // the gong rings on
     return;
   }
   if (key !== k) { drop(FALL, true); key = k; }
@@ -107,19 +110,24 @@ export function question(view: AnyHostView | null, now: () => number, live: bool
   if (ctx.state !== "running") return;
   const left = (v.closesAt - now()) / 1000;
   const hit = audible(ctx) + left; // heard when the time is up, not only sent
+  if (run) setGong(performance.now() + left * 1000);
+  let moved = false;
   if (run) {
     const off = Math.abs(run.hit - hit);
     if (off <= DRIFT || (left < 0.4 && off < 0.4)) return;
     if (left < TOO_LATE && off > 0.4) return drop(FALL, true);
     run.stop(0.12);
     run = null;
+    moved = true;
   } else if (left < TOO_LATE) return;
   if (missed === k) return;
-  if (!pieces.every((x) => bufs.has(x.track.id))) {
+  const buf = bufs.get(track.id);
+  if (!buf) {
     // not there in time: this question stays without music. Only a page that was reloaded in the middle may still come in
-    if (seen === k && secs - left > pieces[0]!.at + 0.1) missed = k;
+    if (seen === k && left < track.hit - 0.6) missed = k;
     return;
   }
-  run = perform(ctx, out, pieces, (id) => bufs.get(id)!, secs, hit, ctx.currentTime + 0.02 + quiet / 1000);
+  run = perform(ctx, out, track, buf, hit, ctx.currentTime + 0.02 + quiet / 1000, moved ? 0.12 : undefined);
   setCarried(true);
+  setGong(performance.now() + left * 1000);
 }

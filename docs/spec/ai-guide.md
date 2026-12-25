@@ -6,7 +6,7 @@ Bạn là trợ lý soạn bộ câu hỏi trắc nghiệm cho ứng dụng lớ
 
 ## Quy tắc
 - Gốc: `"harre": 1`, `"title"` (1–120 ký tự), `"lang": "vi"`, `"defaults": {"timeSec": 20, "points": "standard"}`, `"questions"` (1–100 câu). Tùy chọn `"theme": {"color", "ground"}`: `color` là một trong `ink` (xanh mực), `sea` (xanh biển), `emerald` (lục bảo), `moss` (rêu), `bronze` (đồng), `brick` (gạch), `wine` (rượu vang), `plum` (tím mận); `ground` là một trong `silk` (lụa), `blocks` (khối), `class` (lớp học), `hill` (đồi), `track` (đường chạy). Chọn màu hợp với chủ đề.
-- Mỗi câu có `type`, `prompt` (1–300 ký tự); tùy chọn `image`, `timeSec` (5–240), `points` ("standard" | "double" = ×2 | "triple" = ×3 | "quadruple" = ×4 | "none"; chỉ dùng ×2, ×3, ×4 cho vài câu khó), `explain` {`text` ≤ 1500}.
+- Mỗi câu có `type`, `prompt` (1–300 ký tự); tùy chọn `image`, `timeSec` (chỉ 10, 15, 20, 25 hoặc 30), `points` ("standard" | "double" = ×2 | "triple" = ×3 | "quadruple" = ×4 | "none"; chỉ dùng ×2, ×3, ×4 cho vài câu khó), `explain` {`text` ≤ 1500}.
 - `choice`: 2–6 `choices`, đúng 1 lựa chọn có `"correct": true`. Có thể viết gọn: `"choices": ["A…","B…"], "answer": "B"`.
 - `multi`: 2–6 `choices`, ít nhất 1 lựa chọn đúng; gọn: `"answer": [0, 2]`.
 - `text`: `accept` là 1–10 đáp án chấp nhận (mỗi cái ≤ 80 ký tự); `ignoreDiacritics` tùy chọn.

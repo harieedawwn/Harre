@@ -5,6 +5,7 @@
  * ("quizErr.<code>"); `message` is English, for logs only.
  */
 import { z } from "zod";
+import { nearTime } from "./times.js";
 import { cleanText } from "../text-normalize.js";
 import { THEME_COLORS, THEME_GROUNDS, type QuizTheme } from "../theme.js";
 
@@ -21,6 +22,7 @@ export const LIMITS = {
   orderItem: 120,
   regionsMax: 10,
   questions: 100,
+  /** what a file may say; the question gets the nearest of TIMES */
   timeSecMin: 5,
   timeSecMax: 240,
 } as const;
@@ -310,7 +312,7 @@ export function parseQuiz(raw: unknown, opts: ParseOptions = {}): ParseResult {
       ...(id ? { id } : {}),
       prompt: q.prompt,
       image: q.image ?? null,
-      timeMs: (q.timeSec ?? d.defaults.timeSec) * 1000,
+      timeMs: nearTime(q.timeSec ?? d.defaults.timeSec) * 1000,
       points: q.type === "info" ? "none" : (q.points ?? d.defaults.points),
       explain: q.explain && (q.explain.text || q.explain.image) ? { text: q.explain.text, image: q.explain.image ?? null } : null,
     };

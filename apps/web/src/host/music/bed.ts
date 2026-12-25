@@ -1,0 +1,62 @@
+/** The music under a whole match (tug: `rope`, race: `race`): streamed, soft at both ends. A match longer than the track hears it again from the beginning. */
+import type { AnyHostView } from "@harre/core";
+import { BEDS } from "../../sound/music/plan";
+import { soundPrefs } from "../../sound/prefs";
+import { viewMode } from "../modes";
+import { musicBus } from "./bus";
+import { musicPrefs } from "./prefs";
+
+/** seconds to come in, to go out, and to go out before the track starts anew */
+const IN = 1.2, OUT = 1.2, TURN = 2;
+type Bed = (typeof BEDS)[keyof typeof BEDS];
+/** modes with a match of their own clock: `open` … `closesAt` */
+const MODES: Record<string, Bed> = { tug: BEDS.tug };
+
+let el: HTMLAudioElement | null = null, fade: GainNode, even: GainNode;
+let id = "", on = false, turning = false, stopping = 0;
+function ramp(to: number, secs: number) {
+  const t = fade.context.currentTime, v = fade.gain.value;
+  fade.gain.cancelScheduledValues(0);
+  fade.gain.setValueAtTime(v, t);
+  fade.gain.linearRampToValueAtTime(to, t + secs);
+}
+function off() {
+  if (!on || !el) return;
+  on = turning = false;
+  ramp(0, OUT);
+  const x = el;
+  clearTimeout(stopping);
+  stopping = window.setTimeout(() => x.pause(), OUT * 1000 + 30);
+}
+
+/** Called on every view and several times a second while it runs. `other` = a song of the host is heard instead. */
+export function bed(view: AnyHostView | null, now: () => number, live: boolean, other: boolean): void {
+  const p = musicPrefs(), b = view ? MODES[viewMode(view)] : undefined, v = view as { phase: string; openAt: number; paused?: number | null } | null;
+  if (!b || !v || v.phase !== "open" || (v.paused ?? null) !== null || other || !live || !p.q || p.qVolume <= 0 || !soundPrefs().on || document.hidden) return off();
+  const bus = musicBus();
+  if (!bus || bus.ctx.state !== "running") return;
+  if (!el) {
+    el = new Audio();
+    even = bus.ctx.createGain();
+    fade = bus.ctx.createGain();
+    fade.gain.value = 0;
+    bus.ctx.createMediaElementSource(el).connect(even).connect(fade).connect(bus.question);
+  }
+  if (id !== b.id) {
+    id = b.id;
+    el.src = `/music/${b.id}.mp3`;
+    even.gain.value = 10 ** (b.gain / 20);
+  }
+  if (on) {
+    if (!turning && el.currentTime > b.secs - TURN) { turning = true; ramp(0, TURN); }
+    else if (turning && (el.currentTime >= b.secs || el.ended)) { turning = false; el.currentTime = 0; void el.play().catch(() => {}); ramp(1, IN); }
+    return;
+  }
+  clearTimeout(stopping);
+  on = true;
+  // a reload or a pause comes back at the place the match has reached
+  const at = Math.max(0, (now() - v.openAt) / 1000) % b.secs;
+  if (at > 2 && Math.abs(el.currentTime - at) > 1) el.currentTime = at; else if (at <= 2) el.currentTime = 0;
+  ramp(1, IN);
+  el.play().catch(() => { on = false; }); // blocked until a click: tried again then
+}

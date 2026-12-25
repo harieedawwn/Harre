@@ -84,6 +84,9 @@
 .look{display:flex;flex-direction:column;gap:18px}
 .points,.swatches{display:grid;gap:10px}
 .points{grid-template-columns:repeat(5,1fr)}
+.times{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;max-width:420px}
+.times button{height:48px;padding:0;border:0;border-radius:var(--r-ctl);background:var(--g1);font-weight:700;font-size:17px;font-variant-numeric:tabular-nums}
+.times button[aria-pressed=true]{box-shadow:inset 0 0 0 3px #fff}
 .points button{display:grid;place-items:center;height:96px;padding:6px;border:0;border-radius:var(--r-ctl);background:var(--g1);font-weight:700;font-size:16px;line-height:1.25;text-align:center}
 .points img{height:84px;width:auto}
 .points button[aria-pressed=true]{box-shadow:inset 0 0 0 4px #fff}

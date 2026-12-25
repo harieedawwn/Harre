@@ -1,23 +1,21 @@
 /** Puts the pieces of a question on the audio clock. Works on any context, so a test can render the same graph offline. */
-import { CROSS, type Piece } from "./plan";
+import type { Track } from "./plan";
 
 /** Tracks stand at −16 LUFS. With this, at the volumes everybody starts with, they are 9 dB under the sound of the reveal (measured, docs/spec/sound.md). */
 export const UNDER = 0.263;
 /** sliders start at 0.6. Not steeper: with every volume at its top music and cues together must still fit under full scale */
 export const volume = (v: number) => (UNDER * v) / 0.6;
 
-/** entering in the middle (reload, pause, a tab that slept) */
-const SOFT = 0.4;
+/** it always comes in softly: from the first note, and in the middle after a reload, a pause or a tab that slept */
+const SOFT = 0.6;
 /** all answered: down and out in this time */
 export const FALL = 0.35;
-/** the closing hit gives way to the cues of the closed question */
-const RING = { hold: 0.1, by: 0.8, to: 10 ** (-10 / 20) };
 const db = (x: number) => 10 ** (x / 20);
 const curve = (f: (x: number) => number) => Float32Array.from({ length: 33 }, (_, i) => f((i / 32) * (Math.PI / 2)));
-const UP = curve(Math.sin), DOWN = curve(Math.cos);
+const UP = curve(Math.sin);
 
 export interface Run {
-  /** context time of the closing hit */
+  /** context time of the gong */
   hit: number;
   /** context time after which nothing sounds any more */
   end: number;
@@ -25,43 +23,28 @@ export interface Run {
   stop(fade: number, fall?: boolean): void;
 }
 
-/** @param hit context time at which the question is over  @param from nothing sounds before this context time */
-export function perform(ctx: BaseAudioContext, out: AudioNode, pieces: readonly Piece[], buf: (id: string) => AudioBuffer, secs: number, hit: number, from: number): Run {
+/** Plays the whole track so that its gong is at `hit`. @param from nothing sounds before this context time */
+export function perform(ctx: BaseAudioContext, out: AudioNode, track: Track, buf: AudioBuffer, hit: number, from: number, soft = SOFT): Run {
   const all = ctx.createGain(), low = ctx.createBiquadFilter(), top = ctx.sampleRate / 2;
   low.type = "lowpass";
   low.frequency.value = top; // at half the sample rate it lets everything through unchanged
   all.connect(low).connect(out);
-  all.gain.setValueAtTime(1, Math.max(from, hit + RING.hold));
-  all.gain.exponentialRampToValueAtTime(RING.to, Math.max(from, hit + RING.hold) + RING.by - RING.hold);
-  const sources: AudioBufferSourceNode[] = [];
-  let end = from;
-  for (const p of pieces) {
-    const b = buf(p.track.id), begin = hit - secs + p.at;
-    const at = Math.max(begin, from), offset = p.from + at - begin;
-    const stop = p.to === null ? begin + b.duration - p.from : begin + p.to - p.from;
-    if (stop - at < SOFT + CROSS + 0.1) continue; // its last breath: the next piece is there already
-    const src = ctx.createBufferSource(), env = ctx.createGain(), g = ctx.createGain();
-    src.buffer = b;
-    const base = db(p.track.gain);
-    g.gain.setValueAtTime(base, at);
-    if (p.track.ride) {
-      const [until, extra] = p.track.ride, left = until - offset;
-      if (left > 0) {
-        g.gain.setValueAtTime(base * db(extra), at);
-        g.gain.setValueAtTime(base * db(extra), at + left);
-        g.gain.exponentialRampToValueAtTime(base, at + left + 1);
-      }
+  const begin = hit - track.hit, at = Math.max(begin, from), offset = at - begin, end = begin + buf.duration;
+  const src = ctx.createBufferSource(), env = ctx.createGain(), g = ctx.createGain(), base = db(track.gain);
+  src.buffer = buf;
+  g.gain.setValueAtTime(base, at);
+  if (track.ride) {
+    const [until, extra] = track.ride, left = until - offset;
+    if (left > 0) {
+      g.gain.setValueAtTime(base * db(extra), at);
+      g.gain.setValueAtTime(base * db(extra), at + left);
+      g.gain.exponentialRampToValueAtTime(base, at + left + 1);
     }
-    if (offset > 0.01 || p !== pieces[0]) env.gain.setValueCurveAtTime(UP, at, at > begin ? SOFT : CROSS);
-    if (p.to !== null) env.gain.setValueCurveAtTime(DOWN, stop - CROSS, CROSS);
-    src.connect(g).connect(env).connect(all);
-    src.start(at, offset);
-    src.stop(stop);
-    sources.push(src);
-    end = Math.max(end, stop);
   }
-  const last = sources[sources.length - 1];
-  if (last) last.onended = () => low.disconnect();
+  env.gain.setValueCurveAtTime(UP, at, soft);
+  src.connect(g).connect(env).connect(all);
+  src.start(at, offset);
+  src.onended = () => low.disconnect();
   const run: Run = {
     hit, end,
     stop(fade, fall) {
@@ -76,7 +59,7 @@ export function perform(ctx: BaseAudioContext, out: AudioNode, pieces: readonly 
         low.frequency.setValueAtTime(Math.min(top, 9000), now);
         low.frequency.exponentialRampToValueAtTime(220, now + fade * 0.9);
       }
-      for (const s of sources) s.stop(now + fade + 0.01);
+      src.stop(now + fade + 0.01);
     },
   };
   return run;

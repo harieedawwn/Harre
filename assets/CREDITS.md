@@ -30,4 +30,5 @@
 - `apps/web/public/ground/{class,hill,track}*.webp`: made by the user with Gemini (2026-12-23), turned grey and resized by `tools/ground.py`. `silk` and `blocks` are drawn by the same script.
 - `apps/web/public/3d/cut/*.webp`: renders of our own avatars and boost card.
 
-- `apps/web/public/music/*.mp3`: ten countdown tracks made by the user (2026-12-25), original files: 10-1, 10-2, 10-3, 10-4, 15-1, 15-2, 20-1, 20-2, 20-3, 25-1.
+- `apps/web/public/music/*.mp3`: fourteen countdown tracks made by the user (2026-12-25), original files: 10-1 … 10-5, 15-1, 15-2, 20-1 … 20-4, 25-1, 25-2, 30-1; and `rope` (tug), `race` (race).
+- `apps/web/public/hare/hare.webp`: "Scrub Hare (Lepus saxatilis) close-up (30544290256) (2)", Bernard Dupont, Wikimedia Commons / Flickr, CC BY-SA 2.0 (licence as listed for his series on eol.org; the file page itself could not be opened from here); made smaller.

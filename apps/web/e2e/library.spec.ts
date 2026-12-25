@@ -18,7 +18,7 @@ function png([r, g, b]: number[]): Uint8Array {
 const q = (prompt: string, more: object = {}) => ({ type: "choice", prompt, choices: ["Đúng rồi", "Sai một", "Sai hai"], answer: "A", ...more });
 const ZIP = zipSync({
   "quiz.json": strToU8(JSON.stringify({ harre: 1, title: "Bộ có ảnh", theme: { color: "wine", ground: "hill" }, questions: [
-    q("Ảnh màu đỏ", { image: "images/r.png", points: "double", timeSec: 60, explain: { text: "Vì thế đấy" } }), q("Ảnh màu xanh", { image: "images/b.png" }), { type: "order", prompt: "Xếp lại", items: ["Một", "Hai", "Ba", "Bốn"] }] })),
+    q("Ảnh màu đỏ", { image: "images/r.png", points: "double", timeSec: 30, explain: { text: "Vì thế đấy" } }), q("Ảnh màu xanh", { image: "images/b.png" }), { type: "order", prompt: "Xếp lại", items: ["Một", "Hai", "Ba", "Bốn"] }] })),
   "images/r.png": png([220, 20, 20]), "images/b.png": png([20, 20, 220]),
 });
 const JSON2 = JSON.stringify({ harre: 1, title: "Bộ chữ", questions: [q("Thủ đô nước Đức?"), q("Tính $\\frac{1}{2}+x^2$"), { type: "text", prompt: "Gõ số ba", accept: ["bí mật ba"] }] });
@@ -87,7 +87,7 @@ test("three questions of two quizzes play in the chosen order with their picture
       const rgb = await img.evaluate((e: HTMLImageElement) => { const c = document.createElement("canvas"); c.width = c.height = 1; const x = c.getContext("2d")!; x.drawImage(e, 0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data]; });
       expect(rgb.slice(0, 3).indexOf(Math.max(...rgb.slice(0, 3)))).toBe(channel);
     }
-    if (i === 2) expect(bot.view.question.timeMs).toBe(60000);
+    if (i === 2) expect(bot.view.question.timeMs).toBe(30000);
     bot.ws.send(JSON.stringify({ t: "answer", qid: `q${i + 1}`, value: "a", elapsed: 300 }));
     const end = Date.now() + 40_000;
     while (Date.now() < end && bot.view?.phase !== "podium" && !(bot.view?.phase !== "open" && bot.view?.question?.qid === `q${i + 2}`)) {

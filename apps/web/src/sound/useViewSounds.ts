@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import type { AnyHostView } from "@harre/core";
 import { sfx, type CueId, type Group, type Stop } from "./engine";
 import { isOwned, takeover } from "../host/live/own";
-import { carried, onCarried } from "./music/carried";
+import { carried, gongRang, onCarried } from "./music/carried";
 import { boardCues, hostCues, type Cue } from "./viewCues";
 
 const GROUPS: Record<string, Group[]> = { classic: ["quiz", "end"], team: ["quiz", "end"], picker: ["quiz", "picker"], poll: ["quiz", "tools"], wall: ["quiz", "tools"], split: ["quiz", "tools"], tug: ["quiz", "end", "modes"], race: ["quiz", "end", "modes"], cup: ["quiz", "duel"] };
@@ -41,7 +41,7 @@ export function useViewSounds(view: AnyHostView | null, now: () => number): void
     prev.current = view;
     if (!view) return;
     if (p && p.phase !== view.phase && view.phase !== "open") { pending.forEach((x) => x.later && x.stop()); pending = []; } // the show moved on
-    run(hostCues(p, view, motion()));
+    run(hostCues(p, view, motion()).filter((c) => c.id !== "q.timeup" || !gongRang())); // the gong of the music has said it
   }, [view]);
   useEffect(() => {
     const f = () => { pending = pending.filter((x) => !isOwned(x.id) || (x.stop(), false)); };

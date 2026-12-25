@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { resolve } from "node:path";
+import { texts } from "./texts";
 import vi from "./src/text/vi.json" with { type: "json" };
 
 /** Link previews need an absolute image address. */
@@ -10,7 +11,7 @@ const htmlText = { name: "html-text", transformIndexHtml: (h: string) => h.repla
 
 const api = { target: "http://127.0.0.1:8787", ws: true };
 export default defineConfig({
-  plugins: [react(), htmlText],
+  plugins: [react(), texts, htmlText],
   build: {
     manifest: true,
     target: "es2020",

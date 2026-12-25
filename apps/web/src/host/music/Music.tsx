@@ -5,6 +5,7 @@ import { t, type TextKey } from "../../text/t";
 import { onSound, setSound, soundPrefs, useSound } from "../../sound/prefs";
 import { viewMode } from "../modes";
 import { Switch } from "../shell/Menu";
+import { bed } from "./bed";
 import { musicBus } from "./bus";
 import { current, onSounding, own, ownBusy, skip, sounding } from "./own";
 import { musicPrefs, onMusic, setMusic, WHEN, whenOf, type When } from "./prefs";
@@ -66,6 +67,7 @@ function usePlayers(view: AnyHostView, now: () => number, live: boolean) {
     const want = !!when && p.when[when] && !p.paused && p.volume > 0 && soundPrefs().on && !document.hidden;
     if (!want) own(false, false, 0);
     question(v, now, live, ownBusy());
+    bed(v, now, live, want && !!current());
     if (want) own(true, spoken(v) || !!hushed(), questionBusy());
   }, []);
   useEffect(run, [view, live, run]);
@@ -80,6 +82,7 @@ function usePlayers(view: AnyHostView, now: () => number, live: boolean) {
       document.removeEventListener("visibilitychange", run);
       own(false, false, 0);
       question(null, Date.now, false, 0);
+      bed(null, Date.now, false, false);
     };
   }, [run]);
   const open = view.phase === "open";

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import sample from "./samples/sample-vi.json" with { type: "json" };
 import { parseQuiz } from "./schema.js";
+import { onOffer } from "./times.js";
 
 const md = readFileSync(new URL("../../../../docs/spec/quiz-format.md", import.meta.url), "utf8");
 const examples = [...md.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => m[1]!);
@@ -68,6 +69,11 @@ describe("quiz schema", () => {
     expect(!r.ok && r.issues[0]).toMatchObject({ path: "questions[0].image", code: "image_missing" });
   });
 
+  it("gives every question a time that has music: the nearest one, also in a quiz stored earlier", () => {
+    const at = (timeSec: number) => { const r = parseQuiz({ harre: 1, title: "t", questions: [{ type: "text", prompt: "?", accept: ["a"], timeSec }] }); return r.ok && r.quiz.questions[0]!.timeMs / 1000; };
+    expect([5, 12, 13, 20, 28, 45, 240].map(at)).toEqual([10, 10, 15, 20, 30, 30, 30]);
+    expect(onOffer({ questions: [{ timeMs: 60000 }] }).questions[0]!.timeMs).toBe(30000);
+  });
   it("rejects long prompt and bad time", () => {
     const r = parseQuiz({ harre: 1, title: "t", questions: [{ type: "info", prompt: "ả".repeat(301), timeSec: 2 }] });
     const got = r.ok ? [] : r.issues.map((i) => `${i.path}:${i.code}`);

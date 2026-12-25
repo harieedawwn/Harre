@@ -1,3 +1,4 @@
+import "../text/host"; // before everything that says something
 import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import "../ui/plain.css";

@@ -12,8 +12,6 @@ export interface Run {
   deck: number[];
   /** place in `deck` */
   i: number;
-  /** wrong in this round: they come first in the next one */
-  miss: number[];
   /** questions answered so far = number of the current one */
   n: number;
   right: number;
@@ -40,22 +38,24 @@ function shuffled(list: readonly number[], rnd: () => number): number[] {
   }
   return a;
 }
-export function newRun(quiz: Quiz, seed: string, now: number): Run {
-  return { deck: shuffled(playable(quiz), seededRng(hash32(`${seed}:0`))), i: 0, miss: [], n: 0, right: 0, pull: 0, at: now, was: null };
+/** @param random every player and every round in an order of its own; off = the order of the quiz for everybody, again and again */
+export function newRun(quiz: Quiz, seed: string, now: number, random = true): Run {
+  const all = playable(quiz);
+  return { deck: random ? shuffled(all, seededRng(hash32(`${seed}:0`))) : all, i: 0, n: 0, right: 0, pull: 0, at: now, was: null };
 }
-export function advance(r: Run, ok: boolean, seed: string, now: number) {
+export function advance(r: Run, ok: boolean, seed: string, now: number, random = true) {
   const q = r.deck[r.i]!;
   r.was = { q, ok };
   r.n++;
   r.i++;
   r.at = now;
   if (ok) r.right++;
-  else r.miss.push(q);
   if (r.i < r.deck.length) return;
-  const rnd = seededRng(hash32(`${seed}:${r.n}`));
-  const deck = [...shuffled(r.miss, rnd), ...shuffled(r.deck.filter((x) => !r.miss.includes(x)), rnd)];
-  if (deck[0] === q && deck.length > 1) [deck[0], deck[1]] = [deck[1]!, deck[0]!]; // never the same one twice in a row
-  Object.assign(r, { deck, i: 0, miss: [] });
+  r.i = 0;
+  if (!random || r.deck.length < 2) return;
+  // a new order each time: not the one just played, and never the same question twice in a row
+  const old = r.deck, rnd = seededRng(hash32(`${seed}:${r.n}`));
+  do r.deck = shuffled(old, rnd); while (r.deck[0] === q || (old.length > 2 && r.deck.every((x, i) => x === old[i])));
 }
 
 /** How this player sees the choices of their n-th question: place on the phone → the question's own letter. */

@@ -7,6 +7,7 @@ import { parseQuiz, type Question } from "../../quiz/schema.js";
 import { seededRng } from "../../teams.js";
 import { modes, switchRoom } from "../index.js";
 import type { RoomEvent, Soft, Step } from "../types.js";
+import { advance, newRun } from "./deck.js";
 import { TUG_STEP, tugPull, type TugState } from "./reducer.js";
 
 const pick = (n: number, x = {}) => ({ type: "choice", prompt: `chọn ${n}`, choices: Array.from({ length: n }, (_, i) => ({ text: `c${i}`, correct: i === 0 })), ...x });
@@ -104,15 +105,19 @@ describe("tug: questions", () => {
     }
     expect(seen.size).toBe(10);
   });
-  it("after the last question the deck starts again, the wrong ones first", () => {
+  it("after the last question a new order comes: all of them, not the order before, never one twice in a row", () => {
     const g = new G([0, 1], Array.from({ length: 6 }, (_, i) => pick(4, { prompt: `câu ${i}` }))).play();
-    const wrong: string[] = [];
-    let last = "";
-    for (let k = 0; k < 6; k++) { last = g.ask(0).prompt; if (k % 2) wrong.push(last); g.calm().go(0, k % 2 === 0); }
-    const again = Array.from({ length: 6 }, () => { const p = g.ask(0).prompt; g.calm().go(0, true); return p; });
-    expect(again[0]).not.toBe(last);
-    expect(again.slice(0, 3).sort()).toEqual(wrong.sort());
-    expect(new Set(again).size).toBe(6);
+    const all = Array.from({ length: 60 }, (_, k) => { const p = g.ask(0).prompt; g.calm().go(0, k % 3 > 0); return p; });
+    const rounds = Array.from({ length: 10 }, (_, i) => all.slice(i * 6, i * 6 + 6));
+    for (const r of rounds) expect(new Set(r).size).toBe(6);
+    rounds.forEach((r, i) => { if (i) expect(r).not.toEqual(rounds[i - 1]); });
+    all.forEach((x, i) => { if (i) expect(x).not.toBe(all[i - 1]); });
+    expect(new Set(rounds.map(String)).size).toBeGreaterThan(8);
+  });
+  it("without shuffling everybody goes through the quiz in its order, again and again", () => {
+    const quiz = quizOf(Array.from({ length: 4 }, () => pick(4))), r = newRun(quiz, "s", 0, false), seen: number[] = [];
+    for (let k = 0; k < 9; k++) { seen.push(r.deck[r.i]!); advance(r, k % 2 === 0, "s", k, false); }
+    expect(seen).toEqual([0, 1, 2, 3, 0, 1, 2, 3, 0]);
   });
   it("no answer leaves before the question is answered: views, frames, pictures ahead", () => {
     const g = new G([0, 1], [pick(4), MULTI, TEXT, ORDER, PIN, pick(3, { image: "images/x.webp", explain: { text: "BÍMẬT" } })]);

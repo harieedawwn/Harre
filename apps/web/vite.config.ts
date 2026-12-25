@@ -15,7 +15,7 @@ export default defineConfig({
   build: {
     manifest: true,
     target: "es2020",
-    rollupOptions: { input: { index: resolve(__dirname, "index.html"), host: resolve(__dirname, "host.html"), cine: resolve(__dirname, "cine.html") } },
+    rollupOptions: { input: { index: resolve(__dirname, "index.html"), host: resolve(__dirname, "host.html"), cine: resolve(__dirname, "cine.html"), thu: resolve(__dirname, "thu.html") } },
   },
   server: { proxy: { "/api": api, "/ws": api } },
 });

@@ -1,0 +1,18 @@
+{
+  "title": "Phòng thử",
+  "play": "Chơi thử",
+  "people": "Bạn ảo",
+  "less": "Bớt bạn ảo",
+  "more": "Thêm bạn ảo",
+  "level": "Trình độ",
+  "level.mixed": "Như lớp thường",
+  "level.strong": "Giỏi",
+  "level.weak": "Yếu",
+  "level.spoil": "Có một bạn luôn sai",
+  "drop": "Rớt mạng 5 bạn",
+  "phone": "Điện thoại của cậu",
+  "phone.wait": "Mở một phòng để vào chơi",
+  "full": "Toàn màn hình",
+  "busy": "Đang mở phòng…",
+  "err": "Chưa mở được phòng. Thử lại"
+}

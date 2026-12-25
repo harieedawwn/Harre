@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-25T07:42Z
 Needs: none
 Touches: apps/web/src/host/live/** (not duel.ts), apps/web/src/host/film/**, apps/web/src/host/rare/**, apps/web/src/three/**, apps/web/public/3d/**, tools/3d/**, assets/3d/**, assets/CREDITS.md, apps/web/e2e/**, docs/**
 Model: Opus 5.6 · high — directing and acting: no test says "beautiful", and this is the second attempt at it

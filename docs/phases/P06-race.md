@@ -1,4 +1,4 @@
-Status: CLAIMED 2026-12-25T14:46Z
+Status: DONE
 Needs: none
 Touches: packages/core/src/modes/race/**, packages/core/src/protocol.ts, apps/web/src/host/race/**, apps/web/src/host/live/race.ts, apps/web/src/play/race/**, apps/web/src/host/music/bed.ts, apps/web/src/host/music/question.ts, apps/web/e2e/race.spec.ts, docs/spec/modes.md, docs/spec/protocol.md
 Model: Opus 5.6 · medium — new rules, a live 3D run and a camera that has to feel right
@@ -40,13 +40,21 @@ A class looks at the screen and shouts. Anybody sees within a second who leads, 
 Rules and simulation in core → flat lanes and phones, playable end to end, push → the 3D run → the camera → one critic, one round of fixes. At most 8 sheets; whether feet slide, who is in the picture and what hides what is checked by script. If two hours are over, push what plays, write PARTIAL with the rest.
 
 ## Done when
-- [ ] simulation test: the three lengths within ±20 % for the average pupil; 90 % right beats 60 % in at least 95 % of the races; quick beats slow at equal share; always wrong comes last; idle never stands still; cold and warm as written
-- [ ] the closed form equals small steps within 1 cm; the room sends nothing between answers but the crossing
-- [ ] e2e: 8 phones and 4 watchers play a short race to the table; pause, reload of a phone and of the projector, a phone that dies; next heat; keys 1–6, ← →, 0
-- [ ] script on 3 recorded races × 16:9 and 4:3: the subject of every shot stays in the picture, no name on a face, no shot under 3 s, feet slide under 3 cm a step
-- [ ] `docs/spec/modes.md#race` and protocol rewritten, the old race code gone, a room saved by the version before goes back to its lobby; budgets hold; `scripts/check.sh`
+- [x] simulation test: the three lengths within ±20 % for the average pupil; 90 % right beats 60 % in at least 95 % of the races; quick beats slow at equal share; always wrong comes last; idle never stands still; cold and warm as written
+- [x] the closed form equals small steps within 1 cm; the room sends nothing between answers but the crossing
+- [x] e2e: 8 phones and 4 watchers play a short race to the table; pause, reload of a phone and of the projector, a phone that dies; next heat; keys 1–6, ← →, 0
+- [x] script on 3 recorded races × 16:9 and 4:3: the subject of every shot stays in the picture, no name on a face, no shot under 3 s, feet slide under 3 cm a step
+- [x] `docs/spec/modes.md#race` and protocol rewritten, the old race code gone, a room saved by the version before goes back to its lobby; budgets hold; `scripts/check.sh`
 
 ## Not now
 - team relay, items and traps, curves, commentary
 
 ## Log
+- **Built** as specified: core `race/{pace,reducer}.ts`, projector `host/race/**` + `host/live/race.ts`, phone `play/race/Race.tsx`, `net/strides.ts` shared by both, `tools/3d/race.mjs` (whole races stepped in the real scene).
+- **Chosen**: the seconds of the three lengths (30, 90, 150) fit together only with about 3, 10 and 17 right answers, not 5, 12 and 20 (an answer every 5–8 s, 75 % right, is one right answer in 8.7 s). The lobby shows the measured numbers; to get 5, 12, 20 the lengths would have to be about 45, 110 and 180 s: `LENGTHS` in `pace.ts`. "Lượt tiếp" and "Chạy lại" lead to the lobby with the line filled, so that it can still be changed. A race ends 3 s after the last crossing so that it is seen.
+- **Gotchas**: a Durable Object that slept over the end must not decide anything in `wake` (what that step says reaches nobody): it did, and the race never ended when two runners had stopped answering for 10 s; now a test. A lazy component in the shell's bar needs its own Suspense, or the whole page unmounts in a loop. Quick presses in the lobby build on what was asked last, not on the last view.
+- **Checked**: simulation and rules (vitest), rooms over sockets, `e2e/race.spec.ts` (8 + 4 people of whom two are real phone pages, pause, reloads, a phone that dies, table, next heat; keys 1–6, ← →, 0 and the panel), sweep of every race state in 9 sizes, `memory3d.spec.ts`, `race.mjs` on 3 races × 16:9 and 4:3 (subject always in the picture, no name on a face, first face hidden ≤ 6 % of the time, no shot under 3 s, 95 % of the steps slide under 1.3 cm, ≤ 240k triangles, ≤ 48 draw calls), `slow.mjs --only raceLobby,race`. 7 sheets opened, one critic, one round of fixes.
+- **Not tested**: a real graphics card (here WebGL runs on the processor, so 60 fps is inferred from triangles and calls), a real projector, real 4G. Hair and cloth do not move by themselves: the avatar has no springs for them; high power shows in the lean, the sprint and the dust.
+- `play/ask/flow.ts` is the tug's question flow as a hook; `play/tug/Match.tsx` still has its own copy because P05 was running. Worth joining afterwards.
+
+Báo cáo: đường đua chạy thật (1–8 bạn, tốc độ theo câu trả lời), cảnh 3D với đạo diễn góc quay và phím 1–6, ← →, 0, bản phẳng, điện thoại người chạy và người xem, "Lượt tiếp" / "Chạy lại". Số câu trong ngoặc là 3 / 10 / 17 vì đó là số đo được cho 30 / 90 / 150 giây. Chưa thử trên máy chiếu và card đồ hoạ thật.

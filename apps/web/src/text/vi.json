@@ -268,7 +268,7 @@
   "music.question": "Nhạc câu hỏi",
   "music.bad": "Không phát được {name}",
   "editor.aiGuide": "Tạo câu hỏi với AI",
-  "editor.aiGuideFile": "Tải file hướng dẫn",
+  "editor.aiGuideFile": "Tải về",
   "editor.errorAtPath": "Lỗi tại {path}: {message}",
   "editor.save": "Lưu",
   "editor.play": "Chơi bộ này",

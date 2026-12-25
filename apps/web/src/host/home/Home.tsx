@@ -1,6 +1,7 @@
 /** Home: code field, the quizzes and the class tools. "Chơi" → mode → lobby; a tool opens its lobby at once. */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "../../text/t";
+import { useHare } from "../../hare/useHare";
 import { MODES, type ModeId } from "../modes";
 import { go, link } from "../shell/nav";
 import { Ctl, Sec } from "../shell/Shell";
@@ -78,9 +79,10 @@ export function OpenRoom({ code, busy, onBack, onEnd }: { code: string; busy: bo
 }
 
 export function Home({ busy, err, onQuiz, onTool, top }: { /** a line above everything else */ top?: ReactNode; busy: boolean; err: string | null; onQuiz: (x: LibraryItem) => void; onTool: (id: ModeId) => void }) {
-  const file = useRef<HTMLInputElement>(null);
+  const file = useRef<HTMLInputElement>(null), page = useRef<HTMLElement>(null);
+  useHare(page);
   return (
-    <main className={s.home} onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }} onDrop={(e) => { const f = e.dataTransfer.files[0]; if (f) e.preventDefault(), go("/host?edit", f); }}>
+    <main ref={page} className={s.home} onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }} onDrop={(e) => { const f = e.dataTransfer.files[0]; if (f) e.preventDefault(), go("/host?edit", f); }}>
       {top}
       <header className={s.top}>
         <h1 className="x">{t("app.name")}</h1>

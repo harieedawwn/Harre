@@ -1,4 +1,4 @@
-Status: CLAIMED 2026-12-25T14:45Z
+Status: PARTIAL
 Needs: none
 Touches: tools/3d/cine/stories.py, tools/3d/cine/moments.py, tools/3d/cine/perform.py, tools/3d/cine/scene.py, apps/web/public/3d/cine/stories.glb, apps/web/public/3d/cine/moments.glb, apps/web/src/three/cine/**, apps/web/src/host/live/film/**, apps/web/src/host/live/moment.ts, apps/web/src/host/film/**, apps/web/src/host/rare/**, apps/web/src/editor/**, apps/web/src/host/home/**, apps/web/src/hare/**, apps/web/src/play/App.tsx, packages/core/src/quiz/import*.ts, docs/spec/ai-guide.md, docs/spec/quiz-format.md
 Model: Opus 5.6 · medium — several causes to find in scenes made by script, each small
@@ -34,12 +34,21 @@ A small secret for whoever scrolls on, on the home of `/host` and on the phone's
 - Loaded only when somebody gets there; the phone's first load grows by less than 1 KB.
 
 ## Done when
-- [ ] `check.mjs` covers A1, A2, A3 and A5 and passes for all outfits, 16:9 and 4:3; `smooth.mjs` passes for the changed scenes
-- [ ] import tests for every case of B; the downloaded file is the guide (e2e)
-- [ ] e2e for C: slow pull returns, brisk swipe and wheel open it, short page, phone and desktop
-- [ ] `scripts/check.sh`; at most 6 sheets
+- [x] `check.mjs` covers A1, A2, A3 and A5 and passes for all outfits, 16:9 and 4:3; `smooth.mjs` passes for the changed scenes
+- [x] import tests for every case of B; the downloaded file is the guide (e2e)
+- [x] e2e for C: slow pull returns, brisk swipe and wheel open it, short page, phone and desktop
+- [x] `scripts/check.sh`; at most 6 sheets
 
 ## Not now
 - new scenes, tug and race scenes (P05, P06), other guides
 
 ## Log
+**A.** Causes: (1) the runners were placed in the picture and posed from second 0; now `Player` hides `late.*` before their second, and they start outside the frame at the cut and run in along 76–80° instead of 52°, a little faster. (2) The act put hips and feet 6 cm too high and the shoes on the level of the top; new pose: seat on the wood (0.2–0.6 cm for every outfit), knees over the edge. (3) `drape` pushed cloth sideways only; whoever sits (`Figure.sit`) gets the skirt laid over the thighs and falling from the knees, and nothing goes into the crate. It also ignored the heading of a figure (fixed for all scenes that use it), and shadows now follow the cloth. (4) The lumps were `fx.dust` puffs, 8–10 cm balls in a close lens; gone from the rare moments. (5) The distance is measured from hair, hat and bag over the whole act. (6) The dark under the low names lay over the title from the start; it now comes with its name. "Vào top 10": the figure stands under the name. "Sát nút": names on one line above.
+`check.mjs` has `sit` (36 outfits, 11 bags), `backs` (100 pairs), `rare`, and entrances in the film check. Against the old `stories.glb` the entrance and seat checks fail (runners appear in the frame, seat 5–9 cm over the wood); `backs`, `rare` and the cloth part were not run against the old code.
+**B.** `ai-guide.md` rewritten and handed out as `huong-dan-ra-de-harre.txt`; import rules in quiz-format.md. The library takes only its own copy files, so no quiz zip there. Not tried with a real AI and a real scan.
+**C.** `src/hare/`: +0.2 KB on the phone's first load. One Page Down after End only nudges the page, three quick ones open it: one press is what everybody does. Tried with simulated wheel, touch and keys, not on a real trackpad or phone.
+Gotchas: `smooth.mjs cine:runaway:shy` reported one repeated pose once and none in the next run; cause not found. `late.b` prints two small warnings in the script (a shin turn of 51°, was 52° before; one hand 1.11 against 1.07).
+Same faults elsewhere, not in Touches: the second-place scene on a crate (`places.py`) still has the old floating pose; in the film's "Sát nút" a conical hat goes a little into the partner's hair because the hands have to meet.
+Sheets opened: 4 (and the reference picture).
+
+**Remaining:** only the deploy: a push to `main` with `[deploy]` in the message (or the workflow by hand), then `phase.py set P04 DONE`.

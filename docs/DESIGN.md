@@ -107,5 +107,8 @@ The projector blurs over: the old screen loses focus and swells a little (.42 s)
 - Cringe helper sentences on the phone.
 - Formulas in a different font or weight from the surrounding text.
 
+## The hare
+Below the end of the home of `/host` and of the phone's join page lies a plain encyclopedia infobox about hares, in English, white with a thin grey border and serif title: the one thing allowed to look like that. Nothing hints at it; a quick pull past the end opens it (`src/hare/`), scrolling to the end never does.
+
 ## Mascot
 The rabbit is used **only as the app icon** (traced from assets/brand/source/face-front.png into apps/web/public/icon.svg; maskable, apple-touch and og.png come from it). The logo beside the app name counts as the icon. It does not appear on any screen. The hide-and-seek seeker is a person, not the rabbit.

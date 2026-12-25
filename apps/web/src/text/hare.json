@@ -1,0 +1,12 @@
+{
+  "title": "Hare",
+  "caption": "Scrub hare",
+  "latin": "(Lepus saxatilis)",
+  "class": "Class", "class.v": "Mammalia",
+  "order": "Order", "order.v": "Lagomorpha",
+  "family": "Family", "family.v": "Leporidae",
+  "genus": "Genus", "genus.v": "Lepus",
+  "speed": "Speed", "speed.v": "up to 80 km/h",
+  "vi": "Vietnamese", "vi.v": "thỏ rừng",
+  "photo": "Photo: Bernard Dupont, CC BY-SA 2.0"
+}

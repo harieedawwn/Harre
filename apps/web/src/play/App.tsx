@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { AnyPlayerView, PlayerView, TeamPlayerView, TugPlayerView, You } from "@harre/core";
+import { useHare } from "../hare/useHare";
 import { Conn } from "../net/socket";
 import { forgetToken, keepName, lastName, loadSaved, parseHash, save } from "../net/token";
 import { t, type TextKey } from "../text/t";
@@ -313,8 +314,10 @@ function ModePlay({ view, send, now }: { view: Extract<AnyPlayerView, { mode: "p
 
 /** Every phone screen: content, then one line with who you are and the state of the connection. `front` = before joining, with a model to look at. */
 function Shell({ children, down, onQuit, me, score, inApp: showHint, front, mine, room }: { children: React.ReactNode; down?: string | null; onQuit?: () => void; me?: { id: string; name: string }; score?: number; inApp?: boolean; front?: Look; mine?: string; room?: string }) {
+  const page = useRef<HTMLElement>(null);
+  useHare(page, !!front);
   return (
-    <main className={`${s.shell} gr`} data-front={front}>
+    <main ref={page} className={`${s.shell} gr`} data-front={front}>
       <div className={`${s.dim} dim`} />
       {front && (room ? <p className={s.room}>{t("join.room", { code: room })}</p> : <header className={s.brand}><img src="/icon.svg" alt="" width="36" height="36" /><h1>{t("app.name")}</h1></header>)}
       {front && (mine ? <Avatar code={mine} className={s.model} /> : <Model look={front} className={s.model} />)}

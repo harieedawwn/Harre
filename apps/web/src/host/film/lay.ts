@@ -18,13 +18,25 @@ export function lay(W: number, H: number, places: readonly number[]): Spot[] {
   const air = 1.05;
   const row = (ids: number[], u: number) => ids.reduce((a, i) => a + rel[i]!, 0) * u;
   // side by side: second, first, third
-  const line = n === 3 ? [1, 0, 2] : n === 2 ? [0, 1] : [0], u1 = Math.min(w / (rel.reduce((a, b) => a + b, 0) * 1.0), h / (TALL * air));
+  const line = n === 3 ? [1, 0, 2] : n === 2 ? [0, 1] : [0], u1 = Math.min(w / (rel.reduce((a, b) => a + b, 0) * (n > 1 ? 1.045 : 1)), h / (TALL * air));
   // the first above, the others below
   const u2 = n > 1 && firsts < n ? Math.min(w / air, h / (TALL * air * (1 + Math.max(...rel.slice(1)))), w / (rel.slice(1).reduce((a, b) => a + b, 0) * air)) : 0;
   // equal ones under each other in an upright window
   const u3 = n > 1 && firsts === n ? Math.min(w / air, h / (TALL * air * n)) : 0;
-  const best = Math.max(u1, u2, u3), out: Spot[] = [];
-  if (best === u1) {
+  // one first: large on the left, the second and the third on the right, one above the other
+  const u4 = n === 3 && firsts === 1 && rel[0] === 1 ? Math.min(h / (TALL * air * (rel[1]! + rel[2]!)), h / (TALL * air), w / ((1 + rel[1]!) * air)) : 0;
+  const best = Math.max(u1, u2, u3, u4), out: Spot[] = [];
+  if (best === u4) {
+    const a = put(0, 0, 0, u4), b = put(1, 0, 0, u4), c = put(2, 0, 0, u4), gap = Math.min((w - a.w - b.w) / 3, u4 * 0.12), spare = h - b.h - c.h;
+    a.x = (W - a.w - gap - b.w) / 2;
+    a.y = (H - a.h) / 2;
+    b.x = c.x = a.x + a.w + gap;
+    // not in one line: the third a little further out
+    c.x += Math.min(b.w - c.w + gap * 0.5, W * (1 - SIDE) - c.x - c.w);
+    b.y = ENDS * H + spare * 0.3;
+    c.y = H * (1 - ENDS) - c.h - spare * 0.3;
+    out.push(a, b, c);
+  } else if (best === u1) {
     const total = row(line, u1), gap = n > 1 ? Math.min((w - total) / (n - 1), u1 * 0.05) : 0;
     let x = (W - total - gap * (n - 1)) / 2;
     for (const i of line) {

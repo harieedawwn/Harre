@@ -25,7 +25,8 @@ interface Grid {
   d: Float32Array;
 }
 const grids = new WeakMap<PickerMap, Grid>();
-function gridOf(m: PickerMap): Grid {
+/** how much room there is everywhere on a map; made once, best before the first walk is asked for */
+export function gridOf(m: PickerMap): Grid {
   let g = grids.get(m);
   if (!g) {
     const w = Math.ceil((m.bounds.x1 - m.bounds.x0) / CELL) + 1;

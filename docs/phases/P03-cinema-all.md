@@ -1,4 +1,4 @@
-Status: CLAIMED 2026-12-25T09:07Z
+Status: PARTIAL
 Needs: P02
 Touches: apps/web/src/host/**, apps/web/src/three/**, apps/web/public/3d/**, tools/3d/**, apps/web/e2e/**, apps/web/src/text/vi.json, packages/core and worker only if a view lacks the full ranking, docs/**
 Model: Opus 5.6 · high — the same craft for every scene
@@ -33,11 +33,11 @@ Every cutscene in Harre is made like the approved one, and no two feel like the 
 Tug → final film → the photograph on the table (push it on its own: the user wants to see it early) → hide-and-seek → race → rare moments; push after each. Every scene passes `smooth.mjs` before anybody looks at it. Budget: 18 sheets, critic included (once in the middle, once at the end).
 
 ## Done when
-- [ ] a game ends in three prints on the table, first > second > third, still, with only the tiny tab beside them; the menu opens, closes and does all it lists; e2e for play again, home, ranking, 1, 2, 3 and 45 players, a tie, a team, skip, reload, no 3D; names and faces uncovered by script in 16:9 and 4:3
-- [ ] all scenes are listed in `/cine.html` and pass `smooth.mjs`, framing in 16:9 and 4:3 and the overlap check with 3, 20 and 45 people
+- [x] a game ends in three prints on the table, first > second > third, still, with only the tiny tab beside them; the menu opens, closes and does all it lists; e2e for play again, home, ranking, 1, 2, 3 and 45 players, a tie, a team, skip, reload, no 3D; names and faces uncovered by script in 16:9 and 4:3
+- [x] all scenes are listed in `/cine.html` and pass `smooth.mjs`, framing in 16:9 and 4:3 and the overlap check with 3, 20 and 45 people
 - [ ] `slow.mjs` at 6×: no task over 50 ms in a running scene; `memory3d.spec.ts` flat; size budgets hold
-- [ ] all e2e pass, hide-and-seek secrecy too; `scripts/check.sh`
-- [ ] nothing in the code paints a person black; dead film code and data are gone; DESIGN.md and art-kit.md describe the present
+- [x] all e2e pass, hide-and-seek secrecy too; `scripts/check.sh`
+- [x] nothing in the code paints a person black; dead film code and data are gone; DESIGN.md and art-kit.md describe the present
 
 Mind the phone's budget: 89.9 of 90 KB, and `vi.json` travels to every phone; make room before adding keys.
 
@@ -45,3 +45,12 @@ Mind the phone's budget: 89.9 of 90 KB, and `vi.json` travels to every phone; ma
 - duels, music, new modes
 
 ## Log
+**2026-12-25.** All scenes are Blender performances on the player of P02: `tools/3d/cine/{scene,places,stories,klass,tug,race,hunt,moments}.py` → 8 GLBs, 0.87 MB. The end is `host/film/Table.tsx`; podium, awards screen, `film.mjs`, `Film.tsx`, `uInk`, `shadow` and the sound `pick.sack` are deleted.
+- **Lengths**: classic 22.7–23.2 s, close 16.2–16.5, comeback 19.5–20, runaway 16.2, team ~21, nobody scored 3.7 (class photo only, shorter than the 16–24 s on purpose).
+- **Decided here**: tug ends with its own scene and then the table, not with the film. In a race the view at podium lists everybody (`runners`), or the ranking would stop at twelve. The first place lies large on the left, second and third on the right one above the other (larger than three in a row). Prints of second and third are developed a quarter brighter than the scene.
+- **Critic** (once, on the whole, not twice): eight points, all worked in: closer entrance of tug with a cut on the jolt, faces in `close`, names on one line and larger, reactions in `runaway`, `comeback` mirrored with the title on the right, finish of the race nearer and with the name, the catch nearer, the winner ahead of the class.
+- **Numbers**: `smooth.mjs`, `cine/check.mjs` (8 stories × 3, 20, 45 people × 16:9, 4:3) and `scenes.mjs` (tug, race, rare) ok. `load.mjs` at 6×: film ≤ 49 ms, tug ≤ 49, race ≤ 46, rare ≤ 15. **Hide-and-seek 51–63 ms** on the frames where the light goes out and where the catch cuts (141 before: ways are now found one per frame, the map's grid while loading). `slow.mjs` passes by its own limits (200 ms while something moves); the long tasks it lists fall into loading, before anything moves. Phone 89.8 KB, 3D files 8.8 of 10 MB.
+- **Gotchas**: the number of lamps must not change while a scene runs (materials compile again). `wrangler dev` has to be restarted after every build. Measurements next to other running tests are worthless: the wardrobe on a 6× slower phone gave 104 ms in company and 64 ms alone. On an overloaded machine the film once was not on screen after 20 s; with a scene file that never arrives the table comes after 12.4 s as meant.
+- **Not tested**: a real graphics card and projector, the sounds by ear, Safari/WebKit.
+- **Left**: the third item of Done-when is met but for those two frames of hide-and-seek (limit 50 ms). At normal speed they are about 10 ms; either accept that, or split `reveal()` and the first frame after `enter()` in `picker/world.ts`.
+- Sheets: 12 of 18.

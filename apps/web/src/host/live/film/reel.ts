@@ -79,7 +79,7 @@ export function reelOf(story: Story, takes: Map<string, Take>, fig: (p: Person) 
       if (b) place(1, "second");
       if (story.id === "comeback") {
         const s = add("comeback", castEdit(takes.get("stories")!, "comeback", () => one));
-        title(s, 0, "left", s.piece.edit.marks.name!, { line: true });
+        title(s, 0, "right", s.piece.edit.marks.name!, { line: true });
       } else {
         const s = add("winner", castEdit(takes.get("winner")!, CAST[one.nature].act, () => one), SKIP);
         title(s, 0, "left", s.piece.edit.marks.name!, { line: true });

@@ -71,6 +71,12 @@ class Game {
 }
 
 describe("race", () => {
+  it("twelve lanes while it runs, everybody once it is over (the ranking beside the prints)", () => {
+    const g = new Game("race", 45, 1);
+    expect(v(g).runners).toHaveLength(12);
+    g.until("podium");
+    expect(v(g).runners).toHaveLength(45);
+  });
   const v = (g: Game) => g.host_<RaceHostView>();
   it("a right answer adds step × (0.7 + 0.3 × speed); wrong or missed adds 0; streaks add nothing", () => {
     const g = new Game("race", 3, 8); // step = 100 / 6

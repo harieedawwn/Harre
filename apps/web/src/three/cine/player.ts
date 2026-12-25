@@ -222,7 +222,7 @@ export class Player {
   private light(t: number) {
     const { take, id, edit, parts } = this.piece!, L = this.lamps;
     for (const k in L) L[k as keyof Lamps] = take.lamp(id, k, t);
-    this.set.set(L, t, { side: edit.marks.side ?? 1, since: edit.marks.joy === undefined ? -1 : t - edit.marks.joy - 0.15, px: this.stage.renderer.domElement.height, wing: this.shot === "dark", cloth: edit.marks.cloth });
+    this.set.set(L, t, { side: edit.marks.side ?? 1, since: edit.marks.joy === undefined || edit.marks.plain ? -1 : t - edit.marks.joy - 0.15, px: this.stage.renderer.domElement.height, wing: this.shot === "dark", cloth: edit.marks.cloth });
     let n = 0;
     for (const { fig } of parts) for (const k of [2, 6]) {
       const at = fig.legs[k]!, to = fig.legs[k + 1]!;

@@ -104,3 +104,6 @@
 @keyframes blink{0%,95%,to{transform:none}97.5%{transform:scaleY(.06)}}
 .flatEyes button[data-gone] i{visibility:hidden}
 .flatEyes button[data-cur]{box-shadow:0 0 0 calc(6 * var(--u)) var(--bg),0 0 0 calc(12 * var(--u)) var(--c3)}
+/* a catch belongs to the person first: the list of the caught comes once the lens has arrived */
+.root[data-phase=caught] aside{animation:later .3s 2.6s both}
+@keyframes later{from{opacity:0;transform:translateX(24px)}}

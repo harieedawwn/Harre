@@ -113,10 +113,11 @@ function curve(m: PickerMap, a: P2, b: P2): P2[] {
 }
 
 /** Curves between stops. "listen" = halfway to that spot the seeker stops and turns back, so it never arrives there. */
-function walks(m: PickerMap, steps: readonly RawStep[]): Walk[] {
+/** one walk after the other, each from where the last one ended */
+function walker(m: PickerMap): (st: RawStep) => Walk {
   let at: P2 = m.base;
   let h = m.base.face;
-  return steps.map((st) => {
+  return (st) => {
     const to = m.spots[st.spot]!.stand;
     let pts = curve(m, at, to);
     if (st.kind === "listen") pts = pts.slice(0, Math.max(3, Math.ceil(pts.length * 0.55)));
@@ -125,8 +126,9 @@ function walks(m: PickerMap, steps: readonly RawStep[]): Walk[] {
     const end = headingTo(pts[Math.max(0, pts.length - 4)]!, at);
     h = st.kind === "listen" ? end : lookAt(m, st.spot, at);
     return { pts, h0, face: turnTime(wrapPi(h - end)) };
-  });
+  };
 }
+const walks = (m: PickerMap, steps: readonly RawStep[]): Walk[] => steps.map(walker(m));
 
 /** How fast each leg is walked compared with the others: strolls first, hurries when it has an idea. */
 const HURRY: Record<SeekStep["kind"], number> = { glance: 0.92, search: 0.85, fake: 0.8, listen: 1.1, catch: 1.25 };
@@ -264,9 +266,11 @@ export interface SeekerPose extends Pose {
   /** seconds since it arrived there; negative while walking */
   held: number;
 }
+export interface SeekLeg { leg: Leg; start: number; dist0: number }
 export interface SeekPlan {
   steps: readonly SeekStep[];
-  legs: { leg: Leg; start: number; dist0: number }[];
+  /** the way to step i; found when it is first asked for, together with those before it */
+  leg(i: number): SeekLeg;
   sample(ms: number): SeekerPose;
 }
 
@@ -284,21 +288,24 @@ export function fitLeg(pts: P2[], h0: number, sec: number): Leg {
 
 /** Rebuilds the seeker's whole run from the path the server sent. */
 export function seekPlan(m: PickerMap, steps: readonly SeekStep[]): SeekPlan {
-  let end = 0;
+  const next = walker(m), legs: SeekLeg[] = [];
+  /** ms at which it sets off for step i */
+  const off = (i: number) => (i ? steps[i - 1]!.at + steps[i - 1]!.hold : 0);
   let d = 0;
-  const legs = walks(m, steps).map((w, i) => {
-    const leg = fitLeg(w.pts, w.h0, (steps[i]!.at - end) / 1000);
-    const out = { leg, start: end / 1000, dist0: d };
-    d += leg.s[leg.s.length - 1]!;
-    end = steps[i]!.at + steps[i]!.hold;
-    return out;
-  });
+  const legOf = (k: number) => {
+    for (let i = legs.length; i <= k; i++) {
+      const w = next(steps[i]!), leg = fitLeg(w.pts, w.h0, (steps[i]!.at - off(i)) / 1000);
+      legs.push({ leg, start: off(i) / 1000, dist0: d });
+      d += leg.s[leg.s.length - 1]!;
+    }
+    return legs[k]!;
+  };
   const sample = (ms: number): SeekerPose => {
     const t = ms / 1000;
-    if (t < 0 || !legs.length) return { x: m.base.x, z: m.base.z, h: m.base.face, v: 0, s: 0, w: 0, dist: 0, step: 0, held: -1 };
+    if (t < 0 || !steps.length) return { x: m.base.x, z: m.base.z, h: m.base.face, v: 0, s: 0, w: 0, dist: 0, step: 0, held: -1 };
     let i = 0;
-    while (i < legs.length - 1 && t >= legs[i + 1]!.start) i++;
-    const { leg, start, dist0 } = legs[i]!;
+    while (i < steps.length - 1 && t >= off(i + 1) / 1000) i++;
+    const { leg, start, dist0 } = legOf(i);
     const st = steps[i]!;
     const held = t - st.at / 1000;
     const p = sampleLeg(leg, Math.min(t - start, leg.dur));
@@ -310,7 +317,7 @@ export function seekPlan(m: PickerMap, steps: readonly SeekStep[]): SeekPlan {
     const k = T > 0 ? Math.min(1, held / T) : 1;
     return { ...p, h: p.h + a * k * k * (3 - 2 * k), v: 0, w: T > 0 ? (a * 6 * k * (1 - k)) / T : 0, dist: dist0 + p.s, step: i, held };
   };
-  return { steps, legs, sample };
+  return { steps, leg: legOf, sample };
 }
 
 // ---------- manual seeker ----------

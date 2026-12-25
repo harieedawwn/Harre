@@ -7,17 +7,20 @@ import { hatTop } from "../overhead";
 /** the shape of a print and its size in px */
 export const PRINT = { w: 1160, h: 870 };
 
-/** draws one picture of the size of a print; `aim` sets the camera. The canvas on the screen gets its own size back, the caller draws it again */
-export function snap(stage: Stage3D, aim: () => void): HTMLCanvasElement {
+/** draws one picture of the size of a print; `aim` sets the camera, `light` develops the picture brighter than the screen shows it. The canvas on the screen gets its own size back, the caller draws it again */
+export function snap(stage: Stage3D, aim: () => void, light = 1): HTMLCanvasElement {
   const r = stage.renderer, ratio = r.getPixelRatio(), { w, h } = stage.size, out = document.createElement("canvas");
   out.width = PRINT.w;
   out.height = PRINT.h;
   r.setPixelRatio(1);
   r.setSize(PRINT.w, PRINT.h, false);
   aim();
+  const was = r.toneMappingExposure;
+  r.toneMappingExposure = was * light;
   r.info.reset();
   r.render(stage.scene, stage.camera);
   out.getContext("2d")!.drawImage(r.domElement, 0, 0);
+  r.toneMappingExposure = was;
   r.setPixelRatio(ratio);
   r.setSize(w, h, false);
   return out;

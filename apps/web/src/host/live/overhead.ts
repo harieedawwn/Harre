@@ -7,6 +7,13 @@ export function hatTop(a: Avatar): number {
   a.mesh.geometry.computeBoundingBox();
   return Math.min(0.82, Math.max(0.5, a.mesh.geometry.boundingBox!.max.y * a.mesh.parent!.scale.y - 0.646)) + 0.03;
 }
+/** metres from the middle of the head to the edge of the hat (or the hair) */
+export function brim(a: Avatar): number {
+  const p = a.mesh.geometry.attributes.position!, k = a.mesh.parent!.scale.y;
+  let r = 0;
+  for (let i = 0; i < p.count; i++) if (p.getY(i) * k > 0.72) r = Math.max(r, Math.abs(p.getX(i)) * k);
+  return r;
+}
 export function headAt(a: Avatar, into: THREE.Vector3): THREE.Vector3 {
   const head = a.bone("head");
   head.updateWorldMatrix(true, false); // where it is in this frame, not in the last picture

@@ -8,7 +8,7 @@
  * whoever it is steps out of the dark into the beam (tools/3d/cine/hunt.py). Before that nothing here knows the name.
  */
 import * as THREE from "three";
-import { clearance, crowdSlots, manualLeg, route, sampleLeg, seekPlan, slotStand, type MapId, type P2, type PickerHostView, type SeekPlan } from "@harre/core";
+import { clearance, crowdSlots, gridOf, manualLeg, route, sampleLeg, seekPlan, slotStand, type MapId, type P2, type PickerHostView, type SeekPlan } from "@harre/core";
 import { AvatarFactory, type Avatar, type Expression } from "../../three/avatars";
 import { emitWorld, type WorldEventName } from "../../three/events";
 import { HABITS, MOOD } from "../../three/habits";
@@ -171,6 +171,9 @@ export class PickerWorld {
   private setMap(m: MapScene) {
     if (this.map) this.map.group.removeFromParent();
     this.map = m;
+    gridOf(m.data);
+    // the browser learns to find ways while nobody waits for one: the first is needed the moment the light goes out
+    for (const q of m.data.spots) this.jobs.push(() => route(m.data, m.data.base, q.stand));
     this.stage.scene.add(m.group);
     const b = m.data.base;
     this.seeker.onGround = m.y;
@@ -310,7 +313,9 @@ export class PickerWorld {
         if (from === "" || this.o.still || a.st === "gone") this.vanish(a);
         else this.duck(a, 0.28, true);
       }
-      this.plan = seekPlan(this.map.data, v.path);
+      const plan = (this.plan = seekPlan(this.map.data, v.path));
+      // one way per picture: all of them at once would be felt
+      v.path.forEach((_, i) => this.jobs.push(() => plan.leg(i)));
       this.light(NIGHT, from === "");
       // a pair in every place that is in the game, whoever is or is not there
       this.eyes.put(this.map.data.spots.slice(0, v.spots).map((s) => ({ x: s.x, y: this.map.y(s.x, s.z) + Math.min(EYE, s.h * 0.62), z: s.z })), CLEAR);
@@ -546,7 +551,7 @@ export class PickerWorld {
     const d = this.stage.director;
     if (this.o.still && p.held < 0) {
       // between stops: one picture of the way there
-      const L = plan.legs[p.step]!;
+      const L = plan.leg(p.step);
       p = plan.sample(ms < 0 ? -1 : (L.start + L.leg.dur * 0.5) * 1000);
       p.v = 0;
     }
@@ -702,8 +707,8 @@ export class PickerWorld {
     this.plan = null;
     this.seeker.setExpr("laugh");
     const wide = Math.max(1, (list.length + 1) * 0.42);
-    const mid = solo ? 0.4 * side : 0;
-    const shot: Shot = { at: new THREE.Vector3(at.x + right.x * mid - (solo ? 0 : 0.35), y + 0.72, at.z + right.z * mid), az, el: 15, d: solo ? 5.3 : 3.6 + wide * 1.5, fov: 30 };
+    const mid = solo ? 0.14 * side : 0;
+    const shot: Shot = { at: new THREE.Vector3(at.x + right.x * mid - (solo ? 0 : 0.35), y + 0.72, at.z + right.z * mid), az, el: 15, d: solo ? 4.4 : 3.6 + wide * 1.5, fov: 30 };
     this.setHero(true);
     // a cut on the surprise, then a slow push in
     this.stage.director.cut(solo && !this.o.still ? { ...shot, d: 6.2 } : shot);
@@ -842,7 +847,7 @@ export class PickerWorld {
       this.after(1.3, () => this.seeker.play("Cheer"));
       this.after(this.o.still ? 0.01 : 1.45, () => this.fx.confetti(p.x, y + 1.3, p.z, y, 90));
       this.emit("reveal", a.av.root.position, 1);
-      const shot: Shot = { at: new THREE.Vector3((p.x * 3 + stand.x) / 4, y + 0.7, p.z), az, el: 24, d: 5.1, fov: 30 };
+      const shot: Shot = { at: new THREE.Vector3((p.x * 7 + stand.x) / 8, y + 0.62, p.z), az, el: 16, d: 4.1, fov: 30 };
       this.setHero(true);
       if (this.o.still) d.cut(shot);
       else d.chase(shot, 0.5);

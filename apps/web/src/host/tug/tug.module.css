@@ -10,6 +10,8 @@
 .pitch{position:absolute;left:24px;right:24px;top:180px;bottom:150px}
 .root[data-3d] .title{padding:6px 30px 10px;border-radius:var(--r-badge);background:var(--g0);color:#fff}
 .root[data-3d] .clock{padding:10px 26px 12px;border-radius:var(--r-badge);background:var(--g0);color:#fff;font-size:72px}
+.root[data-3d] :is(.members,.clock,.name){transition:opacity .5s}
+.root[data-dark] .members{opacity:0}.root[data-dark] :is(.clock,.name){opacity:.42}
 .root[data-3d] .clock[data-low]{color:oklch(.74 .15 25)}
 .root[data-3d] .members{padding:10px 18px;border-radius:var(--r-tile);background:var(--g0);color:#fff}
 .rope{position:absolute;left:64px;top:210px;width:calc(100% - 128px);height:calc(100% - 390px);overflow:hidden}

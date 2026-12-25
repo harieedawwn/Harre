@@ -257,7 +257,7 @@ export class Race implements Scene<RaceScene> {
           const z = near.reduce((x, q) => x + q.z, 0) / near.length;
           this.shot = 2;
           // a cut on the step over the line, then slowly nearer
-          const shot = { at: this.c.vec(this.L / 2 + 0.55, 0.62, z), az: 30, el: 13, d: 6 + near.length * 0.8, fov: FOV };
+          const shot = { at: this.c.vec(this.L / 2 + 0.85, 0.62, z), az: 34, el: 8, d: 4.1 + near.length * 0.8, fov: FOV };
           d.cut(shot);
           d.move({ ...shot, az: 21, d: shot.d * 0.88 }, 3 * k, SOFT);
         }
@@ -265,14 +265,17 @@ export class Race implements Scene<RaceScene> {
     }
     if (this.shot === 2 && t > this.finishAt + 3.3 * k) {
       this.shot = 3;
-      d.move(this.wide(), 2.8 * k, SOFT);
+      d.move(this.wide(), 3.2 * k, SOFT);
     }
     this.discs.begin();
-    const calm = still || (this.shot === 1 && t > this.go + 2.2) || (this.shot === 3 && t > this.finishAt + 5.6 * k);
+    const calm = still || (this.shot === 1 && t > this.go + 2.2) || (this.shot === 3 && t > this.finishAt + 6 * k);
     for (const m of this.men) {
       m.av.bone("hips").getWorldPosition(this.v);
       this.discs.put(this.v.x, 0.04, this.v.z, 0.8);
-      if (tags.has(m.id)) this.label(m.id, m, calm);
+      if (!tags.has(m.id)) continue;
+      // seen from close by, whoever comes in has the name at their feet
+      if (this.shot === 2 && m.fresh && m.crossed) tags.at(m.id, this.v.x, 0, this.v.z + 0.45), tags.show(m.id, true);
+      else this.label(m.id, m, calm);
     }
     const first = this.men.filter((m) => m.lane === this.s!.runners.length);
     if (first.length) this.label("pack", first[first.length - 1]!, calm);

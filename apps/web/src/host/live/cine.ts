@@ -113,7 +113,7 @@ export class Cine implements Scene<CineState> {
   private async prints(pace: Pace): Promise<Print[]> {
     const out: Print[] = [], cam = this.c.stage.camera;
     for (const x of this.reel!.stills) {
-      out.push({ act: x.act, img: snap(this.c.stage, () => { this.show(x.t); if (x.who.length) onto(cam, x.who.map((f) => f.av)); else whole(cam); }) });
+      out.push({ act: x.act, img: snap(this.c.stage, () => { this.show(x.t); if (x.who.length) onto(cam, x.who.map((f) => f.av), x.who.length > 1 ? 0.3 : 0.5); else whole(cam); }, x.who.length ? 1.25 : 1) });
       await pace.breathe(true);
     }
     return out.sort((a, b) => a.act - b.act);

@@ -7,7 +7,7 @@ import { Figure } from "../../three/cine/figure";
 import { Clock, Take } from "../../three/cine/take";
 import { ContactShadows } from "../../three/fx";
 import type { Pace } from "../../three/pace";
-import { hatTop } from "./overhead";
+import { brim, hatTop } from "./overhead";
 import type { Ctx, Scene } from "./scenes";
 
 export type RareKind = "solo" | "streak" | "jump" | "lastUp" | "close" | "noneRight" | "allRight";
@@ -59,12 +59,16 @@ export class MomentScene implements Scene<MomentState> {
       stage.scene.add(av.root);
       switch (s.id) {
         case "solo": case "streak": case "jump": case "lastUp": o.act = s.id; o.h = s.id === "streak" ? 0.16 : 0; break;
-        // back to back, shoulders almost touching
-        case "close": Object.assign(o, { act: "close", mirror: !!i, x: (i ? 1 : -1) * 0.2, h: (i ? 1 : -1) * SIDE, at: i * 0.06 }); break;
+        // back to back, both turned a little to the class so that it sees the faces; brims need more room
+        case "close": Object.assign(o, { act: "close", mirror: !i, h: (i ? 1 : -1) * (SIDE - 0.55), at: i * 0.06 }); break;
         case "noneRight": { const w = (i - (s.who.length - 1) / 2) * 0.66; Object.assign(o, { act: i % 2 ? "none.b" : "none.a", x: w, z: -Math.abs(w) * 0.42, h: -w * 0.3, at: -0.1 + ((i * 3) % 5) * 0.07 }); break; }
       }
       this.ones.push(o);
     });
+    if (s.id === "close") {
+      const w = Math.min(0.42, Math.max(0.2, this.ones.reduce((a, o) => a + brim(o.fig.av), 0) / 2));
+      this.ones.forEach((o, i) => (o.x = i ? w : -w));
+    }
     this.layout();
     // the wave runs from the left to the right
     if (s.id === "allRight") {

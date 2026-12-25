@@ -98,7 +98,7 @@ export default function PickerHost({ v, cmd, now, onNew, quizId = "", onGame = (
             {(showBand ? caught.slice(0, -1) : caught).map((c) => <li key={c.id} data-name={showBand ? undefined : ""}>{c.name}</li>)}
           </ul>
         )}
-        {(v.phase === "lobby" || v.phase === "caught" || v.phase === "ended") && <Pile v={v} cmd={cmd} quizId={quizId} onGame={onGame} />}
+        {(v.phase === "lobby" || ((v.phase === "caught" || v.phase === "ended") && !(hero && v.manual))) && <Pile v={v} cmd={cmd} quizId={quizId} onGame={onGame} />}
         {showBand && <Band key={`${v.round}:${big[0]?.id}`} names={big} />}
       </div>
       <Ctl primary={main && { label: main.text, onClick: main.go, disabled: main.off }}>

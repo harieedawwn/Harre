@@ -33,6 +33,7 @@ export type { Mode, Out, RoomEvent, Step, Target, InitParams, Soft, RestoredAnsw
 export { classic, type ClassicState } from "./classic/reducer.js";
 export { picker, type PickerState } from "./picker/reducer.js";
 export { PACE_MS, planSeek, buildPath, pickWeight, weightedSample, rng, hash32, crowdSlots, slotStand, manualLeg, seekPlan, MANUAL_GRAB_MS, type SeekPlan, type SeekerPose } from "./picker/logic.js";
+export { gridOf } from "./picker/nav.js";
 export { PICKER_MAPS, MAP_IDS, heightAt, clearance, type MapId, type PickerMap, type Spot, type P2, type Obstacle, type Floor } from "./picker/maps.js";
 export { route, planLeg, sampleLeg, routeLength, headingTo, wrapPi, type Leg, type Pose } from "./picker/nav.js";
 export { poll, tally, HOST_PUSH_MS, type PollState } from "./poll/reducer.js";

@@ -203,10 +203,12 @@ export class Tug implements Scene<TugScene> {
     if (this.fell && !this.c.still) return void (this.t > TURN && d.cut(this.heroes(1)));
     d.cut(this.enter === null ? { ...this.shot, at: this.along() } : this.low());
   }
-  /** the entrance is seen from near the ground, close to the flag, and creeps nearer; when the rope comes up the picture opens */
+  /** second of the cut from the close picture to the whole field */
+  private get open() { return this.take!.acts["grab.a"]!.marks.tight! + 0.3; }
+  /** the entrance is seen from near the ground, the two or three next to the flag as tall as half the picture, and creeps nearer; a moment after the jolt a cut opens the picture */
   private low(t = 0): Shot {
-    const s = this.shot!, k = ease((t - 2.45) / 1.45), q = 1 - k, to = this.along();
-    return { at: this.point2.set(to.x * k, 0.42 * q + to.y * k, to.z * k), az: (-8 + t) * q, el: 5 * q + s.el * k, d: s.d * ((0.76 - 0.02 * t) * q + k), fov: s.fov };
+    const s = this.shot!;
+    return t >= this.open ? { ...s, at: this.along() } : { at: this.point2.set(0, 0.56, 0), az: -10 + t, el: 4, d: Math.min(s.d * 0.76, 3.7 - 0.14 * t), fov: s.fov };
   }
   /** whoever won, all of them, from the front */
   private heroes(near: number): Shot {
@@ -242,9 +244,10 @@ export class Tug implements Scene<TugScene> {
     if (was < m.tight! && t >= m.tight!) {
       say("tug.creak", this.rope.position, { gain: 0.8 });
     }
-    stage.director.put(this.low(t));
+    if (was < this.open && t >= this.open) stage.director.cut(this.low(t));
+    else stage.director.put(this.low(t));
     // the light opens with the jolt: the people first, the ground and the sky with them
-    stage.mood(ease((t - m.tight! + 0.05) / 0.95), ease(t / 0.9));
+    stage.mood(ease((t - m.tight! + 0.05) / 0.95), 1.5 * ease(t / 0.9));
     for (const x of this.men) x.fig.seek(t);
     if (t < end) return;
     this.enter = null;

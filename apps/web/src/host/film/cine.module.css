@@ -9,16 +9,17 @@
 .title h1{margin:0;width:100%;max-height:300px;display:flex;flex-direction:column;font:800 180px/.98 var(--font-display);letter-spacing:-.04em;white-space:nowrap}
 .title h1 span{display:block;width:fit-content;padding-top:.08em;opacity:0}
 .place{margin:0 0 6px;font:800 40px/1.12 var(--font-display);letter-spacing:-.02em;color:var(--g5);opacity:0}
-.why{margin:10px 0 0;font:700 36px/1.25 var(--font-body);opacity:0;text-wrap:balance}
+.why{margin:10px 0 0;font:700 44px/1.25 var(--font-body);opacity:0;text-wrap:balance}
 .one[data-side=right] .title{left:auto;right:92px;align-items:flex-end;text-align:right;transform-origin:100% 100%}
 .one[data-side=right] h1{align-items:flex-end}
 /* under the person it belongs to, on the dark at the foot of the picture */
-.one[data-side=low]::before{content:"";position:absolute;inset:auto 0 0;height:30%;background:linear-gradient(transparent,rgb(0 0 0/.62) 78%);opacity:.8}
+.one[data-side=low]::before{content:"";position:absolute;inset:auto 0 0;height:40%;background:linear-gradient(transparent,rgb(0 0 0/.78) 66%)}
 .one[data-side=low]~.one[data-side=low]::before{content:none}
-.one[data-side=low] .title{left:var(--x);bottom:8.4%;width:max-content;height:auto;translate:-50% 0;align-items:center;text-align:center;transform-origin:50% 100%;text-shadow:0 2px 12px rgb(0 0 0/.75)}
-.one[data-side=low] h1{width:auto;max-height:none;font-size:60px;line-height:1.1;align-items:center}
-.one[data-side=low] .place{margin:0 0 -4px;font-size:30px}
-.one[data-side=low] .why{margin-top:0;font-size:26px;white-space:nowrap}
+.one[data-side=low] .title{left:var(--x);bottom:13.4%;width:max-content;height:auto;translate:-50% 0;align-items:center;text-align:center;transform-origin:50% 100%;text-shadow:0 2px 12px rgb(0 0 0/.75)}
+.one[data-side=low] h1{width:auto;max-height:none;font-size:68px;line-height:1.1;align-items:center}
+.one[data-side=low] .place{margin:0 0 -4px;font-size:34px}
+/* names stand on one line, whoever has a reason under theirs */
+.one[data-side=low] .why{position:absolute;top:100%;margin-top:0;font-size:36px;white-space:nowrap}
 [data-portrait] .one:not([data-side=low]) .title{left:28px;right:28px;width:auto;height:26%;bottom:9%;align-items:flex-start;text-align:left}
 [data-portrait] .title h1{max-height:230px}
 [data-portrait] .one[data-side=right] h1{align-items:flex-start}

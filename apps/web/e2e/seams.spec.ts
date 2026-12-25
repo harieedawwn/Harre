@@ -1,6 +1,6 @@
 /** Where the modes meet: a phone or a projector that missed something between two games, and one whole lesson in one room. */
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { Bot, createRoom, hostPage, vi, watch } from "./m1.helpers";
+import { atEnd, Bot, createRoom, hostPage, table, vi, watch } from "./m1.helpers";
 import { ASKS, context, open } from "./states";
 
 const btn = (p: Page, key: keyof typeof vi) => p.getByRole("button", { name: vi[key], exact: true });
@@ -48,7 +48,7 @@ async function toEnd(host: Page) {
   await btn(host, "lobby.hostStart").click();
   await expect(btn(host, "tug.pause")).toBeEnabled({ timeout: 10_000 });
   await btn(host, "tug.stop").click();
-  for (let i = 0; i < 40 && !(await btn(host, "end.again").isVisible()); i++) { await host.locator("[data-primary]").click({ timeout: 1000 }).catch(() => {}); await host.waitForTimeout(250); }
+  for (let i = 0; i < 40 && !(await table(host).isVisible()); i++) { await host.locator("[data-primary]").click({ timeout: 1000 }).catch(() => {}); await host.waitForTimeout(250); }
 }
 
 test("play again: over a slow line the class stays in its room, and the settings of this mode come along, into a new room too", async ({ browser }) => {
@@ -60,7 +60,7 @@ test("play again: over a slow line the class stays in its room, and the settings
   await expect(host.getByLabel(vi["team.self"])).toBeChecked();
   await toEnd(host);
   ms = 2500;
-  await btn(host, "end.again").click();
+  await atEnd(host, "end.again");
   await expect(btn(host, "lobby.hostStart")).toBeEnabled({ timeout: 10_000 });
   await expect(host.getByTestId("code")).toHaveText(new RegExp(room.code));
   await expect(minutes).toHaveValue("1");
@@ -77,12 +77,12 @@ test("another quiz that is gone: the room stays and says so, and playing again s
   const { room, host } = await finished(browser, () => 0);
   await host.evaluate(() => localStorage.setItem("harre.quizzes", JSON.stringify([{ id: "gone1234", editKey: "x", title: "Bộ đã mất", n: 5, theme: {} }])));
   await toEnd(host);
-  await btn(host, "end.otherQuiz").click();
+  await atEnd(host, "end.otherQuiz");
   await host.getByRole("button", { name: /Bộ đã mất/ }).first().click();
   await expect(host.getByText(vi["roster.failed"])).toBeVisible({ timeout: 4000 });
   expect((await fetch(`http://127.0.0.1:8787/api/rooms/${room.code}`)).status).toBe(200);
   await btn(host, "editor.back").click();
-  await btn(host, "end.again").click();
+  await atEnd(host, "end.again");
   await expect(btn(host, "lobby.hostStart")).toBeEnabled();
   await expect(host.getByTestId("code")).toHaveText(new RegExp(room.code));
 });
@@ -175,8 +175,8 @@ test("one lesson in one room: hall, tug, duels, a quiz with a streak, hide-and-s
   await expect(host.getByTestId("rope")).toBeVisible();
   await expect(phone.getByTestId("ask")).toBeVisible();
   await btn(host, "tug.stop").click();
-  for (let i = 0; i < 60 && !(await btn(host, "end.otherMode").isVisible()); i++) { await host.locator("[data-primary]").click({ timeout: 1000 }).catch(() => {}); await host.waitForTimeout(250); }
-  await btn(host, "end.otherMode").click();
+  for (let i = 0; i < 60 && !(await table(host).isVisible()); i++) { await host.locator("[data-primary]").click({ timeout: 1000 }).catch(() => {}); await host.waitForTimeout(250); }
+  await atEnd(host, "end.otherMode");
 
   await mode("cup");
   await expect(host.getByTestId("cup-draw")).toBeEnabled();
@@ -201,7 +201,7 @@ test("one lesson in one room: hall, tug, duels, a quiz with a streak, hide-and-s
   await expect(btn(host, "lobby.hostStart")).toBeEnabled();
   await btn(host, "lobby.hostStart").click();
   let reloaded = false;
-  for (let i = 0; i < 300 && !(await btn(host, "end.otherMode").isVisible()); i++) {
+  for (let i = 0; i < 300 && !(await table(host).isVisible()); i++) {
     if (!reloaded && (await btn(host, "q.hostEndQuestion").isVisible())) { await host.reload(); reloaded = true; await expect(host.locator("[data-primary]")).toBeVisible(); }
     if (await btn(host, "q.hostEndQuestion").isVisible() && all.every((k) => k.view.answered)) await btn(host, "q.hostEndQuestion").click({ timeout: 1000 }).catch(() => {});
     else if (!(await btn(host, "q.hostEndQuestion").isVisible())) await host.locator("[data-primary]").click({ timeout: 1000 }).catch(() => {});
@@ -210,7 +210,7 @@ test("one lesson in one room: hall, tug, duels, a quiz with a streak, hide-and-s
   expect(reloaded).toBe(true);
   const you = all.map((k) => k.view.you);
   expect(you.map((y) => y?.streak)).toEqual(all.map(() => 5));
-  await btn(host, "end.otherMode").click();
+  await atEnd(host, "end.otherMode");
 
   await host.getByRole("button", { name: vi["mode.picker.name"], exact: true }).click();
   await expect(host.locator("[data-primary]")).toBeEnabled();

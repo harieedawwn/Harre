@@ -1,5 +1,5 @@
 /** Kéo co on the projector: one picture from "ready" to the winner. The lobby is the team lobby with two sides. */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { TugHostView } from "@harre/core";
 import { t } from "../../text/t";
 import { Stage } from "../../ui/base";
@@ -13,10 +13,22 @@ import { useRope } from "./state";
 import s from "./tug.module.css";
 
 const LIST_PX = 112;
+/** ms from the first picture until the light opens (live/tug.ts, `tight`) */
+const LIGHT = 2900;
 
 export function TugStage({ v, now, end }: { v: TugHostView; now: () => number; end?: Pick<TugScene, "stop" | "onEnd"> }) {
   const root = useRef<HTMLDivElement>(null);
   const [three, onReady] = use3D();
+  // in the dark of the entrance the people are the only thing to look at: the lists come with the light
+  const [dark, setDark] = useState(three && v.phase === "intro"), [seen, setSeen] = useState(false);
+  useEffect(() => {
+    if (!dark) return;
+    if (v.phase !== "intro" || !three) return setDark(false);
+    if (!seen) return;
+    const id = setTimeout(() => setDark(false), LIGHT);
+    return () => clearTimeout(id);
+  }, [dark, seen, three, v.phase]);
+  const ready = useCallback((ok: boolean) => { onReady(ok); setSeen(ok); }, [onReady]);
   const r = useRope(v);
   const people = r.sides.map((x) => x.members.map((m) => m.id + m.name).join("|")).join("#");
   const looks = useRef(new Map<string, string>());
@@ -31,9 +43,9 @@ export function TugStage({ v, now, end }: { v: TugHostView; now: () => number; e
   return (
     <>
     {/* the quiz's ground stands until the scene covers it */}
-    {three && <><Scene /><Live kind="tug" state={scene} area="[data-pitch]" flat={null} onReady={onReady} /></>}
+    {three && <><Scene /><Live kind="tug" state={scene} area="[data-pitch]" flat={null} onReady={ready} /></>}
     <Stage fluid bg={!three}>
-      <div ref={root} className={s.root} data-3d={three || undefined} data-no-clip>
+      <div ref={root} className={s.root} data-3d={three || undefined} data-dark={dark || undefined} data-no-clip>
         <div className={s.top}>
           {title && <h1 className={s.title} data-team={r.winner ?? undefined}>{title}</h1>}
           {!over && <Clock v={v} now={now} />}

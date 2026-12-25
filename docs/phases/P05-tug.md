@@ -47,3 +47,6 @@ Sheets opened: 1 (match at 0:34 and 0:00, prints, list, lobby at 16:9, 4:3, upri
 - Không một `STEP` nào thoả mọi con số trong cùng một mô hình. Hai số "một người luôn sai" đo với mọi người khác đúng đều 75 %; số "|pos| < 5 dưới 8 %" đo với lớp có học lực và tốc độ khác nhau. Đổi mô hình thì trượt: lớp lệch học lực có người luôn sai thua khoảng 85 % (15 mỗi đội), và hai đội đều chằn chặn 75 % dừng ở giữa khoảng 15 %.
 - Câu chỉ có 2 lựa chọn: bấm bừa vẫn lợi trung bình 0,125 bước mỗi lần, do các hệ số đã chốt. Giữ nguyên hệ số, chưa sửa.
 - Nhạc đo bằng vị trí phát, chưa nghe bằng tai.
+- Gộp với P04 đang làm dở trên `main` (không xung đột); `scripts/check.sh` qua sau khi gộp.
+
+**Tiếp theo: P04 · Sửa cảnh phim, file hướng dẫn cho AI, thỏ rừng · Opus 5.6 · medium** (lúc ghi, P04, P06, P07 đã có phiên khác nhận).

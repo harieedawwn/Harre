@@ -13,7 +13,7 @@ const slow = process.argv.includes("--slow"), titles = process.argv.includes("--
 const LIVE = {
   tags: { kind: "host", view: PANELS.pickerLobby.view, query: "?gl", wait: "[data-ready=true]" },
   rare3d: { kind: "host", view: HOST.rare_solo, query: "?gl", wait: "[data-live][data-on]" },
-  film: { kind: "host", view: HOST.lobby, then: HOST.podium, query: "?gl", wait: "[data-live=film][data-on]" },
+  film: { kind: "host", view: HOST.lobby, then: HOST.podium, query: "?gl", wait: "[data-live=cine][data-on]" },
   wardrobe: { kind: "play", view: PLAY.lobby, act: async (p) => { await p.getByRole("button", { name: "Đổi đồ" }).click(); for (const b of await p.getByRole("tab").all()) await b.click(); } },
   lostLine: { kind: "host", view: HOST.lobbyWatch, act: (p) => p.context().setOffline(true) },
 };

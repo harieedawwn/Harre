@@ -1,5 +1,5 @@
 /** Hide-and-seek without 3D: the same places as pictures in a grid, the seeker's stop outlined. Plain on purpose. */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import type { PickerHostView } from "@harre/core";
 import { t } from "../../text/t";
 import s from "./picker.module.css";
@@ -22,9 +22,9 @@ export function Flat({ v, now, pick }: { v: PickerHostView; now: () => number; p
   if (v.manual)
     return (
       <div className={s.flat}>
-        <div className={s.flatShadows}>
+        <div className={s.flatEyes}>
           {Array.from({ length: v.manual.count }, (_, i) => (
-            <button key={i} disabled={!pick || v.manual!.gone.includes(i)} data-cur={v.phase === "seeking" && v.manual!.cur === i ? "" : undefined} data-gone={v.manual!.gone.includes(i) ? "" : undefined} aria-label={t("picker.shadow", { n: i + 1 })} onClick={() => pick?.(i)}>
+            <button key={i} disabled={!pick || v.manual!.gone.includes(i)} data-cur={v.phase === "seeking" && v.manual!.cur === i ? "" : undefined} data-gone={v.manual!.gone.includes(i) ? "" : undefined} aria-label={t("picker.eyes", { n: i + 1 })} style={{ "--n": i } as CSSProperties} onClick={() => pick?.(i)}>
               <i /><i />
             </button>
           ))}

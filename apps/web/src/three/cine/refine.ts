@@ -4,9 +4,10 @@ import * as THREE from "three";
 const LIFT = 0.7;
 /** the first corner in the same place, for every corner */
 function welded(pos: ArrayLike<number>): Uint32Array {
-  const by = new Map<string, number>(), out = new Uint32Array(pos.length / 3);
+  const by = new Map<number, number>(), out = new Uint32Array(pos.length / 3);
   for (let i = 0; i < out.length; i++) {
-    const k = `${Math.round(pos[i * 3]! * 2e4)},${Math.round(pos[i * 3 + 1]! * 2e4)},${Math.round(pos[i * 3 + 2]! * 2e4)}`, o = by.get(k);
+    // three whole numbers of at most 17 bits in one that is still exact
+    const k = ((Math.round(pos[i * 3]! * 2e4) + 65536) * 131072 + Math.round(pos[i * 3 + 1]! * 2e4) + 65536) * 131072 + Math.round(pos[i * 3 + 2]! * 2e4) + 65536, o = by.get(k);
     if (o === undefined) by.set(k, i);
     out[i] = o ?? i;
   }
@@ -26,13 +27,20 @@ export function drapes(g: THREE.BufferGeometry): THREE.BufferGeometry {
   // what is sewn on (zips, sashes, buttons, prints) goes with the cloth, a little in front of it: its way out is 1.5 long
   const cloth: number[] = [], NEAR = 0.05;
   for (let i = 0; i < n; i++) if (K[i] === i && (out[i * 3] || out[i * 3 + 2])) cloth.push(i);
+  // cloth by cubes of that size: only the ones around a point can be near it
+  const cube = (x: number, y: number, z: number) => ((Math.floor(x / NEAR) + 512) * 1024 + Math.floor(y / NEAR) + 512) * 1024 + Math.floor(z / NEAR) + 512, grid = new Map<number, number[]>();
+  for (const c of cloth) { const k = cube(p[c * 3]!, p[c * 3 + 1]!, p[c * 3 + 2]!), l = grid.get(k); if (l) l.push(c); else grid.set(k, [c]); }
+  const near = (x: number, y: number, z: number) => {
+    for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let d = -1; d < 2; d++) for (const c of grid.get(cube(x + a * NEAR, y + b * NEAR, z + d * NEAR)) ?? []) if (Math.hypot(p[c * 3]! - x, p[c * 3 + 1]! - y, p[c * 3 + 2]! - z) < NEAR) return true;
+    return false;
+  };
   const loose = new Map<number, boolean>();
   if (cloth.length) for (let i = 0; i < n; i++) {
     const r = root(i), b = box.get(r)!;
     if (out[i * 3] || out[i * 3 + 2] || loose.get(r) === false) continue;
     if (b[2] < 0.2 || b[3] > 1.25 || b[1] - b[0] > 0.7) { loose.set(r, false); continue; }
     if (K[i] !== i) continue;
-    loose.set(r, cloth.some((c) => Math.hypot(p[c * 3]! - p[i * 3]!, p[c * 3 + 1]! - p[i * 3 + 1]!, p[c * 3 + 2]! - p[i * 3 + 2]!) < NEAR) || p[i * 3 + 1]! > 0.72);
+    loose.set(r, p[i * 3 + 1]! > 0.72 || near(p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!));
   }
   for (let i = 0; i < n; i++) {
     const x = p[i * 3]!, z = p[i * 3 + 2]!, d = Math.hypot(x, z);

@@ -133,10 +133,6 @@ export class Wardrobe {
     for (const g of this.faces.values()) g.dispose();
     this.atlas?.dispose();
   }
-  /** the anonymous shadow: a plain small person */
-  plain(): THREE.BufferGeometry {
-    return mergeGeometries(["body_0", "outfit_00", "scalp", "hair_05"].flatMap((n) => this.parts.get(n) ?? []))!;
-  }
   /** shared by everybody with the same face; never dispose it */
   face(code: string, e: Expression, blink: boolean): THREE.BufferGeometry {
     const x = this.set.expressions[e] ?? this.set.expressions.neutral!;

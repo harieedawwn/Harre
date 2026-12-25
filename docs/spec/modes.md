@@ -71,14 +71,14 @@ Host command `{t:"switch", mode, quizId?, settings?}` from lobby, podium, awards
 - "Cho vào trận" (`host/roster/Sheet.tsx`) opens from the caught list and from a finished split, whose teams come along.
 
 ## The end on the phone
-At `podium` a phone keeps still (`held`, no `you`, no winner) until the host sends `told`: after the film, or when the podium stands. Without a host the reducer tells after 45 s (`TELL_MS`); `next` and `end` tell at once.
+At `podium` a phone keeps still (`held`, no `you`, no winner) until the host sends `told`: when the prints lie still on the table. Without a host the reducer tells after 45 s (`TELL_MS`); `next` and `end` tell at once.
 
 ## picker additions
-- `seeker: "bot" | "manual"`. Manual: after hiding closes, hidden players appear on the map as identical anonymous shadows, one each, spaced so each can be clicked at 4:3 with 45 players; slots are shuffled so position doesn't reveal the spot chosen. The host clicks a shadow (`{t:"seekPick", slot}`), the seeker runs there with a sack and reveals that person. Until picked, no frame says who a shadow is.
+- `seeker: "bot" | "manual"`. Manual: after hiding closes, hidden players are identical pairs of eyes in the dark, one pair each, spaced so each can be clicked at 4:3 with 45 players; slots are shuffled so position doesn't reveal the spot chosen. The host clicks a pair (`{t:"seekPick", slot}`), the seeker runs there with a torch, the eyes go wide, and with the name from the room that person steps into the beam. Until picked, no frame says whose eyes they are.
 - Host can type names (one per line, remembered in this browser) for classes with few phones; typed names hide at random spots.
 - Two maps, `yard` and `home`, 12 spots each (6–12 in use). Geometry, obstacles and spots live in `core/modes/picker/maps.ts`; routes and speeds in `nav.ts`, shared by the reducer and the 3D world. Phones choose from numbered pictures of the real spots (`/3d/map/<id>-spots.webp`, one sheet per map).
 - The seeker's path is a list of stops (`glance search listen fake catch`); `listen` = it sets off, stops halfway and doubles back. The projector replays it from `seekAt`, so a reload lands in the right place.
-- Hiding, computer seeker: it draws by itself (`planSeek`), so the host view carries the choices (`hides`) and every character runs to the place its owner chose, again after a change of mind; who has not chosen waits in the yard.
-- Hiding, manual seeker: the choice shows only on its owner's phone and `hides` is null. Everybody waits in the yard; when hiding ends all turn into the same shadow, scatter and vanish behind a short dark moment.
+- Hiding, computer seeker: it draws by itself (`planSeek`), so the host view carries the choices (`hides`) and every character runs to the place its owner chose, again after a change of mind; who has not chosen waits in the yard. While it seeks there is a pair of eyes in every place in use, taken or not.
+- Hiding, manual seeker: the choice shows only on its owner's phone and `hides` is null. Everybody waits in the yard; when hiding ends all scatter, the light goes out, and the eyes open one after the other.
 - `bag`: everybody caught since the room opened or the host cleared the list, once each, over rounds and other games. It grows when a catch is shown, not before.
 - Fairness, durations, sit-out and secrecy stay as they are.

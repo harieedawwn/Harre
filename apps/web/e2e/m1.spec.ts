@@ -1,7 +1,7 @@
 /** P06 evaluator pass: milestone-1 invariants on the built app (wrangler dev serving apps/web/dist). */
 import { test, expect, type Page } from "@playwright/test";
 import { assertNoOverflowOrClip } from "../../../tools/qa-fixture";
-import { Bot, SAMPLE, clickNextUntil, createRoom, hostPage, joinViaForm, noHScroll, vi, watch } from "./m1.helpers";
+import { Bot, SAMPLE, clickNextUntil, createRoom, hostPage, joinViaForm, noHScroll, vi, watch, table, atEnd } from "./m1.helpers";
 
 const FAST = { introMs: 1200, closedMs: 600 };
 const ZALO_UA = "Mozilla/5.0 (Linux; Android 11; SM-A125F Build/RP1A.200720.012; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/110.0.5481.153 Mobile Safari/537.36 Zalo/23.04.01";
@@ -28,7 +28,7 @@ test("42 bots + a real host page play the whole sample; no leaks, consistent sco
 
   let refreshed = false;
   let openSince = 0;
-  const podium = host.getByText(vi["podium.title"]);
+  const podium = table(host);
   await clickNextUntil(host, () => podium.isVisible(), 150_000, async () => {
     // the silent bot never answers: the teacher ends the question once everyone else is in
     const end = host.getByRole("button", { name: vi["q.hostEndQuestion"] });
@@ -48,7 +48,7 @@ test("42 bots + a real host page play the whole sample; no leaks, consistent sco
   });
   expect(refreshed).toBe(true);
   await assertNoOverflowOrClip(host);
-  await host.getByRole("button", { name: vi["podium.hostShowAwards"] }).click();
+  await atEnd(host, "board.title");
   await expect(host.getByText(vi["awards.fastest"])).toBeVisible();
   await assertNoOverflowOrClip(host);
 
@@ -83,7 +83,7 @@ test("42 bots + a real host page play the whole sample; no leaks, consistent sco
 });
 
 async function drive(phones: Page[], host: Page, ms: number, seen: Set<string>, perLoop?: () => Promise<void>) {
-  const podium = host.getByText(vi["podium.title"]);
+  const podium = table(host);
   await clickNextUntil(host, () => podium.isVisible(), ms, async () => {
     for (const p of phones) {
       const input = p.getByPlaceholder(vi["q.typePlaceholder"]);
@@ -168,7 +168,7 @@ test("360px phones through every phase; Zalo UA, `?zarsrc` after the hash, stora
   });
   expect(wiped).toBe(true);
   for (const k of ["pads", "locked", "text", "multi"]) expect(seen, `phone phase ${k} was exercised`).toContain(k);
-  await expect(host.getByText(vi["podium.title"])).toBeVisible();
+  await expect(table(host)).toBeVisible();
   for (const p of [a, b, c]) expect((await noHScroll(p)).ok, "final screen").toBe(true);
   expect(errors).toEqual([]);
 });
@@ -186,7 +186,7 @@ test("motion off: every host phase renders fully (nothing stuck hidden, no intro
 
   const phases = new Set<string>();
   const stuck: string[] = [];
-  const podium = host.getByText(vi["podium.title"]);
+  const podium = table(host);
   await clickNextUntil(host, () => podium.isVisible(), 150_000, async () => {
     const r = await host.evaluate(() => {
       const hidden = (e: Element | null) => {
@@ -219,8 +219,8 @@ test("motion off: every host phase renders fully (nothing stuck hidden, no intro
   expect(phases).toContain("question");
   expect(phases).toContain("reveal");
   await assertNoOverflowOrClip(host);
-  await expect(host.getByText(vi["podium.title"])).toBeVisible();
-  await host.getByRole("button", { name: vi["podium.hostShowAwards"] }).click();
+  await expect(table(host)).toBeVisible();
+  await atEnd(host, "board.title");
   await expect(host.getByText(vi["awards.fastest"])).toBeVisible();
   expect(errors).toEqual([]);
   bots.forEach((b) => b.close());

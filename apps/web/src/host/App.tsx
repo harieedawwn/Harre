@@ -7,7 +7,9 @@ import { t, type TextKey } from "../text/t";
 import { Icon } from "../ui/Icon";
 import { BoostLayer } from "../ui/BoostLayer";
 import { Boost, warmBoost } from "./boost/Boost";
-import { Film } from "./film/Film";
+import { Cine as Film } from "./film/Cine";
+import { Table } from "./film/Table";
+import type { Print } from "./live/cine";
 import { remember, storyOf, type Past } from "./film/story";
 import { can3D, canFilm, LiveSeen, warm3D } from "./live/Live";
 import { chunk } from "./chunk";
@@ -17,10 +19,10 @@ import { current, end, enter, forget, leftOpen, type Room } from "./room";
 import { Leave } from "./shell/Leave";
 import { Hushed } from "./music/stage";
 import { MODES, modeOf, viewMode, type ModeId } from "./modes";
-import { kOf, level, loadGsap } from "./motion";
+import { loadGsap } from "./motion";
 import { Question } from "./Question";
 import { Rare } from "./rare/Rare";
-import { Board, Explain, Invite, Lobby, Podium } from "./Screens";
+import { Board, Explain, Invite, Lobby } from "./Screens";
 import { keepSets, setsOf } from "./sets";
 import { usePrefs } from "./settings";
 import type { PickGame } from "./roster/Sheet";
@@ -44,7 +46,7 @@ const SCREENS = Object.fromEntries(MODES.filter((m) => m.load).map((m) => [m.id,
 /** screens of the modes that share the question flow; fetched while people join */
 const TEAM = chunk(() => import("./team/Team")), TUG = chunk(() => import("./tug/Tug")), RACE = chunk(() => import("./race/Race"));
 const EXTRA: Record<string, { load: () => Promise<unknown> }> = { team: TEAM, tug: TUG, race: RACE };
-const TeamLobby = TEAM.pick((m) => m.TeamLobby), TeamBoard = TEAM.pick((m) => m.TeamBoard), TeamPodium = TEAM.pick((m) => m.TeamPodium);
+const TeamLobby = TEAM.pick((m) => m.TeamLobby), TeamBoard = TEAM.pick((m) => m.TeamBoard);
 const TugStage = TUG.pick((m) => m.TugStage), RaceBoard = RACE.pick((m) => m.RaceBoard);
 type QuizView = HostView | TeamHostView | TugHostView | RaceHostView;
 type Msg = Record<string, unknown> & { t: string };
@@ -54,7 +56,7 @@ const SWITCH_MS = 8000;
 type Page = { p: "home" } | { p: "mode"; quiz: LibraryItem; back?: Page } | { p: "quiz" } | { p: "next" } | { p: "library"; back: Page };
 
 /** Screens that differ by this key are joined by a shared-element transition; inside one key the screen animates itself. */
-const sceneOf = (v: AnyHostView | null) => (!v ? "" : viewMode(v) === "tug" && (v.phase === "intro" || v.phase === "open" || v.phase === "podium") ? "tug:pull" : v.phase === "intro" || v.phase === "open" || v.phase === "closed" || v.phase === "reveal" ? `${viewMode(v)}:play` : `${viewMode(v)}:${v.phase}`);
+const sceneOf = (v: AnyHostView | null) => (!v ? "" : viewMode(v) === "tug" && (v.phase === "intro" || v.phase === "open" || v.phase === "podium") ? "tug:pull" : OVER.has(v.phase) ? `${viewMode(v)}:over` : v.phase === "intro" || v.phase === "open" || v.phase === "closed" || v.phase === "reveal" ? `${viewMode(v)}:play` : `${viewMode(v)}:${v.phase}`);
 
 /** one question gives way to the next: the picture goes out of focus and comes back */
 const toNext = (a: AnyHostView, b: AnyHostView) => b.phase === "intro" && a.phase !== "lobby" && "qi" in a && "qi" in b && (a.phase === "boost" || a.qi !== b.qi);
@@ -218,7 +220,7 @@ export function App() {
   const query = useSearch();
   const shelf = !view && page.p === "home" && new URLSearchParams(query).has("library");
   const playing = itemOf(current()?.quizId ?? "");
-  const over = view && (view.phase === "podium" || view.phase === "awards" || view.phase === "ended");
+  const over = view && OVER.has(view.phase);
   const under = useUnder(view && "boost" in view ? (view as QuizView) : null, now);
   const inRoom = view && !((over || viewMode(view) === "hall") && page.p !== "home");
   useTheme(inRoom ? ("theme" in view ? view.theme : null) : page.p === "mode" ? page.quiz.theme : null);
@@ -232,7 +234,7 @@ export function App() {
     ) : (
       <>
         <Game view={under!} prog={prog} cmd={cmd} now={now} busy={busy} scale={prefs.textScale} onAgain={() => next(viewMode(view))}
-          onMode={() => vt(() => setPage({ p: "mode", quiz: playing }))} onQuiz={() => vt(() => setPage({ p: "quiz" }))} onKeep={chosen && (() => setKeep(chosen))} />
+          onMode={() => vt(() => setPage({ p: "mode", quiz: playing }))} onQuiz={() => vt(() => setPage({ p: "quiz" }))} onHome={leave} onKeep={chosen && (() => setKeep(chosen))} />
         <BoostLayer view={view as QuizView} now={now} card={(x, at) => <Boost x={x} at={at} />} />
       </>
     );
@@ -273,10 +275,10 @@ export function App() {
 }
 
 /** Lobby, board and end of the modes that share the question flow. */
-function ModeScreen({ v, cmd, now, settled }: { v: QuizView; cmd: (c: object) => void; now: () => number; settled?: boolean }) {
+function ModeScreen({ v, cmd, now, rope }: { v: QuizView; cmd: (c: object) => void; now: () => number; /** the end of a tug: stop it, and what it hands over */ rope?: { stop: boolean; onEnd: (p: Print[]) => void } }) {
   const mode = viewMode(v);
   // one picture from "ready" to the winner
-  if (mode === "tug" && (v.phase === "intro" || v.phase === "open" || v.phase === "podium")) return <TugStage key={String(!!settled)} v={v as TugHostView} now={now} settled={settled} />;
+  if (mode === "tug" && (v.phase === "intro" || v.phase === "open" || v.phase === "podium")) return <TugStage v={v as TugHostView} now={now} end={rope} />;
   if (v.phase === "lobby") {
     if (mode === "team" || mode === "tug") return <TeamLobby v={v as TeamHostView | TugHostView} cmd={cmd} />;
     return <Lobby v={v} cmd={cmd} />;
@@ -286,19 +288,17 @@ function ModeScreen({ v, cmd, now, settled }: { v: QuizView; cmd: (c: object) =>
     if (mode === "race") return <RaceBoard v={v as RaceHostView} />;
     return <Board v={v} />;
   }
-  if (v.phase === "podium") {
-    if (mode === "team") return <TeamPodium v={v as TeamHostView} settled={settled} />;
-  }
-  return <Podium v={v} settled={settled} score={mode === "race" ? (n) => `${n}%` : undefined} />;
+  return null;
 }
 
 /** the last pull of the rope and the cheer after it */
-const ROPE_MS = 5200;
+const ROPE_MS = 7600, ROPE_STILL_MS = 2600;
+const OVER: ReadonlySet<string> = new Set(["podium", "awards", "ended"]);
 /** longest wait for a scene that does not come */
 const LATE_MS = 9000;
-interface GameProps { view: QuizView; prog: { answered: number; connected: number } | null; cmd: (c: object) => void; now: () => number; scale: number; busy: boolean; onAgain: () => void; onMode: () => void; onQuiz: () => void; /** the game was a selection from the library, not a saved quiz */ onKeep?: () => void }
+interface GameProps { view: QuizView; prog: { answered: number; connected: number } | null; cmd: (c: object) => void; now: () => number; scale: number; busy: boolean; onAgain: () => void; onMode: () => void; onQuiz: () => void; onHome: () => void; /** the game was a selection from the library, not a saved quiz */ onKeep?: () => void }
 
-function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz, onKeep }: GameProps) {
+function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz, onHome, onKeep }: GameProps) {
   const q = v.question;
   const [, setTick] = useState(0);
   useEffect(() => {
@@ -316,39 +316,39 @@ function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz, o
     setTold(rare);
     playBoardCues(v);
   }), [rare, v]);
-  // the film after the last question; a page opened when the game was already over goes straight to the results
-  const opened = useRef(v.phase === "podium" ? v.code + v.qi : "");
+  // the film after the last question; a page opened when the game was already over goes straight to the prints on the table
+  const over = OVER.has(v.phase), opened = useRef(over ? v.code + v.qi : "");
   const past = useRef<Past>([]);
+  const prints = useRef<Print[] | null>(null);
+  /** wait = nothing yet (a tug: the last pull), on = the film, froze / done = the table, with or without the last picture freezing first */
+  const [film, setFilm] = useState<"wait" | "on" | "froze" | "done">("wait");
+  const [stop, setStop] = useState(false);
   useEffect(() => {
-    if (v.phase === "lobby") { past.current = []; opened.current = ""; setFilm("wait"); }
+    if (v.phase === "lobby") { past.current = []; opened.current = ""; prints.current = null; setFilm("wait"); setStop(false); }
     if (v.phase === "board") remember(past.current, v);
   }, [v.phase, v.qi]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [film, setFilm] = useState<"wait" | "on" | "done">("wait");
-  const ending = v.phase === "podium" && opened.current !== v.code + v.qi && film !== "done" && canFilm();
-  const story = useMemo(() => (ending ? storyOf(v, past.current) : null), [ending]); // eslint-disable-line react-hooks/exhaustive-deps
+  const isTug = viewMode(v) === "tug", fresh = over && opened.current !== v.code + v.qi && film !== "done" && film !== "froze";
+  const rope = fresh && isTug, ending = fresh && !isTug && canFilm();
+  const story = useMemo(() => (over ? storyOf(v, past.current) : null), [over, v.code, v.qi]); // eslint-disable-line react-hooks/exhaustive-deps
   const [seen, setSeen] = useState(false);
   // what is timed waits for its scene; never forever
   const stands = seen || !can3D();
-  const rope = ending && viewMode(v) === "tug" && film === "wait"; // first the last pull
-  const roll = useCallback(() => void vt(() => setFilm("on")), []);
-  const settle = useCallback(() => void vt(() => setFilm("done")), []);
+  const take = useCallback((p: Print[]) => { prints.current = p; }, []);
+  /** the last picture freezes: no transition, it is the same picture */
+  const settle = useCallback((end: boolean) => (end && prints.current ? setFilm("froze") : void vt(() => setFilm("done"))), []);
+  const ropeEnd = useMemo(() => ({ stop, onEnd: (p: Print[]) => { take(p); settle(true); } }), [stop, take, settle]);
   useEffect(() => {
     if (!rope) return;
-    const id = setTimeout(roll, stands ? ROPE_MS : ROPE_MS + LATE_MS);
+    const id = setTimeout(() => settle(false), canFilm() ? (stands ? ROPE_MS : ROPE_MS + LATE_MS) : ROPE_STILL_MS);
     return () => clearTimeout(id);
-  }, [rope, roll, stands]);
-  // phones say their place once the projector has: after the film, or when the podium stands
-  const shown = v.phase === "podium" && !ending;
-  useEffect(() => {
-    if (!shown) return;
-    const id = setTimeout(() => cmd({ t: "told" }), (film === "done" ? 300 : 2600 * kOf(level())) + (stands ? 0 : LATE_MS));
-    return () => clearTimeout(id);
-  }, [shown, film, cmd, stands]);
+  }, [rope, settle, stands]);
+  // phones say their place once the prints lie still
+  const still = useCallback(() => cmd({ t: "told" }), [cmd]);
   const missing = missingPlayers(viewMode(v), v.players.length);
   const teams = "teams" in v && missingTeams(v.teams) > 0;
   const tug = viewMode(v) === "tug" ? (v as TugHostView) : null;
   const need = missing > 0 ? (v.players.length > 0 ? <Need n={missing} /> : null) : tug && !tug.total ? <Need text={t("tug.noQuestions")} /> : teams ? <Need teams /> : null;
-  const screen = <LiveSeen.Provider value={setSeen}><Suspense fallback={null}><ModeScreen v={v} cmd={cmd} now={now} settled={v.phase === "podium" && film === "done"} /></Suspense></LiveSeen.Provider>;
+  const screen = <LiveSeen.Provider value={setSeen}><Suspense fallback={null}><ModeScreen v={v} cmd={cmd} now={now} rope={ropeEnd} /></Suspense></LiveSeen.Provider>;
   const msLeft = Math.max(0, v.closesAt - now());
   const next = <Ctl primary={{ label: t("q.hostNext"), onClick: () => cmd({ t: "next" }) }} />;
   if (v.phase === "lobby")
@@ -372,16 +372,10 @@ function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz, o
   if (rare && told !== rare)
     return <><Hushed by="rare" /><Rare key={rare} v={v} m={v.moment!} onDone={toBoard} /><Ctl primary={{ label: t("q.hostNext"), onClick: toBoard }} /></>;
   if (v.phase === "board") return <>{screen}{next}</>;
-  if (rope) return <>{screen}<Ctl primary={{ label: t("q.hostNext"), onClick: roll }} /></>;
-  if (story && ending) return <><Hushed by="film" /><Film story={story} all={v.players} onDone={settle} /><Ctl primary={{ label: t("film.skip"), onClick: settle }} /></>;
-  return (
-    <>
-      {screen}
-      {v.phase === "podium" ? (
-        <Ctl primary={{ label: t("podium.hostShowAwards"), onClick: () => cmd({ t: "next" }) }} />
-      ) : (
-        <Ctl primary={{ label: t("end.again"), onClick: onAgain, disabled: busy }}><Sec onClick={onMode} disabled={busy}>{t("end.otherMode")}</Sec><Sec onClick={onQuiz} disabled={busy}>{t("end.otherQuiz")}</Sec>{onKeep && <Sec onClick={onKeep} disabled={busy}>{t("lib.save")}</Sec>}</Ctl>
-      )}
-    </>
-  );
+  // a second press never waits: the scene hands over what it has
+  if (rope) return <>{screen}<Ctl primary={{ label: t("film.skip"), onClick: () => (canFilm() && seen && !stop ? setStop(true) : settle(false)) }} /></>;
+  if (story && ending) return <><Hushed by="film" /><Film story={story} all={v.players} onPrints={take} onDone={settle} /><Ctl primary={{ label: t("film.skip"), onClick: () => settle(false) }} /></>;
+  if (!story) return null;
+  return <Table key={v.code + v.qi} v={v} story={story} prints={prints.current} frozen={film === "froze"} onStill={still} onAwards={() => v.phase === "podium" && cmd({ t: "next" })}
+    busy={busy} onAgain={onAgain} onHome={onHome} onMode={onMode} onQuiz={onQuiz} onKeep={onKeep} />;
 }

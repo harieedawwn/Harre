@@ -22,9 +22,9 @@ Ids live in `apps/web/src/sound/cues.json` (generated). Groups load on demand.
 | Group | Ids | Played by |
 |---|---|---|
 | quiz | `lobby.land` `ui.press` `q.number` `q.open` (loudest 0.45 s in) `q.last` `q.timeup` `q.reveal` `q.bars` `explain.page` `board.shuffle` `board.lead` `moment.none` | `useViewSounds` |
-| end | `end.step` `end.place3` `end.place2` `end.place1` `end.winner` (beats at 0.56, 0.92, 1.32 s) `end.award` | the ending film on the contact frame (steps, the pose at the mark, the cup), `ui.press` as its shutter; without a film places and winner by `useViewSounds`; award by `useViewSounds` |
+| end | `end.step` `end.place3` `end.place2` `end.place1` `end.winner` (beats at 0.56, 0.92, 1.32 s) `end.award` | the film on the contact frame (steps, the name, the last pose), `ui.press` as the shutter when it freezes, `lobby.land` for each print on the table; without a film places and winner by `useViewSounds`; award by `useViewSounds` |
 | modes | `tug.creak` `tug.strain` `tug.tumble` `race.step` `race.run` `race.finish` | the 3D scene on the contact frame; on flat screens `useViewSounds`, timed to `host/settle.ts` (tug: one strain at the start and at the end) |
-| picker | `pick.count` `pick.scatter` `pick.step.stone/grass/wood` `pick.stop` `pick.bush` `pick.car` `pick.cupboard` `pick.fake` `pick.catch` (contact 0.34 s in) `pick.sack` | the hide-and-seek scene |
+| picker | `pick.count` `pick.scatter` `pick.step.stone/grass/wood` `pick.stop` `pick.bush` `pick.car` `pick.cupboard` `pick.fake` `pick.catch` (contact 0.34 s in) | the hide-and-seek scene |
 | duel | `duel.start` (contact 0.1 s in) `duel.ask` `duel.tick` (once per answer, rate 1, 1.06, 1.12 …) `duel.lock` `duel.last` (3 s) `duel.right` `duel.wrong` `duel.late` `duel.won` `duel.champion` | `useBeats` in `host/cup/clock.ts`, on the server time of the step; the first lock when it arrives. At a result the right one is heard first, the other 0.42 s later; the same for both once |
 | tools | `poll.vote` `wall.pin` `split.deal` | `useViewSounds` |
 | phone | `ph.tap` `ph.lock` `ph.good` `ph.ok` `ph.wear` | `PhoneSound`; wear by the wardrobe |
@@ -40,7 +40,7 @@ Primary buttons on the host press softly (`.btn` in a CSS module, or `data-prima
 
 ## The host's own songs
 - Files picked on this computer, kept in IndexedDB (`harre.music`), never uploaded; settings in `localStorage` (`harre.music`). One `<audio>` element streams them (`host/music/own.ts`). Loudness is measured once when a file is added (`sound/music/loudness.ts`): toward −16 LUFS, at most ±6 dB, peak at most −1 dBTP; files over 15 minutes get −3 dB unmeasured.
-- "Khi nào" (`whenOf` in `host/music/prefs.ts`): the lobby of every mode, class tools included (on); the match of tug; board, podium and awards; class tools after their lobby. In between it stands still and goes on where it stopped. 0.6 s fades; question music and songs wait for each other.
+- "Khi nào" (`whenOf` in `host/music/prefs.ts`): the lobby of every mode, class tools included (on); the match of tug; board and the end of a game; class tools after their lobby. In between it stands still and goes on where it stopped. 0.6 s fades; question music and songs wait for each other.
 - 14 dB down while somebody speaks to the seated class, in the ending film and at rare moments (`host/music/stage.tsx`).
 - The button is in the bar beside the strip, so it never covers the stage. Untouched for 3 s the panel closes and the button fades to 30 %. Gone in films and duels.
 

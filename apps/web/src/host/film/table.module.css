@@ -1,0 +1,72 @@
+/* The table: dark boards in the quiz's hue under one lamp; the prints are paper. Only transform and opacity move. */
+.table{position:absolute;inset:0;overflow:hidden;background:var(--g0);color:#fff}
+.wood{position:absolute;inset:0;--wood:color-mix(in oklch,var(--g2) 62%,oklch(.4 .06 55));background:
+  radial-gradient(ellipse 74% 84% at 46% 40%,transparent 24%,oklch(from var(--g0) calc(l*.5) c h/.86)),
+  repeating-linear-gradient(90deg,transparent 0 calc(14.2% - 4px),rgb(0 0 0/.5) calc(14.2% - 4px) calc(14.2% - 1px),rgb(255 255 255/.1) calc(14.2% - 1px) 14.2%),
+  repeating-linear-gradient(90.6deg,rgb(0 0 0/.1) 0 5px,transparent 5px 16px,rgb(255 255 255/.035) 16px 21px,transparent 21px 37px,rgb(0 0 0/.07) 37px 41px,transparent 41px 59px),
+  linear-gradient(90deg,rgb(0 0 0/.12) 14.2%,transparent 14.2% 28.4%,rgb(0 0 0/.18) 28.4% 42.6%,rgb(255 255 255/.03) 42.6% 56.8%,rgb(0 0 0/.1) 56.8% 71%,transparent 71% 85.2%,rgb(0 0 0/.16) 85.2%),
+  var(--wood)}
+.maker{position:absolute;inset:0;visibility:hidden}
+.print{position:absolute;margin:0;transform-origin:50% 50%;will-change:transform}
+.table[data-still] .print{will-change:auto}
+/* where the paper meets the wood: tight and dark, then wide and soft */
+.shadow{position:absolute;inset:0;border-radius:3px;box-shadow:0 calc(var(--w)*.003) calc(var(--w)*.006) rgb(0 0 0/.55),calc(var(--w)*.012) calc(var(--w)*.02) calc(var(--w)*.045) rgb(0 0 0/.5)}
+.paper{position:absolute;inset:0;padding:calc(var(--w)*.03) calc(var(--w)*.03) 0;border-radius:3px;background:linear-gradient(125deg,#fff,#f5f3ee 70%,#ebe8e1);box-shadow:inset 0 0 0 1px rgb(255 255 255/.8)}
+.pic{position:relative;width:100%;aspect-ratio:4/3;overflow:hidden;background:var(--g1);border-radius:1px}
+.photo,.photo canvas{display:block;width:100%;height:100%}
+/* the last picture of the film shows half the class: on paper it is cut closer round the one it is about */
+.photo[data-near]{transform:scale(var(--near));transform-origin:50% 44%}
+.flat{position:absolute;inset:0;display:flex;justify-content:center;align-items:flex-end;background:radial-gradient(circle at 50% 40%,var(--g4),var(--g2) 70%,var(--g1))}
+.flat>*{height:94%;width:auto;flex:0 1 auto;min-width:0}
+.flat[data-n="2"]>*{height:82%}.flat[data-n="3"]>*{height:66%}.flat[data-n="4"]>*{height:54%}
+.paper figcaption{position:absolute;left:calc(var(--w)*.035);right:calc(var(--w)*.035);bottom:0;height:calc(var(--w)*.165);display:flex;align-items:center;justify-content:space-between;gap:calc(var(--w)*.03);color:oklch(from var(--g0) .24 c h)}
+.paper h1{flex:1;min-width:0;margin:0;font:800 60px/1.16 var(--font-display);letter-spacing:-.03em;white-space:nowrap}
+.paper p{flex:none;margin:0;font:800 calc(var(--w)*.058)/1.1 var(--font-display);letter-spacing:-.02em;white-space:nowrap;color:oklch(from var(--g3) .42 c h)}
+.paper [data-tie] p{font-size:calc(var(--w)*.042)}
+.flash{position:absolute;inset:0;z-index:30;background:#fff;opacity:0;pointer-events:none;animation:flash .6s ease-out}
+@keyframes flash{0%{opacity:.62}to{opacity:0}}
+
+/* quiet enough to be overlooked in a photo; the place to press is far larger than what one sees */
+.tab{position:absolute;right:0;top:50%;z-index:42;width:48px;height:96px;margin-top:-48px;padding:0;border:0;background:none;color:#fff;cursor:pointer;animation:come .5s both}
+.tab i{position:absolute;right:5px;top:33px;width:4px;height:30px;border-radius:2px;background:currentColor;opacity:.34;transition:opacity .16s,transform .24s var(--ease-out)}
+.tab:hover i,.tab:focus-visible i{opacity:.9;transform:scaleX(1.5)}
+.tab:focus-visible{outline:none}
+.tab[data-open] i{opacity:.8;transform:translateX(-300px)}
+@keyframes come{from{opacity:0}}
+.away{position:absolute;inset:0;z-index:40;border:0;padding:0;background:rgb(0 0 0/.28);cursor:default}
+.menu{position:absolute;right:0;top:50%;z-index:41;width:296px;padding:18px;translate:0 -50%;display:flex;flex-direction:column;gap:8px;border-radius:12px 0 0 12px;background:var(--g0);box-shadow:-18px 0 60px rgb(0 0 0/.5);transform:translateX(106%);visibility:hidden;transition:transform .26s var(--ease-out),visibility 0s .26s}
+.menu[data-open]{transform:none;visibility:visible;transition:transform .26s var(--ease-out)}
+.menu button{min-height:56px;padding:10px 18px;border:0;border-radius:8px;background:var(--g2);color:#fff;font:700 20px/1.25 var(--font-body);text-align:left;cursor:pointer}
+.menu>button:first-child{background:#fff;color:#17131f}
+.menu button:active{transform:scale(.98)}
+.menu button:focus-visible{outline:3px solid var(--g5);outline-offset:2px}
+.menu button:disabled{opacity:.5}
+.menu hr{width:100%;margin:6px 0;border:0;border-top:1px solid var(--g2)}
+.menu .small{min-height:46px;padding:8px 18px;background:none;font-size:17px;color:var(--g5)}
+.menu .small:hover{background:var(--g1)}
+.ask{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:8px;background:var(--g1)}
+.ask p{margin:0;font:700 17px/1.35 var(--font-body)}
+.menu .shut{background:var(--c1);color:#fff}
+
+.board{position:absolute;inset:0;z-index:50;display:flex;flex-direction:column;padding:28px 40px 0;background:var(--g0)}
+.board header{display:flex;align-items:center;gap:28px;margin-bottom:22px}
+.board h1{margin:0;font:800 clamp(28px,3.4vw,52px)/1.12 var(--font-display);letter-spacing:-.03em}
+.back{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 18px 8px 12px;border:0;border-radius:8px;background:var(--g2);color:#fff;font:700 18px/1.25 var(--font-body);cursor:pointer}
+.back:focus-visible,.list:focus-visible{outline:3px solid var(--g5);outline-offset:2px}
+.cols{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:40px}
+.cols:not(:has(aside)){grid-template-columns:minmax(0,1fr)}
+.list,.board aside{overflow-y:auto;padding-bottom:28px;scrollbar-width:thin;scrollbar-color:var(--g3) transparent}
+.board ol,.board ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.board ol+ol{margin-top:22px}
+.board ol li{display:grid;grid-template-columns:2.4em 52px minmax(0,1fr) auto;align-items:center;gap:14px;min-height:60px;padding:4px 20px 4px 8px;border-radius:8px;background:var(--g1);font:700 clamp(18px,1.7vw,27px)/1.25 var(--font-body)}
+.board ol li[data-team]{grid-template-columns:2.4em minmax(0,1fr) auto;background:var(--g2)}
+.board ol li[data-place="1"]{background:#fff;color:#17131f}
+.board ol b{text-align:right;font-family:var(--font-display);font-variant-numeric:tabular-nums}
+.board ol span{overflow-wrap:anywhere}
+.board em{font-style:normal;font-variant-numeric:tabular-nums}
+.face{width:52px;height:52px}
+.board h2{margin:0 0 12px;font:800 clamp(20px,1.9vw,30px)/1.15 var(--font-display);letter-spacing:-.02em}
+.board aside li{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:14px;min-height:64px}
+.board aside small{display:block;color:var(--g5);font:400 clamp(15px,1.2vw,19px)/1.3 var(--font-body)}
+.board aside b{font:700 clamp(17px,1.5vw,24px)/1.25 var(--font-body);overflow-wrap:anywhere}
+@media (max-width:760px){.board{padding:16px 16px 0}.cols{grid-template-columns:minmax(0,1fr);overflow-y:auto;gap:24px}.list,.board aside{overflow:visible}.board ol li{gap:8px;padding-right:12px}}

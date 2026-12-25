@@ -46,8 +46,8 @@ export function figureMaterial(atlas: THREE.Texture | null, skin: number, hair: 
 }
 
 /** The same with cloth that gives way: hems and skirts (`out` = away from the body, from `drapes`) are pushed in front of the legs instead of letting them through. */
-export function drapedMaterial(m: THREE.MeshStandardMaterial, legs: THREE.Vector3[]): THREE.MeshStandardMaterial {
-  const base = m.onBeforeCompile;
+export function drape<M extends THREE.Material>(m: M, legs: THREE.Vector3[]): M {
+  const base = m.onBeforeCompile, key = m.customProgramCacheKey;
   m.onBeforeCompile = (s, r) => {
     base.call(m, s, r);
     s.uniforms.uLegs = { value: legs };
@@ -67,7 +67,7 @@ export function drapedMaterial(m: THREE.MeshStandardMaterial, legs: THREE.Vector
       }
       #include <project_vertex>`);
   };
-  m.customProgramCacheKey = () => "cine-draped";
+  m.customProgramCacheKey = () => `${key.call(m)}-draped`;
   return m;
 }
 
@@ -114,6 +114,7 @@ const NOISE = "float h1( vec2 p ){ return fract( sin( dot( p, vec2( 127.1, 311.7
 const air = (uniforms: Record<string, THREE.IUniform>, vertexShader: string, fragmentShader: string, extra: THREE.ShaderMaterialParameters = {}) =>
   new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, ...extra });
 
+const DOWN = new THREE.Vector3(0, -1, 0), WAY = new THREE.Vector3();
 /** Light seen in the air of the room: a cone from the lamp to where it points, thick in the middle, gone at the edge and at the floor. */
 export class Beam {
   readonly mesh: THREE.Mesh;
@@ -128,9 +129,12 @@ export class Beam {
        a *= 0.72 + 0.56 * n2( vw.xy * 1.9 + vec2( uT * 0.05, -uT * 0.03 ) + vw.z );
        a *= smoothstep( 0.0, 0.35, vw.y );
        gl_FragColor = vec4( uC * a * uA + ( h1( gl_FragCoord.xy ) - 0.5 ) / 255.0, 1.0 ); }`, { side: THREE.DoubleSide }));
-    this.mesh.position.copy(from);
-    this.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), to.clone().sub(from).normalize());
+    this.aim(from, to);
     this.mesh.renderOrder = 5;
+  }
+  aim(from: THREE.Vector3, to: THREE.Vector3) {
+    this.mesh.position.copy(from);
+    this.mesh.quaternion.setFromUnitVectors(DOWN, WAY.copy(to).sub(from).normalize());
   }
   set(a: number, t: number) {
     this.u.uA!.value = a;
@@ -170,7 +174,7 @@ export class Dust {
     g.setAttribute("position", new THREE.BufferAttribute(p, 3));
     g.setAttribute("rnd", new THREE.BufferAttribute(r, 3));
     this.u = {
-      uT: { value: 0 }, uPx: { value: 900 }, uOn: { value: lamps.map(() => 0) }, uFrom: { value: lamps.map((l) => l.from) },
+      uT: { value: 0 }, uPx: { value: 900 }, uOn: { value: lamps.map(() => 0) }, uFrom: { value: lamps.map((l) => l.from.clone()) },
       uDir: { value: lamps.map((l) => l.to.clone().sub(l.from).normalize()) }, uCos: { value: lamps.map((l) => l.cos) }, uCol: { value: lamps.map((l) => l.color) },
     };
     const N = lamps.length;
@@ -188,6 +192,11 @@ export class Dust {
       "varying vec3 vc; void main(){ float d = length( gl_PointCoord * 2.0 - 1.0 ); gl_FragColor = vec4( vc * ( 1.0 - smoothstep( 0.15, 1.0, d ) ), 1.0 ); }"));
     this.points.frustumCulled = false;
     this.points.renderOrder = 6;
+  }
+  /** the n-th cone comes from and points somewhere else */
+  aim(n: number, from: THREE.Vector3, to: THREE.Vector3) {
+    (this.u.uFrom!.value as THREE.Vector3[])[n]!.copy(from);
+    (this.u.uDir!.value as THREE.Vector3[])[n]!.copy(to).sub(from).normalize();
   }
   set(on: readonly number[], t: number, px: number) {
     const v = this.u.uOn!.value as number[];

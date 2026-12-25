@@ -11,7 +11,7 @@ import { Crowd, Scene } from "../Screens";
 import s from "./rare.module.css";
 
 /** ms on screen once the picture is there, and the longest wait for the scene: after that the flat picture plays instead */
-const SHOW = 2500, WAIT = 5000;
+const SHOW = 3000, WAIT = 5000;
 
 /** the name as called in class, one word per line: "Gia / Huy"; longer when two people share it */
 export function lines(name: string, all: readonly { name: string }[]): string[] {
@@ -49,6 +49,7 @@ export function Rare({ v, m, onDone }: { v: Pick<HostView, "players">; m: Moment
   return (
     <div className={s.rare} data-testid="rare" data-kind={kind} data-go={go || undefined}>
       <Scene />
+      {three && <i className={s.dim} />}
       <Stage fluid bg={false}>
         <div ref={root} className={s.root} data-no-clip>
           {m.name && big(m.name, kind === "close" ? "a" : undefined)}

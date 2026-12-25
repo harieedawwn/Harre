@@ -14,7 +14,7 @@ const go = (ms, fps = 30) => p.page.evaluate(([a, b]) => window.game.go(a, b), [
 const cmd = (c) => p.page.evaluate((x) => window.game.cmd(x), c);
 const want = o.only.split(",");
 try {
-  await p.go(`view=game&map=${o.map}&n=${o.n}&seeker=${o.seeker}&pace=${o.pace}&motion=${o.motion}&catches=${o.catches}`);
+  await p.go(`gl&view=game&map=${o.map}&n=${o.n}&seeker=${o.seeker}&pace=${o.pace}&motion=${o.motion}&catches=${o.catches}`);
   await go(2500, 20);
   await p.page.waitForTimeout(700);
   if (want.includes("lobby")) await shot("0-lobby");

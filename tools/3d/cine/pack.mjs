@@ -3,7 +3,7 @@
  * What a scene script wrote (winner.json) → one GLB for the player (three/cine/take.ts).
  *   node tools/3d/cine/pack.mjs <scene.json> <id>      → apps/web/public/3d/cine/<id>.glb
  * One node per bone, `cam` (place, turn, scale.x = lens in degrees / 100) and one per lamp (scale.x = how bright). Animations:
- * `<act>` bones, `<act>.cam.<n>` a set-up, `light`. Cuts, steps, faces and blinks are in the extras of the scene.
+ * `<act>` bones, `<edit>.cam.<n>` a set-up, `light.<edit>`. Who plays what where, cuts, steps, faces and blinks are in the extras of the scene.
  */
 import { mkdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -24,22 +24,31 @@ const put = (anim, n, path, start, rows) => {
   const s = doc.createAnimationSampler().setInput(time(start, rows.length)).setOutput(o).setInterpolation("LINEAR");
   anim.addSampler(s).addChannel(doc.createAnimationChannel().setTargetNode(node(n)).setTargetPath(path).setSampler(s));
 };
-const acts = {};
-for (const [n, a] of Object.entries(D.acts)) {
+const acts = {}, edits = {};
+for (const [n, { turn, way, ...rest }] of Object.entries(D.acts)) {
   const an = doc.createAnimation(n);
-  for (const [b, rows] of Object.entries(a.turn)) put(an, b, "rotation", 0, rows);
-  put(an, "hips", "translation", 0, a.way);
-  a.cams.forEach((c, i) => {
+  for (const [b, rows] of Object.entries(turn)) put(an, b, "rotation", 0, rows);
+  put(an, "hips", "translation", 0, way);
+  acts[n] = rest;
+}
+// scenes with the same lamps share them
+const lamps = new Map();
+for (const [n, { cams, lights, ...rest }] of Object.entries(D.edits)) {
+  cams.forEach((c, i) => {
     const m = doc.createAnimation(`${n}.cam.${i}`);
     put(m, "cam", "translation", c.start, c.rows.map((r) => r.slice(0, 3)));
     put(m, "cam", "rotation", c.start, c.rows.map((r) => r.slice(3, 7)));
     put(m, "cam", "scale", c.start, c.rows.map((r) => [r[7] / 100, 1, 1]));
   });
-  acts[n] = { shots: a.cams.map((c) => [c.id, ...c.t]), steps: a.steps, face: a.face, blink: a.blink, joy: a.joy };
+  const key = JSON.stringify(lights);
+  if (!lamps.has(key)) {
+    lamps.set(key, `light.${n}`);
+    const li = doc.createAnimation(`light.${n}`);
+    for (const [k, v] of Object.entries(lights)) put(li, `lamp_${k}`, "scale", 0, v.map((x) => [x, 1, 1]));
+  }
+  edits[n] = { ...rest, shots: cams.map((c) => [c.id, ...c.t]), light: lamps.get(key) };
 }
-const li = doc.createAnimation("light");
-for (const [n, v] of Object.entries(D.lights)) put(li, `lamp_${n}`, "scale", 0, v.map((x) => [x, 1, 1]));
-scene.setExtras({ secs: D.secs, fps: D.fps, marks: D.marks, acts });
+scene.setExtras({ fps: D.fps, acts, edits });
 shortTurns(doc);
 // no filters: they round the way of the camera to a millimetre (it trembles) and turn the sign of rotations, which a curve through four poses cannot take
 doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });

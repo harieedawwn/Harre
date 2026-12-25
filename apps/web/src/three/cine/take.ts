@@ -1,21 +1,30 @@
 /**
- * A scene made in Blender (tools/3d/cine): acting, set-ups of the camera and lamps on one clock, read at any second.
- * Poses are stored 30 times a second and run through with a curve, so every frame of the screen gets a pose of its own;
- * nothing is allocated while a scene plays.
+ * A file of scenes made in Blender (tools/3d/cine): performances (`acts`), and `edits` = who plays which act where, the set-ups of the
+ * camera and the lamps. Everything can be read at any second: poses are stored 30 times a second and run through with a curve, so every
+ * frame of the screen gets a pose of its own; nothing is allocated while a scene plays.
  */
 import * as THREE from "three";
 import { loadIfPresent } from "../avatars";
 
 export interface Shot { id: string; from: number; to: number }
 export interface Act {
-  shots: Shot[];
+  secs: number;
   /** second and foot of every step */
   steps: [number, "l" | "r"][];
-  /** second → what the face says; which expression that is depends on the person */
+  /** second → what the face says: an expression, or a word whose expression depends on the person (figure.ts) */
   face: [number, string][];
   blink: number[];
-  /** the cut to the last picture */
-  joy: number;
+  marks: Record<string, number>;
+  /** seconds in which somebody runs, jumps or falls (smooth.mjs has other limits there) */
+  fast?: [number, number][];
+}
+export interface Edit {
+  secs: number;
+  shots: Shot[];
+  /** role, act, x, z, heading in degrees, second at which the act begins */
+  cast: [string, string, number, number, number, number][];
+  marks: Record<string, number>;
+  light: string;
 }
 
 /** numbers at a steady rate from `start` on; between two of them a Catmull-Rom curve */
@@ -34,7 +43,7 @@ class Track {
 const four = new Float32Array(4), three = new Float32Array(3);
 
 export class Take {
-  private constructor(readonly secs: number, readonly marks: Record<string, number>, readonly acts: Record<string, Act>, private tracks: Map<string, Map<string, Track>>) {}
+  private constructor(readonly id: string, readonly acts: Record<string, Act>, readonly edits: Record<string, Edit>, private tracks: Map<string, Map<string, Track>>) {}
 
   private static kept = new Map<string, Promise<Take>>();
   /** one copy for the page: it holds numbers only, nothing of a stage */
@@ -46,43 +55,54 @@ export class Take {
   private static async fetch(id: string, base = "/3d"): Promise<Take> {
     const g = await loadIfPresent(`${base}/cine/${id}.glb`);
     if (!g) throw new Error(`no scene ${id}`);
-    const x = g.scene.userData as { secs: number; fps: number; marks: Record<string, number>; acts: Record<string, Omit<Act, "shots"> & { shots: [string, number, number][] }> };
+    const x = g.scene.userData as { fps: number; acts: Record<string, Act>; edits: Record<string, Omit<Edit, "shots"> & { shots: [string, number, number][] }> };
     const all = new Map<string, Map<string, Track>>();
     for (const a of g.animations) all.set(a.name, new Map(a.tracks.map((t) => [t.name, new Track(t.times[0]!, x.fps, t.times.length, t.values, t.getValueSize())])));
-    const acts = Object.fromEntries(Object.entries(x.acts).map(([k, a]) => [k, { ...a, shots: a.shots.map(([i, from, to]) => ({ id: i, from, to })) }]));
-    return new Take(x.secs, x.marks, acts, all);
+    const edits = Object.fromEntries(Object.entries(x.edits).map(([k, e]) => [k, { ...e, shots: e.shots.map(([i, from, to]) => ({ id: i, from, to })) }]));
+    return new Take(id, x.acts, edits, all);
   }
 
-  /** the bones of one act, bound to a figure */
-  bind(act: string, bone: (n: string) => THREE.Object3D): (t: number) => void {
+  /** the bones of one act, bound to a figure; `mirror` = left and right change places */
+  bind(act: string, bone: (n: string) => THREE.Object3D, mirror = false): (t: number) => void {
     const list = [...this.tracks.get(act)!].map(([name, track]) => {
       const [n, path] = name.split(".") as [string, string];
-      return { o: bone(n), turn: path === "quaternion", track };
+      // the names of the tracks have lost their dots
+      const b = mirror && /[lr]$/.test(n) && SIDED.test(n) ? n.slice(0, -1) + (n.endsWith("l") ? "r" : "l") : n;
+      return { o: bone(b), turn: path === "quaternion", track };
     });
     return (t) => {
       for (const { o, turn, track } of list) {
-        if (turn) o.quaternion.fromArray(track.read(t, four) as unknown as number[]).normalize();
-        else o.position.fromArray(track.read(t, three) as unknown as number[]);
+        if (turn) {
+          const q = track.read(t, four);
+          if (mirror) o.quaternion.set(q[0]!, -q[1]!, -q[2]!, q[3]!).normalize();
+          else o.quaternion.set(q[0]!, q[1]!, q[2]!, q[3]!).normalize();
+        } else {
+          const p = track.read(t, three);
+          o.position.set(mirror ? -p[0]! : p[0]!, p[1]!, p[2]!);
+        }
       }
     };
   }
-  shotAt(act: string, t: number): number {
-    const s = this.acts[act]!.shots;
+  shotAt(edit: string, t: number): number {
+    const s = this.edits[edit]!.shots;
     let i = s.length - 1;
     while (i > 0 && t < s[i]!.from) i--;
     return i;
   }
   /** puts the camera where the set-up has it; the height of the frame in degrees comes back */
-  camera(act: string, shot: number, t: number, cam: THREE.Camera): number {
-    const c = this.tracks.get(`${act}.cam.${shot}`)!;
+  camera(edit: string, shot: number, t: number, cam: THREE.Camera): number {
+    const c = this.tracks.get(`${edit}.cam.${shot}`)!;
     cam.position.fromArray(c.get("cam.position")!.read(t, three) as unknown as number[]);
     cam.quaternion.fromArray(c.get("cam.quaternion")!.read(t, four) as unknown as number[]).normalize();
     return c.get("cam.scale")!.read(t, three)[0]! * 100;
   }
-  lamp(name: string, t: number): number {
-    return Math.max(0, this.tracks.get("light")!.get(`lamp_${name}.scale`)!.read(t, three)[0]!);
+  lamp(edit: string, name: string, t: number): number {
+    const l = this.tracks.get(this.edits[edit]!.light)!.get(`lamp_${name}.scale`);
+    // `key_x` … are places, which may lie left of the middle
+    return l ? (name.includes("_") ? l.read(t, three)[0]! : Math.max(0, l.read(t, three)[0]!)) : 0;
   }
 }
+const SIDED = /^(upperarm|lowerarm|wrist|hand|upperleg|lowerleg|foot|toes)/;
 
 /** Time for a scene: frames arrive a little early and a little late, the picture must not show it. Steps are whole refreshes of the screen, the rest is caught up unseen. */
 export class Clock {

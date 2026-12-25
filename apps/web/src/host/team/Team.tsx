@@ -1,14 +1,13 @@
 /** Team battle on the projector: team lobby, team board, team podium. Lazy-loaded for team rooms only. */
-import { useState, useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { TeamGrid } from "./TeamGrid";
 import { teamColorVar, TUG_MINUTES, type TeamHostView, type TeamRow, type TugHostView } from "@harre/core";
 import { t } from "../../text/t";
 import { Avatar } from "../../ui/Avatar";
 import { Stage } from "../../ui/base";
 import { fitText, useRefit } from "../fit";
-import { Live, use3D } from "../live/Live";
 import { kOf, level, loadGsap, playBoard, playMoment } from "../motion";
-import { JoinCard, MomentLine, momentOf, Podiums, Scene } from "../Screens";
+import { JoinCard, MomentLine, momentOf, Scene } from "../Screens";
 import { sideName } from "../tug/state";
 import hs from "../host.module.css";
 import s from "./team.module.css";
@@ -110,33 +109,5 @@ export function TeamBoard({ v }: { v: TeamHostView }) {
         )}
       </div>
     </Stage>
-  );
-}
-
-/** Podium of teams: up to three members cheer on the step, all names small on the plate. */
-export function TeamPodium({ v, settled }: { v: TeamHostView; settled?: boolean }) {
-  const [three, onReady] = use3D();
-  const [here, setHere] = useState(false);
-  const figs = useMemo(() => ({ settled, figs: v.teams.filter((x) => x.rank <= 3).flatMap((x) => x.members.slice(0, 3).map((m) => ({ id: m.id, code: m.avatar, place: x.rank as 1 | 2 | 3 }))) }), [v.teams, settled]); // eslint-disable-line react-hooks/exhaustive-deps
-  const places = [2, 1, 3].map((n) => ({
-    n,
-    rows: sorted(v).filter((x) => x.rank === n).map((x) => ({
-      key: x.index,
-      top: <span className={s.trio}>{x.members.slice(0, 3).map((m) => (three ? <span key={m.id} data-fig={m.id} className={s.tfig3d} /> : <Avatar key={m.id} id={m.id} small className={s.tfig} />))}</span>,
-      node: (
-        <div className={hs.plate} style={tcStyle(x.index)}>
-          <div className={hs.pname}><i className={s.dot} />{teamName(x.index)}</div>
-          <div className={hs.pscore}>{x.score}</div>
-          <div className={s.members}>{memberLine(x)}</div>
-        </div>
-      ),
-    })),
-  }));
-  return (
-    <>
-      <Scene />
-      {three && <Live kind="podium" state={figs} flat={null} onReady={(ok) => { onReady(ok); setHere(true); }} />}
-      <Stage fluid bg={false}><h1 className={hs.sceneTitle}>{t("podium.title")}</h1><Podiums places={places} settled={settled} go={!three || here} /></Stage>
-    </>
   );
 }

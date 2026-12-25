@@ -1,3 +1,4 @@
+import type * as THREE from "three";
 import type { Avatar } from "./avatars";
 import type { Pace } from "./pace";
 import type { Stage3D } from "./stage";
@@ -6,8 +7,9 @@ import type { Stage3D } from "./stage";
 export async function upload(stage: Stage3D, people: readonly Avatar[], pace: Pace, dead: () => boolean): Promise<boolean> {
   const { renderer: r, scene, camera } = stage, seen = people.map((p) => p.root.visible);
   await r.compileAsync(scene, camera);
-  const cull = (on: boolean) => people.forEach((p) => p.root.traverse((o) => { o.frustumCulled = on; }));
-  cull(false);
+  // figures of a performance walk away from their root and are never culled: everything gets back what it had
+  const culled: THREE.Object3D[] = [];
+  people.forEach((p) => p.root.traverse((o) => { if (o.frustumCulled) culled.push(o), (o.frustumCulled = false); }));
   people.forEach((p) => { p.root.visible = false; });
   stage.render();
   await pace.breathe(true);
@@ -17,7 +19,7 @@ export async function upload(stage: Stage3D, people: readonly Avatar[], pace: Pa
     await pace.breathe(true);
   }
   if (dead()) return false;
-  cull(true);
+  for (const o of culled) o.frustumCulled = true;
   people.forEach((p, k) => { p.root.visible = seen[k]!; });
   r.shadowMap.needsUpdate = true; // the still shadows were drawn without the people
   stage.render();

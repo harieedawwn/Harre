@@ -127,15 +127,3 @@ export function playMoment(gsap: Gsap, el: HTMLElement, stage: HTMLElement, K: n
     .to(el, { x: 0, y: 0, scale: 1, duration: 0.7 * K, ease: "expo.inOut", clearProps: "transform,zIndex" }, 1.7 * K);
   return 2.1 * K;
 }
-
-/** Paper confetti for the podium, once, level high only: falls behind the names and is removed. */
-export function confetti(gsap: Gsap, box: HTMLElement) {
-  const W = box.offsetWidth, H = box.offsetHeight;
-  for (let i = 0; i < 70; i++) {
-    const p = document.createElement("i");
-    p.style.cssText = `position:absolute;left:0;top:0;width:${10 + (i % 3) * 5}px;height:${16 + (i % 4) * 4}px;border-radius:3px;background:var(--c${(i % 4) + 1})`;
-    box.append(p);
-    const x = Math.random() * W;
-    gsap.fromTo(p, { x, y: -40, rotation: Math.random() * 360 }, { x: x + (Math.random() - 0.5) * 260, y: H + 40, rotation: `+=${360 + Math.random() * 500}`, rotationX: 540, duration: 2.6 + Math.random() * 1.8, delay: Math.random() * 0.9, ease: "power1.in", onComplete: () => p.remove() });
-  }
-}

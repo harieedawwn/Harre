@@ -1,6 +1,6 @@
 /** P06: the phone flow on real WebKit with iPhone 13 emulation (host stays on Chromium). Run with E2E_WEBKIT=1. */
 import { test, expect, chromium } from "@playwright/test";
-import { Bot, createRoom, hostPage, joinViaForm, noHScroll, vi, watch } from "./m1.helpers";
+import { Bot, createRoom, hostPage, joinViaForm, noHScroll, vi, watch, table } from "./m1.helpers";
 
 test("iPhone/WebKit phone joins, answers every type, reloads, reaches the podium without overflow", async ({ page, context }) => {
   test.setTimeout(150_000);
@@ -18,7 +18,7 @@ test("iPhone/WebKit phone joins, answers every type, reloads, reaches the podium
   let reloaded = false;
   const seen = new Set<string>();
   const deadline = Date.now() + 120_000;
-  const podium = host.getByText(vi["podium.title"]);
+  const podium = table(host);
   while (Date.now() < deadline && !(await podium.isVisible())) {
     const input = page.getByPlaceholder(vi["q.typePlaceholder"]);
     if ((await input.count()) > 0 && (await input.isEnabled())) {

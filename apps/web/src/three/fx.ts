@@ -1,4 +1,4 @@
-/** Small solid effects: contact shadows, dust puffs, leaves, confetti, the hen that fools the seeker, the sack. No sorting, no flashes. */
+/** Small solid effects: contact shadows, dust puffs, leaves, confetti, the hen that fools the seeker. No sorting, no flashes. */
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { mapMaterial } from "./look";
@@ -224,46 +224,5 @@ export class Hen {
     this.group.rotation.set(air ? -0.25 : 0.1, this.dir + (air ? 0 : Math.sin(t * 9) * 0.35), Math.sin(t * 26) * (air ? 0.1 : 0.14));
     this.group.scale.setScalar(1.15 * Math.min(1, t / 0.08) * (t > L - 0.22 ? (L - t) / 0.22 : 1));
     this.wings.forEach((w, i) => (w.rotation.z = (i ? 1 : -1) * (air ? Math.sin(t * 60) * 1.1 : 0.15 + 0.2 * Math.sin(t * 26))));
-  }
-}
-
-/** Cloth sack for the manual seeker: carried on the back, then popped over a shadow. */
-export class Sack {
-  readonly mesh: THREE.Mesh;
-  private s = 0;
-  private to = 0;
-  private wob = 0;
-  constructor() {
-    const pts = [[0, 1.3], [0.05, 1.34], [0.16, 1.36], [0.12, 1.26], [0.09, 1.2], [0.2, 1.08], [0.36, 0.85], [0.43, 0.5], [0.4, 0.15], [0.34, 0.0], [0, 0]].map(([a, b]) => new THREE.Vector2(a, b));
-    const g = new THREE.LatheGeometry(pts, 20);
-    const p = g.getAttribute("position");
-    for (let i = 0; i < p.count; i++) {
-      const a = Math.atan2(p.getX(i), p.getZ(i));
-      const k = 1 + 0.05 * Math.sin(a * 5 + p.getY(i) * 3);
-      p.setXYZ(i, p.getX(i) * k, p.getY(i), p.getZ(i) * k);
-    }
-    g.computeVertexNormals();
-    this.mesh = solid([[g, 0xd9a868], [new THREE.TorusGeometry(0.1, 0.03, 6, 14).rotateX(Math.PI / 2).translate(0, 1.21, 0), 0xe25a4c]]);
-    this.mesh.visible = false;
-  }
-  cover(x: number, y: number, z: number, now = false) {
-    this.mesh.position.set(x, y, z);
-    this.mesh.visible = true;
-    this.to = 1;
-    this.s = now ? 1 : 0;
-    this.wob = now ? 0 : 1;
-  }
-  off(now = false) {
-    this.to = 0;
-    if (now) this.s = 0;
-  }
-  update(dt: number) {
-    if (!this.mesh.visible) return;
-    this.s += (this.to - this.s) * (1 - Math.exp(-(this.to ? 16 : 20) * dt));
-    this.wob = Math.max(0, this.wob - dt * 0.8);
-    if (!this.to && this.s < 0.03) this.mesh.visible = false;
-    const w = Math.sin(performance.now() / 28) * 0.05 * this.wob;
-    this.mesh.scale.set(this.s * (1 + w), Math.max(0.01, this.s * (1 - w)), this.s * (1 + w));
-    this.mesh.rotation.z = w * 1.4;
   }
 }

@@ -7,20 +7,21 @@ import { fitText, useRefit } from "../fit";
 import { Live, use3D } from "../live/Live";
 import { shortNames } from "../names";
 import { Scene } from "../Screens";
+import type { TugScene } from "../live/tug";
 import { Rope } from "./Rope";
 import { useRope } from "./state";
 import s from "./tug.module.css";
 
 const LIST_PX = 112;
 
-export function TugStage({ v, now, settled }: { v: TugHostView; now: () => number; settled?: boolean }) {
+export function TugStage({ v, now, end }: { v: TugHostView; now: () => number; end?: Pick<TugScene, "stop" | "onEnd"> }) {
   const root = useRef<HTMLDivElement>(null);
   const [three, onReady] = use3D();
   const r = useRope(v);
   const people = r.sides.map((x) => x.members.map((m) => m.id + m.name).join("|")).join("#");
   const looks = useRef(new Map<string, string>());
   looks.current = useMemo(() => new Map(v.players.map((p) => [p.id, p.avatar])), [v.players]);
-  const scene = useMemo(() => ({ ...r, people, code: (id: string) => looks.current.get(id) ?? "", settled }), [r.pos, r.force[0], r.force[1], r.winner, people]); // eslint-disable-line react-hooks/exhaustive-deps
+  const scene = useMemo(() => ({ ...r, people, code: (id: string) => looks.current.get(id) ?? "", ready: v.phase === "intro", ...end }), [r.pos, r.force[0], r.force[1], r.winner, people, end]); // eslint-disable-line react-hooks/exhaustive-deps
   useRefit(root, () => {
     root.current?.querySelectorAll<HTMLElement>("[data-list]").forEach((el) => { el.style.visibility = fitText(el, LIST_PX, 28, 22) && el.scrollHeight > LIST_PX + 1 ? "hidden" : ""; });
   }, [people]);

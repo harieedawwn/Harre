@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { Bot, startQuiz } from "./m1.helpers";
+import { Bot, startQuiz, table, atEnd } from "./m1.helpers";
 import vi from "../src/text/vi.json" with { type: "json" };
 
 interface Hit { id: string; at: number; end: number }
@@ -65,7 +65,7 @@ test("a full classic game: every cue once at its phase, none over itself, mute i
   await expect.poll(async () => (await read(p1)).map((x) => x.id)).toEqual(["ph.ok"]);
 
   await host.getByRole("button", { name: vi["lobby.hostStart"] }).click();
-  const podium = host.getByText(vi["podium.title"]);
+  const podium = table(host);
   let firstQ: string | null = null, shot = false;
   const deadline = Date.now() + 190_000;
   while (Date.now() < deadline && !(await podium.isVisible())) {
@@ -119,7 +119,7 @@ test("a full classic game: every cue once at its phase, none over itself, mute i
   await host.getByRole("switch", { name: vi["settings.sound"] }).uncheck();
   await host.keyboard.press("Escape");
   const before = (await read(host)).length;
-  await host.getByRole("button", { name: vi["podium.hostShowAwards"] }).click();
+  await atEnd(host, "board.title");
   await expect(host.getByText(vi["awards.fastest"])).toBeVisible();
   await host.waitForTimeout(500);
   expect((await read(host)).length).toBe(before);

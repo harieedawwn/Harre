@@ -213,7 +213,7 @@ class Performance:
     def ankle(self, s, t):
         v = lambda ch: self.v(ch, t)
         q, yaw, pitch, toe, _ = self.feet.at(s, t)
-        q = q + np.array([0, v(f"f.{s}.y") + v("jump"), v(f"f.{s}.z")])
+        q = q + np.array([v(f"f.{s}.x"), v(f"f.{s}.y") + v("jump"), v(f"f.{s}.z")]); pitch += v(f"f.{s}.pitch"); yaw += v(f"f.{s}.yaw")
         if f"f.{s}.ball" in self.ch:                                  # up on the balls of the feet, toes flat
             b = v(f"f.{s}.ball"); piv = np.array([0, self.feet.ballh, BALL]); ank = np.array([0, self.feet.ankle, 0])
             q = q + ry(yaw) @ (piv + rx(b) @ (ank - piv) - ank); pitch += b
@@ -246,13 +246,15 @@ class Performance:
             if L > la + lb - 0.0004: (self.stretch, self.late) = max((self.stretch, self.late), (L - la - lb + 0.0004, t)); L2 = la + lb - 0.0004
             else: L2 = L
             d = unit(d)
-            pole = unit(ry(yaw * 0.7 + v("h.yaw") * 0.3) @ np.array([0, 0, 1])); pole = unit(pole - d * np.dot(pole, d))
+            pole = unit(ry(yaw * 0.7 + v("h.yaw") * 0.3 + (1 if s == "l" else -1) * v("knees")) @ np.array([0, v("knees.up"), 1])); pole = unit(pole - d * np.dot(pole, d))
             cs = min(1, max(-1, (la * la + L2 * L2 - lb * lb) / (2 * la * L2)))
             K = P[u] + d * la * cs + pole * la * math.sqrt(1 - cs * cs)
             F = P[u] + d * L2
             P[l], P[w] = K, F
-            R[u] = frame(K - P[u], pole) @ frame(r[l] - r[u], np.array([0, 0, 1.0])).T
-            R[l] = frame(F - K, pole) @ frame(r[w] - r[l], np.array([0, 0, 1.0])).T
+            # which side is front: the normal of the plane of the leg says it, also when the thigh points right along the knee's way
+            n = np.cross(d, pole)
+            R[u] = frame(K - P[u], np.cross(n, K - P[u])) @ frame(r[l] - r[u], np.array([0, 0, 1.0])).T
+            R[l] = frame(F - K, np.cross(n, F - K)) @ frame(r[w] - r[l], np.array([0, 0, 1.0])).T
             R[w] = ry(yaw) @ rx(pitch); P[h] = P[w] + R[w] @ (r[h] - r[w]); R[h] = ry(yaw) @ rx(toe)
         for s, a in SIDES:
             u, l, w, h = f"upperarm.{s}", f"lowerarm.{s}", f"wrist.{s}", f"hand.{s}"
@@ -264,11 +266,13 @@ class Performance:
             if k > 0.0001:
                 # hand on its way to a place: given in the space of the chest, right hand mirrored
                 T = P["chest"] + R["chest"] @ np.array([a * v(f"i.{s}.x"), v(f"i.{s}.y"), v(f"i.{s}.z")])
+                g = v(f"g.{s}")                                       # … or to a place in the room (a rope, a knee, the floor), not mirrored
+                if g > 0: T = T + (np.array([v(f"g.{s}.x"), v(f"g.{s}.y"), v(f"g.{s}.z")]) - T) * soft(g)
                 pl = R["chest"] @ unit(np.array([a * (v(f"i.{s}.px") or 0.9), v(f"i.{s}.py") or -0.55, v(f"i.{s}.pz") or -0.25]))
                 d = T - P[u]; la, lb = self.rig.arm; L = min(np.linalg.norm(d), la + lb - 0.002); d = unit(d)
                 pl = unit(pl - d * np.dot(pl, d)); cs = min(1, max(-1, (la * la + L * L - lb * lb) / (2 * la * L)))
                 E = d * la * cs + pl * la * math.sqrt(1 - cs * cs); H = d * L
-                Iu = frame(E, -pl) @ frame(np.array([a, 0, 0.0]), np.array([0, 0, 1.0])).T
+                Iu = frame(E, -np.cross(np.cross(d, pl), E)) @ frame(np.array([a, 0, 0.0]), np.array([0, 0, 1.0])).T
                 Il = frame(H - E, unit(d * 0.3 - pl)) @ frame(np.array([a, 0, 0.0]), np.array([0, 0, 1.0])).T
                 Ru, Rl = slerp(Ru, Iu, soft(k)), slerp(Rl, Il, soft(k))
             R[u], R[l] = Ru, Rl
@@ -310,6 +314,54 @@ def spring(x, hz, damp):
         for _ in range(4): v += (w * w * (a - y) - 2 * damp * w * v) * h; y += v * h
         out[i] = y
     return out
+
+
+def floor(perf):
+    """what goes through the ground: joint → (deepest, cm under where its flesh touches, second)"""
+    flesh = {"hips": 0.085, "head": 0.05, "lowerleg.l": 0.045, "lowerleg.r": 0.045, "lowerarm.l": 0.035, "lowerarm.r": 0.035, "hand.l": 0.03, "hand.r": 0.03, "foot.l": 0.03, "foot.r": 0.03, "toes.l": 0.0125, "toes.r": 0.0125}
+    res = {}
+    for f, (_, P) in enumerate(perf.poses):
+        for b, r in flesh.items():
+            d = r - P[b][1]
+            if d > 0.006 and d > res.get(b, (0,))[0]: res[b] = (d, f / FPS)
+    return {b: (round(d * 100, 1), round(t, 2)) for b, (d, t) in res.items()}
+
+
+def inside(perf):
+    """hands in the own body: a ball round chest and hips; cm and second"""
+    res = {}
+    for f, (R, P) in enumerate(perf.poses):
+        mid = (P["chest"] + P["hips"]) / 2
+        for s, _ in SIDES:
+            q = R["spine"].T @ (P[f"hand.{s}"] - mid)
+            if abs(q[1]) > 0.19: continue
+            d = 1 - math.hypot(q[0] / 0.15, q[2] / 0.125)
+            if d > 0.12 and d > res.get(s, (0,))[0]: res[s] = (d, f / FPS)
+    return {s: (round(d, 2), round(t, 2)) for s, (d, t) in res.items()}
+
+
+def flips(perf):
+    """a joint that turns by more than 50 degrees within a thirtieth of a second goes the wrong way round in between: bone → (degrees, second)"""
+    res = {}; T = perf.tracks()["turn"]
+    for b, q in T.items():
+        q = np.array(q); d = np.degrees(2 * np.arccos(np.clip(np.abs((q[1:] * q[:-1]).sum(1)), 0, 1))); k = int(d.argmax())
+        if d[k] > 50: res[b] = (round(float(d[k])), round(k / FPS, 2))
+    return res
+
+
+def quick(perf, fast=()):
+    """largest change of speed of hips, head, hands and feet from one step of 1/60 s to the next (the limits are in smooth.mjs; `fast` = seconds
+    in which somebody runs, jumps or falls): m/s and second"""
+    n = len(perf.poses); t = np.arange(0, n - 1, 0.5); res = {}
+    for b in ("hips", "head", "hand.l", "hand.r", "foot.l", "foot.r"):
+        x = np.array([P[b] for _, P in perf.poses]); i = np.minimum(n - 2, t.astype(int)); u = (t - i)[:, None]
+        a, c, d = x[np.maximum(0, i - 1)], x[i + 1], x[np.minimum(n - 1, i + 2)]; q = x[i]
+        y = q + 0.5 * ((c - a) * u + (2 * a - 5 * q + 4 * c - d) * u ** 2 + (3 * q - a - 3 * c + d) * u ** 3)
+        j = np.linalg.norm(y[2:] - 2 * y[1:-1] + y[:-2], axis=1) * 60; at = t[1:-1] / FPS; hot = np.zeros(len(j), bool)
+        for a0, a1 in fast: hot |= (at >= a0) & (at <= a1)
+        kind = b.split(".")[0]; over = j / np.where(hot, dict(hips=0.65, head=0.68, hand=1.07, foot=1.37)[kind], dict(hips=0.36, head=0.48, hand=0.6, foot=0.69)[kind]); k = int(over.argmax())
+        if over[k] > 1: res[b] = (round(float(j[k]), 2), round(float(at[k]), 2), "fast" if hot[k] else "calm")
+    return res
 
 
 # ---------- arms against the head, whatever sits on it ----------

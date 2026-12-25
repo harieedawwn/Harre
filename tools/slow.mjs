@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * A whole lesson on a slow machine: home → lobby (45) → ×2 card → question → board → rare moment → tug → race → film → podium → hall, on the
+ * A whole lesson on a slow machine: home → lobby (45) → ×2 card → question → board → rare moment → tug → race → film → prints → hall, on the
  * built app with a made-up room socket. Needs `npm run build` and the server on :8787.
  *   node --experimental-transform-types tools/slow.mjs [--rate 6] [--flat] [--weak] [--trace] [--only tug,race]
  * After the lobby is there: no task over 200 ms while something on the screen moves, none over 1 s at all, and every timed part is seen from

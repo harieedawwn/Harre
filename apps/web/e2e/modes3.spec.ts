@@ -1,5 +1,5 @@
 import { test, expect, type Browser, type Page } from "@playwright/test";
-import { Bot, SAMPLE, clickNextUntil, createRoom, hostPage, joinViaForm, vi, watch } from "./m1.helpers";
+import { Bot, SAMPLE, clickNextUntil, createRoom, hostPage, joinViaForm, vi, watch, table as prints } from "./m1.helpers";
 import { assertNoOverflowOrClip } from "../../../tools/qa-fixture";
 
 const v = vi as Record<string, string>;
@@ -36,7 +36,7 @@ function phone(ui: Page, seen: Set<string>) {
   };
 }
 const start = (host: Page) => host.getByRole("button", { name: v["lobby.hostStart"]! }).click();
-const podium = (host: Page) => async () => host.getByRole("button", { name: v["podium.hostShowAwards"]! }).isVisible();
+const podium = (host: Page) => async () => prints(host).isVisible();
 
 test("cup: two are drawn, one duel to the champion; a watcher backs and cheers; every step is on time", async ({ browser }) => {
   test.setTimeout(120_000);

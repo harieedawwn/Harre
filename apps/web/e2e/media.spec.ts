@@ -1,3 +1,4 @@
+import { table } from "./m1.helpers";
 import { test, expect, type Page } from "@playwright/test";
 import { strToU8, zipSync } from "fflate";
 import vi from "../src/text/vi.json" with { type: "json" };
@@ -49,7 +50,7 @@ test("zip with images imports, saves, plays; phones make no media request, host 
   }
   await host.getByRole("button", { name: vi["lobby.hostStart"] }).click();
   const deadline = Date.now() + 60_000;
-  while (Date.now() < deadline && !(await host.getByText(vi["podium.title"]).isVisible())) {
+  while (Date.now() < deadline && !(await table(host).isVisible())) {
     for (const p of phones) await p.locator("[data-pad]:enabled").first().click({ timeout: 300 }).catch(() => {});
     const next = host.getByRole("button", { name: vi["q.hostNext"] });
     if (await next.isVisible()) await next.click().catch(() => {});

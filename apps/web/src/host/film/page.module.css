@@ -3,8 +3,8 @@
 .screen{--r:calc(16/9);position:relative;overflow:hidden;background:#000;width:min(100cqw,100cqh*var(--r));width:round(down,min(100cqw,100cqh*var(--r)),4px);height:min(100cqh,100cqw/var(--r));height:round(down,min(100cqh,100cqw/var(--r)),2px)}
 .screen[data-four]{--r:calc(4/3)}
 .start{position:absolute;inset:0;margin:auto;width:max-content;height:52px;padding:0 28px}
-.page button{min-height:44px;padding:0 18px;border:0;border-radius:var(--r-ctl);background:oklch(.26 .012 262);color:#fff;font:inherit;cursor:pointer}
-.page .start{background:#fff;color:oklch(.2 .01 262)}
+.time button,.picks button,.start{min-height:44px;padding:0 18px;border:0;border-radius:var(--r-ctl);background:oklch(.26 .012 262);color:#fff;font:inherit;cursor:pointer}
+.room .start{background:#fff;color:oklch(.2 .01 262)}
 .time{display:flex;align-items:center;gap:10px}
 .time input{flex:1;min-width:80px;height:44px;accent-color:var(--g5)}
 .time output{width:3.4em;text-align:right;font-variant-numeric:tabular-nums}
@@ -12,6 +12,6 @@
 .pick{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .pick span{color:oklch(.76 .01 262);font-weight:400}
 .pick select{min-height:44px;padding:0 10px;border:0;border-radius:var(--r-ctl);background:oklch(.26 .012 262);color:#fff;font:inherit;max-width:70vw}
-.page .hue{width:44px;padding:0;border:7px solid oklch(.12 .008 262);background:var(--g3);border-radius:14px}
-.page .hue[aria-pressed=true]{border-color:#fff}
+.picks .hue{width:44px;padding:0;border:7px solid oklch(.12 .008 262);background:var(--g3);border-radius:14px}
+.picks .hue[aria-pressed=true]{border-color:#fff}
 .page :focus-visible{outline:3px solid #fff;outline-offset:2px}

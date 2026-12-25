@@ -21,8 +21,8 @@ export async function openCase(browser, c, { scale = 1, size } = {}) {
   const [width, height] = size ?? c.size ?? W;
   const ctx = await context(browser, { width, height, dpr: scale, motion: c.motion ?? "high", theme: c.theme ?? "dark" }, true);
   try {
-    // a rare moment leaves by itself after 2.5 s, a film that does not start after 4 s: here they wait for the picture
-    if (c.hold) await ctx.addInitScript(() => { const st = window.setTimeout; window.setTimeout = (f, ms, ...a) => (ms === 2500 || ms === 4000 ? 0 : st(f, ms, ...a)); });
+    // a rare moment leaves by itself after 3 s: here it waits for the picture
+    if (c.hold) await ctx.addInitScript(() => { const st = window.setTimeout; window.setTimeout = (f, ms, ...a) => (ms === 3000 || ms === 5000 ? 0 : st(f, ms, ...a)); });
     // `from` = the view before, or a list of them
     const before = c.from ? [c.from].flat() : [];
     const { page, push } = await open(ctx, "host", before[0] ?? c.view, "?gl");

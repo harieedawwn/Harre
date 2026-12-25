@@ -12,15 +12,13 @@ async function lateRoom(browser: Browser, first: () => object, late: number) {
   return { ctx, sent, ...(await open(ctx, "host", first, "?gl")) };
 }
 
-test("podium: blocks and people rise together when the scene comes 4 s late", async ({ browser }) => {
+test("the table waits for its pictures when the scene comes 4 s late, then lays them down", async ({ browser }) => {
   const { ctx, page } = await lateRoom(browser, HOST.podium!, 4000);
-  const down = () => page.locator("[data-plinth]").first().evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).f > 10);
-  await expect(page.locator("[data-plinth]").first()).toBeAttached();
+  await expect(page.getByTestId("prints")).toBeAttached();
   await page.waitForTimeout(2500);
-  expect(await page.locator("[data-live=podium][data-on]").count()).toBe(0);
-  expect(await down(), "blocks wait below").toBe(true);
-  await expect(page.locator("[data-live=podium][data-on]")).toBeAttached({ timeout: 20_000 });
-  await expect.poll(down, { timeout: 8000 }).toBe(false);
+  expect(await page.locator("[data-print]").count(), "an empty table until then").toBe(0);
+  await expect(page.locator("[data-print]")).toHaveCount(3, { timeout: 20_000 });
+  await expect(page.locator("[data-testid=prints][data-still]")).toBeVisible({ timeout: 8000 });
   await ctx.close();
 });
 
@@ -39,7 +37,7 @@ test("the film is played, not skipped, when its scene comes 5 s late", async ({ 
   const { ctx, page, push } = await lateRoom(browser, HOST.board!, 5500);
   await expect(page.locator("[data-primary]")).toBeVisible();
   push(HOST.podium!());
-  await expect(page.locator("[data-live=film][data-on], [data-live=cine][data-on]")).toBeAttached({ timeout: 20_000 });
+  await expect(page.locator("[data-live=cine][data-on]")).toBeAttached({ timeout: 20_000 });
   await expect(page.getByTestId("film")).toHaveAttribute("data-shot", /\w/);
   await ctx.close();
 });

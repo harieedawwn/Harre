@@ -5,8 +5,6 @@
 .canvas{will-change:transform}
 .world{opacity:0;transition:opacity .5s var(--ease-out);touch-action:none}
 .world[data-ready=true]{opacity:1}
-.dark{position:absolute;inset:0;background:oklch(.12 .03 275);opacity:0;pointer-events:none;transition:opacity .5s ease-out}
-.dark[data-on]{opacity:1;transition:opacity .4s ease-in .12s}
 .tags{pointer-events:none;overflow:hidden;contain:strict}
 .tags>div{position:absolute;left:0;top:0;white-space:nowrap;will-change:transform;transition:opacity .22s}
 .tag{padding:.1em .5em;border-radius:999px;background:#fffdf7;color:#2b2540;font:600 max(12.5px,calc(18 * var(--u)))/1.35 var(--font-body);box-shadow:0 1px 0 #2b254033}
@@ -97,9 +95,12 @@
 .flatSpot .num{position:absolute;left:calc(12 * var(--u));top:calc(12 * var(--u))}
 .flatSpot[data-seen]{opacity:.45}
 .flatSpot[data-here]{opacity:1;box-shadow:0 0 0 calc(6 * var(--u)) var(--bg),0 0 0 calc(14 * var(--u)) var(--ink)}
-.flatShadows{height:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(130 * var(--u)),1fr));grid-auto-rows:minmax(0,1fr);gap:calc(16 * var(--u))}
-.flatShadows button{pointer-events:auto;display:flex;justify-content:center;align-items:center;gap:14%;max-height:calc(150 * var(--u));border:0;border-radius:46% 46% 22% 22%;background:#3a3266;cursor:pointer}
-.flatShadows button:disabled{cursor:default}
-.flatShadows i{width:9%;height:20%;border-radius:50%;background:#eef2ff}
-.flatShadows button[data-gone]{opacity:.15}
-.flatShadows button[data-cur]{box-shadow:0 0 0 calc(6 * var(--u)) var(--bg),0 0 0 calc(12 * var(--u)) var(--c3)}
+.flatEyes{height:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(130 * var(--u)),1fr));grid-auto-rows:minmax(0,1fr);gap:calc(16 * var(--u))}
+.flatEyes button{pointer-events:auto;display:flex;justify-content:center;align-items:center;gap:11%;max-height:calc(150 * var(--u));border:0;border-radius:var(--r-ctl);background:radial-gradient(oklch(.13 .03 275),oklch(.19 .035 275));cursor:pointer}
+.flatEyes button:disabled{cursor:default}
+.flatEyes i{width:12%;aspect-ratio:.74;border-radius:50%;background:radial-gradient(ellipse at 50% 50%,#07070d 42%,#fff6d8 48%);animation:blink 4.3s calc(var(--n)*-1.37s) infinite}
+.flatEyes button[data-cur] i{animation:none;scale:1.3}
+:root:is([data-motion=low],[data-motion=off]) .flatEyes i{animation:none}
+@keyframes blink{0%,95%,to{transform:none}97.5%{transform:scaleY(.06)}}
+.flatEyes button[data-gone] i{visibility:hidden}
+.flatEyes button[data-cur]{box-shadow:0 0 0 calc(6 * var(--u)) var(--bg),0 0 0 calc(12 * var(--u)) var(--c3)}

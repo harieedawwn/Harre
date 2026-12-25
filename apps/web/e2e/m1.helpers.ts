@@ -141,3 +141,12 @@ export async function clickNextUntil(host: Page, done: () => Promise<boolean>, m
   }
   throw new Error("timeout waiting for game state");
 }
+
+/** the end of a game: the prints on the table */
+export const table = (p: Page) => p.getByTestId("prints");
+/** the tiny tab at the edge, once the prints lie still; then one entry of its menu */
+export async function atEnd(p: Page, entry: keyof typeof vi) {
+  await expect(p.locator("[data-testid=prints][data-still]")).toBeVisible({ timeout: 40_000 });
+  await p.getByRole("button", { name: vi["prints.menu"] }).click();
+  await p.getByRole("menuitem", { name: vi[entry], exact: true }).click();
+}

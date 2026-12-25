@@ -31,7 +31,7 @@ export async function run(view: string, q: URLSearchParams): Promise<void> {
   if (n) {
     const f = await AvatarFactory.load();
     crowdSlots(map.data).slice(0, n).forEach((p, i) => {
-      const a = f.spawn(codeFor(`p${i}`), "x", { id: `p${i}`, kind: q.has("shadow") ? "shadow" : "kid" });
+      const a = f.spawn(codeFor(`p${i}`), "x", { id: `p${i}` });
       a.onGround = map.y;
       a.place(p.x, p.z, Math.sin(i * 7) * 0.9);
       a.update(0);

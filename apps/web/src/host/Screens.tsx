@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { HostView, Moment } from "@harre/core";
 import { t, type TextKey } from "../text/t";
 import { Avatar } from "../ui/Avatar";
@@ -7,9 +7,8 @@ import { Rich } from "../ui/Rich";
 import { QImage } from "../ui/QImage";
 import { Stage } from "../ui/base";
 import { fitText, useRefit } from "./fit";
-import { confetti, kOf, level, loadGsap, playBoard, playMoment, weak } from "./motion";
+import { kOf, level, loadGsap, playBoard, playMoment } from "./motion";
 import { HallStage } from "./hall/HallStage";
-import { Live, use3D } from "./live/Live";
 import { Qr } from "./Qr";
 import { Sec } from "./shell/Shell";
 import { quiet } from "./shell/vt";
@@ -184,102 +183,5 @@ export function Board({ v, title }: { v: HostView; title?: string }) {
         )}
       </div>
     </Stage>
-  );
-}
-
-/** Columns 3 → 2 → 1 rise with whoever stands on them; shared by the single and team podium. `settled` = after the film: all is in place. */
-export function Podiums({ places, settled, go = true }: { settled?: boolean; /** false = the people are not there yet: the blocks wait below */ go?: boolean; places: { n: number; rows: { key: string | number; node: ReactNode; top: ReactNode; vt?: string }[] }[] }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const paper = useRef<HTMLDivElement>(null);
-  const rise = useRef<{ play(): unknown } | null>(null), now = useRef(go);
-  now.current = go;
-  useEffect(() => {
-    const lv = level(), el = ref.current;
-    if (!el || settled || lv === "low" || lv === "off") return;
-    let dead = false;
-    void loadGsap().then((g) => {
-      if (dead) return;
-      const K = kOf(lv), tl = (rise.current = g.timeline({ paused: true }));
-      [3, 2, 1].forEach((n, i) => {
-        const c = el.querySelector<HTMLElement>(`[data-place="${n}"]`);
-        if (!c) return;
-        const at = (0.2 + i * 0.75) * K;
-        tl.from(c.querySelector("[data-plinth]"), { yPercent: 100, duration: 0.7 * K, ease: "expo.out", immediateRender: true }, at);
-        tl.from(c.querySelectorAll("[data-who]"), { autoAlpha: 0, y: 60, duration: 0.6 * K, ease: "back.out(1.7)", immediateRender: true }, at + 0.25 * K);
-      });
-      if (lv === "high" && !weak()) tl.call(() => { if (!dead && paper.current) confetti(g, paper.current); }, [], 2.1 * K);
-      if (now.current) tl.play();
-    });
-    return () => { dead = true; rise.current = null; };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (go) rise.current?.play(); }, [go]);
-  return (
-    <>
-      <div ref={paper} className={s.paper} aria-hidden="true" />
-      <div ref={ref} className={s.podium} data-tie={places.some((p) => p.rows.length > 1) || undefined} data-no-clip>
-        {places.map(({ n, rows }) => (
-          <div key={n} className={s.col} data-place={n} data-empty={rows.length === 0 || undefined}>
-            <div className={s.stand}>
-              {rows.slice(0, 4).map((r) => (
-                <div key={r.key} data-who className={s.who} style={r.vt ? who(r.vt) : undefined}>{r.top}{r.node}</div>
-              ))}
-            </div>
-            <div className={s.plinthBox}><div className={s.plinth} data-plinth>{n}</div></div>
-          </div>
-        ))}
-      </div>
-    </>
-  );
-}
-
-export function Podium({ v, score = String, settled }: { v: HostView; settled?: boolean; score?: (n: number) => string }) {
-  const [three, onReady] = use3D();
-  const [here, setHere] = useState(false);
-  const figs = useMemo(() => ({ settled, figs: (v.podium ?? []).filter((r) => r.rank <= 3).map((r) => ({ id: r.id, code: v.players.find((p) => p.id === r.id)?.avatar ?? "", place: r.rank as 1 | 2 | 3 })) }), [v.podium, settled]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (v.phase !== "podium" && v.awards) return <Awards v={v} />;
-  const places = [2, 1, 3].map((n) => ({
-    n,
-    rows: (v.podium ?? []).filter((r) => r.rank === n).map((r) => ({
-      key: r.id, vt: r.id,
-      top: three ? <div data-fig={r.id} className={s.fig3d} /> : <Avatar id={r.id} className={s.pfigure} />,
-      node: <div className={s.plate}><div className={s.pname}>{r.name}</div><div className={s.pscore}>{score(r.score)}</div></div>,
-    })),
-  }));
-  return (
-    <>
-      <Scene />
-      {three && <Live kind="podium" state={figs} flat={null} onReady={(ok) => { onReady(ok); setHere(true); }} />}
-      <Stage fluid bg={false}><h1 className={s.sceneTitle}>{t("podium.title")}</h1><Podiums places={places} settled={settled} go={!three || here} /></Stage>
-    </>
-  );
-}
-
-function Awards({ v }: { v: HostView }) {
-  const ref = useRef<HTMLUListElement>(null);
-  const list = v.awards!.slice(0, 6);
-  useEffect(() => {
-    const lv = level();
-    if (lv === "low" || lv === "off" || !ref.current) return;
-    let dead = false;
-    void loadGsap().then((g) => {
-      if (!dead && ref.current) g.from(ref.current.children, { autoAlpha: 0, y: 40, duration: 0.6 * kOf(lv), ease: "back.out(1.4)", stagger: 0.14 * kOf(lv) });
-    });
-    return () => { dead = true; };
-  }, []);
-  return (
-    <>
-      <Scene />
-      <Stage fluid bg={false}>
-        <h1 className={s.sceneTitle}>{t("awards.title")}</h1>
-        <ul ref={ref} className={s.awards} data-n={list.length} data-no-clip>
-          {list.map((a) => (
-            <li key={a.id} className={s.award}>
-              <Avatar id={a.playerId} className={s.afig} />
-              <span><small>{t(`awards.${a.id}` as TextKey)}</small><b>{a.name}</b></span>
-            </li>
-          ))}
-        </ul>
-      </Stage>
-    </>
   );
 }

@@ -5,7 +5,6 @@ export const SUN = new THREE.Color(0xfff0d2);
 export const SKY = new THREE.Color(0xd3e2ff);
 export const BOUNCE = new THREE.Color(0xf0cfae);
 export const SHADE = new THREE.Color(0x6a5aa8);
-export const INK = new THREE.Color(0x3a3266);
 
 let ramp: THREE.DataTexture | null = null;
 /** Light ramp over N·L: shade, a soft step at the terminator, a second softer one toward the light. */
@@ -74,22 +73,29 @@ function softRamp(): THREE.DataTexture {
   return soft;
 }
 
-/** avatar.glb: atlas colour, `mask` = how much skin tone, hair colour and "eye" (the pale part of an anonymous shadow) a vertex takes. Both sides are drawn: brims, locks and hems are one layer thin. */
+/** Night on the toy stages (`Stage3D.mood`): the lamp behind everybody, which draws only their edges; black by day. */
+export const EDGE = { uEdge: { value: new THREE.Color(0) }, uFrom: { value: new THREE.Vector3(-0.3, 0.35, -0.9).normalize() } };
+/** avatar.glb: atlas colour, `mask` = how much skin tone, hair colour and "eye" (glossy in the scenes of three/cine) a vertex takes. Both sides are drawn: brims, locks and hems are one layer thin. */
 export function vinylMaterial(atlas: THREE.Texture | null, skin: number, hair: number): ToyMaterial {
   const m = new THREE.MeshToonMaterial({ gradientMap: softRamp(), map: atlas, side: THREE.DoubleSide, shadowSide: THREE.BackSide }) as unknown as ToyMaterial;
-  m.u = { uRim: { value: 0.4 }, uSkin: { value: new THREE.Color(skin) }, uHair: { value: new THREE.Color(hair) }, uSil: { value: 0 }, uInk: { value: INK } };
+  m.u = { uRim: { value: 0.4 }, uSkin: { value: new THREE.Color(skin) }, uHair: { value: new THREE.Color(hair) } };
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, m.u);
+    Object.assign(s.uniforms, m.u, EDGE);
     s.vertexShader = s.vertexShader
       .replace("#include <common>", "#include <common>\nattribute vec3 mask;\nvarying vec3 vMask;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvMask = mask;");
     s.fragmentShader = s.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vMask;\nuniform vec3 uSkin;\nuniform vec3 uHair;\nuniform vec3 uInk;\nuniform float uSil;\nuniform float uRim;")
+      .replace("#include <common>", "#include <common>\nvarying vec3 vMask;\nuniform vec3 uSkin;\nuniform vec3 uHair;\nuniform float uRim;\nuniform vec3 uEdge;\nuniform vec3 uFrom;")
       .replace(
         "#include <color_fragment>",
-        "diffuseColor.rgb *= mix( vec3( 1.0 ), uSkin, vMask.r ) * mix( vec3( 1.0 ), uHair, vMask.g );\ndiffuseColor.rgb = mix( diffuseColor.rgb, mix( uInk, vec3( 0.93, 0.95, 1.0 ), vMask.b ), uSil );",
+        "diffuseColor.rgb *= mix( vec3( 1.0 ), uSkin, vMask.r ) * mix( vec3( 1.0 ), uHair, vMask.g );",
       )
-      .replace("#include <opaque_fragment>", RIM);
+      .replace("#include <opaque_fragment>", /* glsl */ `{
+        vec3 way = normalize( ( viewMatrix * vec4( uFrom, 0.0 ) ).xyz );
+        float side = 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) );
+        outgoingLight += uEdge * ( diffuseColor.rgb + 0.08 ) * smoothstep( -0.2, 0.8, dot( normal, way ) ) * ( 0.1 + 0.9 * side * side );
+      }
+      ` + RIM);
   };
   m.customProgramCacheKey = () => "harre-vinyl";
   return m;

@@ -10,7 +10,7 @@ Purpose: learning through play for one class (~42 students) first; other classes
 - Every subject: formulas (math, physics, chemistry `\ce{}`, biology) and images must render correctly.
 
 ## Milestone 1 (first real-class test)
-1. Classic sync quiz: question types choice, multi, text, info + explanation/fun-fact flip after a question; images and formulas; Kahoot-like scoring with speed + streak (from 3 correct); late join; reconnect keeps name and score; lock room; podium top 3 → host toggles fun awards.
+1. Classic sync quiz: question types choice, multi, text, info + explanation/fun-fact flip after a question; images and formulas; Kahoot-like scoring with speed + streak (from 3 correct); late join; reconnect keeps name and score; lock room; a final film, then prints of the first three for the phones of the class; ranking and fun awards behind a small tab.
 2. Hide-and-seek picker ("trốn tìm"): one round; phones pick a hiding spot (or sit out); a bot seeker visibly searches several spots naturally (not straight to the target) and catches 1+ people; fast mode default (~12 s, adjustable) and a slightly slower cinematic mode; soft-fair randomness (recently picked people are less likely, never impossible). Everything plays on the projector; phones only choose.
 3. Content: upload JSON or ZIP (JSON + images) made by outside AIs using an in-app AI guide with a copy button; a plain, functional editor to fix/add questions; short share link (never encode a quiz in the URL).
 4. Settings that matter: projector text scale, motion level high/medium/low/off, light/dark, phone sound (default muted, remembered), lock room, time per question, scoring options. Defaults must be good without touching anything.

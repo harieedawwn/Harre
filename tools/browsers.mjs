@@ -177,7 +177,7 @@ async function host() {
     const seen = new Set();
     await p.click("[data-primary]");
     for (const [end, i] = [Date.now() + 140000, 0]; Date.now() < end; ) {
-      const v = await p.js("const s=document.querySelector('[data-stage]');return {q:document.body.innerText.slice(0,40),podium:document.body.innerText.includes(arguments[0]),tag:document.body.innerText.includes(arguments[1]),primary:!!document.querySelector('[data-primary]:enabled'),fit:document.documentElement.scrollWidth<=innerWidth+1&&document.documentElement.scrollHeight<=innerHeight+1}", vi["podium.title"], vi["q.correct"] ?? "Đáp án đúng");
+      const v = await p.js("const s=document.querySelector('[data-stage]');return {q:document.body.innerText.slice(0,40),podium:!!document.querySelector("[data-testid=prints]"),tag:document.body.innerText.includes(arguments[1]),primary:!!document.querySelector('[data-primary]:enabled'),fit:document.documentElement.scrollWidth<=innerWidth+1&&document.documentElement.scrollHeight<=innerHeight+1}", "", vi["q.correct"] ?? "Đáp án đúng");
       if (!v.fit) check(false, `host overflows at ${v.q}`);
       // the first slide of the sample only tells the rules; the big outlined number comes with the question after it
       if (!seen.has("q") && (await p.js("return [...document.querySelectorAll('[data-stage] svg,[data-stage] [style*=filter]')].length>0||document.body.innerText.includes('2 / 8')||document.body.innerText.includes('2/8')"))) { for (let k = 0; k < 4; k++) await p.shot(`host-number${k}`); await sleep(2000); await p.shot("host-question"); seen.add("q"); }

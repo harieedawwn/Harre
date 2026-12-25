@@ -10,14 +10,13 @@ import type { CueId, PlayOpts } from "../../sound";
 import { Hall, loadHall, type HallState } from "./hall";
 import { Props } from "./field";
 import { Cine, type CineState } from "./cine";
+import { castOf } from "./film/reel";
 import { Duel, type DuelState } from "./duel";
-import { Film, type FilmState } from "./film/film";
 import { MomentScene, type MomentState } from "./moment";
-import { PodiumPeople, type PodiumState } from "./podium";
 import { Race, type RaceScene } from "./race";
 import { Tug, type TugScene } from "./tug";
 
-export interface SceneState { hall: HallState; podium: PodiumState; tug: TugScene; race: RaceScene; moment: MomentState; film: FilmState; cine: CineState; duel: DuelState }
+export interface SceneState { hall: HallState; tug: TugScene; race: RaceScene; moment: MomentState; cine: CineState; duel: DuelState }
 export type SceneKind = keyof SceneState;
 export interface Runner<K extends SceneKind> { set(s: SceneState[K]): void; dispose(): void }
 export interface Env {
@@ -71,13 +70,11 @@ type Area = { x: number; z: number; size: number };
 /** `field` = a world of its own on the sports ground; without it the page's ground shows through. `props` = needs yard.glb */
 const SCENES: { [K in SceneKind]: { make: (c: Ctx, set: THREE.Group | null) => Scene<SceneState[K]>; /** codes of the people it will show */ who: (s: SceneState[K]) => string[]; field?: Area; props?: boolean; /** an indoor set of its own */ room?: Area; /** no sky, no cast shadows: the scene brings its own light */ dark?: boolean; set?: (s: SceneState[K]) => { field?: Area; golden?: boolean; shadows?: boolean; area?: Area } } } = {
   hall: { make: (c, set) => new Hall(c, set!), who: (s) => s.players.map((p) => p.avatar), room: { x: 0, z: 0, size: 9 } },
-  podium: { make: (c) => new PodiumPeople(c), who: (s) => s.figs.map((p) => p.code) },
   moment: { make: (c) => new MomentScene(c), who: (s) => s.who.map((p) => p.code) },
   tug: { make: (c) => new Tug(c), who: (s) => s.sides.flatMap((x) => x.members.slice(0, 28).map((m) => s.code(m.id))), field: { x: 0, z: -3, size: 17 } },
   race: { make: (c) => new Race(c), who: (s) => [...s.runners, ...s.others.slice(0, 33)].map((p) => s.code(p.id)), field: { x: 0, z: -3, size: 17 } },
   duel: { make: (c) => new Duel(c), who: (s) => s.figs.map((p) => p.code), props: true, dark: true },
-  cine: { make: (c) => new Cine(c), who: (s) => [s.who.code], dark: true, set: () => ({ shadows: true }) },
-  film: { make: (c) => new Film(c), who: (s) => [...s.acts.flatMap((a) => a.people), ...s.rest].map((p) => p.code), props: true, set: (s) => (s.set === "yard" ? { field: { x: 0, z: -2, size: 15 }, golden: true } : { area: { x: 0, z: -0.5, size: 6.5 }, shadows: true }) },
+  cine: { make: (c) => new Cine(c), who: (s) => castOf(s.story).map((x) => x.person.code), dark: true, set: () => ({ shadows: true }) },
 };
 
 export const warm = (field: boolean) => Promise.all([AvatarFactory.load(), field ? Props.load() : null]);

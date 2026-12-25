@@ -305,8 +305,6 @@ def _(i): return Mix(1.1).add(S('386445',.25,.62,1.1,hp=110,lp=7000),0,-3).add(S
 def _(i): return Mix(.3).add(soft(.21,170,620,.1,8,1.),0,0,(-.35,.35))
 @cue('pick.catch',1,-14,.12)
 def _(i): return Mix(1).add(air(.38,((0,350),(.3,2600),(.38,900)),((0,0),(.28,1),(.38,0))),0,-2,(-.6,.1)).add(thump(140,45,.32,1),.34,0).add(S('dropLeather',0,.2,1),.34,-5).add(S('cloth3',rate=1.2,lp=6000),.5,-8,.2).add(S('cloth2',rate=1.25,lp=6000),.68,-9,-.2)
-@cue('pick.sack',1,-23,.04)
-def _(i): a=(2.6,7.66)[i]; return Mix(.7).add(S('60381',a,a+.45,.95,hp=130,lp=5500,fin=.05,fout=.18),0,0,(-.2,.2))
 # tools
 @cue('poll.vote',4,-25,.06)
 def _(i): return Mix(.2).add(warmpop(10+i),0,0)

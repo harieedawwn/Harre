@@ -1,6 +1,6 @@
 /** Things that make a noise in the 3D world, with a place. P16 turns them into sound; nothing here plays audio. */
 export type WorldEventName =
-  | "step" | "run" | "land" | "drop" | "count" | "scatter" | "rustle" | "peek" | "listen" | "fake" | "hen" | "bush" | "door" | "catch" | "startled" | "reveal" | "sack" | "cheer" | "whoosh";
+  | "step" | "run" | "land" | "drop" | "count" | "scatter" | "rustle" | "peek" | "listen" | "fake" | "hen" | "bush" | "door" | "catch" | "startled" | "reveal" | "cheer" | "whoosh";
 export interface WorldEvent {
   name: WorldEventName;
   x: number;

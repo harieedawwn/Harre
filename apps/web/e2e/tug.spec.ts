@@ -1,6 +1,6 @@
 /** Kéo co with two real phones on a slow line: question after question, the next one without waiting, then the winner. */
 import { expect, test, type Page } from "@playwright/test";
-import { createRoom, hostPage, vi, watch } from "./m1.helpers";
+import { createRoom, hostPage, vi, watch, atEnd } from "./m1.helpers";
 import { assertNoOverflowOrClip } from "../../../tools/qa-fixture";
 
 const quiz = { harre: 1, title: "Kéo co", questions: Array.from({ length: 8 }, (_, i) => ({ type: "choice", prompt: `Câu số ${i + 1}: đâu là đáp án?`, choices: [{ text: "Đúng", correct: true }, { text: "Sai 1" }, { text: "Sai 2" }, { text: "Sai 3" }] })) };
@@ -82,7 +82,7 @@ test("tug: two phones on slow 4G, pause, a winner", async ({ browser }) => {
   await host.getByRole("button", { name: vi["tug.stop"] }).click();
   await expect(host.getByTestId("rope")).toHaveAttribute("data-winner", /0|1/);
   await expect(a.getByTestId("tug-line")).toBeVisible({ timeout: 20_000 });
-  await host.getByRole("button", { name: vi["podium.hostShowAwards"] }).click();
+  await atEnd(host, "board.title");
   await expect(host.getByText(vi["awards.mostRight"])).toBeVisible();
   expect(errors).toEqual([]);
 });

@@ -85,7 +85,8 @@ function hostView(s: S): RaceHostView {
     ...v,
     mode: "race",
     podium: v.podium && rows.slice(0, 3).map((x) => ({ id: x.id, name: x.name, score: Math.round(shown(x.run.pos)), rank: x.place, delta: 0 })),
-    runners: rows.slice(0, RACE_LANES).map((x) => ({ id: x.id, name: x.name, place: x.place, pos: shown(x.run.pos), from: shown(x.run.from), done: x.run.done !== null })),
+    // at the end everybody's place counts, not only the lanes
+    runners: (v.podium ? rows : rows.slice(0, RACE_LANES)).map((x) => ({ id: x.id, name: x.name, place: x.place, pos: shown(x.run.pos), from: shown(x.run.from), done: x.run.done !== null })),
     crowd: { n: pack.length, pos: mean((r) => r.pos), from: mean((r) => r.from) },
   };
 }

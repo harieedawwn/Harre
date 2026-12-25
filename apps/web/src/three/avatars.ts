@@ -14,7 +14,7 @@ import { SEEKER_CODE, Wardrobe, type Expression } from "./wardrobe";
 export type { Expression } from "./wardrobe";
 export const PERSONALITIES = ["confident", "shy", "silly", "cool", "sweet", "dramatic", "sleepy"] as const;
 export type Personality = (typeof PERSONALITIES)[number];
-export type AvatarKind = "kid" | "seeker" | "shadow";
+export type AvatarKind = "kid" | "seeker";
 
 export const makeLoader = () => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
@@ -61,7 +61,6 @@ export class AvatarFactory {
   private rig: THREE.Object3D;
   private bones: string[];
   private inverses: THREE.Matrix4[];
-  private anon: THREE.BufferGeometry | null = null;
   /** built bodies by code, the last ones used at the end: the same class stands in every scene of a lesson. `n` = who wears it now */
   private bodies = new Map<string, { geo: THREE.BufferGeometry; n: number }>();
   /** how many bodies are kept without a wearer */
@@ -146,7 +145,6 @@ const wardrobe = await Wardrobe.from(model.scene, base);
   release() {
     this.onStep = null;
     this.wardrobe.release();
-    this.anon?.dispose();
   }
 
   /** Bodies and skeletons for these people, built a few at a time; `spawn` then only puts them together. */
@@ -191,12 +189,11 @@ const wardrobe = await Wardrobe.from(model.scene, base);
     return { rig, skeleton: new THREE.Skeleton(this.bones.map((b) => by.get(b) as THREE.Bone), this.inverses), bone };
   }
 
-  /** body geometry (shared = many avatars use it) and the material that goes with it */
-  dress(code: string, kind: AvatarKind): { geo: THREE.BufferGeometry; mat: ToyMaterial; shared: boolean } {
+  /** body geometry and the material that goes with it */
+  dress(code: string): { geo: THREE.BufferGeometry; mat: ToyMaterial } {
     const w = this.wardrobe;
-    const shared = kind === "shadow";
     const [skin, hair] = w.colours(code);
-    return { geo: shared ? (this.anon ??= w.plain()) : this.takeBody(code), mat: vinylMaterial(w.atlas, skin, hair), shared };
+    return { geo: this.takeBody(code), mat: vinylMaterial(w.atlas, skin, hair) };
   }
 
   spawn(code: string, name: string, opt: { kind?: AvatarKind; id?: string; scale?: number } = {}): Avatar {
@@ -235,8 +232,6 @@ export class Avatar {
   /** heading, radians: 0 faces +Z */
   h = 0;
   v = 0;
-  /** 0 = itself, 1 = anonymous shadow */
-  shade = 0;
   /** hall: the hand is up (which clip a seat plays) */
   raised = false;
   /** the pose is worked out every so many frames (weak machines, small figures); walking itself stays smooth */
@@ -281,7 +276,8 @@ export class Avatar {
   private bones: { head: THREE.Object3D; chest: THREE.Object3D };
   private saved = [new THREE.Quaternion(), new THREE.Quaternion()];
   private dirty = false;
-  private shared: boolean;
+  /** the pose a performance ended in, melting into what the clips do; `raw` = what the clips left on the bones */
+  private held: { q: THREE.Quaternion[]; raw: THREE.Quaternion[]; p: THREE.Vector3; rawP: THREE.Vector3; t: number; secs: number } | null = null;
   readonly material: ToyMaterial;
   /** gait clips this character prefers */
   gaits: { walk: Gait; run: Gait } = { walk: "Walk", run: "Run" };
@@ -295,8 +291,7 @@ export class Avatar {
     const { rig, skeleton, bone } = f.skeletonOf();
     this.rig = rig;
     this.bone = bone;
-    const { geo, mat, shared } = f.dress(code, kind);
-    this.shared = shared;
+    const { geo, mat } = f.dress(code);
     this.material = mat;
     this.mesh = new THREE.SkinnedMesh(geo, mat);
     this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.1, 0), 2);
@@ -314,7 +309,6 @@ export class Avatar {
     this.mixer = new THREE.AnimationMixer(rig);
     if (this.personality === "silly") this.gaits.walk = "Walk_Bouncy";
     this.blinkAt = this.rnd() * 4;
-    if (kind === "shadow") this.shade = 1;
     // posed from the first frame, at a random point of the breath: never a T-pose, never in step with the neighbour
     this.toward("Idle", 0);
     this.layers.get("Idle")!.action.time = this.rnd() * 2.4;
@@ -322,6 +316,8 @@ export class Avatar {
     this.update(0);
   }
 
+  /** how the whole figure leans into speed and curves */
+  get lean3() { return this.rig.rotation; }
   get x() { return this.root.position.x; }
   get z() { return this.root.position.z; }
   get moving() { return !!this.leg; }
@@ -385,8 +381,7 @@ export class Avatar {
   wear(code: string) {
     const [skin, hair] = this.f.wardrobe.colours(code);
     const geo = this.f.takeBody(code);
-    if (!this.shared) this.f.giveBack(this.code, this.mesh.geometry);
-    this.shared = false;
+    this.f.giveBack(this.code, this.mesh.geometry);
     this.mesh.geometry = geo;
     (this.material.u.uSkin!.value as THREE.Color).setHex(skin);
     (this.material.u.uHair!.value as THREE.Color).setHex(hair);
@@ -407,6 +402,10 @@ export class Avatar {
   }
   /** a close-up may draw a finer version of a face (three/cine) */
   fine: ((g: THREE.BufferGeometry) => THREE.BufferGeometry) | null = null;
+  /** a second material like the own one: the body's cloth gets out of the way of the legs, the face does not (three/cine) */
+  dressed(): ToyMaterial {
+    return vinylMaterial(this.f.wardrobe.atlas, ...this.f.wardrobe.colours(this.code));
+  }
   /** a performance sets the face itself (three/cine) and never calls update() */
   wearFace(e: Expression, shut: boolean) {
     this.expr = e;
@@ -415,6 +414,14 @@ export class Avatar {
   /** head turns to a point; null = ahead */
   lookAt(p: { x: number; y: number; z: number } | null) {
     this.look = p;
+  }
+
+  /** a performance has ended: from this pose into the clips, which go on from here */
+  melt(secs: number) {
+    const b = this.mesh.skeleton.bones, p = this.bone("hips").position;
+    this.held = { q: b.map((x) => x.quaternion.clone()), raw: b.map((x) => x.quaternion.clone()), p: p.clone(), rawP: p.clone(), t: 0, secs };
+    this.dirty = false;
+    this.setExpr(this.expr);
   }
 
   // ---------- movement ----------
@@ -555,7 +562,8 @@ export class Avatar {
         this.layers.delete(k);
       }
     }
-    const { head, chest } = this.bones;
+    const { head, chest } = this.bones, held = this.held;
+    if (held?.t) this.mesh.skeleton.bones.forEach((b, i) => b.quaternion.copy(held.raw[i]!)), this.bone("hips").position.copy(held.rawP);
     if (this.dirty) {
       head.quaternion.copy(this.saved[0]!);
       chest.quaternion.copy(this.saved[1]!);
@@ -590,6 +598,15 @@ export class Avatar {
 
     if (Math.abs(this.cockNow) > 0.002) head.quaternion.multiply(qa.setFromAxisAngle(va.set(0, 0, 1), this.cockNow));
 
+    if (held) {
+      const bones = this.mesh.skeleton.bones, hips = this.bone("hips").position;
+      bones.forEach((b, i) => held.raw[i]!.copy(b.quaternion)), held.rawP.copy(hips);
+      held.t += dt;
+      const k = Math.min(1, held.t / held.secs), u = 1 - k * k * (3 - 2 * k);
+      if (u > 0) bones.forEach((b, i) => b.quaternion.slerp(held.q[i]!, u)), hips.lerp(held.p, u);
+      else this.held = null;
+    }
+
     // blinks every 2–6 s, now and then a double one
     if (this.time > this.exprUntil) {
       this.expr = this.exprBase;
@@ -604,7 +621,6 @@ export class Avatar {
       this.blinkEnd = 0;
       this.face(false);
     }
-    this.material.u.uSil!.value = this.shade;
   }
 
   /** drifts into the common beat instead of jumping there */
@@ -620,7 +636,7 @@ export class Avatar {
     this.root.removeFromParent();
     this.mixer.stopAllAction();
     this.mixer.uncacheRoot(this.rig);
-    if (!this.shared) this.f.giveBack(this.code, this.mesh.geometry);
+    this.f.giveBack(this.code, this.mesh.geometry);
     this.material.dispose();
     this.mesh.skeleton.dispose();
   }

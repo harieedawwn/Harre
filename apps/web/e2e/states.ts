@@ -245,16 +245,18 @@ export async function context(browser: Browser, o: Opt, host: boolean, full = tr
 }
 const inRoom = new WeakSet<BrowserContext>();
 /** Opens a page whose room socket always answers with `view()`; returns a function that pushes another view. `query` e.g. "?gl" for the 3D screens. */
-export async function open(ctx: BrowserContext, kind: "host" | "play", view: () => object, query = ""): Promise<{ page: Page; push: (v: object) => void }> {
+export async function open(ctx: BrowserContext, kind: "host" | "play", view: () => object, query = ""): Promise<{ page: Page; push: (v: object) => void; /** what the page has sent to the room */ sent: string[] }> {
   const page = await ctx.newPage();
   let send: (m: object) => void = () => {};
   let last = view();
+  const sent: string[] = [];
   await page.routeWebSocket(/\/ws\//, (ws) => {
     send = (m) => ws.send(JSON.stringify(m));
     if (kind === "host") send({ t: "host", view: view() });
     ws.onMessage((raw) => {
       const m = String(raw);
       if (m === "p") return ws.send("q");
+      sent.push(m);
       const d = JSON.parse(m) as { t: string; c?: number };
       const now = (last as { run?: { right: number; ask?: { n: number; type: string; choices: { id: string }[] } } }).run;
       if (d.t === "answer" && now?.ask) {
@@ -272,5 +274,5 @@ export async function open(ctx: BrowserContext, kind: "host" | "play", view: () 
     await page.getByTestId("open-room").getByRole("button", { name: vi["room.back"] }).click({ timeout: 20_000 });
     await page.getByTestId("open-room").waitFor({ state: "detached" });
   }
-  return { page, push: (v) => (last = v, send(kind === "host" ? { t: "host", view: v } : { t: "view", view: v })) };
+  return { page, sent, push: (v) => (last = v, send(kind === "host" ? { t: "host", view: v } : { t: "view", view: v })) };
 }

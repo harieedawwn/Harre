@@ -37,8 +37,8 @@ const cut = (page: Page) =>
 
 async function check(page: Page, name: string, bad: string[]) {
   await page.waitForTimeout(90);
-  await page.locator("[data-stage],main").first().waitFor({ timeout: 5000 }).catch(() => {}); // lazy screens
-  const blank = await page.evaluate(() => !(document.querySelector<HTMLElement>("[data-stage],main")?.innerText.trim()));
+  await page.locator("[data-testid=prints],[data-stage],main").first().waitFor({ timeout: 5000 }).catch(() => {}); // lazy screens
+  const blank = await page.evaluate(() => !(document.querySelector<HTMLElement>("[data-testid=prints],[data-stage],main")?.innerText.trim()));
   if (blank) bad.push(`${name}: blank`);
   await assertNoOverflowOrClip(page).catch((e: Error) => bad.push(`${name}: ${e.message.replace(/\s+/g, " ").slice(0, 260)}`));
   for (const c of await cut(page)) bad.push(`${name}: ${c}`);

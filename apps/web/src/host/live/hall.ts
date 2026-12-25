@@ -135,7 +135,6 @@ export class Hall implements Scene<HallState> {
         o.av.wear(p.avatar);
         if (!still && !o.sitting && !o.dance) o.av.play("Hop");
       }
-      o.av.shade = p.connected ? 0 : 0.55;
       const el = tags.add(p.id, names.get(p.id)!, css.tagUp!);
       el.dataset.person = p.id;
       el.toggleAttribute("data-off", !p.connected);

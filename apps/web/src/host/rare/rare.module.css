@@ -37,9 +37,15 @@
 /* the photo: a white edge and one short flash */
 .frame{position:absolute;inset:0;border:max(12px,1.6vw) solid #fff;opacity:0;pointer-events:none}
 .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
-.rare[data-go] .frame{opacity:1;transition:opacity 0s calc(1.15s*var(--k))}
-:global(:root[data-motion=high]) .rare[data-go] .flash,:global(:root[data-motion=medium]) .rare[data-go] .flash{animation:flash .55s calc(1.15s*var(--k)) ease-out}
+.rare[data-go] .frame{opacity:1;transition:opacity 0s calc(2.25s*var(--k))}
+:global(:root[data-motion=high]) .rare[data-go] .flash,:global(:root[data-motion=medium]) .rare[data-go] .flash{animation:flash .55s calc(2.25s*var(--k)) ease-out}
 @keyframes flash{0%{opacity:.35}to{opacity:0}}
+
+/* the light comes up on them (live/moment.ts), on the ground behind too */
+.dim{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 70% 90% at 50% 45%,rgb(0 0 0/.5),rgb(0 0 0/.78));opacity:0}
+:global(:root[data-motion=high]) .dim,:global(:root[data-motion=medium]) .dim{opacity:1}
+:global(:root[data-motion=high]) .rare[data-go] .dim,:global(:root[data-motion=medium]) .rare[data-go] .dim{animation:wake calc(.9s*var(--k)) cubic-bezier(.45,0,.2,1) both}
+@keyframes wake{to{opacity:0}}
 
 /* words come in with the picture */
 .big span,.line{opacity:0}
@@ -58,3 +64,4 @@
 .rare[data-kind=close] [data-portrait] .big[data-side=b]{top:24%}
 .rare[data-kind=close] [data-portrait] .fig{left:0;right:0;top:46%}
 .rare[data-kind=allRight] [data-portrait] .fig{left:28px;right:28px;top:200px;bottom:60px}
+.rare[data-kind=lastUp] [data-portrait] .fig{bottom:0}

@@ -1,16 +1,22 @@
 /**
  * Hide-and-seek in 3D. Plays whatever the host view says: the crowd in the lobby, the scatter, the bot's hunt
- * (rebuilt from the server's path), the manual shadows, the catch. It decides nothing about who is found.
+ * (rebuilt from the server's path), the eyes a teacher picks from, the catch. It decides nothing about who is found.
  * Hiding: with the computer seeker (it draws by itself, so nobody can use what they see) everyone runs to the place its
  * owner chose. With a manual seeker the choices never arrive here: people wait in the yard and all vanish at once.
+ * Then the light goes out. All that is left of anybody is a pair of eyes, everywhere the same: with the computer one in every
+ * place, taken or not; with a teacher one per pupil on the places the room has shuffled. The torch finds them, they go wide, and
+ * whoever it is steps out of the dark into the beam (tools/3d/cine/hunt.py). Before that nothing here knows the name.
  */
 import * as THREE from "three";
 import { clearance, crowdSlots, manualLeg, route, sampleLeg, seekPlan, slotStand, type MapId, type P2, type PickerHostView, type SeekPlan } from "@harre/core";
 import { AvatarFactory, type Avatar, type Expression } from "../../three/avatars";
 import { emitWorld, type WorldEventName } from "../../three/events";
 import { HABITS, MOOD } from "../../three/habits";
-import { ContactShadows, Fx, Hen, Sack } from "../../three/fx";
+import { Figure } from "../../three/cine/figure";
+import { Take } from "../../three/cine/take";
+import { ContactShadows, Fx, Hen } from "../../three/fx";
 import { MapScene } from "../../three/maps";
+import { Eyes, Torch } from "../../three/night";
 import { Stage3D } from "../../three/stage";
 import { Pace } from "../../three/pace";
 import { upload } from "../../three/upload";
@@ -32,8 +38,6 @@ export interface WorldOptions {
   perf?: boolean;
   css: { name: string; spot: string; bubble: string };
   text: { counting: string };
-  /** a dark moment over the picture, while everybody vanishes */
-  dark: (on: boolean) => void;
   /** share of the width under the lobby panel */
   panel: () => number;
 }
@@ -58,6 +62,10 @@ interface Cue {
 const DEG = 180 / Math.PI;
 /** where a spot's number points when another prop crosses the place above it: metres right and up */
 const BADGE: Record<string, readonly [number, number]> = { hedge: [-0.55, -0.1], pipe: [0.35, 0], tree: [0, -0.5], cart: [0, 0] };
+/** how much of the day is left while people are searched for, and while somebody stands in the beam */
+const NIGHT = 0.012, FOUND = 0.1;
+/** height of a pair of eyes over the ground, how far eyes at a place are moved toward the lens to be seen in front of it */
+const EYE = 0.74, CLEAR = 0.9;
 const LEAFY = new Set(["tree", "hedge", "plant", "board"]);
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const pick = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)]!;
@@ -68,13 +76,23 @@ export class PickerWorld {
   private map!: MapScene;
   private seeker: Avatar;
   private actors = new Map<string, Actor>();
-  private shadows: Avatar[] = [];
-  /** silhouettes pulled out by the bot, one per catch step */
-  private pulled = new Map<number, Avatar>();
+  private eyes = new Eyes();
+  private torch = new Torch();
+  /** what the torch points at; null = ahead of the seeker */
+  private beam: THREE.Vector3 | null = null;
+  private lamp = new THREE.Vector3();
+  private aim = new THREE.Vector3();
+  private mark = new THREE.Vector3();
+  /** how much day there is and is going to be */
+  private day = 1;
+  private dayTo = 1;
+  /** people who step out of the dark: their act and when it began */
+  private outs = new Map<string, { fig: Figure; at: number }>();
+  /** places where the bot has found somebody */
+  private found = new Set<number>();
   private discs = new ContactShadows(140);
   private fx = new Fx();
   private hen = new Hen();
-  private sack = new Sack();
   private ring: THREE.Mesh;
   private hover = -1;
   private v: PickerHostView | null = null;
@@ -91,14 +109,14 @@ export class PickerWorld {
   private busyMap: Promise<void> | null = null;
   private gone = false;
 
-  private constructor(el: HTMLElement, tagRoot: HTMLElement, private f: AvatarFactory, private o: WorldOptions) {
+  private constructor(el: HTMLElement, tagRoot: HTMLElement, private f: AvatarFactory, private take: Take, private o: WorldOptions) {
     this.stage = new Stage3D(el, { onLost: o.onLost, perf: o.perf, weak: weak(), onSlow: learnSlow });
     this.tags = new Tags(tagRoot);
     this.seeker = f.spawn("seeker00", "", { id: "seeker", kind: "seeker", scale: 1.12 });
     this.seeker.gaits = { walk: "Walk", run: "Run" };
     this.ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.045, 8, 36).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd35c }));
     this.ring.visible = false;
-    this.stage.scene.add(this.seeker.root, this.discs.mesh, this.fx.group, this.hen.group, this.sack.mesh, this.ring);
+    this.stage.scene.add(this.seeker.root, this.discs.mesh, this.fx.group, this.hen.group, this.eyes.mesh, this.torch.group, this.ring);
     f.onStep = (e) => {
       if (e.run || e.avatar === this.seeker) {
         const p = e.avatar.root.position;
@@ -111,11 +129,11 @@ export class PickerWorld {
   }
 
   static async create(el: HTMLElement, tagRoot: HTMLElement, v: PickerHostView, o: WorldOptions): Promise<PickerWorld> {
-    const [f, map] = await Promise.all([AvatarFactory.load(), MapScene.load(v.settings.map)]);
+    const [f, map, take] = await Promise.all([AvatarFactory.load(), MapScene.load(v.settings.map), Take.load("hunt")]);
     const pace = new Pace();
     await f.prepare(v.players.map((p) => p.avatar), pace);
     await quiet();
-    const w = new PickerWorld(el, tagRoot, f, o);
+    const w = new PickerWorld(el, tagRoot, f, take, o);
     w.stage.run(false);
     await pace.breathe(true);
     w.setMap(map);
@@ -123,6 +141,27 @@ export class PickerWorld {
     w.sync(v);
     w.stage.director.inset(v.phase === "lobby" ? o.panel() : 0, 0, true);
     w.stage.director.cut(w.wide());
+    await pace.breathe(true);
+    // the torch and the night are drawn once now: nothing is worked out when the light goes out
+    w.torch.warm(true);
+    const first = [...w.actors.values()][0];
+    if (first) {
+      // the material of somebody who steps out, kept alive on a mesh nobody sees
+      const fig = new Figure(first.av), m = new THREE.SkinnedMesh(first.av.mesh.geometry, first.av.mesh.material);
+      m.bind(first.av.mesh.skeleton, first.av.mesh.bindMatrix);
+      w.stage.scene.add(m);
+      await w.stage.renderer.compileAsync(w.stage.scene, w.stage.camera);
+      m.visible = false;
+      fig.letGo();
+    }
+    w.stage.mood(NIGHT);
+    await w.stage.renderer.compileAsync(w.stage.scene, w.stage.camera);
+    // one pair of eyes and the cone really drawn, unseen
+    w.eyes.put([{ x: 0, y: 1, z: 0 }], 0);
+    w.stage.render();
+    w.eyes.put([], 0);
+    w.torch.warm(false);
+    w.stage.mood(w.day);
     await pace.breathe(true);
     await upload(w.stage, [...w.actors.values()].map((a) => a.av), pace, () => w.gone);
     w.stage.run(true);
@@ -194,6 +233,7 @@ export class PickerWorld {
     const ids = new Set(v.players.map((p) => p.id));
     for (const [id, a] of this.actors)
       if (!ids.has(id)) {
+        this.back(id);
         a.av.dispose();
         this.tags.remove(id);
         this.actors.delete(id);
@@ -206,6 +246,7 @@ export class PickerWorld {
       const a = this.actors.get(p.id);
       if (!a || a.av.code === p.avatar || a.st !== "idle") continue;
       const old = a.av;
+      this.back(p.id);
       a.av = this.f.spawn(p.avatar, p.name, { id: p.id });
       a.av.onGround = this.map.y;
       a.av.place(old.x, old.z, old.h);
@@ -237,10 +278,12 @@ export class PickerWorld {
   private enter(v: PickerHostView, from: string) {
     const d = this.stage.director;
     if (v.phase !== "caught" && v.phase !== "ended") this.setHero(false);
+    if (v.phase === "lobby" || v.phase === "hiding") this.light(1);
     if (v.phase === "lobby") {
       d.inset(this.o.panel());
       for (const a of this.actors.values()) if (a.st === "gone") this.home(a);
       this.badges(false);
+      this.clearHunt();
       return;
     }
     if (v.phase === "hiding") {
@@ -268,6 +311,10 @@ export class PickerWorld {
         else this.duck(a, 0.28, true);
       }
       this.plan = seekPlan(this.map.data, v.path);
+      this.light(NIGHT, from === "");
+      // a pair in every place that is in the game, whoever is or is not there
+      this.eyes.put(this.map.data.spots.slice(0, v.spots).map((s) => ({ x: s.x, y: this.map.y(s.x, s.z) + Math.min(EYE, s.h * 0.62), z: s.z })), CLEAR);
+      for (let i = 0; i < v.spots; i++) this.after(from === "" || this.o.still ? 0.01 : 0.7 + ((i * 5) % v.spots) * 0.09, () => this.eyes.show(i, true));
       this.step = -1;
       this.seeker.rest(0.35);
       this.seeker.setExpr("determined");
@@ -275,6 +322,29 @@ export class PickerWorld {
       if (from === "") this.seeker.resync(this.plan.sample(this.o.now() - v.seekAt).dist);
     }
     if (v.phase !== "seeking" && v.caught) this.reveal(v);
+  }
+
+  // ---------- light ----------
+  private light(k: number, now = false) {
+    this.dayTo = k;
+    if (k === NIGHT) this.after(this.o.still ? 0 : 1.2, () => this.dress());
+    if (now || this.o.still) this.stage.mood((this.day = k));
+  }
+  /** out of the dark into the beam: the act of this person's nature, from half a metre behind the place */
+  private stepOut(a: Actor, x: number, z: number, h: number, wait = 0) {
+    const fig = this.figure(a), act = Figure.pick(this.take, "out", fig.nature);
+    a.av.place(x, z, h);
+    a.av.lookAt(null);
+    fig.perform(this.take, act);
+    fig.place(x, z, h, this.map.y(x, z));
+    fig.seek(this.o.still ? 99 : -wait);
+    this.outs.set(a.id, { fig, at: this.t + wait });
+  }
+  /** back into the clips */
+  private back(id: string) {
+    this.ready.get(id)?.dispose();
+    this.ready.delete(id);
+    this.outs.delete(id);
   }
 
   // ---------- crowd ----------
@@ -303,8 +373,8 @@ export class PickerWorld {
 
   private home(a: Actor) {
     const p = this.slots[a.slot]!;
+    this.back(a.id);
     a.av.root.visible = true;
-    a.av.shade = 0;
     a.lift = 0;
     a.av.place(p.x, p.z, rand(-0.6, 0.6));
     a.av.rest(0);
@@ -322,7 +392,6 @@ export class PickerWorld {
     a.av.stop();
     a.av.root.visible = false;
     a.av.root.scale.setScalar(1);
-    a.av.shade = 1;
     a.lift = 0;
     a.go++;
     const s = a.spot === null ? null : this.map.data.spots[a.spot]!;
@@ -355,12 +424,15 @@ export class PickerWorld {
       const near = this.slots.map((p, i) => ({ i, p, d: Math.hypot(p.x - here.x, p.z - here.z) })).filter((q) => !used.has(q.i) && q.d < 3.2 && q.d > 0.5);
       if (near.length) {
         const to = pick(near);
-        const path = route(this.map.data, { x: here.x, z: here.z }, to.p);
         a.slot = to.i;
         a.st = "walk";
-        a.av.moveTo(path, a.av.gaits.walk === "Walk_Bouncy" ? 0.8 : rand(0.8, 1.05), () => {
-          a.st = "idle";
-          a.av.face3(rand(-0.7, 0.7));
+        const go = ++a.go;
+        this.jobs.push(() => {
+          if (a.go !== go || a.st !== "walk") return;
+          a.av.moveTo(route(this.map.data, { x: here.x, z: here.z }, to.p), a.av.gaits.walk === "Walk_Bouncy" ? 0.8 : rand(0.8, 1.05), () => {
+            a.st = "idle";
+            a.av.face3(rand(-0.7, 0.7));
+          });
         });
         return;
       }
@@ -371,7 +443,7 @@ export class PickerWorld {
     if (Math.random() < 0.4) a.av.setExpr(pick(["smile", "laugh", "wink", "smug"] as Expression[]), rand(1.5, 3));
   }
 
-  /** its owner chose a place: turn into a shadow, run there and out of sight. A new choice starts from the last place. */
+  /** its owner chose a place: run there and out of sight. A new choice starts from the last place. */
   private hideAt(a: Actor, i: number, now = false) {
     const from = a.spot === null ? null : this.map.data.spots[a.spot]!;
     const s = this.map.data.spots[i]!;
@@ -380,8 +452,6 @@ export class PickerWorld {
     this.tags.show(a.id, false);
     a.av.setExpr("surprised");
     this.setOff(a, from);
-    const shade = a.av.shade;
-    this.tween(0.45, (k) => { if (a.spot === i) a.av.shade = Math.max(shade, k); });
     this.runTo(a, s.stand, () => {
       this.map.shake(i, 0.22);
       this.duck(a, 0.26, false, s.hide);
@@ -393,7 +463,6 @@ export class PickerWorld {
     a.spot = null;
     if (this.o.still) return this.home(a);
     this.setOff(a, from);
-    this.tween(0.45, (k) => { if (a.spot === null) a.av.shade = 1 - k; });
     this.runTo(a, this.slots[a.slot]!, () => {
       a.st = "idle";
       a.av.face3(rand(-0.6, 0.6));
@@ -414,8 +483,26 @@ export class PickerWorld {
     a.av.lookAt(null);
   }
   private runTo(a: Actor, to: P2, done: () => void) {
-    const p = a.av.root.position, go = ++a.go;
-    a.av.moveTo(route(this.map.data, { x: p.x, z: p.z }, to), rand(2.6, 3.8), () => a.go === go && done());
+    const go = ++a.go;
+    this.jobs.push(() => {
+      const p = a.av.root.position;
+      if (a.go === go) a.av.moveTo(route(this.map.data, { x: p.x, z: p.z }, to), rand(2.6, 3.8), () => a.go === go && done());
+    });
+  }
+  /** finding a way round everything, dressing somebody for their entrance: one a frame, never twenty at once */
+  private jobs: (() => void)[] = [];
+  /** people hidden in the dark who could step out at any moment */
+  private ready = new Map<string, Figure>();
+  private dress() {
+    for (const a of this.actors.values()) this.jobs.push(() => { if (a.st === "gone" && !this.ready.has(a.id) && !this.outs.has(a.id)) this.figure(a); });
+  }
+  private figure(a: Actor): Figure {
+    let f = this.ready.get(a.id);
+    if (!f) {
+      this.ready.set(a.id, (f = new Figure(a.av)));
+      f.learn(this.take, Figure.pick(this.take, "out", f.nature));
+    }
+    return f;
   }
   private count() {
     const b = this.map.data.base;
@@ -440,11 +527,9 @@ export class PickerWorld {
     this.leg = null;
     this.legKey = "";
     this.tweens = [];
-    for (const p of this.pulled.values()) p.dispose();
-    this.pulled.clear();
-    for (const s of this.shadows) s.dispose();
-    this.shadows = [];
-    this.sack.off(true);
+    this.found.clear();
+    this.beam = null;
+    this.eyes.put([], 0);
     this.ring.visible = false;
     this.hover = -1;
     this.seeker.stop();
@@ -477,6 +562,7 @@ export class PickerWorld {
       if (v.phase === "seeking") d.chase(this.huntShot(p), p.held >= 0 ? 0.62 : 0.95);
     }
     if (p.held < 0) {
+      this.beam = null;
       if (ms >= 0) {
         const to = this.map.data.spots[plan.steps[p.step]!.spot]!;
         this.seeker.lookAt({ x: to.x, y: this.map.y(to.x, to.z) + 0.7, z: to.z });
@@ -486,7 +572,7 @@ export class PickerWorld {
     if (this.step !== p.step) {
       this.runCues(Infinity);
       // a reload in the middle: earlier catches are already standing there
-      for (let i = Math.max(0, this.step + 1); i < p.step; i++) if (plan.steps[i]!.kind === "catch" && !this.pulled.has(i)) this.pull(i, true);
+      for (let i = Math.max(0, this.step + 1); i < p.step; i++) if (plan.steps[i]!.kind === "catch") this.find(i, true);
       this.step = p.step;
       this.cues = this.actAt(p.step);
     }
@@ -503,7 +589,7 @@ export class PickerWorld {
     const s = this.map.data.spots[st.spot]!;
     const at = new THREE.Vector3(s.hide.x, this.map.y(s.hide.x, s.hide.z) + 0.5, s.hide.z);
     const me = this.seeker;
-    const look = () => me.lookAt({ x: at.x, y: at.y, z: at.z });
+    const look = () => { me.lookAt({ x: at.x, y: at.y, z: at.z }); this.beam = this.eyes.at(st.spot, new THREE.Vector3()); };
     const peek = (secs: number) => {
       me.play("Peek", { fade: 0.14, speed: Math.max(1, me.length("Peek") / secs) });
       this.emit("peek", at, 0.5, s.id);
@@ -522,7 +608,7 @@ export class PickerWorld {
       ];
     }
     if (st.kind === "glance") return [{ t: 0, f: () => (look(), peek(Math.max(0.5, H))) }, { t: H * 0.7, f: () => me.setExpr("neutral", 0.8) }];
-    if (st.kind === "search") return [{ t: 0, f: () => (look(), me.setExpr("determined"), peek(H)) }, { t: H * 0.3, f: () => rustle(0.5) }, { t: H * 0.62, f: () => rustle(0.35) }, { t: H * 0.8, f: () => me.setExpr("worried", 1) }];
+    if (st.kind === "search") return [{ t: 0, f: () => (look(), me.setExpr("determined"), peek(H)) }, { t: H * 0.3, f: () => (rustle(0.5), this.eyes.show(st.spot, false)) }, { t: H * 0.62, f: () => rustle(0.35) }, { t: H * 0.8, f: () => me.setExpr("worried", 1) }];
     if (st.kind === "fake")
       return [
         { t: 0, f: () => (look(), me.setExpr("smug"), peek(H * 0.55)) },
@@ -531,6 +617,7 @@ export class PickerWorld {
           t: H * 0.42,
           f: () => {
             rustle(1);
+            this.eyes.show(st.spot, false); // these were the hen's
             this.hen.burst(s.hide, { x: s.out.x * 2 - s.hide.x, z: s.out.z * 2 - s.hide.z }, this.map.y);
             this.fx.leaves(at.x, at.y + 0.4, at.z, this.map.y(at.x, at.z), 10, [0xfff6e6, 0xf3d9b0]);
             me.setExpr("surprised", 0.9);
@@ -545,9 +632,8 @@ export class PickerWorld {
     return [
       { t: 0, f: () => (look(), me.setExpr("smug"), peek(0.9)) },
       { t: 0.2, f: () => rustle(0.45) },
-      { t: 0.42, f: () => (rustle(1), me.play("Haul", { fade: 0.12 }), me.setExpr("determined"), this.stage.director.kick(1), this.emit("catch", at, 1, s.id)) },
-      { t: 0.5, f: () => this.pull(i) },
-      { t: 0.95, f: () => (me.setExpr("laugh"), me.play("Cheer", { fade: 0.2 }), this.emit("cheer", me.root.position, 0.8)) },
+      { t: 0.42, f: () => (rustle(0.8), me.setExpr("determined"), this.emit("catch", at, 1, s.id), this.find(i)) },
+      { t: 0.95, f: () => (me.setExpr("laugh"), me.play("Startled", { fade: 0.12 })) },
     ];
   }
 
@@ -558,35 +644,14 @@ export class PickerWorld {
     else this.fx.dust(s.x, y + 0.1, s.z + 0.4, Math.round(2 + 4 * a), 0.08);
   }
 
-  /** somebody comes out of the spot: still a silhouette, the name is only sent when the time is up */
-  private pull(i: number, now = false) {
-    const s = this.map.data.spots[this.plan!.steps[i]!.spot]!;
-    const g = this.f.spawn("00000000", "", { kind: "shadow", id: `pull${i}` });
-    g.onGround = this.map.y;
-    this.stage.scene.add(g.root);
-    this.pulled.set(i, g);
-    const face = (this.shotOf(s.id).az ?? 0) / DEG;
-    if (now || this.o.still) {
-      g.place(s.out.x, s.out.z, face);
-      g.play("Caught");
-      return;
-    }
-    g.place(s.hide.x, s.hide.z, face);
-    g.play("Startled", { fade: 0, then: () => g.play("Caught") });
-    this.emit("startled", g.root.position, 1);
-    // a hop around the prop: hide → beside the seeker → out
-    const y0 = this.map.y(s.hide.x, s.hide.z);
-    const y1 = this.map.y(s.out.x, s.out.z);
-    const mid = { x: s.stand.x * 0.65 + s.hide.x * 0.35, z: s.stand.z * 0.65 + s.hide.z * 0.35 };
-    this.tween(0.48, (k) => {
-      const e = k * k * (3 - 2 * k);
-      const q = (a: number, b: number, c: number) => (1 - e) * (1 - e) * a + 2 * e * (1 - e) * b + e * e * c;
-      g.root.position.set(q(s.hide.x, mid.x, s.out.x), y0 + (y1 - y0) * e + Math.sin(Math.PI * k) * 0.55, q(s.hide.z, mid.z, s.out.z));
-      if (k === 1) {
-        this.fx.dust(s.out.x, y1, s.out.z, 6, 0.09);
-        this.emit("land", g.root.position, 0.8);
-      }
-    });
+  /** the torch has somebody: the eyes go wide. Who it is comes with the name, when the time is up */
+  private find(i: number, now = false) {
+    const spot = this.plan!.steps[i]!.spot;
+    if (this.found.has(spot)) return;
+    this.found.add(spot);
+    this.eyes.show(spot, true, now);
+    this.eyes.stare(spot);
+    if (!now) this.emit("startled", this.eyes.at(spot, new THREE.Vector3()), 1);
   }
 
   /** the big moment */
@@ -596,7 +661,7 @@ export class PickerWorld {
     if (!plan) return;
     const catches = plan.steps.map((s, i) => ({ s, i })).filter((x) => x.s.kind === "catch");
     this.runCues(Infinity);
-    for (const c of catches) if (!this.pulled.has(c.i)) this.pull(c.i, true);
+    for (const c of catches) this.find(c.i, true);
     const solo = list.length === 1;
     const lastSpot = this.map.data.spots[catches[catches.length - 1]!.s.spot]!;
     // several people: everybody lines up in an open place, behind a cut
@@ -618,21 +683,22 @@ export class PickerWorld {
       a.st = "found";
       a.lift = 0;
       a.av.root.visible = true;
-      a.av.place(x, at.z, az / DEG);
-      a.av.lookAt(null);
-      a.av.setExpr("surprised", 1.3 + i * 0.15);
-      a.av.play("Startled", { fade: 0, then: () => a.st === "found" && this.pose(a) });
-      a.av.shade = 0;
+      a.av.root.scale.setScalar(1);
+      this.stepOut(a, x, at.z, az / DEG, 0.12 + i * 0.32);
       this.tags.show(a.id, false);
-      this.fx.dust(x, this.map.y(x, at.z), at.z, 8, 0.12);
     });
-    for (const p of this.pulled.values()) p.root.visible = false;
+    for (let i = 0; i < this.eyes.count; i++) this.eyes.show(i, false, true);
+    // the beam falls where they come to stand; then the day comes back
+    this.beam = new THREE.Vector3(at.x, this.map.y(at.x, at.z) + 0.55, at.z);
+    this.light(FOUND, true);
+    this.after(1.9 + list.length * 0.3, () => { if (this.v?.phase !== "seeking") this.light(1); });
     const y = this.map.y(at.x, at.z);
     if (solo) this.seeker.place(at.x + right.x * 0.95 * side, at.z + right.z * 0.95 * side, (az - side * 30) / DEG);
     else this.seeker.place(at.x - (list.length / 2) * 0.92 - 0.55, at.z, 0.3);
     this.seeker.lookAt(null);
     this.seeker.resync(0);
-    this.seeker.play("Cheer", { fade: 0 });
+    this.seeker.play("Peek", { fade: 0, speed: 0.6, then: () => this.seeker.play("Cheer") });
+    this.torch.snap(this.hand(), this.beam);
     this.plan = null;
     this.seeker.setExpr("laugh");
     const wide = Math.max(1, (list.length + 1) * 0.42);
@@ -643,7 +709,7 @@ export class PickerWorld {
     this.stage.director.cut(solo && !this.o.still ? { ...shot, d: 6.2 } : shot);
     this.stage.director.inset(0, 0.4, true);
     if (solo && !this.o.still) this.stage.director.chase(shot, 0.9);
-    this.fx.confetti(at.x, y + 1.3, at.z - 0.3, y, solo ? 90 : 140);
+    this.after(this.o.still ? 0.01 : 1.45, () => this.fx.confetti(at.x, y + 1.3, at.z - 0.3, y, solo ? 90 : 140));
     this.emit("reveal", new THREE.Vector3(at.x, y + 1, at.z), 1);
   }
   /** the side from which nothing and nobody stands in front of a person */
@@ -661,13 +727,14 @@ export class PickerWorld {
     }
     return best;
   }
-  /** during a close-up the shadows between the lens and the subject duck away, and come back after it */
-  private stepAside(dt: number) {
-    const to = this.leg ? this.slots[this.leg.slot]! : this.hero ? this.last : null;
+  /** during a close-up the eyes between the lens and the subject shut, and open again after it */
+  private stepAside() {
+    const to = this.leg ? this.slots[this.leg.slot]! : this.hero ? this.last : null, gone = this.v!.manual!.gone;
     const cam = this.stage.camera.position;
     const L = to ? Math.hypot(cam.x - to.x, cam.z - to.z) || 1 : 1;
-    this.shadows.forEach((q, i) => {
-      if (!q.root.visible) return;
+    for (let i = 0; i < this.eyes.count; i++) {
+      const q = this.slots[i]!;
+      if (gone.includes(i) || this.t < this.opens + (i / this.eyes.count) * 1.2) continue;
       let away = false;
       if (to && i !== this.leg?.slot) {
         const ux = (cam.x - to.x) / L, uz = (cam.z - to.z) / L;
@@ -675,16 +742,17 @@ export class PickerWorld {
         const across = Math.abs((q.x - to.x) * uz - (q.z - to.z) * ux);
         away = t > 0.15 && t < L + 1 && across < 0.75 + 0.5 * Math.max(0, L - t);
       }
-      const k = q.root.scale.x + ((away ? 0.02 : 1) - q.root.scale.x) * (1 - Math.exp(-9 * dt));
-      q.root.scale.setScalar(k);
-    });
+      this.eyes.show(i, !away);
+    }
+  }
+  /** second at which the first pair opens */
+  private opens = 0;
+  /** where the seeker holds the torch */
+  private hand(): THREE.Vector3 {
+    const s = this.seeker;
+    return this.lamp.set(s.x + Math.sin(s.h + 0.5) * 0.3, s.root.position.y + 0.62, s.z + Math.cos(s.h + 0.5) * 0.3);
   }
   private last: P2 | null = null;
-  private pose(a: Actor) {
-    const p = a.av.personality;
-    a.av.setExpr("dizzy"); // caught: spiral eyes until the next round
-    a.av.play(p === "shy" || p === "sleepy" ? "Pose_Shy" : p === "confident" || p === "cool" ? "Pose_Proud" : p === "sweet" ? "Pose_Heart" : "Pose_Silly", { hold: true });
-  }
   private setHero(on: boolean) {
     // the band with the name covers the lower part of the picture
     this.stage.director.inset(0, on ? 0.4 : 0, on && this.o.still);
@@ -697,54 +765,42 @@ export class PickerWorld {
   private enterManual(v: PickerHostView, from: string) {
     const m = v.manual!;
     const d = this.stage.director;
-    if (!this.shadows.length) {
-      const spots = this.map.data.spots;
-      // the end of hiding: everybody turns into the same shadow, scatters and is gone behind a dark moment
-      const veil = from === "hiding" && !this.o.still ? 0.55 : 0;
+    if (!this.eyes.count) {
+      // the end of hiding: everybody scatters, the light goes out, and one pair of eyes after the other opens in the dark
+      const veil = from === "hiding" && !this.o.still ? 0.6 : 0;
       if (veil) {
         this.emit("scatter", this.seeker.root.position, 1);
-        this.o.dark(true);
+        this.dayTo = 0.02;
+        // they have half a second: some get away, one after the other (a way through the yard is work), the rest start and stand
+        let k = 0;
         for (const a of this.actors.values()) {
           this.tags.show(a.id, false);
           a.st = "run";
           a.av.lookAt(null);
           a.av.setExpr("surprised");
-          this.tween(0.25, (k) => (a.av.shade = k));
-          this.runTo(a, pick(this.slots), () => {});
+          if (k++ % 3 === 0 && k < 40) this.runTo(a, pick(this.slots), () => {});
+          else a.av.play("Startled", { fade: 0.1, speed: rand(0.9, 1.2) });
         }
         this.after(veil, () => {
+          this.stage.mood((this.day = 0));
           for (const a of this.actors.values()) this.vanish(a);
-          this.o.dark(false);
+          this.light(NIGHT);
         });
-      } else for (const a of this.actors.values()) this.vanish(a);
+      } else {
+        for (const a of this.actors.values()) this.vanish(a);
+        this.light(NIGHT, true);
+      }
       this.seeker.rest(0.3);
       const b = this.map.data.base;
       this.seeker.place(b.x, b.z, from === "" ? 0 : b.face);
       this.seeker.face3(0.2);
       this.seeker.setExpr("smile");
-      for (let i = 0; i < m.count; i++) {
-        const s = this.f.spawn("00000000", "", { kind: "shadow", id: `shadow${i}` });
-        s.onGround = this.map.y;
-        s.gaits = { walk: "Walk", run: "Run" };
-        const to = this.slots[i]!;
-        s.place(to.x, to.z, rand(-0.5, 0.5));
-        this.stage.scene.add(s.root);
-        this.shadows.push(s);
-        if (from === "" || this.o.still) continue;
-        // they come out from everywhere: the spot a shadow leaves is drawn here, not known
-        const o = spots[(i * 7 + v.round) % v.spots]!;
-        s.root.visible = false;
-        this.after(veil + 0.25 + (i / m.count) * 1.6, () => {
-          s.root.visible = true;
-          s.place(o.stand.x, o.stand.z, 0);
-          s.root.scale.setScalar(0.05); // grows as it steps out
-          s.moveTo(route(this.map.data, o.stand, to), rand(2.4, 3.4), () => s.face3(rand(-0.5, 0.5)));
-        });
-      }
+      this.eyes.put(this.slots.slice(0, m.count).map((p) => ({ x: p.x, y: this.map.y(p.x, p.z) + EYE, z: p.z })), 0);
+      this.opens = veil ? this.t + veil + 0.5 : -9;
       if (from === "" || this.o.still) d.cut(this.wide());
       else d.chase(this.wide(), 1.2);
     }
-    m.gone.forEach((g) => this.shadows[g] && (this.shadows[g]!.root.visible = false));
+    m.gone.forEach((g) => this.eyes.show(g, false, true));
     if (v.phase === "seeking" && m.cur !== null) {
       const to = this.slots[m.cur]!;
       this.leg = { leg: manualLeg(this.map.data, m.from, m.cur), slot: m.cur, done: false, az: this.clearSide(to, [slotStand(this.map.data, m.cur)]) };
@@ -753,6 +809,7 @@ export class PickerWorld {
       this.seeker.setExpr("determined");
       this.ring.visible = false;
       this.hover = -1;
+      this.light(NIGHT);
       this.emit("whoosh", this.seeker.root.position, 0.4);
       return;
     }
@@ -766,24 +823,24 @@ export class PickerWorld {
       a.st = "found";
       a.lift = 0;
       a.av.root.visible = true;
-      a.av.shade = 0;
+      a.av.root.scale.setScalar(1);
       const stand = slotStand(this.map.data, slot);
-      const az = this.clearSide(p, [stand, ...this.shadows.filter((q, k) => k !== slot && q.root.visible), ...[...this.actors.values()].filter((b) => b.st === "found" && b !== a).map((b) => b.av)]);
-      a.av.place(p.x, p.z, az / DEG);
-      this.tags.show(a.id, i < all.length - 1);
-      if (i < all.length - 1) return a.av.setExpr("dizzy"), a.av.play("Pose_Shy", { hold: true });
+      const az = this.clearSide(p, [stand, ...this.slots.slice(0, this.eyes.count).filter((_, k) => k !== slot && !m.gone.includes(k)), ...[...this.actors.values()].filter((b) => b.st === "found" && b !== a).map((b) => b.av)]);
+      const early = i < all.length - 1; // found before this page was opened
+      this.stepOut(a, p.x, p.z, az / DEG, early ? -99 : 0.1);
+      this.tags.show(a.id, early);
+      if (early) return;
       this.last = p;
-      a.av.setExpr("surprised", 1.3);
-      a.av.play("Startled", { fade: 0, then: () => a.st === "found" && this.pose(a) });
       const y = this.map.y(p.x, p.z);
-      this.sack.off();
+      this.beam = new THREE.Vector3(p.x, y + 0.55, p.z);
+      this.light(FOUND);
       this.leg = null;
       if (from === "") this.seeker.place(stand.x, stand.z, Math.atan2(p.x - stand.x, p.z - stand.z));
       this.seeker.setExpr("laugh");
       this.seeker.lookAt(null);
       this.seeker.face3((az + (p.x > stand.x ? 35 : -35)) / DEG);
-      this.seeker.play("Cheer");
-      this.fx.confetti(p.x, y + 1.3, p.z, y, 90);
+      this.after(1.3, () => this.seeker.play("Cheer"));
+      this.after(this.o.still ? 0.01 : 1.45, () => this.fx.confetti(p.x, y + 1.3, p.z, y, 90));
       this.emit("reveal", a.av.root.position, 1);
       const shot: Shot = { at: new THREE.Vector3((p.x * 3 + stand.x) / 4, y + 0.7, p.z), az, el: 24, d: 5.1, fov: 30 };
       this.setHero(true);
@@ -803,26 +860,24 @@ export class PickerWorld {
       if (this.o.still) this.seeker.place(p.x, p.z, p.h);
       else this.seeker.drive({ ...p, dist: p.s, v: t >= L.leg.dur ? 0 : p.v });
       this.seeker.lookAt({ x: s.x, y: y + 0.7, z: s.z });
+      this.beam = Math.hypot(s.x - p.x, s.z - p.z) < 2.6 ? this.eyes.at(L.slot, this.mark) : null;
       const shot: Shot = { at: new THREE.Vector3((s.x + p.x) / 2, y + 0.7, (s.z + p.z) / 2), az: L.az, el: 26, d: Math.max(4.3, Math.min(8, 3.7 + Math.hypot(s.x - p.x, s.z - p.z))), fov: 30 };
       if (!this.o.still) this.stage.director.chase(shot, 0.9);
       if (t >= L.leg.dur && !L.done) {
         L.done = true;
         if (this.o.still) this.stage.director.cut(shot);
-        const sh = this.shadows[L.slot]!;
         this.seeker.stop();
         this.seeker.face3(Math.atan2(s.x - p.x, s.z - p.z));
-        this.seeker.play("Haul", { fade: 0.12 });
-        sh.play("Startled", { fade: 0.08 });
-        this.stage.director.kick(0.8);
-        this.after(0.16, () => {
-          sh.root.visible = false;
-          this.sack.cover(s.x, y, s.z);
-          this.fx.dust(s.x, y, s.z, 8, 0.1);
-          this.emit("sack", sh.root.position, 1);
-        });
+        this.seeker.play("Peek", { fade: 0.14 });
+        // the beam has them: wide open, until the room says who it is
+        this.eyes.show(L.slot, true, true);
+        this.eyes.stare(L.slot);
+        this.emit("startled", this.beam ?? this.seeker.root.position, 1);
       }
     } else if (this.hero && this.t > this.heroUntil && v.phase === "caught" && v.manual!.gone.length < v.manual!.count) {
       this.setHero(false);
+      this.beam = null;
+      this.light(NIGHT);
       const last = v.caught?.[v.caught.length - 1];
       if (last) this.tags.show(last.id, true);
       if (this.o.still) this.stage.director.cut(this.wide());
@@ -833,28 +888,28 @@ export class PickerWorld {
     const m = this.v?.manual;
     return !!m && !this.leg && !this.hero && (this.v!.phase === "caught" || (this.v!.phase === "seeking" && m.cur === null));
   }
-  /** the shadow nearest to a point on screen (CSS pixels inside the stage) */
+  /** the pair of eyes nearest to a point on screen (CSS pixels inside the stage) */
   slotAt(x: number, y: number): number | null {
     if (!this.canPick) return null;
     const { w, h } = this.stage.size;
     const p = new THREE.Vector3();
     let best: number | null = null;
     let bd = Math.max(46, w * 0.04);
-    this.shadows.forEach((s, i) => {
-      if (!s.root.visible) return;
-      p.copy(s.root.position).setY(s.root.position.y + 0.55).project(this.stage.camera);
+    for (let i = 0; i < this.eyes.count; i++) {
+      if (this.v!.manual!.gone.includes(i)) continue;
+      this.eyes.at(i, p).project(this.stage.camera);
       const d = Math.hypot((p.x * 0.5 + 0.5) * w - x, ((0.5 - p.y * 0.5) * h - y) * 0.75);
       if (d < bd) (bd = d), (best = i);
-    });
+    }
     return best;
   }
   point(slot: number | null) {
     const i = slot ?? -1;
     if (i === this.hover) return;
     this.hover = i;
-    const s = this.shadows[i];
+    const s = i < 0 ? undefined : this.slots[i];
     this.ring.visible = !!s;
-    if (s) this.ring.position.set(s.x, s.root.position.y + 0.05, s.z);
+    if (s) this.ring.position.set(s.x, this.map.y(s.x, s.z) + 0.05, s.z);
   }
 
   // ---------- camera ----------
@@ -912,12 +967,18 @@ export class PickerWorld {
       w.f(k);
       if (k === 1) this.tweens.splice(i--, 1);
     }
+    this.jobs.shift()?.();
     for (const f of this.falls) if (f(dt)) this.falls.delete(f);
     if (this.plan) this.hunt();
     else if (v.manual) this.manual();
 
     const step = this.o.frozen ? 0 : dt;
-    if (this.shadows.length) this.stepAside(dt);
+    if (v.manual && this.eyes.count) this.stepAside();
+    if (this.day !== this.dayTo) {
+      this.day += (this.dayTo - this.day) * (1 - Math.exp(-dt * (this.dayTo < this.day ? 7 : 2.6)));
+      if (Math.abs(this.day - this.dayTo) < 0.004) this.day = this.dayTo;
+      this.stage.mood(this.day);
+    }
     this.discs.begin();
     const disc = (av: Avatar, lift = 0) => {
       const p = av.root.position;
@@ -930,19 +991,27 @@ export class PickerWorld {
       }
       if (!a.av.root.visible) continue;
       if ((v.phase === "lobby" || v.phase === "hiding") && this.t > a.next && !this.o.still) this.loiter(a);
+      const out = this.outs.get(a.id), p = a.av.root.position;
+      if (out) {
+        if (!this.o.frozen && !this.o.still) out.fig.seek(this.t - out.at);
+        a.av.bone("hips").getWorldPosition(this.aim);
+        this.discs.put(this.aim.x, this.map.y(p.x, p.z), this.aim.z, 0.66);
+        this.tags.at(a.id, p.x, p.y + 1.3, p.z);
+        continue;
+      }
       a.av.update(step);
-      const p = a.av.root.position;
       if (a.lift > 0) p.y = this.map.y(p.x, p.z) + a.lift;
       disc(a.av, a.lift);
       this.tags.at(a.id, p.x, p.y + 1.3, p.z);
     }
-    for (const s of this.shadows) if (s.root.visible && s.root.scale.x > 0.06) (s.update(step), disc(s));
-    for (const s of this.pulled.values()) if (s.root.visible) (s.update(step), disc(s, s.root.position.y - this.map.y(s.x, s.z)));
     this.seeker.update(step);
     disc(this.seeker);
     this.hen.update(dt);
     if (this.hen.on) this.discs.put(this.hen.pos.x, this.map.y(this.hen.pos.x, this.hen.pos.z), this.hen.pos.z, 0.4);
-    this.sack.update(dt);
+    // the torch is lit as long as it is dark
+    const sk = this.seeker, to = this.beam ?? this.aim.set(sk.x + Math.sin(sk.h) * 2.6, sk.root.position.y + 0.15, sk.z + Math.cos(sk.h) * 2.6);
+    this.torch.update(dt, this.hand(), to, this.day < 0.7 ? 1 : 0);
+    this.eyes.update(dt, this.lamp);
     this.discs.end();
     this.map.update(dt);
     this.fx.update(dt);
@@ -968,8 +1037,9 @@ export class PickerWorld {
   dispose() {
     this.gone = true;
     this.tags.clear();
+    for (const id of [...this.ready.keys()]) this.back(id);
     for (const a of this.actors.values()) a.av.dispose();
-    for (const s of [...this.shadows, ...this.pulled.values(), this.seeker]) s.dispose();
+    this.seeker.dispose();
     this.f.release();
     this.stage.dispose();
   }

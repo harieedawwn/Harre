@@ -1,4 +1,5 @@
 /** Question library: filled by itself, a selection plays with its pictures, answers stay hidden, a copy moves to another computer, fast with 2,000 questions. */
+import { atEnd, table } from "./m1.helpers";
 import { readFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 import { expect, test, type Browser, type Page } from "@playwright/test";
@@ -102,10 +103,10 @@ test("three questions of two quizzes play in the chosen order with their picture
   expect(await quizzesAtHome(page)).toBe(2);
 
   // to the end: "Lưu thành bộ" keeps it
-  const save = btn(page, "lib.save");
-  for (const end = Date.now() + 60_000; Date.now() < end && !(await save.isVisible()); await page.waitForTimeout(150))
-    for (const k of ["film.skip", "q.hostNext", "podium.hostShowAwards"] as const) if (await btn(page, k).isVisible()) await btn(page, k).click({ timeout: 500 }).catch(() => {});
-  await save.click();
+  const save = page.getByRole("menuitem", { name: t("lib.save") });
+  for (const end = Date.now() + 60_000; Date.now() < end && !(await table(page).isVisible()); await page.waitForTimeout(150))
+    for (const k of ["film.skip", "q.hostNext"] as const) if (await btn(page, k).isVisible()) await btn(page, k).click({ timeout: 500 }).catch(() => {});
+  await atEnd(page, "lib.save");
   await page.getByLabel(t("lib.quizName")).fill("Ôn tập tổng hợp");
   await btn(page, "lib.saveNow").click();
   await expect(save).toHaveCount(0);

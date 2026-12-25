@@ -28,7 +28,7 @@ async function avatars() {
   let tris = 0;
   for (let i = 0; i < cols * rows; i++) {
     const seek = q.has("seeker") && i === 0;
-    const a = f.spawn(codeFor(`p${i}`), "x", { kind: seek ? "seeker" : q.has("shadow") && i === 1 ? "shadow" : "kid", id: `p${i}` });
+    const a = f.spawn(codeFor(`p${i}`), "x", { kind: seek ? "seeker" : "kid", id: `p${i}` });
     a.root.position.set(((i % cols) - (cols - 1) / 2) * 1.12, (rows - 1 - Math.floor(i / cols)) * 1.62, 0);
     const c = clips?.[i % clips.length];
     if (c) {

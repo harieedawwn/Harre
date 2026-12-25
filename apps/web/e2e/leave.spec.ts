@@ -1,6 +1,6 @@
 /** Rooms are easy to leave: opening the site shows home, "Rời phòng" is on every screen, phones know what happened. Plus the bugs of the outside test that only a browser shows. */
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { BASE, createRoom, hostPage, joinViaForm, rejoin, vi } from "./m1.helpers";
+import { BASE, createRoom, hostPage, joinViaForm, rejoin, vi, atEnd } from "./m1.helpers";
 import { buildPack } from "../../../packages/core/src/media";
 import { MediaPack } from "../src/net/media";
 import { HOST, PLAY, context, look, open, people } from "./states";
@@ -249,13 +249,12 @@ test("45 flames cost no frames", async ({ browser }) => {
   await ctx.close();
 });
 
-test("a name without a phone stands on the podium of its team with its own figure", async ({ browser }) => {
+test("a name without a phone stands on the print of its team with its own figure", async ({ browser }) => {
   const ctx = await context(browser, { width: 1280, height: 720 }, true);
   const v = HOST.teamPodium!() as { teams: { members: object[] }[] };
   v.teams[0]!.members = [{ id: "ttyped0", name: "Lan", avatar: look(77), connected: true, typed: true }];
   const { page } = await open(ctx, "host", () => v, "?flat");
-  await expect(page.locator('[data-place="1"]').getByText("Lan")).toBeVisible();
-  await expect(page.locator('[data-place="1"] [data-who] canvas, [data-place="1"] [data-who] img').first()).toBeVisible();
+  await expect(page.locator('[data-print][data-place="1"] [data-pic] :is(canvas, img)').first()).toBeVisible({ timeout: 15_000 });
   await ctx.close();
 });
 
@@ -286,8 +285,7 @@ test("the folded options work, and after a game hide-and-seek is one press away 
   await host.keyboard.press("Escape");
   await btn(host, "lobby.hostStart").click();
   await btn(host, "q.hostNext").click();
-  await btn(host, "podium.hostShowAwards").click();
-  await btn(host, "end.otherMode").click();
+  await atEnd(host, "end.otherMode");
   await btn(host, "mode.picker.name").click();
   await expect(host.getByRole("heading", { name: vi["picker.title"] })).toBeVisible();
   await expect(host.getByTestId("code")).toHaveText(room.code);

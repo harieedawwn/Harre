@@ -25,6 +25,8 @@ export class Director {
   drift = 1;
   /** called at every cut: the moment to change quality or move things unseen */
   onCut: (() => void) | null = null;
+  /** how many cuts there have been (tools) */
+  cuts = 0;
   private from: Required<Shot> | null = null;
   private to: Required<Shot> | null = null;
   private t = 0;
@@ -67,12 +69,18 @@ export class Director {
   }
 
   cut(s: Shot) {
+    this.cuts++;
     Object.assign(this.now, { ...s, at: s.at.clone(), fov: s.fov ?? this.now.fov });
     this.from = this.to = null;
     this.track = null;
     this.aim = null;
     this.onCut?.();
     this.apply();
+  }
+  /** the lens is exactly here in this frame: a camera on somebody else's clock */
+  put(s: Shot) {
+    Object.assign(this.now, { ...s, at: this.now.at.copy(s.at), fov: s.fov ?? this.now.fov });
+    this.from = this.to = this.track = this.aim = null;
   }
   move(s: Shot, secs: number, ease = EASE.inOut) {
     this.from = { ...this.now, at: this.now.at.clone() };

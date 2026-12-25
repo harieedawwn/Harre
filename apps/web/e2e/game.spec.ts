@@ -1,6 +1,6 @@
 import { test, expect, type Page, type BrowserContext } from "@playwright/test";
 import vi from "../src/text/vi.json" with { type: "json" };
-import { startQuiz } from "./m1.helpers";
+import { startQuiz, table, atEnd } from "./m1.helpers";
 import { assertNoOverflowOrClip } from "../../../tools/qa-fixture";
 
 const SHOTS = process.env.SHOTS ? "../../qa" : "";
@@ -62,7 +62,7 @@ test("host + 3 phones play the sample to the podium; one phone reloads and resum
   let reloaded = false;
   let shot = false;
   const deadline = Date.now() + 130_000;
-  const podium = host.getByText(vi["podium.title"]);
+  const podium = table(host);
   while (Date.now() < deadline) {
     if (await podium.isVisible()) break;
     if (!shot && SHOTS && (await p1.locator("[data-pad]:enabled").count()) > 0) {
@@ -85,7 +85,7 @@ test("host + 3 phones play the sample to the podium; one phone reloads and resum
   }
   await expect(podium).toBeVisible();
   expect(reloaded).toBe(true);
-  await host.getByRole("button", { name: vi["podium.hostShowAwards"] }).click();
+  await atEnd(host, "board.title");
   await expect(host.getByText(vi["awards.fastest"])).toBeVisible();
   expect(errors).toEqual([]);
 });

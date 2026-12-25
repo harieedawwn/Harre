@@ -16,16 +16,16 @@ test("runs, holds, jumps to a second and starts again", async ({ browser }) => {
   const held = await now(page);
   await page.waitForTimeout(400);
   expect(await now(page)).toBe(held);
-  await page.locator("input[type=range]").fill("8");
-  await expect.poll(() => now(page)).toBe(8);
-  await expect(page.getByTestId("film")).toHaveAttribute("data-shot", "face");
+  await page.locator("input[type=range]").fill("14");
+  await expect.poll(() => now(page)).toBe(14);
+  await expect(page.getByTestId("film")).toHaveAttribute("data-shot", "winner:face");
   await expect(page.getByRole("heading", { name: /Gia\s*Huy/ })).toBeVisible();
-  await expect(page.locator("output")).toHaveText("8,00");
+  await expect(page.locator("output")).toHaveText("14,00");
   await page.getByRole("button", { name: "Từ đầu" }).click();
   await expect.poll(() => now(page)).toBeLessThan(7);
   const box = () => page.getByTestId("film").evaluate((e) => +(e.clientWidth / e.clientHeight).toFixed(2));
   expect(await box()).toBeCloseTo(16 / 9, 1);
-  await page.locator("select").nth(2).selectOption("4:3");
+  await page.locator("select").nth(4).selectOption("4:3");
   await on(page);
   expect(await box()).toBeCloseTo(4 / 3, 1);
   expect(errors).toEqual([]);
@@ -39,5 +39,21 @@ test("without 3D nothing hangs: the page stays usable", async ({ browser }) => {
   await page.getByRole("button", { name: "Chiếu" }).click();
   await expect(page.getByRole("button", { name: "Dừng" })).toBeVisible();
   await expect(page.locator("[data-live=cine]")).toHaveCount(0);
+  await page.close();
+});
+
+test("every scene of the list opens", async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 700, height: 560 } }), errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.goto("/cine.html?gl&n=3");
+  await page.locator("select").first().waitFor();
+  const list = page.locator("select").first(), all = await list.locator("option").evaluateAll((l) => l.map((o) => (o as HTMLOptionElement).value));
+  expect(all.length).toBeGreaterThan(10);
+  for (const id of all) {
+    await list.selectOption(id);
+    await expect(page.locator("[data-live][data-on], [data-testid=prints][data-still], canvas").first(), id).toBeVisible({ timeout: 20_000 });
+    await page.waitForTimeout(300);
+  }
+  expect(errors).toEqual([]);
   await page.close();
 });

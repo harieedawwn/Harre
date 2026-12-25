@@ -1,7 +1,14 @@
-/** The race: a lane for each of the first twelve, a little pack for everyone behind them, the rest of the class at the fence. */
+/**
+ * The race: a lane for each of the first twelve, a little pack for everyone behind them, the rest of the class at the fence. Before the
+ * first run they line up in the half dark, shake out their legs and go down into the start as the light opens; whoever crosses the line
+ * is still running then and finds out what to do with their arms (tools/3d/cine/race.py).
+ */
 import * as THREE from "three";
 import type { Avatar } from "../../three/avatars";
+import { Figure } from "../../three/cine/figure";
+import { Take } from "../../three/cine/take";
 import { ContactShadows } from "../../three/fx";
+import type { Pace } from "../../three/pace";
 import { shortNames } from "../names";
 import type { TrackState } from "../race/state";
 import { CHALK, CLAY, cssColor, GRASS, Paint, SAND, surroundings } from "./field";
@@ -10,10 +17,15 @@ import type { Ctx, Scene } from "./scenes";
 export type RaceScene = TrackState & { code: (id: string) => string; pack: string; others: readonly { id: string; name: string }[] };
 
 const FOV = 24, AZ = 38, EL = 15;
-/** seconds: on the marks, the go */
-const GO = 0.75;
+/** second of the act at which they push off; later runs begin with the last part of it */
+const GO = 2.3, SHORT = 1.5;
+/** metres a second at the line: what the finish acts begin with */
+const HOME = 1.8;
+const MARK = ["mark.a", "mark.b", "mark.c"], TAPE = ["tape.a", "tape.c", "tape.b"];
+const SOFT = (k: number) => k * k * k * (k * (6 * k - 15) + 10);
+const ease = (k: number) => { const x = Math.min(1, Math.max(0, k)); return x * x * (3 - 2 * x); };
 const INK = 0x3a3266;
-interface Man { av: Avatar; id: string; x0: number; x1: number; z: number; lane: number; done: boolean; fresh: boolean; crossed: boolean; gone: boolean }
+interface Man { /** seconds after the go they need to get away */ late: number; av: Avatar; fig: Figure; /** an act plays, begun at this second */ act: number | null; id: string; x0: number; x1: number; z: number; lane: number; done: boolean; fresh: boolean; crossed: boolean; gone: boolean }
 
 export class Race implements Scene<RaceScene> {
   private men: Man[] = [];
@@ -29,6 +41,11 @@ export class Race implements Scene<RaceScene> {
   private shot = 0;
   private lastStep = 0;
   private finishAt = 0;
+  private take: Take | null = null;
+  /** seconds from the first picture to the push off */
+  private go = GO;
+  private first = false;
+  private v = new THREE.Vector3();
 
   constructor(private c: Ctx) {
     c.stage.scene.add(this.discs.mesh);
@@ -58,18 +75,26 @@ export class Race implements Scene<RaceScene> {
     stage.renderer.shadowMap.needsUpdate = true;
   }
 
+  async ahead(_: RaceScene, pace: Pace) {
+    this.take = await Take.load("race");
+    await pace.breathe(true);
+  }
   set(s: RaceScene) {
     this.s = s;
     if (s.key === this.key) return;
     this.key = s.key;
     const { f, stage, tags, css, still } = this.c;
-    for (const a of this.people()) a.dispose();
+    this.clear();
     tags.clear();
     this.pos.clear();
     this.t = 0;
     this.shot = 0;
     this.finishAt = 0;
     this.fans = [];
+    // everybody at zero: the first run of the game
+    this.first = !still && s.runners.every((r) => r.from <= 0) && s.runners.some((r) => r.pos > 0);
+    this.go = this.first ? GO : GO - SHORT;
+    stage.mood(this.first ? 0.05 : 1);
     this.lanes = Math.max(3, s.runners.length + (s.crowd.n ? 1 : 0));
     this.step = this.lanes <= 6 ? 0.95 : 0.66;
     this.L = this.lanes <= 6 ? 7.6 : 9.8;
@@ -80,10 +105,11 @@ export class Race implements Scene<RaceScene> {
       const was = done && from >= 100;
       const x0 = was ? this.L / 2 + 0.95 : this.X(from) - 0.22 - back;
       const x1 = done ? this.L / 2 + 0.95 : this.X(to) - 0.22 - back;
-      const m: Man = { av, id, x0, x1, z: this.Z(lane), lane, done, fresh: done && !was, crossed: was, gone: was || still };
+      const m: Man = { late: ((lane * 5 + this.men.length) % 13) * 0.013, av, fig: new Figure(av), act: null, id, x0, x1, z: this.Z(lane), lane, done, fresh: done && !was, crossed: was, gone: was || still };
       av.place(still ? x1 : x0, m.z, was ? 0.25 : Math.PI / 2);
       av.setExpr(was ? "laugh" : "determined");
       if (still || was) this.settle(m);
+      else m.fig.learn(this.take!, TAPE[lane % 3]!), m.fig.perform(this.take!, MARK[(lane * 2 + this.men.length) % 3]!), m.fig.seek(this.first ? 0 : SHORT), (m.act = this.first ? 0 : -SHORT);
       stage.scene.add(av.root);
       this.men.push(m);
       return m;
@@ -128,7 +154,11 @@ export class Race implements Scene<RaceScene> {
     const g = go.length ? go : this.men;
     const mid = (v: number[]) => (Math.min(...v) + Math.max(...v)) / 2;
     const x = mid(g.map((m) => m.x0)) + 0.5, z = mid(g.map((m) => m.z));
-    d.cut({ at: this.c.vec(x, 0.55, z), az: AZ, el: EL, d: this.far(g, x, z), fov: FOV });
+    const shot = { at: this.c.vec(x, 0.55, z), az: AZ, el: EL, d: this.far(g, x, z), fov: FOV };
+    if (!this.first || this.t > 0) return d.cut(shot);
+    // along the row while they get ready
+    d.cut({ ...shot, az: AZ + 13, el: EL - 6, d: shot.d * 1.04 });
+    d.move(shot, this.go + 0.3, SOFT);
   }
 
   /** how far back the camera goes until feet and hats of all of them are in the picture, with some air */
@@ -146,14 +176,39 @@ export class Race implements Scene<RaceScene> {
     return d;
   }
 
+  /** out of the start and into the run, or up again */
+  private off(m: Man) {
+    const len = m.x1 - m.x0;
+    m.act = null;
+    m.av.place(m.x0, m.z, Math.PI / 2);
+    m.av.rest(0);
+    m.av.setExpr("determined");
+    m.av.melt(0.2);
+    if (len < 0.05) return this.settle(m);
+    // a finisher is still running at the line: the way is longer than it will be used
+    const way = m.done ? len + 2.4 : len, n = Math.ceil(way / 0.05);
+    m.av.moveTo(Array.from({ length: n + 1 }, (_, i) => ({ x: m.x0 + (way * i) / n, z: m.z })), m.done ? HOME : Math.min(4.9, Math.max(1.1, len / (1.15 * this.c.k))), () => this.settle(m));
+  }
+  /** over the line, at full run */
+  private home(m: Man) {
+    const a = m.av;
+    m.gone = m.crossed = true;
+    const x = a.x, z = a.z;
+    m.fig.perform(this.take!, TAPE[m.lane % 3]!, { melt: 0.16 });
+    a.stop();
+    m.fig.place(x, z, Math.PI / 2, 0);
+    m.fig.seek(0);
+    m.act = this.t;
+  }
   private settle(m: Man) {
     const a = m.av;
     m.gone = true;
     if (m.done) {
-      a.setExpr("laugh");
-      a.face3(0.25);
-      if (this.c.still) a.play("Cheer", { fade: 0, hold: true });
-      else a.play("Victory_Jump", { fade: 0.25, speed: 0.92 + (m.lane % 3) * 0.08 });
+      // has been there since an earlier question
+      m.fig.perform(this.take!, TAPE[m.lane % 3]!);
+      m.fig.place(m.x1 - 1.08, m.z, Math.PI / 2);
+      m.act = this.t - 3 - m.lane * 0.37;
+      m.fig.seek(this.t - m.act);
     } else if (m.x1 - m.x0 > 0.1) {
       a.setExpr("smile");
       a.play(m.lane === 0 ? "Pose_Proud" : "Hop");
@@ -167,7 +222,9 @@ export class Race implements Scene<RaceScene> {
     const was = this.t;
     this.t += step;
     const t = this.t;
-    if (!still && was < GO && t >= GO) {
+    if (this.first && t < this.go + 0.2) stage.mood(ease((t - 0.35) / (this.go - 0.5)));
+    else if (this.first) stage.mood(1), (this.first = false);
+    if (!still && was < this.go && t >= this.go) {
       f.onStep = (e) => {
         const p = e.avatar.root.position;
         fx.dust(p.x, 0.04, p.z, 1, 0.05, 0xf0b08f);
@@ -176,31 +233,22 @@ export class Race implements Scene<RaceScene> {
           say("race.step", p, { gain: 0.55 });
         }
       };
-      let any = false;
-      for (const m of this.men) {
-        const len = m.x1 - m.x0;
-        if (len < 0.05 || m.gone) {
-          if (!m.gone) this.settle(m);
-          continue;
-        }
-        any = true;
-        const n = Math.ceil(len / 0.05);
-        m.av.moveTo(Array.from({ length: n + 1 }, (_, i) => ({ x: m.x0 + (len * i) / n, z: m.z })), Math.min(4.9, Math.max(1.1, len / (1.15 * k))), () => this.settle(m));
-      }
-      if (any) say("race.run", null);
+      if (this.men.some((m) => !m.gone && m.x1 - m.x0 >= 0.05)) say("race.run", null);
     }
+    // nobody gets away in the same moment as the neighbour
+    if (!still && t >= this.go && was < this.go + 0.3) for (const m of this.men) if (!m.gone && m.act !== null && !m.crossed && t >= this.go + m.late) this.off(m);
     // the picture opens as they run; whoever crosses the line gets a look of their own, then the whole field again
     const d = stage.director;
-    if (!still && this.shot === 0 && t > GO + 0.35) {
+    if (!still && this.shot === 0 && t > this.go + 0.35) {
       this.shot = 1;
-      d.move(this.wide(), 1.5 * k);
+      d.move(this.wide(), 2.8 * k, SOFT);
     }
     for (const m of this.men) {
       const a = m.av;
-      a.update(step);
+      if (m.act !== null) m.fig.seek(t - m.act);
+      else a.update(step), m.fig.settle();
       if (m.fresh && !m.crossed && a.x >= this.L / 2 - 0.1) {
-        m.crossed = true;
-        a.setExpr("cry_happy");
+        this.home(m);
         if (!this.finishAt) {
           this.finishAt = t;
           say("race.finish", a.root.position);
@@ -208,18 +256,22 @@ export class Race implements Scene<RaceScene> {
           const near = this.men.filter((q) => q.fresh);
           const z = near.reduce((x, q) => x + q.z, 0) / near.length;
           this.shot = 2;
-          d.move({ at: this.c.vec(this.L / 2 + 0.3, 0.7, z), az: 28, el: 16, d: 6.5 + near.length * 0.7, fov: FOV }, 0.7 * k);
+          // a cut on the step over the line, then slowly nearer
+          const shot = { at: this.c.vec(this.L / 2 + 0.55, 0.62, z), az: 30, el: 13, d: 6 + near.length * 0.8, fov: FOV };
+          d.cut(shot);
+          d.move({ ...shot, az: 21, d: shot.d * 0.88 }, 3 * k, SOFT);
         }
       }
     }
-    if (this.shot === 2 && t > this.finishAt + 2.6 * k) {
+    if (this.shot === 2 && t > this.finishAt + 3.3 * k) {
       this.shot = 3;
-      d.move(this.wide(), 1.2 * k);
+      d.move(this.wide(), 2.8 * k, SOFT);
     }
     this.discs.begin();
-    const calm = still || (this.shot === 1 && t > GO + 1.1) || (this.shot === 3 && t > this.finishAt + 3.2 * k);
+    const calm = still || (this.shot === 1 && t > this.go + 2.2) || (this.shot === 3 && t > this.finishAt + 5.6 * k);
     for (const m of this.men) {
-      this.discs.put(m.av.x, 0.04, m.av.z, 0.8);
+      m.av.bone("hips").getWorldPosition(this.v);
+      this.discs.put(this.v.x, 0.04, this.v.z, 0.8);
       if (tags.has(m.id)) this.label(m.id, m, calm);
     }
     const first = this.men.filter((m) => m.lane === this.s!.runners.length);
@@ -251,7 +303,14 @@ export class Race implements Scene<RaceScene> {
     tags.show(id, on);
   }
   people = () => [...this.men.map((m) => m.av), ...this.fans.map((q) => q.av)];
-  dispose() {
+  /** for smooth.mjs: a finisher, else the first lane, while an act plays */
+  hero = () => { const m = this.men.find((x) => x.fresh) ?? this.men[0]; return m && m.act !== null && (!m.crossed || this.t - m.act > 0.17) ? m.av : null; };
+  get fast() { const m = this.men.find((x) => x.fresh); return !!m?.crossed && !!m.fig.act?.fast?.some(([a, b]) => this.t - m.act! >= a && this.t - m.act! <= b); }
+  private clear() {
+    for (const m of this.men) m.fig.dispose();
     for (const a of this.people()) a.dispose();
+  }
+  dispose() {
+    this.clear();
   }
 }

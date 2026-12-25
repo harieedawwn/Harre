@@ -34,7 +34,7 @@ JSON messages over one WebSocket per client, shape `{ t: "<type>", ... }`. Unkno
 - `boost` only before a scored question worth ×2, ×3 or ×4, in every quiz mode but tug: 3.0 s (`BOOST_MS`, storage alarm), then `intro`; host `next` goes to `intro` at once, `skip` drops the question. Views carry `boost {x, at}` (`at` = server ms when it began, so a reload lands in the right place) and `question: null`. A player's view has `boosts`, the cards the quiz uses at all, in the lobby only (to fetch pictures early). The host view also has `nextBoost` (2, 3, 4 or null) from the screen before, so the projector can prepare the card.
 - `explain` only if the question has `explain`; the projector flips to it, host advances.
 - `board`: leaderboard top 5 + biggest climbers, everybody else in `rest` (the projector scrolls). A row has `streak` and `was` (right answers in a row now and before this question) when one of them is ≥ 3: the flame; `settings.hideBoardLast` (0, 3, 4 or 5) hides it for the last questions, never more than half the quiz. While hidden: `board {hidden: true}` without rows, no `leadChange` moment, `you.rank: null`. An old `hideBoardBeforeFinal: true` reads as 3.
-- `podium`: top 3 reveal 3rd → 2nd → 1st. `awards`: host toggles fun titles computed from stats (fastest average, longest streak, biggest comeback, most accurate). Titles' text comes from vi.json.
+- `podium`: the film, then the prints of the first three. `awards`: the host opens the ranking (`next`), fun titles computed from stats (fastest average, longest streak, biggest comeback, most accurate). Titles' text comes from vi.json.
 `HostView.moment` at `board` and up to 6 `awards`: rules in modes.md.
 Host commands: `switch{mode, quizId?, settings?, roster?, teams?}` (between games only; `quizId` "sample" = the built-in quiz; unknown quiz → `error noQuiz`; roster and teams: modes.md), `told` (podium: phones may say their place), `start`, `next`, `endQuestion`, `skip`, `lockRoom{on}`, `kick{playerId}`, `settings{…}`, `end`.
 
@@ -85,7 +85,7 @@ It wraps the classic reducer through `modes/classic/extend.ts` and keeps its pha
 
 | Mode | Host view | Player view |
 |---|---|---|
-| race | `runners` (12 leaders: `place`, `pos` 0–100, `from`, `done`), `crowd` (`n`, average `pos` and `from` of the rest); `podium[].score` is the distance in % | `place`, `pos`, `done` |
+| race | `runners` (12 leaders: `place`, `pos` 0–100, `from`, `done`), `crowd` (`n`, average `pos` and `from` of the rest); once the game is over `runners` holds everybody; `podium[].score` is the distance in % | `place`, `pos`, `done` |
 
 - Team and tug (lobby, teams, end) take `teamSettings`, `reshuffle`, `teamEven`, `teamSize{team, by: ±1}` and `teamMove{playerId, team}` in the lobby; the team count of tug stays 2. Phone → `pickTeam{team}` with one device per team or `cfg.self`; `free` in the player view = places nobody has chosen.
 - `HostView.watchers` lists the people who only watch; their `PlayerView` has `watch {top}`, `eligible: false` and no question. `held` and `watch` are left out when they say nothing.

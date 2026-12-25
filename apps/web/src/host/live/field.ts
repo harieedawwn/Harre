@@ -58,6 +58,16 @@ export function cssColor(css: string, el: Element = document.documentElement): n
   return (r! << 16) | (a! << 8) | b!;
 }
 
+/** a step of the quiz's hue as the browser mixes it (the ramp is made of calculations a canvas cannot read) */
+export function hue(c: { el: HTMLElement }, name: string): number {
+  const e = document.createElement("i");
+  e.style.color = `var(${name})`;
+  c.el.append(e);
+  const v = getComputedStyle(e).color;
+  e.remove();
+  return cssColor(v);
+}
+
 type Tone = number;
 /** Paint on the ground: rectangles in thin layers, two centimetres apart, so nothing fights for the same depth. */
 export class Paint {

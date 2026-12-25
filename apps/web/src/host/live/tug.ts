@@ -1,19 +1,24 @@
 /**
- * Tug of war: both teams on the rope, the rest of the class cheering behind them. The rope glides to where the answers have
- * pulled it, and each team strains as hard as it answers right.
+ * Tug of war. The teams come in from the dark on both sides and take the rope; it goes tight and the light opens. In the match the
+ * rope glides to where the answers have pulled it, and each team strains as hard as it answers right, the rest of the class cheering
+ * behind. At the end the rope gives way: one side goes over man by man, the other understands it a moment later (tools/3d/cine/tug.py).
  */
 import * as THREE from "three";
 import type { Avatar } from "../../three/avatars";
 import type { Shot } from "../../three/camera";
+import { Figure } from "../../three/cine/figure";
+import { Clock, Take } from "../../three/cine/take";
 import { ContactShadows } from "../../three/fx";
-import { pride } from "../../three/habits";
+import type { Pace } from "../../three/pace";
 import { shortNames } from "../names";
 import type { RopeState } from "../tug/state";
 import { CHALK, cssColor, GRASS, Paint, SAND, surroundings } from "./field";
+import type { Print } from "./cine";
+import { onto, snap } from "./film/snap";
 import { faceBox, hatTop, headAt } from "./overhead";
 import type { Ctx, Scene } from "./scenes";
 
-export type TugScene = RopeState & { code: (id: string) => string; /** changes when somebody comes or goes */ people: string; /** after the film: everybody is back on their feet */ settled?: boolean };
+export type TugScene = RopeState & { code: (id: string) => string; /** changes when somebody comes or goes */ people: string; /** the match has not begun: the teams come in */ ready?: boolean; /** the end is left early */ stop?: boolean; /** the last picture stands: one print per team, in the order of their places */ onEnd?: (p: Print[]) => void };
 
 /** metres: how far the rope travels to a win, the first puller from the flag, the gap between pullers */
 const REACH = 1.7, FIRST = 1, STEP = 0.88;
@@ -24,13 +29,21 @@ const ALONG = 0.3;
 const GLIDE = 1.1;
 /** a team strains above the first and eases below the second */
 const HARD = 0.42, SOFT = 0.24;
-interface Man { av: Avatar; id: string; i: number; side: 0 | 1; base: number; seed: number; /** from the head to above the hat */ top: number }
+/** seconds after the rope gave way: the next one in the team goes over / understands; the picture goes to the winners */
+const NEXT = 0.17, WAKE = 0.11, TURN = 1.35;
+/** … and it stands for the photo */
+const STAND = 4.75;
+/** how the teams come in, by place in the row, and who falls and rejoices how (only the first may fly far) */
+const GRAB = ["grab.a", "grab.b", "grab.c", "grab.a", "grab.c", "grab.b"], LOSE = ["lose.b", "lose.a", "lose.c", "lose.a", "lose.c", "lose.a"], WIN = ["win.a", "win.c", "win.b", "win.a", "win.c", "win.b"];
+const ease = (k: number) => { const x = Math.min(1, Math.max(0, k)); return x * x * (3 - 2 * x); };
+interface Man { av: Avatar; fig: Figure; /** second (of the ending) at which their act begins */ go: number; on: boolean; from: { x: number; lean: number }; id: string; i: number; side: 0 | 1; base: number; seed: number; /** from the head to above the hat */ top: number }
 
 export class Tug implements Scene<TugScene> {
   private men: Man[] = [];
   private fans: { av: Avatar; id: string; side: 0 | 1; next: number }[] = [];
   private rope = new THREE.Group();
   private point = new THREE.Vector3();
+  private point2 = new THREE.Vector3();
   private discs = new ContactShadows(120);
   private s: TugScene | null = null;
   private crew = "";
@@ -45,9 +58,19 @@ export class Tug implements Scene<TugScene> {
   private force: [number, number] = [0, 0];
   private hard: [boolean, boolean] = [false, false];
   private stage = 0;
+  private take: Take | null = null;
+  private clock2 = new Clock();
+  /** second of the entrance; null = the match is on */
+  private enter: number | null = null;
+  private steps: { t: number; x: number }[] = [];
+  private flag: THREE.Mesh;
+  /** height of the rope on the left and on the right, and how much it hangs through between the hands */
+  private line = { uL: { value: HOLD }, uR: { value: HOLD }, uSag: { value: 0 } };
   private creak = 0;
   private quietTill = 0;
   private fell = false;
+  /** seconds since the rope gave way */
+  private fall = 0;
   private shot: Shot | null = null;
 
   constructor(private c: Ctx) {
@@ -61,21 +84,34 @@ export class Tug implements Scene<TugScene> {
       ground.post(d * REACH, -1.5, 0.05, 0.6, mine[i]!).box(d * REACH, 0.6, -1.5, 0.16, 0.16, 0.16, CHALK); // none in front: it would stand on their legs
     }
     stage.scene.add(ground.mesh(), surroundings(p, 8, -6.3), this.discs.mesh, this.rope);
-    const strand = new THREE.Mesh(p.piece("rope", -5.96, 0, Math.PI / 2), p.material());
-    const other = new THREE.Mesh(p.piece("rope", 0, 0, Math.PI / 2), p.material());
+    const cord = p.material(), light = cord.onBeforeCompile;
+    cord.onBeforeCompile = (sh, r) => {
+      light.call(cord, sh, r);
+      Object.assign(sh.uniforms, this.line);
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uL, uR, uSag;").replace("#include <begin_vertex>", `#include <begin_vertex>
+        transformed.y += max( mix( uL, uR, smoothstep( -0.9, 0.9, position.x ) ) - uSag * ( 0.5 - 0.5 * cos( ( position.x - 1.0 ) * ${((Math.PI * 2) / STEP).toFixed(4)} ) ), 0.035 );`);
+    };
+    cord.customProgramCacheKey = () => "harre-cord";
+    const strand = new THREE.Mesh(p.piece("rope", -5.96, 0, Math.PI / 2), cord);
+    const other = new THREE.Mesh(p.piece("rope", 0, 0, Math.PI / 2), cord);
     // the file's rope starts or is centred at its origin: put the two lengths end to end around the flag
     for (const [m, at] of [[strand, -3], [other, 3]] as const) {
       m.geometry.computeBoundingBox();
       const b = m.geometry.boundingBox!;
       m.geometry.translate(at - (b.min.x + b.max.x) / 2, -(b.min.y + b.max.y) / 2, -(b.min.z + b.max.z) / 2);
     }
-    const flag = new Paint().box(0, -0.42, 0, 0.3, 0.44, 0.035, cssColor("--c3", c.el)).box(0, -0.09, 0, 0.2, 0.18, 0.18, cssColor("--c3", c.el)).mesh();
+    const flag = this.flag = new Paint().box(0, -0.42, 0, 0.3, 0.44, 0.035, cssColor("--c3", c.el)).box(0, -0.09, 0, 0.2, 0.18, 0.18, cssColor("--c3", c.el)).mesh();
     flag.castShadow = false;
     this.rope.add(strand, other, flag);
-    this.rope.position.y = HOLD;
+    strand.frustumCulled = other.frustumCulled = false;
     stage.renderer.shadowMap.autoUpdate = false;
     stage.renderer.shadowMap.needsUpdate = true;
     if (c.still || c.calm) stage.director.drift = 0;
+  }
+
+  async ahead(s: TugScene, pace: Pace) {
+    this.take = await Take.load("tug");
+    await pace.breathe(true);
   }
 
   set(s: TugScene) {
@@ -94,26 +130,16 @@ export class Tug implements Scene<TugScene> {
       this.stage = 0;
       this.from = this.x;
     }
-    if (s.settled && s.winner !== null) {
-      this.x = (s.winner === "draw" ? 0 : (s.winner ? 1 : -1) * 1.12) * REACH;
-      this.stage = 2;
-      this.t = 99;
-      this.creak = -1;
-      this.pose(0);
-      this.fell = true;
-      for (const m of this.men) {
-        const won = s.winner === m.side;
-        m.av.setExpr(won ? "laugh" : "smile");
-        m.av.face3(0);
-        if (won) pride(m.av);
-        else m.av.play("Good_Sport", { fade: 0, hold: true });
-      }
-    } else if (this.c.still) {
+    if (s.stop && s.winner !== null) this.leave();
+    if (!before && s.ready && s.winner === null && !this.c.still) this.begin();
+    if (this.c.still) {
       this.x = (s.pos / 100) * REACH;
       this.force = [...s.force];
       if (ends) {
         this.stage = 2;
-        this.fell = true;
+        this.t = 99;
+        this.x = s.winner === "draw" ? 0 : (s.winner ? 1 : -1) * REACH * 1.12;
+        this.pose(0);
         this.finish(s.winner!);
       } else if (s.winner === null) this.strain();
       this.pose(0);
@@ -133,6 +159,7 @@ export class Tug implements Scene<TugScene> {
       stage.scene.add(av.root);
       return av;
     };
+    const figs = new Map(this.men.map((m) => [m.av, m.fig]));
     this.men = [];
     this.fans = [];
     tags.clear();
@@ -147,7 +174,10 @@ export class Tug implements Scene<TugScene> {
         av.place(base, d * -0.065, d * (-Math.PI / 2));
         av.play("Pull_Idle", { fade: 0, speed: 0.9 + (i % 3) * 0.1 });
         av.setExpr("determined");
-        this.men.push({ av, id: m.id, i, side: index, base, seed: i * 1.7 + index, top: hatTop(av) });
+        this.men.push({ av, fig: figs.get(av) ?? new Figure(av), go: 0, on: false, from: { x: 0, lean: 0 }, id: m.id, i, side: index, base, seed: i * 1.7 + index, top: hatTop(av) });
+        figs.delete(av);
+        const fig = this.men.at(-1)!.fig;
+        if (this.take) for (const x of [LOSE[i]!, WIN[i]!, "tie.a"]) fig.learn(this.take, x, index === 1);
         tags.add(m.id, names.get(m.id)!, css.tagUp!).toggleAttribute("data-few", true);
       });
       const rest = members.slice(on, on + 24);
@@ -162,6 +192,7 @@ export class Tug implements Scene<TugScene> {
         this.fans.push({ av, id: m.id, side: index, next: Math.random() * 2.5 });
       });
     }
+    for (const f of figs.values()) f.dispose();
     for (const a of old.values()) a.dispose();
   }
 
@@ -169,7 +200,64 @@ export class Tug implements Scene<TugScene> {
     const d = this.c.stage.director;
     const w = Math.max(...this.men.map((m) => Math.abs(m.base)), 2.6) + REACH * (1 - ALONG) + 0.55;
     this.shot = d.fit(-w, w, -2.2, 0.95, 1.5, 17, 24, 1);
-    if (!this.fell || this.s?.settled || this.c.still) d.cut({ ...this.shot, at: this.along() });
+    if (this.fell && !this.c.still) return void (this.t > TURN && d.cut(this.heroes(1)));
+    d.cut(this.enter === null ? { ...this.shot, at: this.along() } : this.low());
+  }
+  /** the entrance is seen from near the ground, close to the flag, and creeps nearer; when the rope comes up the picture opens */
+  private low(t = 0): Shot {
+    const s = this.shot!, k = ease((t - 2.45) / 1.45), q = 1 - k, to = this.along();
+    return { at: this.point2.set(to.x * k, 0.42 * q + to.y * k, to.z * k), az: (-8 + t) * q, el: 5 * q + s.el * k, d: s.d * ((0.76 - 0.02 * t) * q + k), fov: s.fov };
+  }
+  /** whoever won, all of them, from the front */
+  private heroes(near: number): Shot {
+    const w = this.s!.winner, l = this.men.filter((m) => w === "draw" || m.side === w).map((m) => m.av.x + (w === "draw" ? 0 : (m.side ? 1 : -1) * 0.38));
+    const s = this.c.stage.director.fit(Math.min(...l) - 0.55, Math.max(...l) + 0.55, -0.1, 0.35, 1.45, 9, 21, 1.02);
+    return { ...s, az: w === "draw" ? 0 : w ? 5 : -5, d: s.d * near };
+  }
+
+  /** the teams stand outside in the dark, the rope lies there */
+  private begin() {
+    this.enter = 0;
+    for (const m of this.men) {
+      const act = GRAB[(m.i + m.side * 2) % 6]!;
+      m.fig.perform(this.take!, act);
+      m.fig.place(m.base, (m.side ? 1 : -1) * -0.065, (m.side ? 1 : -1) * (-Math.PI / 2));
+      m.fig.seek(0);
+      this.c.tags.show(m.id, false);
+      if (m.i < 3) for (const [t] of this.take!.acts[act]!.steps) if (t < 1.9) this.steps.push({ t, x: (m.side ? 1 : -1) * (3 - t) });
+    }
+    this.steps.sort((a, b) => a.t - b.t);
+    for (const q of this.fans) q.av.lookAt({ x: 0, y: 0.5, z: 0 });
+    this.c.stage.mood(0);
+    this.layout();
+  }
+  private entrance(dt: number) {
+    const { stage, say, tags } = this.c, m = this.take!.acts["grab.a"]!.marks, end = this.take!.acts["grab.a"]!.secs, was = this.enter!;
+    const t = (this.enter = was + this.clock2.step(dt) / this.c.k), up = HOLD * ease((t - m.take! - 0.1) / 0.38);
+    this.line.uL.value = this.line.uR.value = up;
+    this.line.uSag.value = 0.13 * ease((t - m.take! - 0.1) / 0.4) * (1 - ease((t - m.tight! + 0.12) / 0.16));
+    if (t > m.tight!) this.rope.rotation.x = Math.sin((t - m.tight!) * 60) * 0.03 * Math.exp(-5 * (t - m.tight!));
+    this.flag.rotation.x = (1 - up / HOLD) * 1.45;
+    while (this.steps.length && this.steps[0]!.t <= t) say("end.step", this.c.vec(this.steps.shift()!.x, 0.1, 0), { gain: 0.4 });
+    if (was < m.tight! && t >= m.tight!) {
+      say("tug.creak", this.rope.position, { gain: 0.8 });
+    }
+    stage.director.put(this.low(t));
+    // the light opens with the jolt: the people first, the ground and the sky with them
+    stage.mood(ease((t - m.tight! + 0.05) / 0.95), ease(t / 0.9));
+    for (const x of this.men) x.fig.seek(t);
+    if (t < end) return;
+    this.enter = null;
+    stage.mood(1);
+    this.rope.rotation.x = this.flag.rotation.x = this.line.uSag.value = 0;
+    this.line.uL.value = this.line.uR.value = HOLD;
+    for (const x of this.men) {
+      x.av.place(x.base, (x.side ? 1 : -1) * -0.065, (x.side ? 1 : -1) * (-Math.PI / 2));
+      x.av.play("Pull_Idle", { fade: 0, speed: 0.9 + (x.i % 3) * 0.1 });
+      x.av.setExpr("determined");
+      x.av.melt(0.45);
+      tags.show(x.id, true);
+    }
   }
   private along = () => this.shot!.at.clone().setX(this.shot!.at.x + Math.max(-1, Math.min(1, this.x / REACH)) * REACH * ALONG);
 
@@ -189,39 +277,98 @@ export class Tug implements Scene<TugScene> {
     }
   }
 
+  /** the rope gives way: from here on everybody has an act of their own */
   private finish(w: 0 | 1 | "draw") {
     const { stage, say, still, k } = this.c;
+    this.fell = true;
     for (const m of this.men) {
-      const a = m.av;
-      if (w === "draw") {
-        a.setExpr("cry_happy");
-        a.play("Good_Sport", { hold: true });
-      } else if (m.side === w) {
-        a.setExpr("laugh");
-        a.face3(0);
-        if (still) a.play("Cheer", { fade: 0, hold: true });
-        else a.play("Victory_Jump", { fade: 0.25, speed: 0.9 + (m.seed % 0.3) });
-      } else {
-        a.setExpr("dizzy");
-        a.play("Fall_Over", { fade: 0.1, speed: 2, hold: true });
-      }
+      m.go = w === "draw" ? 0.09 * m.i + 0.05 * m.side : m.side === w ? 0.05 + WAKE * m.i : NEXT * m.i;
+      if (still) this.play(m), m.fig.seek(99);
     }
-    if (w === "draw" || still) return;
-    const d = w ? 1 : -1;
-    stage.director.chase({ at: this.c.vec(d * 1.8, 0.75, 0), az: -d * 14, el: 12, d: stage.director.now.d * 0.86, fov: 24 }, 1.3 * k);
-    say("tug.tumble", null, { pan: -d * 0.4, delay: 0.95 });
+    if (w === "draw" || still) return still ? stage.director.cut(this.heroes(1)) : undefined;
+    say("tug.tumble", null, { pan: (w ? -1 : 1) * 0.4, delay: 0.75 * k });
+  }
+  /** the clips let go of this one */
+  private play(m: Man) {
+    const w = this.s!.winner, a = m.av.root;
+    m.on = true;
+    m.from = { x: a.position.x, lean: a.rotation.x };
+    m.fig.perform(this.take!, w === "draw" ? "tie.a" : m.side === w ? WIN[m.i]! : LOSE[m.i]!, { mirror: m.side === 1, melt: 0.24 });
+  }
+  private left = false;
+  /** everybody in their last pose, a print of each team; the scene is over */
+  private leave() {
+    const s = this.s!, w = s.winner!, { stage, tags } = this.c, cam = stage.camera;
+    if (this.left || !s.onEnd) return;
+    this.left = true;
+    if (!this.fell) this.finish(w);
+    for (const m of this.men) {
+      if (!m.on) this.play(m);
+      m.fig.place(m.from.x, 0.065, (m.side ? 1 : -1) * (-Math.PI / 2));
+      m.fig.seek(m.fig.act!.secs - 0.05);
+    }
+    this.line.uL.value = this.line.uR.value = 0.03;
+    // for the photo each team moves together: three in front, the others in the gaps behind; whoever lies flat lies before them
+    const spot: [number, number] = [0, 0];
+    for (const m of this.men) {
+      const flat = m.fig.act === this.take!.acts["lose.b"], k = flat ? 0 : spot[m.side]++, p = m.av.bone("hips").getWorldPosition(this.point), mid = (m.side ? 1 : -1) * 4;
+      const row = Math.floor(k / 3), x = flat ? mid : mid + ((k % 3) - 1 + (row ? 0.5 : 0)) * 0.78, z = flat ? 0.62 : -row * 0.7;
+      m.av.root.position.x += x - p.x;
+      m.av.root.position.z += z - p.z;
+      m.fig.settle();
+    }
+    this.rope.visible = false;
+    for (const q of this.fans) q.av.root.visible = false;
+    const team = (i: 0 | 1) => this.men.filter((m) => m.side === i).map((m) => m.av), order: (0 | 1)[] = w === 1 ? [1, 0] : [0, 1];
+    for (const m of this.men) tags.show(m.id, false);
+    const out = order.filter((i) => team(i).length).map((i, act) => ({ act, img: snap(stage, () => {
+      const l = team(i), x = l.reduce((a, b) => a + b.bone("hips").getWorldPosition(this.point).x, 0) / l.length;
+      cam.fov = 21;
+      cam.near = 0.5;
+      cam.position.set(x + (i ? 0.7 : -0.7), 1.25, 7);
+      cam.lookAt(x, 0.6, 0);
+      onto(cam, l, 0.05);
+    }) }));
+    stage.render();
+    s.onEnd(out);
+  }
+  /** one frame of the ending, t seconds after the rope gave way */
+  private over(t: number, before: number) {
+    const { stage, fx, say, k } = this.c, w = this.s!.winner!;
+    const low = (at: number, to = 0.03) => HOLD + (to - HOLD) * ease((t - at) / 0.32) ** 1.4;
+    if (w === "draw") this.line.uL.value = this.line.uR.value = low(0.55);
+    else (w ? this.line.uL : this.line.uR).value = low(0.72), ((w ? this.line.uR : this.line.uL).value = t < 1.9 ? low(0.1, 0.4) : 0.4 + (0.03 - 0.4) * ease((t - 1.9) / 0.3) ** 1.4);
+    this.flag.rotation.x = (1 - Math.min(1, (this.line.uL.value + this.line.uR.value) / 2 / HOLD)) * 1.45;
+    this.flag.position.y = Math.max(0.05, (this.line.uL.value + this.line.uR.value) / 2);
+    for (const m of this.men) {
+      const u = t - m.go, d = m.side ? 1 : -1;
+      if (u < 0) continue;
+      if (!m.on) this.play(m);
+      const q = ease(u / 0.26);
+      m.fig.place(m.from.x, d * -0.065 + (m.side ? 0.13 * ease(u / 0.34) : 0), d * (-Math.PI / 2));
+      m.av.root.rotation.x = m.from.lean * (1 - q);
+      m.fig.seek(u);
+      const hit = m.fig.act!.marks.hit;
+      if (hit && before - m.go < hit && u >= hit) fx.dust(m.av.bone("hips").getWorldPosition(this.point).x, 0, 0.1, 5, 0.09, 0xfff0d0), say("lobby.land", this.point, { gain: 0.45 });
+    }
+    if (t >= STAND) return this.leave();
+    if (w === "draw") return;
+    // the cut lies in the moment they stop: first the rope in the hands, then it dawns on them, then the picture goes nearer
+    if (before < TURN && t >= TURN) stage.director.cut(this.heroes(1.06)), stage.director.move(this.heroes(0.97), 3.2 * k);
+    if (before < 2.15 && t >= 2.15) {
+      say("end.winner");
+      if (!this.c.calm) fx.confetti((w ? 1 : -1) * (1.12 * REACH + 2.2), 2.4, 0, 0, 120);
+    }
   }
 
   /** `amount` = how much the bodies and the rope tremble */
   private pose(amount: number) {
-    const w = this.s!.winner;
     const jerk = amount * 0.022;
     const x = this.x + Math.sin(this.clock * 11) * jerk + Math.sin(this.clock * 6.3) * jerk;
     this.rope.position.x = x;
     this.rope.rotation.x = Math.sin(this.clock * 17) * 0.02 * amount;
     for (const m of this.men) {
-      const lost = this.fell && w !== null && w !== "draw" && m.side !== w;
-      if (this.fell && !lost && w !== "draw") continue;
+      if (m.on) continue;
       const f = this.force[m.side];
       // the harder they pull, the further their weight goes back; the two teams never sway in step
       m.av.root.position.x = m.base + x + (m.side ? 1 : -1) * f * 0.07 + Math.sin(this.clock * (3 + f * 4) + m.seed) * 0.02 * f;
@@ -253,12 +400,13 @@ export class Tug implements Scene<TugScene> {
   }
 
   update(dt: number) {
-    const { k, still, tags, say, stage, fx } = this.c;
+    const { k, still, tags, say, stage } = this.c;
     const s = this.s;
     if (!s) return;
     const step = still ? 0 : dt;
     this.clock += step;
-    if (!still && s.winner === null) this.pull(Math.min(dt, 0.05));
+    if (this.enter !== null && s.winner === null) this.entrance(dt);
+    else if (!still && s.winner === null) this.pull(Math.min(dt, 0.05));
     if (!still && s.winner !== null) {
       this.t += step;
       const t = this.t / k, w = s.winner;
@@ -279,31 +427,30 @@ export class Tug implements Scene<TugScene> {
         if (p >= 1) {
           this.stage = 2;
           this.pose(0);
-          this.fell = true;
-          this.creak = 0;
-          stage.director.kick(1);
           this.finish(w);
+          this.fall = 0;
         }
       }
-      if (this.stage === 2 && w !== "draw" && t > 1.5 && t < 2) this.x += (w ? 1 : -1) * 0.5 * dt;
-      if (this.stage === 2 && w !== "draw" && t > 2.4 && this.creak >= 0) {
-        this.creak = -1;
-        for (const m of this.men) {
-          if (m.side === w) continue;
-          fx.dust(m.av.x + (m.side ? -0.4 : 0.4), 0, 0.1, 5, 0.09, 0xfff0d0);
-        }
-        if (!this.c.calm) fx.confetti((w ? 1 : -1) * 2.4, 2.4, 0, 0, 120);
+      if (this.stage === 2) {
+        const before = this.fall;
+        this.fall += this.clock2.step(step) / k;
+        if (w !== "draw" && this.fall < 0.5) this.x += (w ? 1 : -1) * 0.9 * (1 - this.fall / 0.5) * dt;
+        this.over(this.fall, before);
       }
       this.pose(amount);
     }
     this.discs.begin();
     tags.avoid.length = 0;
     for (const m of this.men) {
-      m.av.update(step);
-      // the weight goes back as far as they pull (the figure sets its own turn first); whoever fell or cheers has no rope to lean on
       m.av.root.rotation.order = "YXZ";
-      m.av.root.rotation.x = this.fell ? 0 : -(0.05 + 0.34 * this.force[m.side]);
-      this.discs.put(m.av.x, 0.02, m.av.z, 0.8);
+      if (this.enter === null && !m.on) {
+        m.av.update(step);
+        // the weight goes back as far as they pull (the figure sets its own turn first)
+        m.av.root.rotation.x = -(0.05 + 0.34 * this.force[m.side]);
+        m.fig.settle();
+      }
+      m.av.bone("hips").getWorldPosition(this.point);
+      this.discs.put(this.point.x, 0.02, this.point.z, 0.8);
       // over the head like in the hall; it goes along when they lean or fall
       const q = headAt(m.av, this.point);
       tags.at(m.id, q.x, q.y + m.top, q.z);
@@ -311,7 +458,7 @@ export class Tug implements Scene<TugScene> {
     }
     for (const q of this.fans) {
       q.next -= step;
-      const good = s.winner !== null ? q.side === s.winner : this.force[q.side] > HARD;
+      const good = s.winner !== null ? q.side === s.winner && this.fall > 1.6 : this.force[q.side] > HARD;
       if (q.next < 0 && !q.av.busy) {
         const c = good ? (["Cheer", "Hop", "Clap", "Clap"] as const) : (["Clap", "Idle_Look", "Idle", "Clap"] as const);
         q.av.play(c[Math.floor(Math.random() * 4)]!);
@@ -324,7 +471,13 @@ export class Tug implements Scene<TugScene> {
     this.discs.end();
   }
   people = () => [...this.men.map((m) => m.av), ...this.fans.map((q) => q.av)];
+  /** for smooth.mjs: the first of the winners, while they play an act and have let go of the pose before it */
+  get done() { return this.left; }
+  hero = () => this.left ? null : this.men.find((m) => !m.i && m.side === (this.s?.winner === 1 ? 1 : 0) && (this.enter !== null || (m.on && this.fall - m.go > 0.25)))?.av ?? null;
+  /** seconds in which the hero runs, jumps or falls (smooth.mjs) */
+  get fast() { const m = this.men[0], t = this.enter ?? this.fall - (m?.go ?? 0); return !!m?.fig.act?.fast?.some(([a, b]) => t >= a && t <= b); }
   dispose() {
+    for (const m of this.men) m.fig.dispose();
     for (const a of this.people()) a.dispose();
   }
 }

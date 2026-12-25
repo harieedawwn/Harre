@@ -225,7 +225,6 @@ function Names({ v, cmd, close }: { v: PickerHostView; cmd: (c: object) => void;
 function World({ v, now, onLost, onHero, onPick }: { v: PickerHostView; now: () => number; onLost: () => void; onHero: (on: boolean) => void; onPick: (slot: number) => void }) {
   const el = useRef<HTMLDivElement>(null);
   const tags = useRef<HTMLDivElement>(null);
-  const dark = useRef<HTMLDivElement>(null);
   const world = useRef<PickerWorld | null>(null);
   const view = useRef(v);
   view.current = v;
@@ -250,7 +249,6 @@ function World({ v, now, onLost, onHero, onPick }: { v: PickerHostView; now: () 
           perf: new URLSearchParams(location.search).has("perf"),
           css: { name: s.tag!, spot: s.num!, bubble: s.bubble! },
           text: { counting: t("picker.counting") },
-          dark: (on) => dark.current?.toggleAttribute("data-on", on),
           panel: () => {
             const { clientWidth: w, clientHeight: h } = el.current ?? document.body;
             return (PANEL_U * Math.min(w / 1600, h / 900)) / w;
@@ -272,7 +270,6 @@ function World({ v, now, onLost, onHero, onPick }: { v: PickerHostView; now: () 
       });
     return () => {
       dead = true;
-      dark.current?.removeAttribute("data-on");
       removeEventListener("resize", resized);
       world.current = null;
       w?.dispose();
@@ -291,7 +288,6 @@ function World({ v, now, onLost, onHero, onPick }: { v: PickerHostView; now: () 
   return (
     <div className={s.world} data-ready={ready} {...handlers}>
       <div ref={el} className={s.canvas} />
-      <div ref={dark} className={s.dark} data-testid="dark" />
       <div ref={tags} className={s.tags} aria-hidden="true" />
     </div>
   );

@@ -1,6 +1,6 @@
 /** P16: ×2 and ×4 cards in a real game, the invite link, a laptop player on the keyboard, and what `/` is in a wide and a narrow window. */
 import { expect, test } from "@playwright/test";
-import { Bot, createRoom, hostPage, joinViaForm, vi, watch } from "./m1.helpers";
+import { Bot, createRoom, hostPage, joinViaForm, vi, watch, table } from "./m1.helpers";
 
 const choices = ["Đỏ", "Xanh", "Vàng", "Lục"].map((text, i) => ({ id: "abcd"[i], text, image: null, correct: i === 0 }));
 const QUIZ = { harre: 1, title: "Thẻ nhân điểm", lang: "vi", theme: { color: "plum", ground: "hill" }, questions: (["double", "standard", "quadruple"] as const).map((points, i) => ({ qid: `q${i + 1}`, type: "choice", prompt: `Câu số ${i + 1}`, image: null, timeMs: 20000, points, explain: null, choices })) };
@@ -63,7 +63,7 @@ test("a laptop player joins by the invite link and plays a ×2 and a ×4 questio
       await expect(p.getByTestId("result")).toHaveCount(0, { timeout: 300 }).catch(async (e) => { if (!(await p.getByTestId("boost").count())) throw e; });
     }).toPass({ timeout: 10_000 });
   }
-  await expect(host.getByText(vi["podium.title"])).toBeVisible();
+  await expect(table(host)).toBeVisible();
   expect(errors).toEqual([]);
 });
 

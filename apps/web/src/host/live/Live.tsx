@@ -39,7 +39,7 @@ export const canFilm = () => can3D() && level() !== "low";
 /** while people join: code, bodies and clips, so the first board opens at once */
 export const warm3D = (mode: string) => { if (can3D()) void chunk().then((m) => m.warm(mode === "tug" || mode === "race" || mode === "cup"), () => { /* offline: the flat version plays */ }); };
 
-const OWN: Record<SceneKind, readonly string[]> = { hall: ["lobby.land"], podium: ["end.place", "end.winner"], tug: ["tug.", "end.winner"], race: ["race."], moment: ["moment.", "board.lead", "ui.press"], film: ["end."], cine: ["end."], duel: [] };
+const OWN: Record<SceneKind, readonly string[]> = { hall: ["lobby.land"], tug: ["tug.", "end.winner"], race: ["race."], moment: ["moment.", "board.lead", "ui.press"], cine: ["end."], duel: [] };
 
 /**
  * `area` = selector of the element the scene is framed in; the canvas itself covers the whole stage, so people can fall in from

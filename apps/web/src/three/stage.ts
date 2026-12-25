@@ -3,7 +3,7 @@
  * that only acts at cuts, and `?perf` counters. Contents (map, avatars, effects) are added by the caller.
  */
 import * as THREE from "three";
-import { lights, releaseRamps } from "./look";
+import { EDGE, lights, releaseRamps } from "./look";
 import { Director } from "./camera";
 
 export interface StageOptions {
@@ -52,6 +52,8 @@ const LEVELS = [
 const SLOW_S = 5;
 
 export class Stage3D {
+  /** speed of every stage's clock: slow motion and pause on /cine.html */
+  static rate = 1;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(28, 16 / 9, 0.25, 110);
   readonly director: Director;
@@ -74,6 +76,9 @@ export class Stage3D {
   private perf: HTMLElement | null = null;
   private dead = false;
   private drawn = false;
+  private sky: THREE.Mesh | null = null;
+  private fill: THREE.HemisphereLight;
+  private day: [number, number];
   private active = true;
 
   constructor(el: HTMLElement, private opt: StageOptions = {}) {
@@ -105,9 +110,11 @@ export class Stage3D {
       l.fill.groundColor.set(0xe9a57c);
       l.fill.intensity = 1.6;
     }
+    this.fill = l.fill;
+    this.day = [l.sun.intensity, l.fill.intensity];
     this.scene.add(l.sun, l.sun.target, l.fill);
     if (opt.room) this.scene.background = new THREE.Color(opt.room);
-    else if (!opt.clear) this.scene.add(sky(opt.golden));
+    else if (!opt.clear) this.scene.add((this.sky = sky(opt.golden)));
     this.director = new Director(this.camera);
     // start in the middle: strong machines climb, weak ones step down, both at the next cut
     this.level = opt.weak ? 4 : (navigator.hardwareConcurrency || 4) >= 8 ? 1 : 2;
@@ -151,7 +158,7 @@ export class Stage3D {
     // the first frame's timestamp can be older than the moment the loop was started
     const raw = Math.max(0, now - this.last);
     this.last = now;
-    this.step(Math.min(raw / 1000, 0.1));
+    this.step(Math.min(raw / 1000, 0.1) * Stage3D.rate);
     this.frameMs += (Math.min(raw, 400) - this.frameMs) * 0.06;
     this.slow = this.frameMs > 40 ? this.slow + raw / 1000 : 0;
     if (this.slow > SLOW_S) (this.slow = -Infinity), this.opt.onSlow?.();
@@ -176,6 +183,14 @@ export class Stage3D {
     const i = this.renderer.info.render;
     const m = this.renderer.info.memory;
     return { calls: i.calls, triangles: i.triangles, ms: this.frameMs, level: this.level, geometries: m.geometries, textures: m.textures };
+  }
+
+  /** How much of the day is there: 1 = as ever, 0 = night, when a low lamp from behind draws nothing but the edges of people. Nobody is painted dark, the light is missing. */
+  mood(k: number, edge = 1) {
+    this.sun.intensity = this.day[0] * k;
+    this.fill.intensity = this.day[1] * (0.03 + 0.97 * k);
+    if (this.sky) (this.sky.material as THREE.ShaderMaterial).uniforms.day!.value = k;
+    EDGE.uEdge.value.set(0xbcd0ff).multiplyScalar(2.6 * edge * (1 - k));
   }
 
   /** how often a crowd's bodies should be posed at this quality: every n-th frame */
@@ -229,6 +244,7 @@ export class Stage3D {
 
   dispose() {
     this.dead = true;
+    EDGE.uEdge.value.set(0);
     this.pause();
     document.removeEventListener("visibilitychange", this.vis);
     this.ro.disconnect();
@@ -252,19 +268,19 @@ export class Stage3D {
 function sky(golden = false): THREE.Mesh {
   const [top, mid, low] = golden ? [[0.52, 0.62, 0.84], [1, 0.8, 0.58], [1, 0.72, 0.48]] : [[0.5, 0.78, 0.95], [0.78, 0.92, 0.98], [0.99, 0.94, 0.84]];
   const m = new THREE.ShaderMaterial({
-    uniforms: { top: { value: top }, mid: { value: mid }, low: { value: low }, rise: { value: golden ? 0.42 : 0.7 } },
+    uniforms: { top: { value: top }, mid: { value: mid }, low: { value: low }, rise: { value: golden ? 0.42 : 0.7 }, day: { value: 1 } },
     side: THREE.BackSide,
     depthWrite: false,
     vertexShader: "varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * mat4( mat3( modelViewMatrix ) ) * vec4( position, 1.0 ); gl_Position = p.xyww; }",
     fragmentShader: /* glsl */ `
       varying vec3 d;
       uniform vec3 top, mid, low;
-      uniform float rise;
+      uniform float rise, day;
       void main(){
         vec3 n = normalize( d );
         vec3 c = mix( mid, top, smoothstep( 0.0, rise, n.y ) );
         c = mix( c, low, smoothstep( 0.05, -0.75, n.y ) );
-        gl_FragColor = vec4( c, 1.0 );
+        gl_FragColor = vec4( c * mix( vec3( 0.045, 0.06, 0.12 ), vec3( 1.0 ), day ), 1.0 );
       }`,
   });
   const s = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 3), m);

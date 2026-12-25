@@ -1,8 +1,13 @@
-/** Rare moments between a question and the board: one short picture each, with its own camera. The words are in host/rare/Rare.tsx. */
+/**
+ * Rare moments between a question and the board: seven small ideas of three seconds, acted in Blender (tools/3d/cine/moments.py), each with its
+ * own way of looking. The light comes up on them as they begin. The words are in host/rare/Rare.tsx.
+ */
 import * as THREE from "three";
-import type { Avatar } from "../../three/avatars";
+import { Figure } from "../../three/cine/figure";
+import { Clock, Take } from "../../three/cine/take";
 import { ContactShadows } from "../../three/fx";
-import { pride } from "../../three/habits";
+import type { Pace } from "../../three/pace";
+import { hatTop } from "./overhead";
 import type { Ctx, Scene } from "./scenes";
 
 export type RareKind = "solo" | "streak" | "jump" | "lastUp" | "close" | "noneRight" | "allRight";
@@ -16,198 +21,135 @@ function places(n: number, rows: number, dx: number): { x: number; z: number }[]
     const m = Math.min(c - (r % 2), n - out.length);
     // the last row may be short: it stays on the grid of its row, so nobody ends up behind a head
     const line = Array.from({ length: c - (r % 2) }, (_, i) => (i - (c - (r % 2) - 1) / 2) * dx).sort((a, b) => Math.abs(a) - Math.abs(b) || a - b).slice(0, m);
-    out.push(...line.map((x) => ({ x, z: -r * 2 })));
+    out.push(...line.map((x) => ({ x, z: -r * 1.55 })));
   }
   return out;
 }
-interface One { av: Avatar; y: number; v: number; at: number; down: boolean; land?: () => void }
+interface One { fig: Figure; act: string; mirror?: boolean; at: number; x: number; z: number; h: number }
 
-const FOV = 22;
-/** seconds until the class photo is taken */
-export const SHUTTER = 1.15;
+const FOV = 22, SIDE = Math.PI / 2;
+/** seconds until the class photo is taken; the wave has gone through the class by then */
+export const SHUTTER = 2.25;
 
 export class MomentScene implements Scene<MomentState> {
   private ones: One[] = [];
   private discs = new ContactShadows(120);
+  private clock = new Clock();
   private t = 0;
   private s: MomentState | null = null;
-  private beat = 0;
-  private look: THREE.Vector3 | null = null;
-  private burst = 0;
+  private take: Take | null = null;
+  private shutter = false;
+  private v = new THREE.Vector3();
 
   constructor(private c: Ctx) {
     c.stage.scene.add(this.discs.mesh);
     c.stage.director.drift = 0;
   }
+  async ahead(_: MomentState, pace: Pace) {
+    this.take = await Take.load("moments");
+    await pace.breathe(true);
+  }
 
   set(s: MomentState) {
     if (this.s) return;
     this.s = s;
-    const { f, stage } = this.c;
-    for (const p of s.who) {
-      const av = f.spawn(p.code, p.name, { id: p.id });
+    const { f, stage } = this.c, crowd = s.who.length > 6;
+    s.who.forEach((p, i) => {
+      const av = f.spawn(p.code, p.name, { id: p.id }), o: One = { fig: new Figure(av, { plain: crowd }), act: "ola", at: 0, x: 0, z: 0, h: 0 };
       stage.scene.add(av.root);
-      this.ones.push({ av, y: 0, v: 0, at: 0, down: true });
-    }
-    this.stageIt();
+      switch (s.id) {
+        case "solo": case "streak": case "jump": case "lastUp": o.act = s.id; o.h = s.id === "streak" ? 0.16 : 0; break;
+        // back to back, shoulders almost touching
+        case "close": Object.assign(o, { act: "close", mirror: !!i, x: (i ? 1 : -1) * 0.2, h: (i ? 1 : -1) * SIDE, at: i * 0.06 }); break;
+        case "noneRight": { const w = (i - (s.who.length - 1) / 2) * 0.66; Object.assign(o, { act: i % 2 ? "none.b" : "none.a", x: w, z: -Math.abs(w) * 0.42, h: -w * 0.3, at: -0.1 + ((i * 3) % 5) * 0.07 }); break; }
+      }
+      this.ones.push(o);
+    });
     this.layout();
-  }
-
-  private stageIt() {
-    const { still, k } = this.c;
-    const [a, b] = this.ones;
-    if (!a) return;
-    const fall = (o: One, from: number, at: number, land: () => void) => {
-      if (still) return land();
-      o.y = from;
-      o.at = at * k;
-      o.down = false;
-      o.land = land;
-      o.av.play("Jump_Air", { fade: 0 });
-    };
-    switch (this.s!.id) {
-      case "solo": // walks into the light and strikes a pose
-        a.av.place(0, still ? 0 : -1.5, 0);
-        a.av.setExpr("smug");
-        if (still) pride(a.av);
-        else a.av.moveTo(line(-1.5, 0), 2 / k, () => { pride(a.av); a.av.setExpr("laugh"); });
-        break;
-      case "streak": // cannot be stopped: runs and runs
-        a.av.place(0, 0, 0.45);
-        a.av.setExpr("determined");
-        a.av.play("Run_Fast", { fade: 0, speed: still ? 0 : 0.95 });
-        break;
-      case "jump":
-        a.av.setExpr("cry_happy");
-        fall(a, 3.4, 0.1, () => a.av.play("Victory_Jump", { fade: 0.1, speed: still ? 0 : 1 }));
-        break;
-      case "lastUp":
-        a.av.place(0, 0, -0.25);
-        a.av.setExpr("cry_happy");
-        fall(a, -2.4, 0.05, () => a.av.play("Pose_Hero", { hold: true }));
-        a.v = -8.4; // leaps up from below
-        break;
-      case "close":
-        a.av.place(-0.6, 0, 1);
-        b?.av.place(0.6, 0, -1);
-        for (const o of [a, b]) {
-          if (!o) continue;
-          o.av.setExpr("determined");
-          fall(o, 3, o === a ? 0.05 : 0.22, () => { o.av.play(o === a ? "Pose_Hero" : "Pose_Cool", { hold: true }); o.av.setExpr("smile"); });
-        }
-        break;
-      case "noneRight": // five heads together over the question, nobody is singled out
-        this.ones.forEach((o, i, all) => {
-          const w = (i - (all.length - 1) / 2) * 0.62;
-          o.av.place(w * 1.5, -Math.abs(w) * 0.55, -w * 0.4);
-          o.av.setExpr((["surprised", "worried", "neutral"] as const)[i % 3]!);
-          o.av.play((["Idle_Look", "Idle_Stretch", "Idle"] as const)[i % 3]!, { fade: 0 });
-        });
-        break;
-      case "allRight":
-        this.ones.forEach((o, i) => {
-          o.av.setExpr("laugh");
-          if (!still) o.av.play((["Cheer", "Hop", "Clap"] as const)[i % 3]!, { fade: 0, speed: 0.9 + (i % 5) * 0.06 });
-        });
-        if (still) this.photo();
-        break;
+    // the wave runs from the left to the right
+    if (s.id === "allRight") {
+      const w = Math.max(0.1, ...this.ones.map((o) => Math.abs(o.x)));
+      for (const o of this.ones) o.at = 0.05 + (o.x / w + 1) * 0.42 - 0.3;
     }
+    for (const o of this.ones) {
+      o.fig.perform(this.take!, o.act, { mirror: o.mirror });
+      o.fig.place(o.x, o.z, o.h);
+      o.fig.seek(this.c.still ? 2.9 : -o.at);
+    }
+    stage.mood(this.c.still ? 1 : 0.1);
   }
 
   layout() {
-    const d = this.c.stage.director;
-    const { still, k } = this.c;
-    const at = (x: number, y: number, z: number) => this.c.vec(x, y, z);
+    const d = this.c.stage.director, { still, k } = this.c, at = (x: number, y: number, z: number) => this.c.vec(x, y, z);
     /** distance at which so many metres fill the height of the frame */
     const far = (m: number, fov = FOV) => m / 2 / Math.tan((fov * Math.PI) / 360);
-    const r = this.c.region();
+    const r = this.c.region(), wide = r.w / r.h, hat = Math.max(1.2, ...this.ones.slice(0, 6).map((o) => hatTop(o.fig.av) + 0.68));
     const push = (from: [number, number, number, number], to: [number, number, number, number], fov = FOV) => {
       const shot = ([y, az, el, m]: [number, number, number, number]) => ({ at: at(0, y, 0), az, el, d: far(m, fov), fov });
       if (still || this.t > 0) return d.cut(shot(to));
       d.cut(shot(from));
-      d.move(shot(to), 2.4 * k, (t) => 1 - (1 - t) ** 3);
+      d.move(shot(to), 2.8 * k, (t) => t * t * (3 - 2 * t));
     };
-    this.look = null;
     switch (this.s!.id) {
-      case "solo": return push([0.62, -34, 2, 2], [0.72, -12, -5, 1.18]);
-      case "streak": return push([0.6, 38, 3, 1.95], [0.62, 22, 5, 1.5]);
-      case "jump": return push([0.85, 0, 9, 2.6], [0.72, 0, 7, 1.62]);
-      case "lastUp": return push([0.5, 26, -10, 2.1], [0.82, 14, -17, 1.5]);
-      case "close": {
-        const m = Math.max(1.55, 2.4 / (r.w / r.h));
-        return push([0.7, -10, 4, m * 1.2], [0.66, 0, 6, m]);
-      }
-      case "noneRight": {
-        const m = Math.max(1.5, 4.6 / (r.w / r.h));
-        push([0.5, -9, 46, m * 1.25], [0.55, 0, 34, m], 10);
-        this.look = at(0, far(m, 10) * 0.56, far(m, 10) * 0.83);
-        return;
-      }
+      // from far off, alone in all that room, to close by
+      case "solo": return push([0.62, 0, 14, Math.max(2.5, 1.5 / wide)], [hat / 2 + 0.12, -6, 3, Math.max(hat * 0.86, 1.25 / wide)]);
+      // looked up at, going round a little with each stroke
+      case "streak": return push([0.62, 26, 2, Math.max(1.6, 1.4 / wide)], [hat / 2 + 0.06, -10, -4, Math.max(hat * 1.02, 1.3 / wide)]);
+      case "jump": return push([0.72, 14, 24, Math.max(1.95, 1.5 / wide)], [hat / 2, 4, 5, Math.max(hat * 1.12, 1.35 / wide)]);
+      // the lower edge of the picture is the edge they come over
+      case "lastUp": { const m = Math.max(hat * 1.1, 1.3 / wide); return push([m / 2 - 0.02, 7, 0, m], [m / 2 - 0.03, -3, 0, m * 1.03]); }
+      case "close": { const m = Math.max(hat * 1.1, 1.75 / wide); return push([hat / 2 - 0.02, 9, 2, m * 1.12], [hat / 2, 0, 5, m]); }
+      case "noneRight": { const m = Math.max(hat * 1.08, 3.7 / wide); return push([0.6, -7, 38, m * 1.12], [0.62, 0, 24, m], 12); }
       case "allRight": {
         const n = this.ones.length;
         let best: { spots: { x: number; z: number }[]; shot: ReturnType<typeof d.fit> } | null = null;
         for (let rows = 1; rows <= 5 && rows <= n; rows++) {
-          const spots = places(n, rows, 0.68).map((p) => ({ x: p.x, z: p.z * 0.78 }));
-          const x = Math.max(...spots.map((p) => Math.abs(p.x))) + 0.4;
-          const shot = d.fit(-x, x, spots[spots.length - 1]!.z, 0, 1.5, rows > 1 ? 26 : 8, FOV, 1.03);
+          const spots = places(n, rows, 0.7), x = Math.max(...spots.map((p) => Math.abs(p.x))) + 0.45;
+          const shot = d.fit(-x, x, spots[spots.length - 1]!.z, 0, 1.5, rows > 1 ? 26 : 8, FOV, 1.02);
           if (!best || shot.d < best.shot.d) best = { spots, shot };
         }
-        this.ones.forEach((o, i) => o.av.place(best!.spots[i]!.x, best!.spots[i]!.z, 0));
-        return d.cut(best!.shot);
+        this.ones.forEach((o, i) => { o.x = best!.spots[i]!.x; o.z = best!.spots[i]!.z; o.fig.place(o.x, o.z, 0); });
+        if (still || this.t > 0) return d.cut(best!.shot);
+        d.cut({ ...best!.shot, d: best!.shot.d * 1.05 });
+        return d.move(best!.shot, SHUTTER * k, (t) => t * t * (3 - 2 * t));
       }
     }
   }
 
   update(dt: number) {
-    const { still, say, fx, calm } = this.c;
-    const s = this.s!;
-    const step = still ? 0 : dt;
-    if (this.t === 0 && dt > 0) {
+    const { still, say, fx, calm, k, stage } = this.c, s = this.s!, was = this.t;
+    if (was === 0 && dt > 0) {
       if (s.id === "noneRight") say("moment.none", null, { delay: 0.25 });
-      if (s.id === "solo" || s.id === "streak") say("board.lead", null, { delay: 0.3 });
+      if (s.id === "solo" || s.id === "streak") say("board.lead", null, { delay: s.id === "solo" ? 1.5 : 1.9 });
     }
-    this.t += dt;
-    if (s.id === "allRight" && !still && !this.beat && this.t > SHUTTER) {
-      this.beat = 1;
-      say("ui.press");
-      this.photo();
+    this.t += still ? dt : this.clock.step(dt) / k;
+    const t = this.t;
+    if (!still) {
+      stage.mood(Math.min(1, 0.1 + 0.9 * Math.min(1, t / 0.75) ** 2));
+      // the photo holds the class where it is
+      const now = s.id === "allRight" ? Math.min(t, SHUTTER) : t;
+      for (const o of this.ones) o.fig.seek(now - o.at);
+      if (s.id === "allRight" && !this.shutter && t > SHUTTER) (this.shutter = true), say("ui.press");
+      const hit = this.ones[0]?.fig.act?.marks.hit;
+      if (hit && was < hit && t >= hit) {
+        fx.dust(0, 0, 0, 8, 0.08, 0xffffff);
+        say("lobby.land", this.v.set(0, 0, 0));
+        say("board.lead", null, { delay: 0.12 });
+        if (!calm) fx.confetti(0, 1.7, -0.3, 0, 90);
+      }
     }
     this.discs.begin();
     for (const o of this.ones) {
-      const a = o.av;
-      if (!o.down && this.t > o.at) {
-        o.v += 15 * step;
-        o.y -= o.v * step;
-        if (o.y <= 0 && o.v > 0) {
-          o.y = 0;
-          o.down = true;
-          a.rest(0.04);
-          a.play("Jump_Land", { fade: 0.04, speed: 1.4, then: o.land });
-          fx.dust(a.x, 0, a.z, 8, 0.08, 0xffffff);
-          this.c.stage.director.kick(0.8);
-          say("lobby.land", a.root.position);
-          if (!this.burst++) say("board.lead", null, { delay: 0.12 });
-          if (!calm && s.id !== "close") fx.confetti(a.x, 1.7, -0.3, 0, 90);
-        }
-      }
-      a.lookAt(this.look);
-      a.update(step);
-      a.root.position.y = o.y;
-      this.discs.put(a.x, 0, a.z, 0.85, Math.abs(o.y));
+      const p = o.fig.av.bone("hips").getWorldPosition(this.v), up = Math.max(0, p.y - 0.24);
+      if (p.y > 0.05) this.discs.put(p.x, 0, p.z, 0.85, up);
     }
     this.discs.end();
   }
-  /** everybody freezes in a pose of their own */
-  private photo() {
-    const P = ["Pose_Peace", "Pose_Hero", "Pose_Heart", "Pose_Cool", "Pose_Silly", "Pose_Selfie", "Pose_Proud"];
-    this.ones.forEach((o, i) => {
-      o.av.play(P[(i * 3) % P.length]!, { hold: true, fade: 0.12 });
-      o.av.setExpr((["laugh", "smile", "wink", "smug"] as const)[i % 4]!);
-    });
-  }
-  people = () => this.ones.map((o) => o.av);
+  people = () => this.ones.map((o) => o.fig.av);
+  /** for smooth.mjs */
+  hero = () => (this.s?.id === "allRight" && this.t > SHUTTER ? null : (this.ones[0]?.fig.av ?? null));
+  get fast() { const o = this.ones[0]; return !!o?.fig.act?.fast?.some(([a, b]) => this.t - o.at >= a && this.t - o.at <= b); }
   dispose() {
-    for (const o of this.ones) o.av.dispose();
+    for (const o of this.ones) o.fig.dispose(), o.fig.av.dispose();
   }
 }
-const line = (z0: number, z1: number) => Array.from({ length: 31 }, (_, i) => ({ x: 0, z: z0 + ((z1 - z0) * i) / 30 }));

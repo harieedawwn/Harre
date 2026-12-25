@@ -1,7 +1,7 @@
 /** P06: phone memory stays flat and the host releases images across 20 image questions. */
 import { test, expect } from "@playwright/test";
 import { deflateSync } from "node:zlib";
-import { BASE, clickNextUntil, createRoom, hostPage, joinViaForm, vi, watch } from "./m1.helpers";
+import { BASE, clickNextUntil, createRoom, hostPage, joinViaForm, vi, watch, table } from "./m1.helpers";
 
 function crc32(b: Buffer) {
   let c, crc = ~0;
@@ -73,7 +73,7 @@ test("20 image questions: phone never loads media and its heap stays flat; host 
 
   let hostPeak = host0;
   let lastI = -1;
-  const podium = host.getByText(vi["podium.title"]);
+  const podium = table(host);
   await clickNextUntil(host, () => podium.isVisible(), 150_000, async () => {
     const pad = phone.locator("[data-pad]:enabled").first();
     if ((await pad.count()) > 0) await pad.click({ timeout: 1500 }).catch(() => {});

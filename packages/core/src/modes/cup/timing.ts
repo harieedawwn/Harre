@@ -26,8 +26,8 @@ export const readable = (text: string): number => [...text.normalize("NFC").repl
 
 /** from the question to the first answer */
 export function readMs(prompt: string, picture: boolean, pace: keyof typeof PACE): number {
-  const base = Math.min(6000, Math.max(1500, 1200 + 55 * readable(prompt)));
-  return Math.round((base + (picture ? 1500 : 0)) * PACE[pace]);
+  const base = Math.min(4400, Math.max(1100, 850 + 40 * readable(prompt)));
+  return Math.round((base + (picture ? 1100 : 0)) * PACE[pace]);
 }
 /** from the moment the answers stand to the start of the ring */
 export const ringMs = (answers: readonly string[]): number => Math.min(3000, 500 + 30 * Math.max(0, answers.reduce((n, a) => n + readable(a), 0) - 40));

@@ -154,8 +154,7 @@ export class Race implements Scene<RaceScene> {
     f.onStep = (e) => {
       const p = e.avatar.root.position, m = this.men.find((x) => x.av === e.avatar);
       if (!m) return;
-      if (m.p > 0.55 && !this.c.calm) this.c.fx.dust(p.x - 0.1, 0.05, p.z, 1, 0.03 + 0.035 * m.p, 0xf0b08f);
-      if (this.t - this.lastStep > 0.09 && this.direct.who.includes(m.id)) (this.lastStep = this.t), this.c.say("race.step", p, { gain: 0.35 + 0.2 * m.p });
+      if (this.t - this.lastStep > 0.09 && this.direct.who.includes(m.id)) (this.lastStep = this.t), this.c.say("race.step", p, { gain: 0.12 + 0.07 * m.p });
     };
     this.direct.since = -Infinity;
     this.direct.who = [];
@@ -464,6 +463,9 @@ export class Race implements Scene<RaceScene> {
       const tw = el.offsetWidth / 2, ty = q.y - 0.49 * q.s, th = el.offsetHeight;
       const clash = faces.some((o) => o !== q && Math.abs(o.x - q.x) < tw + 0.27 * o.s && ty - th < o.y + 0.34 * o.s && ty > o.y - 0.34 * o.s) || faces.some((o) => o !== q && o.near < q.near && Math.abs(o.x - q.x) < 0.3 * o.s && Math.abs(o.y - q.y) < 0.3 * o.s);
       el.toggleAttribute("data-first", this.t > 1 && q.m.id === lead);
+      // the first five say their place behind the name
+      const no = rank.get(q.m.id)! + 1, place = this.t > 1 && no <= 5 ? String(no) : "";
+      if (el.dataset.place !== place) el.dataset.place = place;
       const out = q.x < r.x || q.x > r.x + r.w || q.y - 0.3 * q.s < r.y || q.y + 0.9 * q.s > r.y + r.h;
       const touch = plates.some((o) => Math.abs(o.x - q.x) < o.w + tw + 6 && Math.abs(o.y - ty) < Math.max(o.h, th) + 6);
       if (clash || touch || out) n.at = this.t + 0.5;

@@ -36,6 +36,36 @@ export function Sec({ onClick, children, disabled }: { onClick: () => void; chil
 /** beside a primary button that does not work yet: how many phones are missing, or another reason */
 export const Need = ({ n, teams, text }: { n?: number; teams?: boolean; text?: string }) => <span className={s.need} role="status">{text ?? (teams ? t("lobby.missingTeams") : t("lobby.missing", { n: n ?? 0 }))}</span>;
 
+const fullNow = () => !!document.fullscreenElement || matchMedia("(display-mode: fullscreen)").matches;
+const toggleFull = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())?.catch?.(() => {});
+/** Full screen: nothing but the picture. The bar slides in while the mouse moves; Space and → work without it. */
+function useFull(): { full: boolean; awake: boolean } {
+  const [full, setFull] = useState(fullNow), [awake, setAwake] = useState(false);
+  useEffect(() => {
+    const m = matchMedia("(display-mode: fullscreen)"), look = () => setFull(fullNow());
+    const key = (e: KeyboardEvent) => { if (e.key.toLowerCase() === "f" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !typing(e.target as HTMLElement)) toggleFull(); };
+    document.addEventListener("fullscreenchange", look);
+    m.addEventListener("change", look);
+    addEventListener("keydown", key);
+    return () => { document.removeEventListener("fullscreenchange", look); m.removeEventListener("change", look); removeEventListener("keydown", key); };
+  }, []);
+  useEffect(() => {
+    if (!full) return setAwake(false);
+    let id = 0, x = -1, y = -1;
+    const move = (e: PointerEvent) => {
+      if (e.type === "pointermove" && Math.abs(e.clientX - x) + Math.abs(e.clientY - y) < 4) return; // a layout change under a still mouse
+      x = e.clientX; y = e.clientY;
+      setAwake(true);
+      clearTimeout(id);
+      id = window.setTimeout(() => setAwake(false), 2000);
+    };
+    addEventListener("pointermove", move);
+    addEventListener("pointerdown", move);
+    return () => { clearTimeout(id); removeEventListener("pointermove", move); removeEventListener("pointerdown", move); };
+  }, [full]);
+  return { full, awake };
+}
+
 const typing = (e: HTMLElement) => e.matches("input:not([type=checkbox]):not([type=radio]),textarea,select,[contenteditable]");
 let last = -1000;
 function onKey(e: KeyboardEvent) {
@@ -52,6 +82,7 @@ function onKey(e: KeyboardEvent) {
 }
 
 export function Shell({ children, strip, leave, music, menu, menuOpen, onMenu, menuLabel, keys = true }: { children: ReactNode; strip?: ReactNode; /** the way out of a room, beside the menu */ leave?: ReactNode; /** the music button, beside the strip */ music?: ReactNode; menu?: ReactNode; menuOpen: boolean; onMenu: (open: boolean) => void; menuLabel: string; /** false where Space and → belong to the content (editor) */ keys?: boolean }) {
+  const { full, awake } = useFull();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [side, setSide] = useState<HTMLElement | null>(null);
   useEffect(() => {
@@ -67,13 +98,14 @@ export function Shell({ children, strip, leave, music, menu, menuOpen, onMenu, m
   }, [menuOpen, onMenu]);
   return (
     <Slot.Provider value={slot}><StripSlot.Provider value={side}>
-      <div className={s.app}>
+      <div className={s.app} data-full={full || undefined} data-awake={awake || menuOpen || undefined}>
         <div className={s.view}>{children}</div>
         <footer className={s.bar}>
           {menu && <button type="button" className={s.menuBtn} aria-expanded={menuOpen} aria-label={menuLabel} onClick={() => onMenu(!menuOpen)}><Icon n={menuOpen ? "close" : "menu"} size={24} /></button>}
           {leave}
           {music}
           <div ref={setSide} className={s.strip}>{strip}</div>
+          {leave && document.fullscreenEnabled && <button type="button" className={`${s.menuBtn} ${s.fullBtn}`} aria-label={t(full ? "host.fullOff" : "host.full")} onClick={toggleFull}><Icon n={full ? "small" : "full"} size={22} /></button>}
           <div ref={setSlot} className={s.acts} />
         </footer>
         {menuOpen && (

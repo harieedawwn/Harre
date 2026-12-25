@@ -14,7 +14,7 @@ type Q = { type: string; choices: { id: string; text: string }[]; prompt: string
 /** the parts of all the views that a bot looks at */
 interface View {
   mode?: string; phase: string; question?: (Partial<Q> & { qid: string; n?: number }) | null; openAt?: number; closesAt?: number; answered?: boolean; eligible?: boolean; canGuess?: boolean; paused?: unknown; pausedAt?: number | null;
-  run?: { ask?: Q & { n: number } }; side?: number | null; canBack?: boolean; backing?: number | null; inRound?: boolean; mine?: unknown; spots?: number; options?: number; multi?: boolean; round?: unknown; left?: number; team?: number | null; free?: number[]; taken?: number[]; hall?: { hand: boolean }; cfg?: { count?: number; device?: string }; me?: { id: string };
+  run?: { ask?: Q & { n: number } }; side?: number | null; canBack?: boolean; backing?: number | null; inRound?: boolean; mine?: unknown; spots?: number; options?: number; multi?: boolean; round?: unknown; left?: number; nextAt?: number; team?: number | null; free?: number[]; taken?: number[]; hall?: { hand: boolean }; cfg?: { count?: number; device?: string }; me?: { id: string };
 }
 const NAMES = "Minh Anh,Gia Bảo,Khánh Chi,Tiến Dũng,Hương Giang,Thu Hà,Quang Huy,Ngọc Khánh,Đăng Khoa,Thảo Linh,Hải Long,Phương Mai,Nhật Nam,Bảo Ngọc,Yến Nhi,Hoàng Phúc,Minh Quân,Diễm Quỳnh,Thái Sơn,Thanh Tâm,Đức Thắng,Anh Thư,Bảo Trâm,Quốc Trung,Cẩm Tú,Anh Tuấn,Hà Vy,Tường Vi,Hải Yến,Trọng Nghĩa,Kim Oanh,Đình Phong,Mỹ Duyên,Công Vinh,Lan Hương,Hữu Đạt,Tuyết Nhung,Xuân Trường,Bích Ngọc,Việt Hoàng".split(",");
 export const MAX_BOTS = NAMES.length;
@@ -117,7 +117,7 @@ class Bot {
     if (mode === "wall" && v.phase === "open" && (v.left ?? 0) > 0) {
       const k = `post${v.round}.${v.left}`;
       if (this.voted.has(k)) return;
-      return this.soon(k, span(1500, 14000), () => { this.voted.add(k); this.send({ t: "post", text: some(POSTS) }); });
+      return this.soon(k, Math.max(0, (v.nextAt ?? 0) - now) + span(1500, 14000), () => { this.voted.add(k); this.send({ t: "post", text: some(POSTS) }); });
     }
     if (v.phase === "lobby" && v.team === null && (v.free?.length || v.cfg?.device === "team")) {
       const to = v.free?.length ? v.free : Array.from({ length: v.cfg?.count ?? 2 }, (_, i) => i).filter((i) => !v.taken?.includes(i));

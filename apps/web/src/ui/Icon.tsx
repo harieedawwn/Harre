@@ -1,6 +1,8 @@
 /** One icon family: 24px grid, 2px round stroke (shapes after Lucide, ISC). Colour follows the text. */
 const P = {
   menu: "M4 6h16M4 12h16M4 18h16",
+  full: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5",
+  small: "M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5",
   close: "M6 6l12 12M18 6L6 18",
   plus: "M12 5v14M5 12h14",
   file: "M12 15V4M7.5 8.5 12 4l4.5 4.5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4",

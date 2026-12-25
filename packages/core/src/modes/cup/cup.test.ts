@@ -85,13 +85,13 @@ const started = (n: number, cfg: Partial<CupConfig> = {}, players = n, q = 6) =>
 
 const side = (i: number): CupSide => ({ id: `p${i + 1}`, name: `P${i + 1}`, score: 0, time: 0 });
 describe("timing", () => {
-  it("reading: 1.2 s + 0.055 s a character, 1.5 to 6 s, a picture 1.5 s more, three paces", () => {
-    expect(readMs("x".repeat(40), false, "mid")).toBe(3400);
-    expect(readMs("x", false, "mid")).toBe(1500);
-    expect(readMs("x".repeat(300), false, "mid")).toBe(6000);
-    expect(readMs("x".repeat(40), true, "mid")).toBe(4900);
-    expect(readMs("x".repeat(40), false, "fast")).toBe(2550);
-    expect(readMs("x".repeat(40), false, "slow")).toBe(4590);
+  it("reading: 0.85 s + 0.04 s a character, 1.1 to 4.4 s, a picture 1.1 s more, three paces", () => {
+    expect(readMs("x".repeat(40), false, "mid")).toBe(2450);
+    expect(readMs("x", false, "mid")).toBe(1100);
+    expect(readMs("x".repeat(300), false, "mid")).toBe(4400);
+    expect(readMs("x".repeat(40), true, "mid")).toBe(3550);
+    expect(readMs("x".repeat(40), false, "fast")).toBe(1838);
+    expect(readMs("x".repeat(40), false, "slow")).toBe(3308);
     expect(readable("Tính $\\frac{a}{b}$ ệ")).toBe(10); // letters as seen, not the code of a formula
   });
   it("the ring waits 0.5 s + 0.03 s a character over 40, at most 3 s", () => {
@@ -317,7 +317,7 @@ describe("a duel", () => {
     expect(g.v.question!.qid).toBe("d8"); // a phone never takes it for the old one
   });
   it("one after the other: a full clock each, different questions, only one is asked", () => {
-    const g = started(2, { turns: true, clock: 15 });
+    const g = started(2, { turns: true, clock: 15 }, 2, 12);
     g.to("turn");
     expect([g.alarm, g.me("p1").turn, g.me("p2").side]).toEqual([g.now + TURN_MS, 0, 1]);
     const asked: number[][] = [[], []], clocks: number[] = [];
@@ -344,7 +344,7 @@ describe("a duel", () => {
         while (g.s.phase !== "tie") {
           if (g.s.phase !== "open") { g.tick(); continue; }
           const t = g.v.duel!.turn;
-          if (t === null) g.ask(true, true, [900, 500]); else g.say(t ? "p2" : "p1", true, t ? 500 : 900);
+          if (t === null) g.ask(true, true, [900, 500]); else g.say(t ? "p2" : "p1", true, t ? 860 : 900); // as many questions for both
         }
         expect(g.alarm).toBe(g.now + TIE_MS);
         return g;

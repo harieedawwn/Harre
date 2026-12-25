@@ -73,7 +73,7 @@ function Lab() {
           <button type="button" aria-label={words.more} disabled={n === MAX_BOTS} onClick={() => setN(Math.min(MAX_BOTS, n + 4))}>+</button>
           <select aria-label={words.level} value={level} onChange={(e) => setLevel(e.target.value as Level)}>{LEVELS.map((x) => <option key={x} value={x}>{words[`level.${x}`]}</option>)}</select>
           <button type="button" disabled={!room || !n} onClick={() => cls.current?.drop(5)}>{words.drop}</button>
-          <button type="button" onClick={() => void stage.current?.requestFullscreen?.()}>{words.full}</button>
+          <button type="button" onClick={() => void stage.current?.contentDocument?.documentElement.requestFullscreen?.()}>{words.full}</button>
         </div>
         <p role="status">{state && words[state]}</p>
       </header>

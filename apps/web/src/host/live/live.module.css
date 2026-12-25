@@ -5,6 +5,7 @@
 .flat[data-wait]>*{animation:late .2s .9s both}
 @keyframes late{from{opacity:0}}
 .tag{position:absolute;left:0;top:0;white-space:nowrap;padding:.1em .5em .14em;border-radius:.32em;background:var(--g0);color:#fff;font:700 max(15px,calc(22*var(--px)))/1.25 var(--font-body);will-change:transform;transition:opacity .2s}
+.tag[data-place]:not([data-place=""])::after{content:"\00a0#" attr(data-place);font-variant-numeric:tabular-nums}
 .tag[data-many]{font-size:max(13px,calc(19*var(--px)))}
 .tag[data-lane]{font-size:max(15px,calc(26*var(--px)))}
 .tag[data-few]{font-size:max(17px,calc(30*var(--px)))}

@@ -69,7 +69,8 @@ export class Theatre {
     floor.position.z = 0.6;
     floor.receiveShadow = true;
     const cloth = curtain(19, 5.2, -4.1, new THREE.MeshStandardMaterial({ color: hue.mid, roughness: 0.85, side: THREE.DoubleSide, dithering: true }));
-    this.cloth = curtain(1.6, 3.4, 0.16, cloth.material as THREE.Material);
+    this.cloth = curtain(1.6, 3.4, 0.42, cloth.material as THREE.Material); // in front of the whole figure, head and nose too
+    this.cloth.scale.z = 0.5;
     this.cloth.castShadow = true;
     this.cloth.visible = false;
     g.add(floor, cloth, this.cloth);

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { missingPlayers, missingTeams, type AnyHostView, type HostView, type RaceHostView, type TeamHostView, type TugHostView } from "@harre/core";
 import { Conn } from "../net/socket";
 import { ropeBus, type RopeMsg } from "./tug/bus";
@@ -21,7 +21,7 @@ import { current, end, enter, forget, leftOpen, type Room } from "./room";
 import { Leave } from "./shell/Leave";
 import { Hushed } from "./music/stage";
 import { MODES, modeOf, viewMode, type ModeId } from "./modes";
-import { loadGsap } from "./motion";
+import { level, loadGsap } from "./motion";
 import { Question } from "./Question";
 import { Rare } from "./rare/Rare";
 import { Board, Explain, Invite, Lobby } from "./Screens";
@@ -183,7 +183,20 @@ export function App() {
       setBusy(false);
     }
   };
+  // "Bắt đầu" shows the name of the quiz first; the game begins when it has been read, or at a second press
+  const [title, setTitle] = useState<{ name: string; n: number } | null>(null), titled = useRef(0);
+  const inLobby = view?.phase === "lobby";
+  useEffect(() => { if (!inLobby) { clearTimeout(titled.current); titled.current = 0; setTitle(null); } }, [inLobby]);
   const cmd = useCallback((c: object) => {
+    const v = latest.current;
+    if ((c as { t?: string }).t === "start" && v?.phase === "lobby" && "title" in v && v.title && level() !== "off") {
+      const go = () => { titled.current = -1; conn.current?.send(c); setTimeout(() => { if (latest.current?.phase === "lobby") { titled.current = 0; setTitle(null); } }, 2500); };
+      if (titled.current < 0) return;
+      if (titled.current) { clearTimeout(titled.current); return go(); }
+      setTitle({ name: v.title, n: "total" in v ? v.total : 0 });
+      titled.current = window.setTimeout(go, TITLE_MS);
+      return;
+    }
     if (latest.current) keepSets(viewMode(latest.current), c);
     conn.current?.send(c);
   }, []);
@@ -272,9 +285,21 @@ export function App() {
       menu={<>{view && <RoomMenu v={view} cmd={cmd} onClose={() => setMenu(false)} />}<Prefs prefs={prefs} set={setPrefs} /></>}>
       {(down && view) || note ? <div className={s.banner} role="status">{down && view ? <><Icon n="offline" />{t(down)}</> : t(note!)}</div> : null}
       {body}
+      {title && <QuizTitle {...title} />}
       {keep && <Suspense fallback={null}><KeepSheet item={keep} onClose={(done) => { setKeep(null); if (done) { setKept((n) => n + 1); setNote("editor.saved"); } }} /></Suspense>}
     </Shell>
     </Codes.Provider>
+  );
+}
+
+/** the name of the quiz before its first question */
+const TITLE_MS = 2600;
+function QuizTitle({ name, n }: { name: string; n: number }) {
+  return (
+    <div className={`${s.quizTitle} gr`} data-testid="quiz-title" role="status">
+      <h1 className="x" style={{ "--len": Math.max(12, name.length) } as CSSProperties}>{name}</h1>
+      {n > 0 && <p>{t("title.count", { n })}</p>}
+    </div>
   );
 }
 

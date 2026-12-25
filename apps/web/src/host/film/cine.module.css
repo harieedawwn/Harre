@@ -1,0 +1,15 @@
+/* A cutscene: black until the scene has a picture; bars, title and ground are moved by Cine.tsx on the scene's clock. */
+.cine{position:absolute;inset:0;overflow:hidden;color:#fff;background:oklch(from var(--g0) calc(l*.45) calc(c*.7) h)}
+.bar{position:absolute;left:0;right:0;height:6.4%;z-index:2;background:#000;will-change:transform}
+.bar[data-bar=top]{top:0;transform:translateY(-100%)}.bar[data-bar=low]{bottom:0;transform:translateY(100%)}
+.cine>:global(*):has(.box){z-index:3}
+.box{position:absolute;inset:0;pointer-events:none}
+/* the left part of the picture: the figure stands right of the middle in every set-up with a title */
+.title{position:absolute;left:92px;bottom:15%;width:38%;height:58%;display:flex;flex-direction:column;justify-content:flex-end;transform-origin:0 100%}
+.title h1{margin:0;width:100%;max-height:300px;display:flex;flex-direction:column;font:800 180px/.98 var(--font-display);letter-spacing:-.04em;white-space:nowrap}
+.title h1 span{display:block;width:fit-content;padding-top:.08em;opacity:0}
+.place{margin:0 0 6px;font:800 40px/1.12 var(--font-display);letter-spacing:-.02em;color:var(--g5);opacity:0}
+.ground{position:absolute;inset:0;z-index:4;opacity:0;pointer-events:none}
+[data-portrait] .title{left:28px;right:28px;width:auto;height:26%;bottom:9%}
+[data-portrait] .title h1{max-height:230px}
+[data-portrait] .place{font-size:32px}

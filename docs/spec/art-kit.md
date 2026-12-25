@@ -77,6 +77,20 @@ Each map also ships `<id>-spots.webp` (4 × 3 pictures of the spots, for phones 
 - Random phase, pace and habits per character; a crowd never moves in sync. Blinks every 2–6 s.
 - Secondary motion on hair tails, skirts, capes and hats (simple spring or baked), subtle and stable.
 
+## Cutscenes
+Acting, cameras and lamps are made in Blender by a script and played by `three/cine/`. The winner's scene (`tools/3d/cine/winner.py`) is the example; `/cine.html` shows any scene alone (person, nature, hue, 16:9 or 4:3, slow, any second).
+**Look.** Darkness is missing light: at the start only edges lit from behind, dust and haze in the beam; the key opens on the far side of the face, low enough (about 20° above the eyes) to reach under a hat; the ground wakes last. Nobody is painted dark. The face is always brighter than the cloth behind it. Lenses 35–85 mm, cuts on a movement, thin bars, the name as a title on the left, the figure right of the middle.
+**Acting.** One continuous performance per nature (`CAST` in `player.ts`: 7 natures → 3 performances and their own faces). The head leads, hands come last, a blink hides every change of face (≥ 0.4 s between a wide-eyed face and the next blink), every stop overshoots and settles, the last pose is lopsided. Hands stay below y = 0.78 m: a conical hat begins there.
+
+How to make the next one:
+1. Once per machine: `pip install bpy` (or Blender through its MCP), `node tools/3d/cine/plain.mjs avatar-plain.glb`.
+2. `tools/3d/cine/<scene>.py`, from `winner.py`. `perform.py` gives `Curves` (keys on named channels: `d.*` head, `c.*` chest, `s.*` back, `h.*` hips, `a.l.swing/out/elbow` a hanging arm, `i.l` with `x y z` a hand on its way, seen from the chest), `Plant` / `walk` (steps with heel and ball; the hips sink as far as the legs ask), springs on the arms, and `Heads` (how deep an arm is in hair or hat, printed for every piece). Only turns and the way of the hips are written: never move a joint out of its place.
+3. Look at the acting in clay first: `--clay <act> --at 1,2,3` (add `--cams` for the real set-ups), one contact sheet. Then cameras (`cameras`), lamps (`lights`, 0 … 1 over time).
+4. `node tools/3d/cine/pack.mjs out/<scene>.json <scene>` → `public/3d/cine/<scene>.glb` (≤ 250 KB). One animation per performance, one per set-up, one for the lamps; cuts, steps, faces and blinks in the extras. No meshopt filters: they make the camera tremble.
+5. Runtime: `Take` reads the file at any second (Catmull-Rom between poses, nothing allocated), `Player` puts figure, camera, lamps and faces there, a set like `Theatre` has the real lights, `look.ts` the materials and the air (`figureMaterial`, `Beam`, `Haze`, `Dust`, `Paper`, `foreground`, the film curve). The scene on the screen is `host/live/cine.ts` (sounds on the same clock), words and bars `host/film/Cine.tsx`. Draw every set-up and face once in `ahead`.
+6. Prove it: `smooth.mjs cine:<scene>:<nature>` (repeated poses, jumps of speed against CMU walks, sliding feet), `cine/check.mjs` (face, hands, name inside 16:9 and 4:3 with tall and wide hats and long names), `cine/load.mjs` (6× slower: no task over 50 ms; `--memory`: flat), `cine/shots.mjs` for one sheet.
+Weak machines: no cast shadows, one lamp less, a third of the dust, the plain mesh, a lower resolution. Poses are never skipped.
+
 ## No flicker (the user called this out)
 - No coplanar surfaces: decals and layered clothes sit ≥ 4 mm apart or are one mesh. Camera near/far ratio ≤ 1:500.
 - Cut-outs use alpha test with alpha-to-coverage, not blending; no unsorted transparency.

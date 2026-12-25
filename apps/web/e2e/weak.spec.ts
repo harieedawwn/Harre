@@ -39,7 +39,7 @@ test("the film is played, not skipped, when its scene comes 5 s late", async ({ 
   const { ctx, page, push } = await lateRoom(browser, HOST.board!, 5500);
   await expect(page.locator("[data-primary]")).toBeVisible();
   push(HOST.podium!());
-  await expect(page.locator("[data-live=film][data-on]")).toBeAttached({ timeout: 20_000 });
+  await expect(page.locator("[data-live=film][data-on], [data-live=cine][data-on]")).toBeAttached({ timeout: 20_000 });
   await expect(page.getByTestId("film")).toHaveAttribute("data-shot", /\w/);
   await ctx.close();
 });

@@ -39,6 +39,8 @@ export class Director {
   private pad = [0, 0, 0];
   private padTo = [0, 0, 0];
 
+  /** false = a scene with a camera track of its own moves the lens (three/cine) */
+  on = true;
   private pic = [1, 1];
   private part: { x: number; y: number; w: number; h: number } | null = null;
 
@@ -168,6 +170,7 @@ export class Director {
     this.apply();
   }
   private apply() {
+    if (!this.on) return;
     const n = this.now;
     const t = this.clock;
     const w = this.drift;

@@ -1,5 +1,5 @@
 // Gzip budgets (docs/spec/architecture.md): phone JS ≤ 90 KB, phone CSS ≤ 25 KB, host JS ≤ 250 KB (initial, static imports only).
-// 3D: lazy code ≤ 260 KB gzip, files under /3d ≤ 8 MB in all, one map ≤ 3 MB.
+// 3D: lazy code ≤ 260 KB gzip, files under /3d ≤ 10 MB in all, one map ≤ 3 MB, one cutscene ≤ 250 KB.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { join, dirname } from "node:path";
@@ -48,6 +48,7 @@ const js3d = [...world].filter((k) => !seen.has(k)).reduce((a, k) => a + gz(mf[k
 line(js3d > 0 && js3d <= 260, `3D code: ${js3d.toFixed(1)} KB / 260`);
 const files = readdirSync(join(dist, "3d"), { recursive: true }).map((f) => join(dist, "3d", String(f))).filter((f) => statSync(f).isFile());
 const mb = (f) => statSync(f).size / 1048576;
-line(files.reduce((a, f) => a + mb(f), 0) <= 8, `3D files: ${files.reduce((a, f) => a + mb(f), 0).toFixed(2)} MB / 8`);
+line(files.reduce((a, f) => a + mb(f), 0) <= 10, `3D files: ${files.reduce((a, f) => a + mb(f), 0).toFixed(2)} MB / 10`);
 for (const f of files.filter((f) => /[\\/]map[\\/].*\.glb$/.test(f))) line(mb(f) <= 3, `  ${f.slice(dist.length + 1)}: ${mb(f).toFixed(2)} MB / 3`);
+for (const f of files.filter((f) => /[\\/]cine[\\/]/.test(f))) line(statSync(f).size <= 250 * 1024, `  ${f.slice(dist.length + 1)}: ${(statSync(f).size / 1024).toFixed(0)} KB / 250`);
 process.exit(bad ? 1 : 0);

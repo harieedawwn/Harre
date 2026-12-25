@@ -9,6 +9,7 @@ import { Tags } from "../../three/tags";
 import type { CueId, PlayOpts } from "../../sound";
 import { Hall, loadHall, type HallState } from "./hall";
 import { Props } from "./field";
+import { Cine, type CineState } from "./cine";
 import { Duel, type DuelState } from "./duel";
 import { Film, type FilmState } from "./film/film";
 import { MomentScene, type MomentState } from "./moment";
@@ -16,7 +17,7 @@ import { PodiumPeople, type PodiumState } from "./podium";
 import { Race, type RaceScene } from "./race";
 import { Tug, type TugScene } from "./tug";
 
-export interface SceneState { hall: HallState; podium: PodiumState; tug: TugScene; race: RaceScene; moment: MomentState; film: FilmState; duel: DuelState }
+export interface SceneState { hall: HallState; podium: PodiumState; tug: TugScene; race: RaceScene; moment: MomentState; film: FilmState; cine: CineState; duel: DuelState }
 export type SceneKind = keyof SceneState;
 export interface Runner<K extends SceneKind> { set(s: SceneState[K]): void; dispose(): void }
 export interface Env {
@@ -40,7 +41,7 @@ export interface Env {
 }
 export interface Rect { x: number; y: number; w: number; h: number }
 /** what a scene gets to work with */
-export interface Ctx extends Pick<Env, "still" | "k" | "calm" | "css"> {
+export interface Ctx extends Pick<Env, "still" | "k" | "calm" | "css" | "weak"> {
   el: HTMLElement;
   stage: Stage3D;
   f: AvatarFactory;
@@ -75,6 +76,7 @@ const SCENES: { [K in SceneKind]: { make: (c: Ctx, set: THREE.Group | null) => S
   tug: { make: (c) => new Tug(c), who: (s) => s.sides.flatMap((x) => x.members.slice(0, 28).map((m) => s.code(m.id))), field: { x: 0, z: -3, size: 17 } },
   race: { make: (c) => new Race(c), who: (s) => [...s.runners, ...s.others.slice(0, 33)].map((p) => s.code(p.id)), field: { x: 0, z: -3, size: 17 } },
   duel: { make: (c) => new Duel(c), who: (s) => s.figs.map((p) => p.code), props: true, dark: true },
+  cine: { make: (c) => new Cine(c), who: (s) => [s.who.code], dark: true, set: () => ({ shadows: true }) },
   film: { make: (c) => new Film(c), who: (s) => [...s.acts.flatMap((a) => a.people), ...s.rest].map((p) => p.code), props: true, set: (s) => (s.set === "yard" ? { field: { x: 0, z: -2, size: 15 }, golden: true } : { area: { x: 0, z: -0.5, size: 6.5 }, shadows: true }) },
 };
 
@@ -108,7 +110,7 @@ export async function start<K extends SceneKind>(kind: K, el: HTMLElement, state
     return a && a.width > 20 && a.height > 20 ? { x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height } : { x: 0, y: 0, w: b.width || 1, h: b.height || 1 };
   };
   const ctx: Ctx = {
-    el, stage, f, props, tags, fx, region, u: 1, still: env.still, k: env.k, calm: env.calm, css: env.css,
+    el, stage, f, props, tags, fx, region, u: 1, still: env.still, k: env.k, calm: env.calm, weak: env.weak, css: env.css,
     vec: (x, y, z) => new THREE.Vector3(x, y, z),
     say: (id, at, o) => env.say(id, { ...(at ? { pan: Math.max(-1, Math.min(1, v.copy(at).project(stage.camera).x)) * 0.8 } : {}), ...o }),
   };

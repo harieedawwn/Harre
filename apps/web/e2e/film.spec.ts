@@ -35,7 +35,7 @@ test("the film fits the game, and Space leaves it at any moment without touching
     const [scores, id, first] = stories[i % 4]!;
     await start(page, push, game(scores), first);
     await expect(film(page)).toHaveAttribute("data-story", id);
-    await expect(page.locator("[data-live=film][data-on]")).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator("[data-live=film][data-on], [data-live=cine][data-on]")).toBeVisible({ timeout: 20_000 });
     // any moment of the film: the world is run on by hand, the rest is real
     const at = Math.random() * 16;
     await page.evaluate((s) => { const st = (window as unknown as { live: { stage: { step(dt: number): void } & { hooks: Set<(dt: number, t: number) => void> } } }).live.stage; for (let k = 0; k < s * 20; k++) st.hooks.forEach((f) => f(1 / 20, 0)); }, at);
@@ -61,7 +61,7 @@ test("left alone it settles into the results by itself; a reload goes straight t
   await expect(film(page)).toBeVisible();
   const seen = new Set<string>();
   for (const end = Date.now() + 60_000; (await film(page).count()) && Date.now() < end; await page.waitForTimeout(150)) seen.add((await film(page).getAttribute("data-shot", { timeout: 500 }).catch(() => null)) ?? "");
-  expect([...seen].filter(Boolean)).toEqual(["march", "third", "second", "breath", "face", "hero", "photo"]);
+  expect([...seen].filter(Boolean)).toEqual(["dark", "feet", "face", "joy"]);
   await expect(results(page)).toBeVisible();
   await page.reload();
   await expect(results(page)).toBeVisible();

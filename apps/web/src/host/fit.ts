@@ -43,3 +43,15 @@ export function useRefit(root: RefObject<HTMLElement | null>, fn: () => void, de
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 }
+
+/** the biggest size at which every line has room; lines may be set flush right, where overflow does not show in scrollWidth */
+export function fitLines(el: HTMLElement) {
+  const fits = (px: number) => {
+    el.style.fontSize = `${px}px`;
+    const own = [...el.children] as HTMLElement[], row = getComputedStyle(el).flexDirection === "row";
+    const w = row ? own.reduce((n, x) => n + x.offsetWidth + px * 0.24, 0) : Math.max(...own.map((x) => x.offsetWidth));
+    const h = row ? Math.max(...own.map((x) => x.offsetHeight)) : own.reduce((n, x) => n + x.offsetHeight, 0);
+    return w <= el.clientWidth && h <= parseFloat(getComputedStyle(el).maxHeight);
+  };
+  if (!fits(300)) largest(40, 300, fits, 4);
+}

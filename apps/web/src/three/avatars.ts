@@ -402,7 +402,15 @@ export class Avatar {
     this.face(false);
   }
   private face(blink: boolean) {
-    this.faceMesh.geometry = this.f.wardrobe.face(this.code, this.expr, blink);
+    const g = this.f.wardrobe.face(this.code, this.expr, blink);
+    this.faceMesh.geometry = this.fine?.(g) ?? g;
+  }
+  /** a close-up may draw a finer version of a face (three/cine) */
+  fine: ((g: THREE.BufferGeometry) => THREE.BufferGeometry) | null = null;
+  /** a performance sets the face itself (three/cine) and never calls update() */
+  wearFace(e: Expression, shut: boolean) {
+    this.expr = e;
+    this.face(shut);
   }
   /** head turns to a point; null = ahead */
   lookAt(p: { x: number; y: number; z: number } | null) {

@@ -2,32 +2,26 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { t } from "../../text/t";
 import { Stage } from "../../ui/base";
-import { largest, useRefit } from "../fit";
+import { fitLines, useRefit } from "../fit";
 import { Live } from "../live/Live";
 import type { Shot } from "../live/film/shots";
 import type { FilmState } from "../live/film/film";
 import { kOf, level, weak } from "../motion";
 import { lines } from "../rare/Rare";
 import { Scene } from "../Screens";
+import { Cine } from "./Cine";
 import type { Story } from "./story";
 import s from "./film.module.css";
-
-/** the biggest size at which every line has room; lines may be set flush right, where overflow does not show in scrollWidth */
-function fitLines(el: HTMLElement) {
-  const fits = (px: number) => {
-    el.style.fontSize = `${px}px`;
-    const own = [...el.children] as HTMLElement[], row = getComputedStyle(el).flexDirection === "row";
-    const w = row ? own.reduce((n, x) => n + x.offsetWidth + px * 0.24, 0) : Math.max(...own.map((x) => x.offsetWidth));
-    const h = row ? Math.max(...own.map((x) => x.offsetHeight)) : own.reduce((n, x) => n + x.offsetHeight, 0);
-    return w <= el.clientWidth && h <= parseFloat(getComputedStyle(el).maxHeight);
-  };
-  if (!fits(300)) largest(40, 300, fits, 4);
-}
 
 /** longest wait for the first picture, ms: an old laptop needs a few seconds, and without it the film would be lost */
 const WAIT = 9000;
 
-export function Film({ story, all, onDone }: { story: Story; all: readonly { name: string }[]; onDone: () => void }) {
+export function Film(p: { story: Story; all: readonly { name: string }[]; onDone: () => void }) {
+  const a = p.story.acts, first = a[0]?.people;
+  // one winner and nothing out of the ordinary: the scene made in Blender; the other stories follow (P03)
+  return p.story.id === "classic" && first?.length === 1 && a[1]?.place !== 1 ? <Cine who={first[0]!} all={p.all} onDone={p.onDone} /> : <Shots {...p} />;
+}
+function Shots({ story, all, onDone }: { story: Story; all: readonly { name: string }[]; onDone: () => void }) {
   const [shot, setShot] = useState<Shot | null>(null);
   const words = useRef<HTMLDivElement>(null);
   const end = useRef(onDone);

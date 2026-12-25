@@ -11,6 +11,7 @@ function room(n, scores) {
 }
 const quiz = (n, scores, theme) => {
   const r = room(n, scores);
+  if (!scores[0]) for (const p of r.players) p.score = 0;
   // earlier boards: the winner in the middle of nowhere for `comeback`
   const board = (qi, first) => ({ ...HOST.board(), qi, theme, players: r.players.map((p) => ({ ...p, score: p.id === r.podium[0].id ? first : p.score })), moment: null });
   return (first) => ({ from: [() => board(1, first), () => board(2, first)], view: () => ({ ...HOST.podium(), qi: 2, theme, ...r }) });
@@ -33,7 +34,8 @@ const race = (n, pos, theme) => {
 const T = (color, ground) => ({ color, ground });
 /** name → [the game with n players, the film it must give] */
 export const FILMS = {
-  classic: [(n) => quiz(n, [9800, 8900, 8100], T("plum", "silk"))(9800), "classic"],
+  // one clear winner gets the scene from Blender (tools/3d/cine/check.mjs); the shots of `classic` are left for a game in which nobody scored
+  classic: [(n) => quiz(n, [0, 0, 0], T("plum", "silk"))(0), "classic"],
   close: [(n) => quiz(n, [9830, 9800, 8100], T("ink", "blocks"))(9830), "close"],
   comeback: [(n) => quiz(n, [9800, 8900, 8100], T("brick", "hill"))(n > 3 ? 0 : 9800), "comeback"],
   runaway: [(n) => quiz(n, [12400, 8900, 8100], T("emerald", "class"))(12400), "runaway"],

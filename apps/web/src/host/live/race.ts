@@ -33,10 +33,10 @@ const SOFT = (k: number) => { const x = Math.min(1, Math.max(0, k)); return x * 
 const LOOK: Record<Shot, { az: number; el: number; fov: number; air: number; ahead: number }> = {
   side: { az: 14, el: 12, fov: 26, air: 1.16, ahead: 0.7 },
   front: { az: 54, el: 8, fov: 24, air: 1.3, ahead: 0.2 },
-  chase: { az: -60, el: 19, fov: 34, air: 1.14, ahead: 1.6 },
+  chase: { az: -48, el: 20, fov: 28, air: 1.14, ahead: 1 },
   high: { az: -10, el: 34, fov: 28, air: 1.12, ahead: 0.5 },
   duel: { az: 32, el: 9, fov: 22, air: 1.42, ahead: 0.2 },
-  line: { az: 38, el: 11, fov: 28, air: 1.1, ahead: 0 },
+  line: { az: 40, el: 10, fov: 26, air: 1.06, ahead: 0 },
 };
 const TURNS = [0, -9, 9, -18, 18];
 
@@ -139,13 +139,13 @@ export class Race implements Scene<RaceScene> {
       stage.scene.add(av.root);
       tags.add(r.id, names.get(r.id) ?? r.name, css.tag!).toggleAttribute("data-lane", true);
       tags.hide(r.id);
-      this.names.set(r.id, { at: 0 });
+      this.names.set(r.id, { at: -99 });
       return m;
     });
     // everybody else is there twice: they cheer, and when the runners have gone by they take the short cut to a place further on
-    this.fans = s.others.slice(0, this.c.weak ? FANS / 2 : FANS).map((p, i, all) => {
+    this.fans = s.others.slice(0, this.c.weak ? FANS / 2 : FANS).map((p, i) => {
       const av = f.spawn(s.code(p.id), p.name, { id: p.id }), row = i % 2;
-      const q: Fan = { id: p.id, av, x: Math.max(0, this.t) * 3 - 3 + (i - row) * 0.62 + row * 0.35 - (all.length * 0.31 - 5), row, next: Math.random() * 2, emote: null, until: 0 };
+      const q: Fan = { id: p.id, av, x: Math.max(0, this.t) * 3 + 6 + (i - row) * 0.62 + row * 0.35, row, next: Math.random() * 2, emote: null, until: 0 };
       av.setExpr("smile");
       stage.scene.add(av.root);
       this.stand(q);
@@ -241,6 +241,8 @@ export class Race implements Scene<RaceScene> {
   }
   /** power shows in the body: it leans into the run; a wrong answer trips it */
   private body(m: Man) {
+    // the head stays up: one runs towards something, and a brim would hide the face
+    if (m.over === null) m.av.bone("head").rotateX(-0.26 - 0.1 * m.p);
     const l = m.av.lean3, u = (this.t - m.trip) / STUMBLE_S;
     if (m.over === null) l.x += 0.02 + 0.13 * m.p;
     if (u < 0 || u > 1.25) return;
@@ -256,7 +258,7 @@ export class Race implements Scene<RaceScene> {
     m.av.lookAt(null);
     m.av.setExpr("determined");
     const place = this.men.filter((o) => o !== m && o.over !== null).length;
-    m.out = OVER + Math.max(0, 3 - place) * 0.75 + (place > 3 ? (m.lane % 3) * 0.35 : 0);
+    m.out = OVER + (this.men.length - 1 - place) * 0.75;
     if (this.finished) return;
     this.finished = true;
     say("race.finish", m.av.root.position);
@@ -291,7 +293,7 @@ export class Race implements Scene<RaceScene> {
       // gone by and out of the picture: a place further on, which nobody sees being taken
       if (q.x < first - 7 && !this.seen(q.x, z)) {
         const spread = (Math.floor(i / 2) % 4) * 1.15 + (i % 2) * 0.5, block = 11 + Math.floor(i / 8) * 13;
-        const x = Math.min(first + block + spread, end - 6 + (Math.floor(i / 2) % 8) * 1.1 + (i % 2) * 0.5);
+        const on = first + block + spread, x = on > this.track - 16 ? end - 4.5 + (Math.floor(i / 2) % 8) * 1.05 + (i % 2) * 0.5 : on;
         if (x > q.x + 2 && !this.seen(x, z)) (q.x = x), this.stand(q);
       }
       const near = this.men.reduce((a, m) => (Math.abs(m.x - q.x) < Math.abs(a.x - q.x) ? m : a), this.men[0]!);
@@ -311,7 +313,7 @@ export class Race implements Scene<RaceScene> {
 
   // ---------- the camera ----------
   private order(): Mark[] {
-    return [...this.men].sort((a, b) => (a.over ?? Infinity) - (b.over ?? Infinity) || b.x - a.x || a.lane - b.lane).map((m) => ({ id: m.id, x: m.x, v: Math.max(m.v, 1), done: m.over !== null }));
+    return [...this.men].sort((a, b) => (a.over ?? Infinity) - (b.over ?? Infinity) || b.x - a.x || a.lane - b.lane).map((m) => ({ id: m.id, x: m.x, v: Math.max(m.v, 1), done: m.over !== null, trip: m.trip }));
   }
   private shoot(dt: number, now = false) {
     const D = this.direct, order = this.order(), L = this.track;
@@ -336,17 +338,23 @@ export class Race implements Scene<RaceScene> {
     const look = LOOK[D.shot];
     if (marks) this.marks = true;
     else if (this.marks) (this.marks = false), (cut = true);
-    let az = marks ? 46 - 14 * SOFT((this.t + 4) / 4) : look.az, el = marks ? 11 : look.el;
+    let az = marks ? 46 - 14 * SOFT((this.t + 4) / 4) - 8 : look.az, el = marks ? 11 : look.el;
     const span = who.length ? Math.max(...who.map((m) => m.x)) - Math.min(...who.map((m) => m.x)) : 0;
     // a field that is far apart is seen along the way, or everybody would be a dot
-    if (D.shot === "high" && !marks) (az = -10 - 46 * SOFT((span - 8) / 24)), (el = 34 - 8 * SOFT((span - 8) / 24));
+    if (D.shot === "high" && !marks) (az = -10 - 25 * SOFT((span - 8) / 24)), (el = 34 - 8 * SOFT((span - 8) / 24));
     if (!line && !marks) az += this.clear(who, az, el);
     const pts = this.points(who, look.ahead); // nobody there yet: the line alone
     if (line) {
       // the line itself is always in it, and room for whoever comes
-      for (const z of [-this.world!.half, this.world!.half]) pts.push([L - 1.5, 0, z], [L + OVER + 2.2, 1.2, z]);
+      const h = this.world!.half - 0.4;
+      // whoever has crossed it: where they will come to a stand
+      for (const m of who) if (m.over !== null) for (const y of [0, 1.72]) pts.push([L + m.out + 1.7, y, m.z]);
+      // the whole line while somebody is on the way to it; else nearer, to the people
+      if (!who.length || this.men.some((m) => m.x > L - 13 && m.x < L + 1.5)) pts.push([L - 1.1, 0, h]);
+      else pts.push([L - 1.1, 0, 0]);
+      pts.push([L - 0.6, 1.3, -h + 1], [L + OVER + 1.4, 1.2, 0]);
     }
-    const want = this.frame(pts, az, el, marks ? 24 : look.fov, marks ? 1.05 : look.air), e = this.lens;
+    const want = this.frame(pts, az, el, marks ? 24 : look.fov, marks ? 1.15 : look.air), e = this.lens;
     // whoever the picture is about takes it along; what is left of the difference is made up softly
     const flow = !cut && !line && who.length && dt > 0 ? who.reduce((a, m) => a + (was.has(m.id) || marks ? m.v * (m.act === "run" ? 1 : 0) : 0), 0) / who.length * dt : 0;
     e.x.x += flow;
@@ -435,7 +443,10 @@ export class Race implements Scene<RaceScene> {
   }
   /** a name over every head the picture is about, and over others when it covers nobody's face */
   private label() {
-    const { tags, stage } = this.c, { w, h } = stage.size, cam3 = stage.camera, on = this.t > 0.4 || this.direct.hand !== null;
+    const { tags, stage } = this.c, { w, h } = stage.size, cam3 = stage.camera, on = this.t > 0.4 || (this.t > -2.6 && this.t < -0.5) || this.direct.hand !== null, r = this.c.region();
+    // white = who leads; once somebody is home, who has won
+    const lead = this.men.some((m) => m.over !== null) ? cam.order[0] : this.direct.lead;
+    const plates: { x: number; y: number; w: number; h: number }[] = [], rank = new Map(cam.order.map((id, i) => [id, i]));
     const faces = this.men.map((m) => {
       m.av.bone("head").getWorldPosition(this.v);
       const x = this.v.x, y = this.v.y, z = this.v.z;
@@ -445,14 +456,19 @@ export class Race implements Scene<RaceScene> {
       return { m, x: px, y: py, s, near: cam3.position.distanceTo(this.v.set(x, y, z)) };
     });
     tags.avoid = faces.map((q) => ({ x: q.x, y: q.y, w: 0.19 * q.s, h: 0.21 * q.s, of: q.m.id }));
-    for (const q of faces) {
+    // the one further ahead keeps the name when two would touch
+    for (const q of [...faces].sort((a, b) => rank.get(a.m.id)! - rank.get(b.m.id)!)) {
       const el = tags.get(q.m.id), n = this.names.get(q.m.id);
       if (!el || !n) continue;
       // where the label would stand without being pushed about
       const tw = el.offsetWidth / 2, ty = q.y - 0.49 * q.s, th = el.offsetHeight;
-      const clash = faces.some((o) => o !== q && Math.abs(o.x - q.x) < tw + 0.27 * o.s && ty - th < o.y + 0.3 * o.s && ty > o.y - 0.28 * o.s) || faces.some((o) => o !== q && o.near < q.near && Math.abs(o.x - q.x) < 0.3 * o.s && Math.abs(o.y - q.y) < 0.3 * o.s);
-      if (clash) n.at = this.t + 0.5;
-      tags.show(q.m.id, on && !clash && this.t >= n.at && q.s > 26);
+      const clash = faces.some((o) => o !== q && Math.abs(o.x - q.x) < tw + 0.27 * o.s && ty - th < o.y + 0.34 * o.s && ty > o.y - 0.34 * o.s) || faces.some((o) => o !== q && o.near < q.near && Math.abs(o.x - q.x) < 0.3 * o.s && Math.abs(o.y - q.y) < 0.3 * o.s);
+      el.toggleAttribute("data-first", this.t > 1 && q.m.id === lead);
+      const out = q.x < r.x || q.x > r.x + r.w || q.y - 0.3 * q.s < r.y || q.y + 0.9 * q.s > r.y + r.h;
+      const touch = plates.some((o) => Math.abs(o.x - q.x) < o.w + tw + 6 && Math.abs(o.y - ty) < Math.max(o.h, th) + 6);
+      if (clash || touch || out) n.at = this.t + 0.5;
+      else if (on && q.s > 26) plates.push({ x: q.x, y: ty, w: tw, h: th });
+      tags.show(q.m.id, on && !clash && !touch && !out && this.t >= n.at && q.s > 26);
     }
   }
   /** px of a metre at this place */

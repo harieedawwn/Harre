@@ -150,7 +150,7 @@ let asked = 0;
 const ask = (type: string, prompt: string, texts: string[] = [], x: object = {}) => playBase("open", { ...tugP, team: 0, run: { n: ++asked, right: 12, ask: { n: asked, type, prompt, media: null, choices: texts.map((text, i) => ({ id: "abcdef"[i]!, text, image: null })), ...x } } });
 const LONGEST = "Tinh thần đoàn kết, lòng yêu nước của toàn dân cùng đường lối chiến lược, chiến thuật đúng đắn, sáng tạo của bộ chỉ huy";
 /** what a phone may have to show in tug; `normal` = the answers need no scrolling at any size */
-const raceP = (phase: string, x: object = {}) => { const r = raceOf(), list = r.runners.map(({ id, name, k, done }) => ({ id, name, k, done })); list[3] = { ...list[3]!, id: me.id, name: me.name }; return playBase(phase, { ...r, total: 0, runners: list, drawn: false, place: 0, time: null, top: [], ...x }); };
+const raceP = (phase: string, x: object = {}) => { const r = raceOf(), list = r.runners.map(({ id, name, k, done }) => ({ id, name, k, done })); return playBase(phase, { ...r, total: 0, runners: list, drawn: false, place: 0, time: null, top: [], ...x }); };
 export const ASKS: Record<string, { view: () => object; normal?: boolean }> = {
   short: { normal: true, view: () => ask("choice", "Thủ đô của Việt Nam là gì?", ["Hà Nội", "Huế", "Đà Nẵng", "Cần Thơ"]) },
   two: { normal: true, view: () => ask("choice", "Mặt Trăng tự phát sáng.", ["Đúng", "Sai"]) },
@@ -205,7 +205,7 @@ export const PLAY: Record<string, () => object> = {
   raceAsk: () => raceP("open", { run: (ASKS.usual!.view() as { run: object }).run }),
   racePaused: () => raceP("open", { run: (ASKS.usual!.view() as { run: object }).run, pausedAt: Date.now() }),
   raceWatch: () => raceP("open", { me: { id: "zz", name: "Phương Uyên", avatar: "13h2ia00" } }),
-  raceHome: () => { const v = raceP("open", { run: { n: 9, right: 7 } }) as { runners: { done: number | null; k: { x: number } }[] }; v.runners[3]!.done = Date.now() - 900; v.runners[3]!.k.x = 324; return v; },
+  raceHome: () => { const v = raceP("open", { run: { n: 9, right: 7 } }) as { runners: { done: number | null; k: { x: number } }[] }; v.runners[0]!.done = Date.now() - 900; v.runners[0]!.k.x = 324; return v; },
   raceEnd: () => raceP("podium", { place: 2, time: 84_300, runners: [], run: { n: 15, right: 12 } }),
   raceEndWatch: () => raceP("podium", { runners: [], top: people(3).map((p, i) => ({ name: p.name, place: i + 1 })) }),
   cupDrawn: () => cupP("lobby", { drawn: true, pair: null }),

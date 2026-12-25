@@ -1,6 +1,7 @@
 /** Đường đua on the projector: one picture from the marks to the last one over the line, always moving. */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { RaceHostView } from "@harre/core";
+import { STUMBLE_S } from "@harre/core/modes/race/pace.js";
 import { t } from "../../text/t";
 import { Avatar } from "../../ui/Avatar";
 import { Stage } from "../../ui/base";
@@ -31,6 +32,7 @@ function Lanes({ v, field, now }: { v: RaceHostView; field: Field; now: () => nu
         const k = Math.min(1, x / field.track);
         (lane.firstElementChild as HTMLElement).style.setProperty("--x", k.toFixed(4));
         if (!tell) continue;
+        lane.toggleAttribute("data-first", v.phase === "open" && place === 1);
         lane.dataset.pos = String(Math.round(100 * k));
         lane.toggleAttribute("data-flip", k > 0.55);
         lane.querySelector("b")!.textContent = v.phase === "intro" ? "" : String(place);
@@ -72,24 +74,29 @@ function Strip({ v, field, now }: { v: RaceHostView; field: Field; now: () => nu
   const box = useRef<HTMLOListElement>(null);
   const names = useMemo(() => shortNames(v.runners), [v.runners]);
   useEffect(() => {
-    let raf = 0, last = 0;
+    let raf = 0, last = 0, lead = "", next = "", since = 0;
     const draw = (time: number) => {
       raf = requestAnimationFrame(draw);
       if (time - last < 60) return;
       last = time;
-      for (const [i, { r, x }] of field.now(now()).entries()) {
+      const rows = field.now(now()), first = rows[0]?.r.id ?? "";
+      if (first !== next) (next = first), (since = time);
+      if (time - since > 800) lead = next;
+      for (const [i, { r, x }] of rows.entries()) {
         const el = box.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(r.id)}"]`), k = Math.min(1, x / field.track);
         if (!el) continue;
         el.style.setProperty("--x", k.toFixed(4));
         el.style.zIndex = String(20 - i);
+        el.toggleAttribute("data-first", v.phase === "open" && r.id === lead);
+        el.toggleAttribute("data-trip", r.k.trip && r.done === null && field.at(now()) - r.k.at < STUMBLE_S * 1000);
         el.dataset.pos = String(Math.round(100 * k));
       }
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [field, now]);
+  }, [field, now, v.phase]);
   return (
-    <ol ref={box} className={s.strip} data-testid="track" data-no-clip aria-label={t("race.track")}>
+    <ol ref={box} className={s.strip} data-wait={v.phase === "intro" || undefined} data-testid="track" data-no-clip aria-label={t("race.track")}>
       {v.runners.map((r, i) => <li key={r.id} data-id={r.id} style={{ "--rc": `var(--c${(i % 6) + 1})` } as CSSProperties}><Avatar id={r.id} bust className={s.head} /><span className={s.read}>{names.get(r.id)}</span></li>)}
     </ol>
   );

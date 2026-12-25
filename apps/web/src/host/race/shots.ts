@@ -4,7 +4,7 @@
  */
 export const SHOTS = ["side", "front", "chase", "high", "duel", "line"] as const;
 export type Shot = (typeof SHOTS)[number];
-export interface Mark { id: string; /** metres, metres a second */ x: number; v: number; done: boolean }
+export interface Mark { id: string; /** metres, metres a second */ x: number; v: number; done: boolean; /** when they last stumbled */ trip?: number }
 
 const MIN = 3, HOLD = 5, REST = 9;
 /** two this close are a duel; near the end it is what everybody wants to see */
@@ -12,7 +12,7 @@ const DUEL_M = 1.5, LATE = 0.65;
 /** seconds before a runner is at the line that the camera has to be there */
 const AHEAD = 4.5;
 /** the group a shot is about: metres behind its first one, and how many */
-const GROUP: Record<Shot, readonly [number, number]> = { side: [6, 5], front: [3.2, 3], chase: [11, 6], high: [45, 8], duel: [0, 2], line: [0, 8] };
+const GROUP: Record<Shot, readonly [number, number]> = { side: [6, 5], front: [3.2, 3], chase: [5, 4], high: [30, 8], duel: [0, 2], line: [0, 8] };
 const ROUND: readonly Shot[] = ["side", "front", "side", "chase", "side", "high"];
 
 export class Director {
@@ -26,7 +26,8 @@ export class Director {
   since = -Infinity;
   private prio = 0;
   private turn = 0;
-  private lead = "";
+  /** who leads, once that has held for a moment: the white name follows it */
+  lead = "";
   private next = "";
   private nextAt = 0;
   private leadAt = -Infinity;
@@ -98,8 +99,13 @@ export class Director {
     if (t - this.leadAt < 2) return of("front", 2);
     const up = run.find((m, i) => i < 4 && (this.places.get(m.id)?.[0]?.place ?? 0) - men.indexOf(m) >= 2);
     if (up && this.prio < 1) return of("front", 1, up);
+    // one of the first three trips and nobody would see it
+    const fell = run.slice(0, 3).find((m) => t - (m.trip ?? -9) < 0.5 && !this.who.includes(m.id));
+    if (fell && this.prio < 1) return of(this.shot === "front" ? "side" : "front", 1, fell);
     if (t - this.since >= REST || this.shot === "line" || (this.shot === "high" && t - this.since >= MIN)) {
-      const shot = this.shot === "high" || this.shot === "line" ? "side" : ROUND[(this.turn = (this.turn + 1) % ROUND.length)]!;
+      let shot = this.shot === "high" || this.shot === "line" ? "side" : ROUND[(this.turn = (this.turn + 1) % ROUND.length)]!;
+      // from behind, a leader far ahead would be the smallest one in the picture
+      if (shot === "chase" && (!run[1] || a.x - run[1].x > 5)) shot = this.shot === "side" ? "front" : "side";
       return { ...of(shot === this.shot ? "side" : shot, 0), prio: this.shot === "high" || this.shot === "line" ? 1 : 0 };
     }
     return { shot: this.shot, who: this.who, prio: this.prio };
@@ -108,7 +114,7 @@ export class Director {
   private group(shot: Shot, run: readonly Mark[], men: readonly Mark[], track: number, first?: Mark): string[] {
     const all = run.length ? run : men, a = first ?? all.find((m) => m.id === this.focus) ?? all[0]!, [back, n] = GROUP[shot];
     if (shot === "line") {
-      const at = men.filter((m) => m.done || m.x > track - 3);
+      const at = men.filter((m) => m.done || m.x > track - 0.6);
       return at.slice(-3).map((m) => m.id);
     }
     if (shot === "duel") {
@@ -123,7 +129,7 @@ export class Director {
   }
   /** nobody new comes in; whoever falls far behind is let go */
   private keep(who: readonly string[], men: readonly Mark[]): string[] {
-    const l = who.flatMap((id) => men.find((m) => m.id === id) ?? []).sort((a, b) => b.x - a.x), back = GROUP[this.shot][0] + (this.shot === "duel" ? 4 : 2);
+    const l = who.flatMap((id) => men.find((m) => m.id === id) ?? []).sort((a, b) => b.x - a.x), back = GROUP[this.shot][0] + (this.shot === "duel" ? 4 : this.shot === "chase" ? 1 : 2);
     return l.filter((m) => l[0]!.x - m.x < back).map((m) => m.id);
   }
 }

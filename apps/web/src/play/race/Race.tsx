@@ -23,7 +23,7 @@ export function RacePlay(p: P) {
 function Track({ view, send, now }: P) {
   const field = useField(view);
   const mine = view.runners.find((r) => r.id === view.me.id);
-  return mine && mine.done === null && view.run ? <Runner view={view} send={send} now={now} field={field} /> : <Watch view={view} send={send} now={now} field={field} />;
+  return mine && mine.done === null && view.run?.ask ? <Runner view={view} send={send} now={now} field={field} /> : <Watch view={view} send={send} now={now} field={field} />;
 }
 
 /** the places right now, looked at a few times a second */

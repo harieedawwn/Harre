@@ -1,8 +1,8 @@
 /* lobby: the parts the line of the duels does not have */
-.lanes{grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,3.6em)}
-.lanes li{display:block}.lanes li:first-child:last-child:not(:has(button)){grid-column:1/-1}
-.lanes button{width:100%;height:100%;border-radius:var(--r-ctl) !important}
-.lanes button>b{flex:none;color:var(--muted);font-variant-numeric:tabular-nums}
+.lanes.lanes{grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,3.6em)}
+.lanes.lanes li{display:block}.lanes.lanes li:first-child:last-child:not(:has(button)){grid-column:1/-1}
+.lanes.lanes button{width:100%;height:100%;border-radius:var(--r-ctl) !important}
+.lanes.lanes button>b{flex:none;color:var(--muted);font-variant-numeric:tabular-nums}
 .length{border:0;margin:0;padding:0;flex:none;display:grid;gap:.25em;font-weight:400}
 .length legend{padding:0;margin-bottom:.35em;font-weight:700}
 .length label{position:relative}
@@ -37,12 +37,17 @@
 .strip::after{content:"";position:absolute;right:26px;top:10px;bottom:10px;width:12px;background:repeating-conic-gradient(#fff 0 25%,var(--g0) 0 50%) 0 0/12px 12px} /* slop-ok: hard edges, nothing blends */
 .strip li{--x:0;position:absolute;left:32px;width:0;top:0;height:100%;transform:translateX(calc((100cqw - 64px)*var(--x)))}
 .head{position:absolute;left:0;top:50%;width:46px;height:46px;transform:translate(-50%,-50%);border-radius:50%;background:color-mix(in oklab,var(--rc) 70%,var(--g0));box-shadow:0 0 0 3px var(--rc)}
+.strip{transition:opacity .4s}.strip[data-wait]{opacity:0}
+.strip [data-first] .head{width:60px;height:60px;box-shadow:0 0 0 4px #fff}
+.lane[data-first] .dot{box-shadow:0 0 0 5px #fff}
+.strip [data-trip] .head{animation:trip .8s var(--ease-out)}
+@keyframes trip{30%{transform:translate(-50%,calc(-50% + 8px)) rotate(25deg)}}
 .read{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 [data-portrait] .strip{left:16px;right:16px}
 
 /* the camera, in the bar */
 .cam{position:relative;display:inline-flex}
-.shots{position:absolute;z-index:40;right:0;bottom:calc(100% + 14px);display:grid;gap:4px;width:250px;padding:10px;border-radius:var(--r-tile);background:var(--g1);color:#fff;box-shadow:var(--lift)}
+.shots{position:absolute;z-index:40;right:0;bottom:calc(100% + 86px);display:grid;gap:4px;width:250px;padding:10px;border-radius:var(--r-tile);background:var(--g1);color:#fff;box-shadow:var(--lift)}
 .shots button{display:flex;align-items:center;gap:12px;min-height:42px;padding:0 12px 0 8px;border:0;border-radius:var(--r-ctl);background:none;color:inherit;font:700 17px/1.2 var(--font-body);text-align:left;cursor:pointer}
 .shots button:hover{background:var(--g2)}
 .shots [aria-pressed=true]{background:var(--g5) !important;color:var(--g0)}

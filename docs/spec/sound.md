@@ -15,6 +15,8 @@ The user's ear: soft, warm, modern game sounds that fit the event. Not everythin
 - `python3 tools/sfx_check.py apps/web/public/sfx`: no CLIP. RING is expected on the cues with notes and wrong on every other one; LONG is right for `q.last` (5 s) and `end.winner` (three beats).
 - The user judges at `/sfx.html` (not linked): every cue in context order, scenes, Ưng / Không ưng, copy result. New proposals go to a separate audition page first, with the current sound next to them.
 
+- `/nghe` (`apps/web/public/nghe.html`, not linked) plays every mode by itself for listening: the real projector in a frame, a real room, 12 made-up pupils. Each press of a mode opens a room (40 an hour per address).
+
 ## Cues
 Ids live in `apps/web/src/sound/cues.json` (generated). Groups load on demand.
 | Group | Ids | Played by |

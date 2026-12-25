@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Nghe thử</title><link rel="icon" href="/icon.svg">
+<!-- Listening page (not linked): the real projector in a frame, a real room, 12 made-up pupils and a teacher who presses the buttons. -->
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{display:flex;flex-direction:column;background:#17181c;color:#fff;font:600 15px/1.3 system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px}
+button{min-height:38px;padding:4px 12px;border:0;border-radius:8px;background:#33353d;color:#fff;font:inherit;cursor:pointer}
+button:disabled{opacity:.4}button:focus-visible{outline:3px solid #fff}
+button[aria-pressed=true],.go{background:#fff;color:#17181c}
+#say{flex:1 1 220px;min-width:0;color:#c9ccd6;font-weight:500}
+iframe{flex:1;min-height:0;width:100%;border:0;background:#101114}
+i{width:1px;height:24px;background:#555}
+</style></head><body>
+<header><span id="modes" style="display:contents"></span><i></i>
+<button id="next" class="go" disabled>Bỏ qua đoạn này</button><button id="all" disabled>Cả lớp trả lời ngay</button><button id="auto" aria-pressed="true">Tự chạy</button><button id="song" disabled>Nạp nhạc phòng chờ</button>
+<span id="say" role="status">Bật loa rồi bấm một chế độ. Mọi thứ tự chạy, chỉ cần nghe.</span></header>
+<iframe id="f" title="Màn chiếu" allow="autoplay"></iframe>
+<script type="module">
+const $ = (id) => document.getElementById(id), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), rnd = (n) => Math.floor(Math.random() * n);
+const MODES = { classic: "Thường", team: "Đội", race: "Đua", tug: "Kéo co", cup: "Đấu đôi", hall: "Sảnh", picker: "Trốn tìm", poll: "Bình chọn", wall: "Bảng ẩn danh", split: "Chia nhóm" };
+const PHASES = { lobby: "phòng chờ", boost: "thẻ nhân điểm", intro: "hiện câu hỏi", open: "đang chạy", closed: "hết giờ", reveal: "đáp án", board: "bảng xếp hạng", podium: "kết thúc", awards: "danh hiệu", hiding: "đang trốn", seeking: "đang tìm", caught: "bắt được", bracket: "bảng đấu", enter: "ra sân", result: "kết quả", won: "thắng", done: "chia xong" };
+const NAMES = ["Lan", "Minh", "Huy", "Quỳnh", "Bảo Trân", "Đức", "Thuỳ Dương", "Phước", "Gia Huy", "An", "Như", "Khánh"];
+/** seconds and ×n: every length of track is heard; in question 3 everybody answers early */
+const PLAN = [[10, "standard"], [20, "double"], [30, "standard"], [15, "standard"], [45, "standard"], [25, "triple"]], EARLY = 2;
+const QUIZ = { harre: 1, title: "Nghe thử", questions: PLAN.map(([timeSec, points], i) => ({ type: "choice", prompt: `Câu nghe thử ${i + 1}: nhạc dài ${timeSec} giây${i === EARLY ? ", cả lớp trả lời sớm" : ""}`, timeSec, points, choices: ["Đáp án đúng", "Đáp án hai", "Đáp án ba", "Đáp án bốn"].map((text, k) => ({ text, ...(k ? {} : { correct: true }) })) })) };
+
+let game = null, auto = true;
+const line = (g, q, on) => { const ws = new WebSocket(`${location.origin.replace("http", "ws")}/ws/${g.code}?${q}`); g.lines.push(ws); ws.onmessage = (e) => { if (g === game && e.data !== "q") on(JSON.parse(e.data)); }; return ws; };
+const tell = (ws, m) => ws?.readyState === 1 && ws.send(JSON.stringify(m));
+
+function pupil(g, i) {
+  const p = { i, view: null, asked: "" };
+  const later = (ms, f) => setTimeout(() => g === game && f(), ms);
+  p.answer = () => {
+    const v = p.view, id = v?.question?.qid;
+    if (v?.phase !== "open" || !id || v.answered || p.gave === id + v.openAt) return;
+    p.gave = id + v.openAt;
+    tell(p.ws, { t: "answer", qid: id, value: rnd(10) < 7 ? "a" : "abcd"[rnd(4)], elapsed: Math.max(200, Date.now() - v.openAt) });
+  };
+  const tug = (a) => a && later(1500 + rnd(3500), () => p.view.phase === "open" && tell(p.ws, { t: "answer", qid: String(a.n), value: rnd(10) < 7 ? "a" : a.choices[rnd(a.choices.length)].id, elapsed: 900 }));
+  p.ws = line(g, "role=play", (m) => {
+    if (m.t === "judged") return tug(m.next);
+    if (!m.view) return;
+    const v = (p.view = m.view), mode = v.mode ?? "classic", key = [v.phase, v.round, v.qi, v.question?.qid, v.openAt, v.canBack].join();
+    if (key === p.asked) return;
+    p.asked = key;
+    if (mode === "tug") return v.phase === "open" && tug(v.run?.ask);
+    if (mode === "cup") {
+      if (v.canBack && v.backing === null) later(500 + rnd(2500), () => tell(p.ws, { t: "back", side: rnd(2) }));
+      if (v.question) later(Math.max(0, (v.ringAt || v.openAt) - Date.now()) + 500 + rnd(3200), p.answer);
+    } else if (mode === "picker") { if (v.phase === "hiding") later(600 + rnd(4000), () => tell(p.ws, { t: "hide", spot: rnd(v.spots) })); }
+    else if (mode === "poll") { if (v.phase === "open") later(800 + rnd(9000), () => tell(p.ws, { t: "vote", options: [rnd(v.options)] })); }
+    else if (mode === "wall") { if (v.phase === "open") later(800 + rnd(9000), () => tell(p.ws, { t: "post", text: ["Vui quá", "Hơi khó", "Em thích phần nhạc", "Học nhóm", "Chơi lại nha"][rnd(5)] })); }
+    else if (v.phase === "open" && v.question) {
+      const secs = v.question.timeMs / 1000;
+      if (v.qi === EARLY) later(3000 + i * 500, p.answer);
+      else if (i) later(1500 + rnd(secs * 700), p.answer); // the first pupil never answers: the clock runs out
+    }
+  });
+  p.ws.onopen = () => tell(p.ws, { t: "join", name: NAMES[i] });
+  return p;
+}
+
+/** what the teacher does after so many seconds in this phase; null = it goes on by itself */
+function step(g) {
+  const v = g.view, h = (m) => tell(g.host, m), next = () => h({ t: "next" }), quiz = ["classic", "team", "race", "tug"].includes(g.mode);
+  if (v.phase === "ended" || v.phase === "awards") return null;
+  if (g.mode === "hall") {
+    const all = v.players.map((p) => p.id);
+    return !v.hall?.seated ? [15, () => h({ t: "hallSit", on: true })] : !v.hall.speakers.length ? [5, () => { h({ t: "hallCall", playerId: all[rnd(all.length)] }); }] : [9, () => h({ t: "hallSit", on: false })];
+  }
+  if (v.phase === "lobby") return [10, async () => {
+    if (g.mode === "poll") return h({ t: "pollOpen", prompt: "Hôm nay học gì?", options: ["Toán", "Lý", "Hoá", "Nhạc"], multi: false });
+    if (g.mode === "wall") return h({ t: "wallOpen", prompt: "Em thấy tiết này thế nào?", display: "cards", perPlayer: 1, approve: false });
+    if (g.mode === "split") return h({ t: "split", params: { who: "all", ids: [], n: 1, by: "count", value: 4, manual: [], seed: rnd(1e9) } });
+    if (g.mode === "tug") h({ t: "tugSettings", minutes: 1 });
+    if (g.mode === "cup") { h({ t: "cupSettings", settings: { clock: 15, answer: 5 } }); h({ t: "cupLine", ids: v.players.slice(0, 4).map((p) => p.id) }); await sleep(500); }
+    h({ t: "start" });
+  }];
+  if (g.mode === "poll" || g.mode === "wall") return v.phase === "open" ? [13, () => h({ t: `${g.mode}Close` })] : null;
+  if (g.mode === "picker") return v.phase === "hiding" ? [7, () => h({ t: "seek", history: { recent: [], last: [] } })] : v.phase === "caught" ? [9, next] : null;
+  if (g.mode === "cup") return v.phase === "podium" ? null : [["open", "tie"].includes(v.phase) ? 25 : 14, next];
+  if (!quiz) return null;
+  if (v.phase === "open") return [Infinity, () => h({ t: "endQuestion" })];
+  return [{ reveal: 4.5, explain: 4, board: 7, podium: 45 }[v.phase] ?? Infinity, next];
+}
+
+async function play(mode) {
+  stop();
+  for (const b of $("modes").children) b.setAttribute("aria-pressed", String(b.dataset.m === mode));
+  $("say").textContent = "Đang mở phòng…";
+  const g = (game = { mode, lines: [], view: null, key: "", since: 0 });
+  const r = await fetch("/api/rooms", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ quiz: QUIZ, mode }) }).catch(() => null);
+  if (!r?.ok) { if (g === game) $("say").textContent = r?.status === 429 ? "Mở nhiều phòng quá, đợi một lúc rồi thử lại." : "Chưa mở được phòng, thử lại nhé."; return; }
+  const room = await r.json();
+  Object.assign(g, room);
+  if (g !== game) return shut(g);
+  // the frame goes into this room the way a teacher goes back into one; a room of their own that is still open is remembered again afterwards
+  const own = localStorage.getItem("harre.host.room");
+  localStorage.setItem("harre.host.room", JSON.stringify(room));
+  const f = $("f");
+  await new Promise((ok) => { f.onload = ok; f.src = `/host?t=${Date.now()}`; });
+  let b = null;
+  for (let i = 0; i < 100 && !(b = f.contentDocument.querySelector("[data-testid=open-room] button")); i++) await sleep(100);
+  if (g !== game) return shut(g);
+  b?.click();
+  if (own) localStorage.setItem("harre.host.room", own); else localStorage.removeItem("harre.host.room");
+  for (const t of ["pointerdown", "pointerup"]) f.contentWindow.dispatchEvent(new f.contentWindow.PointerEvent(t)); // the click on this page counts for the frame
+  g.host = line(g, `role=host&key=${room.hostKey}`, (m) => {
+    if (m.t !== "host") return;
+    g.view = m.view;
+    const key = [m.view.phase, m.view.qi, m.view.round, m.view.question?.qid, m.view.cur, m.view.hall?.seated, m.view.hall?.speakers?.length].join();
+    if (key !== g.key) { g.key = key; g.since = Date.now(); g.done = false; }
+  });
+  g.pupils = [];
+  for (let i = 0; i < NAMES.length && g === game; i++) { g.pupils.push(pupil(g, i)); await sleep(350); }
+}
+function shut(g) { g.lines.forEach((w) => w.close()); if (g.code) fetch(`/api/rooms/${g.code}/end`, { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ hostKey: g.hostKey }) }).catch(() => {}); }
+function stop() { const g = game; game = null; if (g) shut(g); }
+addEventListener("pagehide", stop);
+
+function act() { const s = game?.view && step(game); if (s && !game.done) { game.done = true; game.since = Date.now(); s[1](); } }
+setInterval(() => {
+  const g = game, v = g?.view, s = v && step(g), quiz = v && "total" in v;
+  $("next").disabled = !s;
+  $("song").disabled = !v;
+  $("all").disabled = !(v?.phase === "open" && v.question && g.mode !== "cup");
+  if (!v) return;
+  $("say").dataset.phase = v.phase;
+  $("say").textContent = `${MODES[g.mode]}: ${v.phase in PHASES ? PHASES[v.phase] : "đang chạy"}${quiz && v.qi >= 0 && g.mode !== "tug" ? `, câu ${v.qi + 1}/${v.total}` : ""}`;
+  if (g.done && Date.now() - g.since > 4000) g.done = false; // refused: try again
+  if (auto && s && Date.now() - g.since > s[0] * 1000) act();
+  if (g.mode === "hall" && !v.hall?.seated && g.pupils?.length) { const p = g.pupils[rnd(g.pupils.length)]; if (rnd(3) === 0) tell(p.ws, { t: "go", x: 40 + rnd(170), z: 40 + rnd(170) }); }
+}, 400);
+$("next").onclick = () => { if (game) game.done = false; act(); };
+$("all").onclick = () => game?.pupils.forEach((p) => p.answer());
+$("auto").onclick = () => { auto = !auto; $("auto").setAttribute("aria-pressed", String(auto)); if (game) game.since = Date.now(); };
+$("song").onclick = async () => {
+  const w = $("f").contentWindow, input = w.document.querySelector("[data-testid=music-file]");
+  if (!input) return;
+  const d = new w.DataTransfer();
+  d.items.add(new w.File([await (await fetch("/music/25-1.mp3")).arrayBuffer()], "Nhạc nghe thử.mp3", { type: "audio/mpeg" }));
+  input.files = d.files;
+  input.dispatchEvent(new w.Event("change", { bubbles: true }));
+};
+for (const [m, name] of Object.entries(MODES)) { const b = document.createElement("button"); b.dataset.m = m; b.textContent = name; b.onclick = () => play(m); $("modes").append(b); }
+</script></body></html>

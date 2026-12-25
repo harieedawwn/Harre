@@ -33,7 +33,7 @@ const AW = ["fastest", "streak", "comeback", "accurate", "allAnswered", "hardest
 const awards = AW.map((id, i) => ({ id, playerId: people(6)[i]!.id, name: people(6)[i]!.name, value: 1 }));
 const teams = (n: number, m = 45) => Array.from({ length: n }, (_, i) => ({ index: i, score: 9200 - i * 1130, delta: 700 - i * 60, rank: i + 1, members: people(m).filter((_, k) => k % n === i).map(({ id, name, avatar, connected }) => ({ id, name, avatar, connected })) }));
 const team = (phase: string, n: number, x: object = {}) => hostBase(phase, 45, { mode: "team", cfg: { count: n, device: "person", allowSecond: false, self: false }, teams: teams(n), ...x });
-const tug = (phase: string, x: object = {}) => hostBase(phase, 45, { mode: "tug", cfg: { count: 2, device: "person", allowSecond: false, self: false }, teams: teams(2), minutes: 3, pos: -34, right: [148, 121], paused: null, winner: null, qi: -1, openAt: Date.now() - 60000, closesAt: Date.now() + 118000, ...x });
+const tug = (phase: string, x: object = {}) => hostBase(phase, 45, { mode: "tug", cfg: { count: 2, device: "person", allowSecond: false, self: false }, teams: teams(2), minutes: 3, shuffle: true, pos: -34, right: [148, 121], paused: null, winner: null, qi: -1, openAt: Date.now() - 60000, closesAt: Date.now() + 118000, ...x });
 const pace = (i: number, x: number, at: number) => ({ at, x, v: 3.9 - i * 0.28, p: 0.8 - i * 0.1, idle: at + 600_000, trip: false, cold: false });
 /** eight in the lanes, the first one `x` metres from the start at `at` */
 const racers = (x: number, at: number, n = 8) => people(45).slice(0, n).map((p, i) => ({ id: p.id, name: p.name, k: pace(i, Math.max(0, x - i * 4 - (i % 3)), at), done: null, place: 0, x: 0, low: 0, right: 0, n: 0 }));
@@ -97,7 +97,7 @@ export const HOST: Record<string, () => object> = {
   tugReady: () => tug("intro", { pos: 0, right: [0, 0], openAt: Date.now() + 3000, closesAt: Date.now() + 183000 }),
   tugMatch: () => tug("open"),
   tugPaused: () => tug("open", { paused: 73000, pos: 88 }),
-  tugEnd: () => tug("podium", { podium, winner: 0, pos: -100 }),
+  tugEnd: () => tug("podium", { podium, winner: 0, pos: -100, tally: people(45).map((p, i) => ({ id: p.id, right: (i * 7) % 23, answered: i === 44 ? 0 : ((i * 7) % 23) + (i % 9) })) }),
   raceLobby: () => race("lobby", { runners: [] }),
   raceReady: () => race("intro", { openAt: Date.now() + 4000, runners: racers(0, Date.now() + 4000) }),
   race: () => race("open"),

@@ -38,6 +38,7 @@ export function TeamLobby({ v, cmd }: { v: TeamHostView | TugHostView; cmd: (c: 
             {v.mode === "tug" && <label><span>{t("tug.length")}</span>
               <select value={v.minutes} onChange={(e) => cmd({ t: "tugSettings", minutes: Number(e.target.value) })}>{TUG_MINUTES.map((n) => <option key={n} value={n}>{t("tug.minutes", { n })}</option>)}</select>
             </label>}
+            {v.mode === "tug" && <label className={s.chk}><input type="checkbox" checked={v.shuffle} onChange={(e) => cmd({ t: "tugSettings", shuffle: e.target.checked })} /><span>{t("tug.shuffle")}</span></label>}
             <select aria-label={t("team.devicePerson")} value={v.cfg.device} onChange={(e) => set({ device: e.target.value })}>
               <option value="person">{t("team.devicePerson")}</option>
               <option value="team">{t("team.deviceTeam")}</option>

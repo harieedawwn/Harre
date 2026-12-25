@@ -15,6 +15,8 @@ export interface Run {
   /** questions answered so far = number of the current one */
   n: number;
   right: number;
+  /** wrong answers in a row up to now */
+  miss: number;
   /** what this player did to the rope so far, signed (negative = to the left) */
   pull: number;
   /** when the current question left the server */
@@ -41,7 +43,7 @@ function shuffled(list: readonly number[], rnd: () => number): number[] {
 /** @param random every player and every round in an order of its own; off = the order of the quiz for everybody, again and again */
 export function newRun(quiz: Quiz, seed: string, now: number, random = true): Run {
   const all = playable(quiz);
-  return { deck: random ? shuffled(all, seededRng(hash32(`${seed}:0`))) : all, i: 0, n: 0, right: 0, pull: 0, at: now, was: null };
+  return { deck: random ? shuffled(all, seededRng(hash32(`${seed}:0`))) : all, i: 0, n: 0, right: 0, miss: 0, pull: 0, at: now, was: null };
 }
 export function advance(r: Run, ok: boolean, seed: string, now: number, random = true) {
   const q = r.deck[r.i]!;
@@ -49,6 +51,7 @@ export function advance(r: Run, ok: boolean, seed: string, now: number, random =
   r.n++;
   r.i++;
   r.at = now;
+  r.miss = ok ? 0 : (r.miss ?? 0) + 1;
   if (ok) r.right++;
   if (r.i < r.deck.length) return;
   r.i = 0;

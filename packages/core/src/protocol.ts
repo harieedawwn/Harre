@@ -462,6 +462,11 @@ export type TeamPlayerView = z.infer<typeof TeamPlayerView>;
 export const TUG_MINUTES = [1, 2, 3, 5] as const;
 const TugMinutes = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(5)]);
 export type TugMinutes = z.infer<typeof TugMinutes>;
+/** 1 for most of the match, then in a straight line up to 2 at the end; `left` = ms on the match clock */
+export function tugLate(minutes: TugMinutes, left: number): number {
+  const last = minutes === 1 ? 20_000 : 30_000;
+  return 2 - Math.min(1, Math.max(0, left / last));
+}
 const Rope = {
   /** −100 … 100: negative = the left team (index 0) is pulling ahead */
   pos: z.number(),
@@ -469,7 +474,9 @@ const Rope = {
   paused: z.number().nullable(),
   winner: z.union([z.literal(0), z.literal(1), z.literal("draw")]).nullable(),
 };
-export const TugHostView = TeamHostView.extend({ mode: z.literal("tug"), minutes: TugMinutes, right: z.tuple([z.number(), z.number()]), ...Rope });
+export const TugHostView = TeamHostView.extend({ mode: z.literal("tug"), minutes: TugMinutes, shuffle: z.boolean(), right: z.tuple([z.number(), z.number()]), ...Rope,
+  /** from `podium` on: how everybody did */
+  tally: z.array(z.object({ id: z.string(), right: z.number(), answered: z.number() })).optional() });
 export type TugHostView = z.infer<typeof TugHostView>;
 /** A question on the phone, for this player only: the letters are shuffled for them, and nothing tells the answer. */
 export const TugAsk = z.object({
@@ -779,8 +786,9 @@ export const HostCmd = z.discriminatedUnion("t", [
   z.object({ t: z.literal("told") }),
   /** picker: empty the list of everybody caught */
   z.object({ t: z.literal("bagClear") }),
-  /** tug: length of the match (lobby). Tug and race: stop and go on; `endQuestion` ends it */
-  z.object({ t: z.literal("tugSettings"), minutes: TugMinutes }),
+  /** tug, in the lobby: length of the match, questions in an order of one's own */
+  z.object({ t: z.literal("tugSettings"), minutes: TugMinutes.optional(), shuffle: z.boolean().optional() }),
+  /** tug and race: stop and go on; `endQuestion` ends it */
   z.object({ t: z.literal("pause"), on: z.boolean() }),
   z.object({ t: z.literal("raceSettings"), settings: RaceConfig.partial() }),
   /** race lobby: everybody in the lanes (the host's browser draws) */

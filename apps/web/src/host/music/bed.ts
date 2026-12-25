@@ -1,4 +1,4 @@
-/** The music under a whole match (tug: `rope`, race: `race`): streamed, soft at both ends. A match longer than the track hears it again from the beginning. */
+/** The music under a whole match (tug: `rope`, race: `race`): fetched in the lobby, soft at both ends. A match longer than the track hears it again from the beginning. */
 import type { AnyHostView } from "@harre/core";
 import { BEDS } from "../../sound/music/plan";
 import { soundPrefs } from "../../sound/prefs";
@@ -13,6 +13,16 @@ type Bed = (typeof BEDS)[keyof typeof BEDS];
 const MODES: Record<string, Bed> = { tug: BEDS.tug, race: BEDS.race };
 
 let el: HTMLAudioElement | null = null, fade: GainNode, even: GainNode;
+/** the whole file at hand: the server sends no parts of a file, and without them the browser cannot go to a second of it */
+const files = new Map<string, string>();
+function fetched(id: string): string | undefined {
+  const src = `/music/${id}.mp3`;
+  if (!files.has(id)) {
+    files.set(id, "");
+    void fetch(src).then((r) => (r.ok ? r.blob() : Promise.reject())).then((x) => files.set(id, URL.createObjectURL(x)), () => files.set(id, src));
+  }
+  return files.get(id) || undefined;
+}
 let id = "", on = false, turning = false, stopping = 0;
 function ramp(to: number, secs: number) {
   const t = fade.context.currentTime, v = fade.gain.value;
@@ -31,10 +41,11 @@ function off() {
 
 /** Called on every view and several times a second while it runs. `other` = a song of the host is heard instead. */
 export function bed(view: AnyHostView | null, now: () => number, live: boolean, other: boolean): void {
-  const p = musicPrefs(), b = view ? MODES[viewMode(view)] : undefined, v = view as { phase: string; openAt: number; paused?: number | null; pausedAt?: number | null } | null;
+  const p = musicPrefs(), b = view ? MODES[viewMode(view)] : undefined, v = view as { phase: string; openAt: number; closesAt: number; minutes?: number; paused?: number | null; pausedAt?: number | null } | null;
+  const src = b && p.q && p.qVolume > 0 && soundPrefs().on ? fetched(b.id) : undefined;
   if (!b || !v || v.phase !== "open" || (v.paused ?? v.pausedAt ?? null) !== null || other || !live || !p.q || p.qVolume <= 0 || !soundPrefs().on || document.hidden) return off();
   const bus = musicBus();
-  if (!bus || bus.ctx.state !== "running") return;
+  if (!src || !bus || bus.ctx.state !== "running") return;
   if (!el) {
     el = new Audio();
     even = bus.ctx.createGain();
@@ -44,7 +55,7 @@ export function bed(view: AnyHostView | null, now: () => number, live: boolean, 
   }
   if (id !== b.id) {
     id = b.id;
-    el.src = `/music/${b.id}.mp3`;
+    el.src = src;
     even.gain.value = 10 ** (b.gain / 20);
   }
   if (on) {
@@ -55,7 +66,8 @@ export function bed(view: AnyHostView | null, now: () => number, live: boolean, 
   clearTimeout(stopping);
   on = true;
   // a reload or a pause comes back at the place the match has reached
-  const at = Math.max(0, (now() - v.openAt) / 1000) % b.secs;
+  const from = v.minutes ? v.closesAt - v.minutes * 60_000 : v.openAt; // a pause moves the end, not `openAt`
+  const at = Math.max(0, (now() - from) / 1000) % b.secs;
   if (at > 2 && Math.abs(el.currentTime - at) > 1) el.currentTime = at; else if (at <= 2) el.currentTime = 0;
   ramp(1, IN);
   el.play().catch(() => { on = false; }); // blocked until a click: tried again then

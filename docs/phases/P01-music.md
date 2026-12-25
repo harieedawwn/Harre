@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-25T07:42Z
 Needs: none
 Touches: apps/web/src/sound/**, apps/web/src/host/music/**, apps/web/src/host/App.tsx, apps/web/src/host/shell/**, apps/web/src/text/vi.json, apps/web/e2e/**, docs/spec/sound.md, docs/spec/architecture.md, assets/CREDITS.md
 Model: Opus 5.6 · low — files, cuts and order are done and tested; this is wiring plus one small panel

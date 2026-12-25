@@ -92,7 +92,7 @@ export function CupLobby({ v, cmd }: { v: CupHostView; cmd: (c: object) => void 
 }
 
 /** Whoever is new in the line flies there from where they stood in the hall; the others glide to their new place. */
-function useFlight(box: React.RefObject<HTMLElement | null>, line: readonly string[]) {
+export function useFlight(box: React.RefObject<HTMLElement | null>, line: readonly string[]) {
   const from = useRef(new Map<string, DOMRect>());
   const look = () => {
     from.current.clear();

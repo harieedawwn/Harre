@@ -1,4 +1,4 @@
-import type { AnyHostView, CupHostView, HostView, PlayerView, RaceHostView } from "@harre/core";
+import type { AnyHostView, CupHostView, HostView, RaceHostView, RacePlayerView } from "@harre/core";
 import { describe, expect, it } from "vitest";
 import { Client, createRoom, joinPlayer, tick, wire } from "./client.js";
 
@@ -14,49 +14,9 @@ const quiz = (n: number) => ({
     explain: TELL,
   })),
 });
-async function next(host: Client) {
-  const from = host.msgs.length;
-  const was = host.view!.phase;
-  host.send({ t: "next" });
-  return host.wait((m) => m.t === "host" && m.view.phase !== was, from); // late crowd updates of the same phase don't count
-}
 const hv = <T extends AnyHostView>(c: Client) => c.view as T;
 const isView = (m: { t: string }) => m.t === "host" || m.t === "view" || m.t === "welcome";
 
-/** Plays until the podium. `plan(i, qi)` says what player i answers; everyone guesses the class right after. */
-async function play(host: Client, ps: Client[], plan: (i: number, qi: number) => string, each?: (qi: number) => void | Promise<void>) {
-  const from = host.msgs.length;
-  host.send({ t: "start" });
-  await host.waitPhase("open", 0, from);
-  for (let qi = 0; ; qi++) {
-    const qid = `q${qi + 1}`;
-    const start = wire.length;
-    for (const [i, p] of ps.entries()) {
-      await p.wait((m) => (m.t === "view" || m.t === "welcome") && m.view.phase === "open" && "qi" in m.view && m.view.qi === qi);
-      if (!(p.view as PlayerView).eligible) continue;
-      p.send({ t: "answer", qid, value: plan(i, qi), elapsed: 300 + i * 50 });
-      p.send({ t: "guess", qid, band: 2 });
-    }
-    await host.waitPhase("reveal", qi, from);
-    // nothing that tells right from wrong, and nobody's guess, before the reveal frame of the host
-    const frames = wire.slice(start);
-    const at = frames.findIndex((f) => f.who === "host" && f.raw.includes('"phase":"reveal"'));
-    for (const f of frames.slice(0, at)) {
-      const m = JSON.parse(f.raw) as { t: string; view?: object };
-      expect(f.raw).not.toContain(TELL);
-      expect(f.raw).not.toMatch(/"correct":(true|false)/);
-      if (isView(m)) expect((m.view as { reveal?: unknown }).reveal ?? null).toBeNull();
-      if (f.who === "host") expect(f.raw).not.toMatch(/"(myGuess|band)"/);
-    }
-    // phones learn their result at the board at the earliest
-    for (let k = 0; k < 4 && hv<HostView>(host).phase !== "board" && hv<HostView>(host).phase !== "podium"; k++) await next(host);
-    await tick(450); // sockets are limited to 10 messages a second; phones get their board frame
-    await each?.(qi);
-    if (hv<HostView>(host).phase !== "podium") await next(host);
-    if (hv<HostView>(host).phase === "podium") return qi + 1;
-    await host.waitPhase("open", qi + 1, from);
-  }
-}
 async function room(mode: string, n: number, names: string[], settings: object = {}) {
   const { code, hostKey } = await createRoom({ mode, quiz: quiz(n), settings: { introMs: 1, closedMs: 1, ...settings } });
   const host = await Client.connect("host", code, "host", hostKey);
@@ -67,14 +27,26 @@ async function room(mode: string, n: number, names: string[], settings: object =
 }
 
 describe("race and cup over real sockets", () => {
-  it("race: right answers run, wrong ones stand; then the same room plays the cup with the same people", async () => {
-    const { host, ps } = await room("race", 6, ["An", "Bình", "Chi", "Dũng"]);
-    await play(host, ps, (i) => (i < 2 ? "a" : "b"), (qi) => {
-      const r = hv<RaceHostView>(host).runners;
-      expect(r.map((x) => x.pos > 0)).toEqual([true, true, false, false]);
-      if (qi === 0) expect(r.every((x) => x.from === 0)).toBe(true);
-    });
-    expect(hv<RaceHostView>(host).podium!.map((x) => x.name).slice(0, 2)).toEqual(["An", "Bình"]);
+  it("race: an answer reaches everybody as a stride, a cheer the projector; then the same room plays the cup with the same people", async () => {
+    const { host, ps } = await room("race", 6, ["An", "Bình", "Chi", "Dũng"], { length: "short" });
+    const start = wire.length, rv = () => hv<RaceHostView>(host), my = (c: Client) => c.view as RacePlayerView;
+    host.send({ t: "raceLine", ids: [ps[0]!.playerId!, ps[1]!.playerId!] });
+    await ps[1]!.wait((m) => m.t === "view" && "drawn" in m.view && m.view.drawn);
+    host.send({ t: "start" });
+    await host.waitPhase("open");
+    for (const p of ps) await p.wait((m) => m.t === "view" && m.view.phase === "open");
+    await tick(400);
+    const ask = my(ps[0]!).run!.ask!;
+    expect(my(ps[2]!).run).toBeUndefined();
+    ps[0]!.send({ t: "answer", qid: "0", value: ask.choices.find((c) => c.text === "Đúng")!.id, elapsed: 380 });
+    await ps[0]!.wait((m) => m.t === "judged" && m.ok);
+    for (const c of [host, ps[1]!, ps[3]!]) await c.wait((m) => m.t === "stride" && m.id === ps[0]!.playerId && m.k.p > 0.5);
+    ps[3]!.send({ t: "emote", id: "clap" });
+    await host.wait((m) => m.t === "emote" && m.id === ps[3]!.playerId);
+    for (const f of wire.slice(start)) expect(f.raw).not.toContain(TELL);
+    host.send({ t: "endQuestion" });
+    await host.waitPhase("podium");
+    expect(rv().podium!.map((x) => x.name)).toEqual(["An", "Bình"]);
 
     const from = host.msgs.length;
     host.send({ t: "switch", mode: "cup", settings: { answer: 3 } });

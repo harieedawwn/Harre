@@ -71,16 +71,13 @@ export function RoomMenu({ v, cmd, onClose }: { v: AnyHostView; cmd: (c: object)
           <button type="button" onClick={() => cmd({ t: "lockRoom", on: !v.locked })}><Icon n={v.locked ? "lockOpen" : "lock"} />{v.locked ? t("host.unlock") : t("lobby.hostLock")}</button>{/* slop-ok: a text key */}
         </div>
       </section>
-      {rs && v.phase === "lobby" && !("mode" in v && v.mode === "tug") && (
+      {rs && v.phase === "lobby" && !("mode" in v && (v.mode === "tug" || v.mode === "race")) && (
         <section className={s.sect}>
           <h2>{t("host.gameOptions")}</h2>
           {flag("speed", "settings.speed")}
           {flag("guess", "guess.setting")}
-          {/* the track is the game there, not a ranking */}
-          {!("mode" in v && v.mode === "race") && (
-            <Seg label={t("settings.hideBoard")} value={String(rs.hideBoardLast)} onChange={(n) => cmd({ t: "settings", settings: { hideBoardLast: Number(n) } })}
+          <Seg label={t("settings.hideBoard")} value={String(rs.hideBoardLast)} onChange={(n) => cmd({ t: "settings", settings: { hideBoardLast: Number(n) } })}
               options={[["0", t("settings.hideBoard0")], ["3", t("settings.hideBoardN", { n: 3 })], ["4", t("settings.hideBoardN", { n: 4 })], ["5", t("settings.hideBoardN", { n: 5 })]]} />
-          )}
           <Switch label={t("settings.phoneResult")} on={rs.phoneResult === "atBoard"} onChange={(on) => cmd({ t: "settings", settings: { phoneResult: on ? "atBoard" : "never" } })} />
           <details className={s.more}>
             <summary>{t("settings.more")}</summary>

@@ -43,6 +43,7 @@ export function hostCues(p: AnyHostView | null, n: AnyHostView, k: number): Cue[
 function quizCues(p: Quiz, n: Quiz, k: number): Cue[] {
   if (n.phase === "lobby") return p.phase === "lobby" ? landings(p, n) : [];
   if ("winner" in n && (n.phase === "intro" || n.phase === "open")) return n.phase === "open" && p.phase === "intro" ? [{ id: "tug.strain" }] : []; // the match: the scene plays the rest
+  if ("runners" in n && (n.phase === "intro" || n.phase === "open")) return raceCues(p as RaceHostView, n);
   if (p.phase === n.phase && p.question?.qid === n.question?.qid) return [];
   const info = n.question?.type === "info";
   switch (n.phase) {
@@ -61,7 +62,7 @@ function quizCues(p: Quiz, n: Quiz, k: number): Cue[] {
     case "explain":
       return [{ id: "explain.page" }];
     case "board":
-      return n.moment?.rare ? rare(n) : boardCues(n, k);
+      return n.moment?.rare ? rare(n) : boardCues(n);
     case "podium": {
       if ("winner" in n) return n.winner === "draw" || n.winner === null ? [] : [{ id: "tug.strain" }, { id: "tug.tumble", delay: 1.2 * k, pan: n.winner ? -0.4 : 0.4 }, { id: "end.winner", delay: 1.5 * k }];
       const has = (r: number) => (n.podium ?? []).some((x) => Math.min(x.rank, 3) === r);
@@ -84,15 +85,16 @@ function quizCues(p: Quiz, n: Quiz, k: number): Cue[] {
 const rare = (n: Quiz): Cue[] => (n.moment!.id === "allRight" ? [{ id: "ui.press", delay: 1.15 }] : [{ id: n.moment!.id === "noneRight" ? "moment.none" : "board.lead", delay: 0.3 }]);
 
 /** Times are those of the flat screens (host/settle.ts: 0.35 s, then the move); a 3D scene owns its cues and plays them on contact. */
-export function boardCues(n: Quiz, k: number): Cue[] {
-  const go = k ? 0.35 : 0;
-  if ("runners" in n) {
-    const all = n.runners.some((r) => r.pos > r.from);
-    return [...(all ? [{ id: "race.run" as const, delay: go }] : []), ...(n.runners.some((r) => r.done && r.from < 100) ? [{ id: "race.finish" as const, delay: go + 1.1 * k }] : [])];
-  }
+export function boardCues(n: Quiz): Cue[] {
   if (n.board?.hidden) return [];
   return [{ id: "board.shuffle" }, ...(n.moment?.id === "leadChange" ? [{ id: "board.lead" as const, delay: 1.2 }] : [])];
 }
+
+/** the start, and the line at the first crossing; the 3D scene owns both */
+const raceCues = (p: RaceHostView, n: RaceHostView): Cue[] => {
+  const home = (v: RaceHostView) => v.runners.filter((r) => r.done !== null).length;
+  return n.phase === "open" && p.phase === "intro" ? [{ id: "race.run" }] : home(n) && !home(p) ? [{ id: "race.finish" }] : [];
+};
 
 /** Phone: only the own result, never a "wrong" sound. */
 export function phoneCues(p: AnyPlayerView | null, n: AnyPlayerView, you: You | null): Cue[] {

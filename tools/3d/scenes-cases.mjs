@@ -1,9 +1,9 @@
 /** What scenes.mjs shows: mock view, screen size, seconds of scene time to stop at. */
 export const CASES = ({ HOST, people, pupils, crowd, W, N, P }) => {
   const split = (v, n = 45) => { const all = pupils(n); return { ...v, players: all, teams: v.teams.map((x, i) => ({ ...x, members: all.filter((_, k) => k % 2 === i) })) }; };
-  const race = (n, k) => { const all = pupils(n); const m = Math.min(12, n);
-    const pos = (i, x) => Math.max(0, Math.min(100, x - (i * 53) % 31 - i * 2));
-    return { ...HOST.race(), players: all, runners: all.slice(0, m).map((p, i) => ({ id: p.id, name: p.name, place: i + 1, from: k ? pos(i, k) : 0, pos: k ? Math.min(100, pos(i, k) + (i % 3 === 2 ? 0 : 14)) : [18, 16, 14, 14, 12, 0][i % 6], done: k > 0 && pos(i, k) + (i % 3 === 2 ? 0 : 14) >= 100 })), crowd: { n: n - m, pos: k * 0.4, from: k * 0.3 } }; };
+  // eight at `x` metres (the first one), `t` seconds after the start; whole races: race.mjs
+  const race = (n, x, t = 20) => () => { const all = pupils(n), m = Math.min(8, n), at = Date.now(), openAt = at - t * 1000, track = 97;
+    return { ...HOST.race(), players: all, line: all.slice(0, m).map((p) => p.id), phase: t < 0 ? "intro" : "open", track, openAt, closesAt: openAt + 1e6, runners: all.slice(0, m).map((p, i) => ({ id: p.id, name: p.name, k: { at: Math.max(at, openAt), x: Math.max(0, x - i * 1.1 - (i % 3)), v: 3.9 - i * 0.2, p: 0.75 - i * 0.07, idle: at + 1e6, trip: false, cold: false }, done: null, place: 0, x: 0, low: 0, right: 0, n: 0 })) }; };
   const hall = (n, speakers, hands = []) => () => { const v = crowd(n)(), id = (i) => v.players[i].id; return { ...v, hall: { seated: true, hands: hands.map(id), speakers: speakers.map(id) } }; };
   return [
   ...[1, 3, 7, 20, 45].map((n) => ({ name: `lobby-${n}`, kind: "hall", view: crowd(n), at: [1], lim: { face: n > 28 ? 14 : 1 } })),
@@ -24,10 +24,10 @@ export const CASES = ({ HOST, people, pupils, crowd, W, N, P }) => {
   })),
   { name: "tug-in", kind: "tug", at: [0.5, 2.4, 4.3], view: () => split({ ...HOST.tugMatch(), phase: "intro", pos: 0, right: [0, 0] }), lim: { gap: -0.2, out: 44, face: 3 } },
   { name: "tug-won3", kind: "tug", at: [2.6, 5.4], size: N, from: () => split({ ...HOST.tugMatch(), pos: 0, right: [0, 0] }, 3), view: () => split({ ...HOST.tugMatch(), phase: "podium", pos: 100, right: [6, 26], winner: 1 }, 3), lim: { gap: -0.2, out: 3 } },
-  { name: "race-start", kind: "race", at: [0.4, 1.6, 4], view: () => race(45, 0), lim: { out: 45, face: 4, runners: true } },
-  { name: "race-mid", kind: "race", at: [0.4, 1.4, 4], view: () => race(45, 62), lim: { out: 45, face: 4, runners: true } },
-  { name: "race-end", kind: "race", at: [2.4, 7], view: () => race(45, 97), lim: { out: 45, face: 4 } },
-  { name: "race-4", kind: "race", at: [4], view: () => race(4, 60), size: N },
+  { name: "race-start", kind: "race", at: [1, 3.4], view: race(40, 0, -3.8), lim: { out: 40, face: 4 } },
+  { name: "race-mid", kind: "race", at: [1.4, 5], view: race(40, 45), lim: { out: 40, face: 4, gap: -0.25 } },
+  { name: "race-end", kind: "race", at: [4, 8], view: race(40, 82, 25), lim: { out: 40, face: 4 } },
+  { name: "race-4", kind: "race", at: [4], view: race(4, 40), size: N, lim: { out: 3 } },
   ...["solo", "streak", "jump", "lastUp", "close", "noneRight", "allRight"].flatMap((id, i) => {
     const view = () => { const v = HOST[`rare_${id}`](), all = pupils(45), m = v.moment; const q = (x) => all.find((p) => p.id === x)?.name;
       return { ...v, players: all, moment: { ...m, ...(m.playerId ? { name: q(m.playerId) } : {}), ...(m.rivalId ? { rival: q(m.rivalId) } : {}) } }; };

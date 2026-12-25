@@ -8,7 +8,7 @@ import { viewMode } from "../modes";
 import { musicBus } from "./bus";
 import { musicPrefs } from "./prefs";
 
-const MODES = new Set(["classic", "team", "race"]);
+const MODES = new Set(["classic", "team"]);
 /** the clock may be off by this much before the music is moved, s */
 const DRIFT = 0.02;
 /** with less than this left it does not come back in, s */

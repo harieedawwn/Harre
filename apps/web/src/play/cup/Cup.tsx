@@ -129,7 +129,7 @@ function Watch({ view, now, send }: { view: CupPlayerView; now: () => number; se
   );
 }
 
-function Cheer({ send }: { send: Send }) {
+export function Cheer({ send }: { send: Send }) {
   const pace = useMemo(() => new Pace<{ t: "emote"; id: Emote }>(), []);
   const timer = useRef(0);
   useEffect(() => () => clearTimeout(timer.current), []);

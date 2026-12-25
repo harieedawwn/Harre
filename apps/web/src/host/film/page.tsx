@@ -9,7 +9,7 @@ import type { Print } from "../live/cine";
 import { TugStage } from "../tug/Tug";
 import { Codes } from "../../ui/Avatar";
 import { Cine } from "./Cine";
-import { RaceBoard } from "../race/Race";
+import { RaceStage } from "../race/Race";
 import { Rare } from "../rare/Rare";
 import { PEOPLE, pupils, raceFor, rareFor, storyFor, tugFor, viewFor } from "./cast";
 import { Hunt } from "./hunt";
@@ -56,7 +56,7 @@ function Show({ scene, n, first, as, hand, onTime }: ShowProps) {
     <Codes.Provider value={codes}>
       {over || scene === "prints" ? <Table v={viewFor(all)} story={scene.startsWith("tug") ? rope : story} prints={prints} frozen={over} onStill={none} onAwards={none} onAgain={none} onHome={none} onMode={none} onQuiz={none} busy={false} />
         : isFilm(scene) ? <Cine story={story} all={all} as={as} hand={hand} onTime={onTime} onPrints={setPrints} onDone={done} />
-        : scene.startsWith("race") ? <RaceBoard v={race} />
+        : scene.startsWith("race") ? <RaceStage v={race} now={Date.now} />
         : <TugStage v={tug} now={now} end={end} />}
     </Codes.Provider>
   );

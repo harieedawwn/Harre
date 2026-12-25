@@ -36,6 +36,7 @@ export async function openCase(browser, c, { scale = 1, size } = {}) {
     await page.waitForFunction((k) => window.live?.kind === k, c.kind, { timeout: 60_000 });
     await page.evaluate(() => {
       window.live.stage.run(false);
+      window.live.scene.free = true; // the race follows the room's clock: here it is moved by hand
       if (devicePixelRatio > 2) window.live.stage.renderer.setPixelRatio(devicePixelRatio); // the stage itself stops at its own limit
       window.liveStep = (dt, draw = true) => {
         const st = window.live.stage;

@@ -1,5 +1,5 @@
 /** Made-up pupils and games for /cine.html and the tools: every scene with any number of people. */
-import type { Moment, RaceHostView, TugHostView } from "@harre/core";
+import { LENGTHS, RACE_LANES, RACE_READY_MS, type Moment, type RaceHostView, type TugHostView } from "@harre/core";
 import type { Story, StoryId } from "./story";
 import { t } from "../../text/t";
 
@@ -36,9 +36,11 @@ export const tugFor = (all: readonly Pupil[], over: Partial<TugHostView>) => {
   const members = (k: number) => all.filter((_, i) => i % 2 === k).map((p) => ({ id: p.id, name: p.name, avatar: p.code, connected: true }));
   return { mode: "tug", phase: "intro", code: "000000", qi: 0, players: viewFor(all)["players"], teams: [0, 1].map((index) => ({ index, score: 0, delta: 0, rank: 1, members: members(index) })), pos: 0, right: [0, 0], winner: null, paused: null, openAt: 0, closesAt: 180_000, ...over } as unknown as TugHostView;
 };
-export function raceFor(all: readonly Pupil[], end: boolean): RaceHostView {
-  const run = (i: number) => (end ? (i < 3 ? { from: 88 - i * 3, pos: 100, done: true } : { from: Math.max(0, 70 - i * 6), pos: Math.max(4, 82 - i * 6), done: false }) : { from: 0, pos: Math.max(0, 16 - ((i * 5) % 7) * 2), done: false });
-  const lanes = all.slice(0, 12), n = all.length - lanes.length;
-  return { ...(viewFor(all) as object), mode: "race", phase: "board", qi: 0, runners: lanes.map((p, i) => ({ id: p.id, name: p.name, place: i + 1, ...run(i) })), crowd: { n, from: end ? 20 : 0, pos: end ? 30 : 8 } } as unknown as RaceHostView;
+/** on the marks, or a few metres before the line; the times count from `at` */
+export function raceFor(all: readonly Pupil[], end: boolean, at = Date.now()): RaceHostView {
+  const lanes = all.slice(0, RACE_LANES), track = LENGTHS.short.m, openAt = end ? at - 30_000 : at + RACE_READY_MS;
+  const k = (i: number) => (end ? { at, x: track - 7 - i * 1.3 - (i % 3) * 0.8, v: 4 - i * 0.2, p: 0.75 - i * 0.06, idle: at + 60_000, trip: false, cold: false } : { at: openAt, x: 0, v: 1.7, p: 0.35 + ((i * 3) % 5) * 0.1, idle: at + 60_000, trip: false, cold: false });
+  return { ...(viewFor(all) as object), mode: "race", phase: end ? "open" : "intro", qi: -1, cfg: { length: "short", shuffle: true }, line: lanes.map((p) => p.id), ran: {}, track, pausedAt: null, openAt, closesAt: openAt + 75_000,
+    runners: lanes.map((p, i) => ({ id: p.id, name: p.name, k: k(i), done: null, place: 0, x: 0, low: 0, right: 0, n: 0 })) } as unknown as RaceHostView;
 }
 export const rareFor = (id: string, all: readonly Pupil[]): Moment => ({ id, playerId: all[0]!.id, name: all[0]!.name, n: { jump: 4, lastUp: 12, close: 20, streak: 5 }[id] ?? 0, rare: true, ...(id === "close" && all[1] ? { rivalId: all[1].id, rival: all[1].name } : {}), ...(id === "noneRight" || id === "allRight" ? { playerId: undefined, name: undefined } : {}) }) as unknown as Moment;

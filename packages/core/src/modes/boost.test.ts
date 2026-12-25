@@ -8,7 +8,6 @@ import { parseQuiz, type PointsMode } from "../quiz/schema.js";
 import { judge } from "../scoring.js";
 import { resolveTheme, THEME_COLORS } from "../theme.js";
 import { modes } from "./index.js";
-import { stride } from "./race/reducer.js";
 import type { Mode, Out, RoomEvent } from "./types.js";
 
 const quizOf = (points: PointsMode[], extra = {}) => {
@@ -63,18 +62,10 @@ describe("boosted points", () => {
     for (const [p, x] of [["standard", 1], ["double", 2], ["triple", 3], ["quadruple", 4], ["none", 0]] as const)
       expect(judge(quizOf([p]).questions[0]!, "a", 5000)).toEqual({ correct: true, points: 875 * x });
   });
-  it("race: speed from the unboosted points, then the step is multiplied; the finish stays at 100", () => {
-    expect(stride(10, 500)).toBeCloseTo(8.5);
-    expect(stride(10, 1000, "double")).toBeCloseTo(17);
-    expect(stride(10, 4000, "quadruple")).toBeCloseTo(40);
-    const g = new Game("race", ["quadruple", "standard", "standard"]);
-    g.board([1]);
-    expect((g.h as any).runners[0]).toMatchObject({ id: "p1", pos: 100, done: true });
-  });
 });
 
 describe("boost step", () => {
-  it.each(["classic", "team", "race"])("%s: 3 s before the intro, nothing of the question leaks", (mode) => {
+  it.each(["classic", "team"])("%s: 3 s before the intro, nothing of the question leaks", (mode) => {
     const g = new Game(mode, ["triple", "standard", "standard", "standard"]);
     expect(g.h).toMatchObject({ nextBoost: 3, boost: null });
     g.cmd({ t: "start" });

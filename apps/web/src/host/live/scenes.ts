@@ -72,7 +72,7 @@ const SCENES: { [K in SceneKind]: { make: (c: Ctx, set: THREE.Group | null) => S
   hall: { make: (c, set) => new Hall(c, set!), who: (s) => s.players.map((p) => p.avatar), room: { x: 0, z: 0, size: 9 } },
   moment: { make: (c) => new MomentScene(c), who: (s) => s.who.map((p) => p.code) },
   tug: { make: (c) => new Tug(c), who: (s) => s.sides.flatMap((x) => x.members.slice(0, 28).map((m) => s.code(m.id))), field: { x: 0, z: -3, size: 17 } },
-  race: { make: (c) => new Race(c), who: (s) => [...s.runners, ...s.others.slice(0, 33)].map((p) => s.code(p.id)), field: { x: 0, z: -3, size: 17 } },
+  race: { make: (c) => new Race(c), who: (s) => [...s.field.list, ...s.others].map((p) => s.code(p.id)), field: { x: 0, z: -3, size: 17 } },
   duel: { make: (c) => new Duel(c), who: (s) => s.figs.map((p) => p.code), props: true, dark: true },
   cine: { make: (c) => new Cine(c), who: (s) => castOf(s.story).map((x) => x.person.code), dark: true, set: () => ({ shadows: true }) },
 };

@@ -83,7 +83,7 @@ describe("the projector is away", () => {
     expect(r.s.phase).toBe("closed");
   });
 
-  for (const mode of ["classic", "team", "race"])
+  for (const mode of ["classic", "team"])
     it(`${mode}: everybody has answered while it is away: the question closes when it is back`, () => {
       const r = new Room(mode, 2, { introMs: 0, closedMs: 1000, count: 2 });
       r.cmd({ t: "start" });

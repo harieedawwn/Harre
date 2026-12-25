@@ -118,7 +118,7 @@ test("cup: two are drawn, one duel to the champion; a watcher backs and cheers; 
   expect(errors).toEqual([]);
 });
 
-test("a finished classic game switches to the race without rejoining", async ({ browser }) => {
+test("a finished classic game goes on with the next one without rejoining", async ({ browser }) => {
   const errors: string[] = [], seen = new Set<string>();
   const { room, host, ui, bots } = await table(browser, "classic", 4, {}, errors);
   await start(host);
@@ -126,19 +126,15 @@ test("a finished classic game switches to the race without rejoining", async ({ 
   // host command straight on the socket: the "other mode" button is part of the new shell (P13)
   const ws = new WebSocket(`ws://127.0.0.1:8787/ws/${room.code}?role=host&key=${room.hostKey}`);
   await new Promise((r) => ws.addEventListener("open", r));
-  ws.send(JSON.stringify({ t: "switch", mode: "race" }));
+  ws.send(JSON.stringify({ t: "switch", mode: "classic" }));
   await expect(host.getByText(fill("lobby.hostPlayerCount", { count: 4 }), { exact: true })).toBeVisible();
   await expect(ui.getByText(v["lobby.phoneWaiting"]!)).toBeVisible();
   ws.close();
   await expect(host.getByRole("button", { name: v["lobby.hostStart"]! })).toBeVisible({ timeout: 15_000 });
   await start(host);
   seen.clear();
-  await clickNextUntil(host, () => host.getByTestId("track").isVisible(), 40_000, phone(ui, seen));
-  expect(seen, "pads are free again although question ids repeat").toContain("pad");
-  await expect(host.getByTestId("track").locator("li")).toHaveCount(4);
-  await expect(ui.getByTestId("race-line")).toBeVisible();
-  await assertNoOverflowOrClip(host);
   await clickNextUntil(host, podium(host), 45_000, phone(ui, seen));
+  expect(seen, "pads are free again although question ids repeat").toContain("pad");
   await expect(host.locator('[data-place="1"]')).toContainText("Bình");
   for (const b of bots) b.close();
   expect(errors).toEqual([]);

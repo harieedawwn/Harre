@@ -14,7 +14,7 @@ const quiz = (() => {
   return r.quiz;
 })();
 const SET = { introMs: 0, closedMs: 0 };
-const QUIZ_MODES = ["classic", "team", "tug", "race"];
+const QUIZ_MODES = ["classic", "team", "tug"]; // the race draws its people itself: race/race.test.ts
 
 class G {
   m: Mode<any>;

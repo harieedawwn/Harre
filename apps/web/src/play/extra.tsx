@@ -1,6 +1,5 @@
-/** What tug and race add to the shared phone screens. One line per mode and slot; App.tsx only names the slots. */
-import type { AnyPlayerView, PlayerView, RacePlayerView, TugPlayerView } from "@harre/core";
-import { RaceLine } from "./race/Race";
+/** What tug adds to the shared phone screens. One line per mode and slot; App.tsx only names the slots. */
+import type { AnyPlayerView, PlayerView, TugPlayerView } from "@harre/core";
 import { TugChip, TugLine } from "./tug/Tug";
 
 type V = PlayerView | AnyPlayerView;
@@ -14,6 +13,5 @@ export function ModeChip({ view }: { view: V }) {
 /** lobby, own result and end screens */
 export function ModeLine({ view }: { view: V }) {
   if (modeOf(view) === "tug") return <TugLine view={view as TugPlayerView} />;
-  if (modeOf(view) === "race" && view.phase !== "lobby") return <RaceLine view={view as RacePlayerView} />;
   return null;
 }

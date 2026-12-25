@@ -3,6 +3,8 @@ import { missingPlayers, missingTeams, type AnyHostView, type HostView, type Rac
 import { Conn } from "../net/socket";
 import { ropeBus, type RopeMsg } from "./tug/bus";
 import { hallBus, type HallMsg } from "./hall/bus";
+import { strideBus, type Stride } from "../net/strides";
+import { draw } from "./race/draw";
 import { t, type TextKey } from "../text/t";
 import { Icon } from "../ui/Icon";
 import { BoostLayer } from "../ui/BoostLayer";
@@ -47,7 +49,7 @@ const SCREENS = Object.fromEntries(MODES.filter((m) => m.load).map((m) => [m.id,
 const TEAM = chunk(() => import("./team/Team")), TUG = chunk(() => import("./tug/Tug")), RACE = chunk(() => import("./race/Race"));
 const EXTRA: Record<string, { load: () => Promise<unknown> }> = { team: TEAM, tug: TUG, race: RACE };
 const TeamLobby = TEAM.pick((m) => m.TeamLobby), TeamBoard = TEAM.pick((m) => m.TeamBoard);
-const TugStage = TUG.pick((m) => m.TugStage), RaceBoard = RACE.pick((m) => m.RaceBoard);
+const TugStage = TUG.pick((m) => m.TugStage), RaceLobby = RACE.pick((m) => m.RaceLobby), RaceStage = RACE.pick((m) => m.RaceStage), RaceCamera = RACE.pick((m) => m.Camera);
 type QuizView = HostView | TeamHostView | TugHostView | RaceHostView;
 type Msg = Record<string, unknown> & { t: string };
 /** a switch may have to fetch a quiz, over a slow line */
@@ -131,11 +133,13 @@ export function App() {
           show(null);
         } else if (m.t === "host") {
           setBusy(false);
+          strideBus.view();
           show(m.view as AnyHostView);
           setProg(null);
         } else if (m.t === "error") lost.current?.(); // the quiz of the next game is gone
         else if (m.t === "go" || m.t === "emote") hallBus.push(m as unknown as HallMsg);
         else if (m.t === "rope") ropeBus.push(m as unknown as RopeMsg);
+        else if (m.t === "stride") strideBus.push(m as unknown as Stride);
         else if (m.t === "places") hallBus.places(m.at as Parameters<typeof hallBus.places>[0]);
         else if (m.t === "progress") setProg({ answered: m.answered as number, connected: m.connected as number });
       },
@@ -281,11 +285,12 @@ function ModeScreen({ v, cmd, now, rope }: { v: QuizView; cmd: (c: object) => vo
   if (mode === "tug" && (v.phase === "intro" || v.phase === "open" || v.phase === "podium")) return <TugStage v={v as TugHostView} now={now} end={rope} />;
   if (v.phase === "lobby") {
     if (mode === "team" || mode === "tug") return <TeamLobby v={v as TeamHostView | TugHostView} cmd={cmd} />;
+    if (mode === "race") return <RaceLobby v={v as RaceHostView} cmd={cmd} />;
     return <Lobby v={v} cmd={cmd} />;
   }
+  if (mode === "race" && (v.phase === "intro" || v.phase === "open")) return <RaceStage v={v as RaceHostView} now={now} />;
   if (v.phase === "board") {
     if (mode === "team") return <TeamBoard v={v as TeamHostView} />;
-    if (mode === "race") return <RaceBoard v={v as RaceHostView} />;
     return <Board v={v} />;
   }
   return null;
@@ -347,7 +352,8 @@ function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz, o
   const missing = missingPlayers(viewMode(v), v.players.length);
   const teams = "teams" in v && missingTeams(v.teams) > 0;
   const tug = viewMode(v) === "tug" ? (v as TugHostView) : null;
-  const need = missing > 0 ? (v.players.length > 0 ? <Need n={missing} /> : null) : tug && !tug.total ? <Need text={t("tug.noQuestions")} /> : teams ? <Need teams /> : null;
+  const race = viewMode(v) === "race" ? (v as RaceHostView) : null;
+  const need = (tug || race) && !v.total ? <Need text={t("tug.noQuestions")} /> : missing > 0 ? (v.players.length > 0 ? <Need n={missing} /> : null) : race && !race.line.length ? <Need text={t("race.none")} /> : teams ? <Need teams /> : null;
   const screen = <LiveSeen.Provider value={setSeen}><Suspense fallback={null}><ModeScreen v={v} cmd={cmd} now={now} rope={ropeEnd} /></Suspense></LiveSeen.Provider>;
   const msLeft = Math.max(0, v.closesAt - now());
   const next = <Ctl primary={{ label: t("q.hostNext"), onClick: () => cmd({ t: "next" }) }} />;
@@ -355,11 +361,13 @@ function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz, o
     return (
       <>
         {screen}
-        <Ctl primary={{ label: t("lobby.hostStart"), onClick: () => cmd({ t: "start" }), disabled: missing > 0 || !!need }}><Invite code={v.code} />{need}</Ctl>
+        <Ctl primary={{ label: t(race ? "race.start" : "lobby.hostStart"), onClick: () => cmd({ t: "start" }), disabled: missing > 0 || !!need }}><Invite code={v.code} />{need}</Ctl>
       </>
     );
   if (tug && (v.phase === "intro" || v.phase === "open"))
     return <>{screen}<Ctl primary={{ label: tug.paused === null ? t("tug.pause") : t("tug.resume"), onClick: () => cmd({ t: "pause", on: tug.paused === null }), disabled: v.phase === "intro" }}><Sec onClick={() => cmd({ t: "endQuestion" })}>{t("tug.stop")}</Sec></Ctl></>;
+  if (race && (v.phase === "intro" || v.phase === "open"))
+    return <>{screen}<Ctl primary={{ label: race.pausedAt === null ? t("race.pause") : t("race.resume"), onClick: () => cmd({ t: "pause", on: race.pausedAt === null }), disabled: v.phase === "intro" }}>{/* its own boundary: a bar that waits for a chunk would take the whole page with it */}<Suspense fallback={null}><RaceCamera /></Suspense><Sec onClick={() => cmd({ t: "endQuestion" })}>{t("race.stop")}</Sec></Ctl></>;
   if (q && (v.phase === "intro" || v.phase === "open" || v.phase === "closed" || v.phase === "reveal"))
     return (
       <>
@@ -377,5 +385,6 @@ function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz, o
   if (story && ending) return <><Hushed by="film" /><Film story={story} all={v.players} onPrints={take} onDone={settle} /><Ctl primary={{ label: t("film.skip"), onClick: () => settle(false) }} /></>;
   if (!story) return null;
   return <Table key={v.code + v.qi} v={v} story={story} prints={prints.current} frozen={film === "froze"} onStill={still} onAwards={() => v.phase === "podium" && cmd({ t: "next" })}
+    ways={race && [[t("race.next"), () => cmd({ t: "raceAgain", ids: draw(race, race.line.length < 8 ? Math.max(race.line.length, Math.min(8, v.players.length)) : 8) })], [t("race.again"), () => cmd({ t: "raceAgain", ids: race.line })]]}
     busy={busy} onAgain={onAgain} onHome={onHome} onMode={onMode} onQuiz={onQuiz} onKeep={onKeep} />;
 }

@@ -30,10 +30,17 @@ One match with a clock (1, 2, 3 or 5 minutes, chosen in the lobby; 3 by default)
 - `cfg.self` ("Cho học sinh tự đổi đội", off by default): everybody is dealt as usual, and a pupil may enter any place nobody has *chosen* yet; whoever was dealt there takes the place left behind. So sizes never change, and a team is full when all its places are chosen. The host may still move anyone.
 
 ## race · Đường đua
-Everyone runs toward a finish line; progress 0–100, never backwards.
-- WHEN an answer is correct THE SYSTEM SHALL add `step × (0.7 + 0.3 × speed)`, with speed = points before ×2, ×3 or ×4, over 1000, in 0–1 and `step = 100 / max(3, 0.75 × scored questions)`; a boosted question multiplies the whole step, the finish stays at 100; wrong or missed adds 0. Streak adds nothing here.
-- Finish order: by question, then by overshoot (exact progress), then by lower total time. The race ends when 3 have finished and the question is over, or after the last question.
-- Projector: the 12 leaders as runners in lanes, the rest as a pack with a count; every phone shows its own place and distance.
+Up to eight run on the projector the whole time while they answer question after question on their own phones; how well they answer is how fast they run. Everybody else watches and cheers. Code: `core/modes/race/{pace,reducer}.ts`; questions, secrecy and `play/ask` are the tug's.
+- **Lanes**: 1–8, drawn in the lobby as in the cup ("Bốc ngẫu nhiên" fills up to the number, a press on somebody adds them, a press in the line sends them back); who has run least is drawn first. People brought by a roster are the line, the others can be drawn later. After a race: "Lượt tiếp" (a new line, those who have not run yet first) or "Chạy lại" (the same line), both through the lobby of the same room.
+- **Questions**: as in tug, no clock, no ×2 ×3 ×4, no guess, no streak. `shuffle` ("Xáo thứ tự câu hỏi", on): an order of their own for everybody; off: the order of the quiz.
+- **Speed** = `BASE + (TOP − BASE) × p`, TOP 4.8 m/s, BASE = 0.35 TOP, p from 0 to 1, 0.35 at the start. WHEN an answer is right p rises by 0.25 if it came within 5 s of being shown (plus 0.03 s a letter to read), falling to 0.1 at 15 s. WHEN it is wrong p × 0.45 and a stumble of 0.8 s. WHILE nobody answers for 6 s (plus reading) p halves every 5 s and the runner is cold: the next right answer counts half. Nobody ever stands still. A change of speed takes about a third of a second. All numbers are in `pace.ts`; `race.sim.test.ts` proves what they do.
+- **Length**: short 97 m ≈ 30 s, mid 325 m ≈ 90 s (default), long 557 m ≈ 150 s, for a pupil who answers every 5–8 s and is right three times out of four: about 3, 10 and 17 right answers. The lobby shows these numbers from `LENGTHS`.
+- **End**: when everybody is home (+ 3 s, so that the last one is seen), 15 s after the third (after the last but one with fewer than four), or at 2.5 × the length. Places by the time of the crossing, then by distance; the same time or distance shares a place.
+- **No ticks**: `runAt(last answer, now)` is a closed form that room, projector and phones all compute. The room speaks when somebody answers (`stride`) and when somebody crosses the line; its one alarm waits for the next crossing. A pause, and a projector that is away, move every time on.
+- Projector: 3D run through school yard, street and ground (`host/live/race.ts`, `host/race/world.ts`); the camera is a director (`host/race/shots.ts`: side, front, chase, high, duel, line). Keys 1–6 choose a shot and it stays, ← → follow somebody else, 0 = the director again; "Góc quay" in the bar does the same. Without 3D: flat lanes, each the whole way.
+- Phone of a runner: place, right answers, a thin bar for the way, the question in full. Watchers: the three leaders and the emotes; whoever cheers does so on the projector.
+- Film and table as in every quiz mode; the ranking lists place, time (or the share of the way), right and answered. `close` = within 0.7 s, `runaway` = 12 % of the winner's time, `comeback` = from the lower half after the first quarter of the way.
+- A room saved by the version before goes back to its lobby.
 
 ## cup · Đấu loại (duels)
 Two fight on a dark stage, the class watches. Its own flow, not the classic one: no ×2 ×3 ×4, class guess, streaks, board, film or awards. State and phases: `core/modes/cup/reducer.ts`; every length: `timing.ts`.
@@ -47,7 +54,7 @@ Two fight on a dark stage, the class watches. Its own flow, not the classic one:
 - **Watchers** back one of the two, changing their mind until the first answers of the duel appear, and cheer with the hall's emotes: small faces above the fighter they back. A right guess is 1 point; the five best stand beside the champion.
 - What somebody chose, and who was right, is on no wire before the result; a phone never hears what the other one does.
 
-## guess · Đoán lớp (inside classic, team, race; setting `guess`, default on)
+## guess · Đoán lớp (inside classic, team; setting `guess`, default on)
 After locking an answer, a phone may tap one of five ranges (0–20 … 80–100%) for "how many of the class are right". WHEN the answer is revealed THE SYSTEM SHALL show the class's average guess next to the real share. No points. Never sent to anyone before reveal.
 
 ## Moments and awards

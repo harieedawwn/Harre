@@ -10,7 +10,7 @@ import { musicPrefs } from "./prefs";
 const IN = 1.2, OUT = 1.2, TURN = 2;
 type Bed = (typeof BEDS)[keyof typeof BEDS];
 /** modes with a match of their own clock: `open` … `closesAt` */
-const MODES: Record<string, Bed> = { tug: BEDS.tug };
+const MODES: Record<string, Bed> = { tug: BEDS.tug, race: BEDS.race };
 
 let el: HTMLAudioElement | null = null, fade: GainNode, even: GainNode;
 let id = "", on = false, turning = false, stopping = 0;
@@ -31,8 +31,8 @@ function off() {
 
 /** Called on every view and several times a second while it runs. `other` = a song of the host is heard instead. */
 export function bed(view: AnyHostView | null, now: () => number, live: boolean, other: boolean): void {
-  const p = musicPrefs(), b = view ? MODES[viewMode(view)] : undefined, v = view as { phase: string; openAt: number; paused?: number | null } | null;
-  if (!b || !v || v.phase !== "open" || (v.paused ?? null) !== null || other || !live || !p.q || p.qVolume <= 0 || !soundPrefs().on || document.hidden) return off();
+  const p = musicPrefs(), b = view ? MODES[viewMode(view)] : undefined, v = view as { phase: string; openAt: number; paused?: number | null; pausedAt?: number | null } | null;
+  if (!b || !v || v.phase !== "open" || (v.paused ?? v.pausedAt ?? null) !== null || other || !live || !p.q || p.qVolume <= 0 || !soundPrefs().on || document.hidden) return off();
   const bus = musicBus();
   if (!bus || bus.ctx.state !== "running") return;
   if (!el) {

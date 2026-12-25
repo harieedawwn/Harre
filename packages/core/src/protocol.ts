@@ -496,26 +496,58 @@ export const TugPlayerView = TeamPlayerView.extend({
 });
 export type TugPlayerView = z.infer<typeof TugPlayerView>;
 
-// ---------- race ----------
-export const Runner = z.object({
-  id: z.string(),
-  name: z.string(),
-  place: z.number(),
-  /** 0–100 now and before the latest question */
-  pos: z.number(),
-  from: z.number(),
-  done: z.boolean(),
+// ---------- race (up to eight run while they answer) ----------
+export const RACE_LANES = 8;
+export const RaceConfig = z.object({
+  length: z.enum(["short", "mid", "long"]),
+  /** every runner has the questions in an order of their own; off = the order of the quiz for everybody */
+  shuffle: z.boolean(),
 });
-export type Runner = z.infer<typeof Runner>;
+export type RaceConfig = z.infer<typeof RaceConfig>;
+export const DEFAULT_RACE_CONFIG: RaceConfig = { length: "mid", shuffle: true };
+/** a run since the last answer: `runAt` (modes/race/pace.ts) says where somebody is at any time after it */
+export const RacePace = z.object({ at: z.number(), x: z.number(), v: z.number(), p: z.number(), idle: z.number(), trip: z.boolean(), cold: z.boolean() });
+const RacerBase = { id: z.string(), name: z.string(), k: RacePace, /** server ms of the crossing */ done: z.number().nullable() };
+export const Racer = z.object({
+  ...RacerBase,
+  /** 0 until it is over; then place, metres run, and the lowest place after the first quarter of the way */
+  place: z.number(),
+  x: z.number(),
+  low: z.number(),
+  right: z.number(),
+  n: z.number(),
+});
+export type Racer = z.infer<typeof Racer>;
 export const RaceHostView = HostView.extend({
   mode: z.literal("race"),
-  /** the 12 leaders in order */
-  runners: z.array(Runner),
-  /** everyone else, at their average position */
-  crowd: z.object({ n: z.number(), pos: z.number(), from: z.number() }),
+  cfg: RaceConfig,
+  /** ids of the drawn */
+  line: z.array(z.string()),
+  /** heats somebody has run in this room */
+  ran: z.record(z.string(), z.number()),
+  /** metres */
+  track: z.number(),
+  /** everything stands still at this moment; every time in this view is moved on when it goes on */
+  pausedAt: z.number().nullable(),
+  /** in the order of the lanes, at the end by place; empty in the lobby. They run from `openAt` */
+  runners: z.array(Racer),
 });
 export type RaceHostView = z.infer<typeof RaceHostView>;
-export const RacePlayerView = PlayerView.extend({ mode: z.literal("race"), place: z.number(), pos: z.number(), done: z.boolean() });
+export const RacePlayerView = PlayerView.extend({
+  mode: z.literal("race"),
+  /** in the line of the drawn */
+  drawn: z.boolean(),
+  track: z.number(),
+  pausedAt: z.number().nullable(),
+  /** only while they run */
+  runners: z.array(z.object(RacerBase)),
+  /** own place and time in ms once the projector has told; 0, null = did not run, did not get home */
+  place: z.number(),
+  time: z.number().nullable(),
+  top: z.array(z.object({ name: z.string(), place: z.number() })),
+  /** runners only, as in tug */
+  run: z.object({ n: z.number(), right: z.number(), ask: TugAsk.optional(), was: TugResult.optional() }).optional(),
+});
 export type RacePlayerView = z.infer<typeof RacePlayerView>;
 
 // ---------- cup (duels on the stage) ----------
@@ -740,9 +772,14 @@ export const HostCmd = z.discriminatedUnion("t", [
   z.object({ t: z.literal("told") }),
   /** picker: empty the list of everybody caught */
   z.object({ t: z.literal("bagClear") }),
-  /** tug: length of the match (lobby); stop and go on. `endQuestion` ends the match */
+  /** tug: length of the match (lobby). Tug and race: stop and go on; `endQuestion` ends it */
   z.object({ t: z.literal("tugSettings"), minutes: TugMinutes }),
   z.object({ t: z.literal("pause"), on: z.boolean() }),
+  z.object({ t: z.literal("raceSettings"), settings: RaceConfig.partial() }),
+  /** race lobby: everybody in the lanes (the host's browser draws) */
+  z.object({ t: z.literal("raceLine"), ids: z.array(z.string().max(40)).max(RACE_LANES) }),
+  /** race, at the end: back to the lobby with these in the lanes */
+  z.object({ t: z.literal("raceAgain"), ids: z.array(z.string().max(40)).max(RACE_LANES) }),
   z.object({ t: z.literal("cupSettings"), settings: CupConfig.partial() }),
   /** cup lobby: the whole line of the drawn (the host's browser draws) */
   z.object({ t: z.literal("cupLine"), ids: z.array(z.string().max(40)).max(32) }),
@@ -837,10 +874,12 @@ export const ServerMsg = z.discriminatedUnion("t", [
   z.object({ t: z.literal("emote"), id: z.string(), emote: z.enum(EMOTES) }),
   /** to a host that just connected: where everybody is */
   z.object({ t: z.literal("places"), at: z.record(z.string(), HallPlace) }),
-  /** tug: the result of an answer, and the next question with it so that nobody waits */
+  /** tug and race: the result of an answer, and the next question with it so that nobody waits */
   z.object({ t: z.literal("judged"), ...TugResult.shape, right: z.number(), next: TugAsk }),
   /** tug: where the rope is and the right answers of both teams; the projector ≤ 5 a second, phones ≤ 1 */
   z.object({ t: z.literal("rope"), pos: z.number(), right: z.tuple([z.number(), z.number()]) }),
+  /** race, to everybody: somebody has answered and runs like this from now on */
+  z.object({ t: z.literal("stride"), id: z.string(), k: RacePace }),
   z.object({ t: z.literal("you"), ...You.shape }),
   z.object({ t: z.literal("error"), code: ErrorCode }),
   z.object({ t: z.literal("kicked") }),

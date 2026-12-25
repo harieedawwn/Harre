@@ -347,10 +347,10 @@ export class RoomDO extends DurableObject<Env> {
     return true;
   }
 
-  /** Walking and emotes in the lobby, and cheering at a duel: to the projector and into the socket, past the reducer. No row, no frame to a phone. */
+  /** Walking and emotes in the lobby, and cheering at a duel or a race: to the projector and into the socket, past the reducer. No row, no frame to a phone. */
   private relay(ws: WebSocket, att: Attachment, msg: Extract<ClientMsg, { t: "go" | "emote" }>) {
     const id = att.playerId!;
-    if (this.s.phase !== "lobby" && !(this.s.mode === "cup" && this.s.phase !== "ended" && msg.t === "emote")) return;
+    if (this.s.phase !== "lobby" && !((this.s.mode === "cup" || this.s.mode === "race") && this.s.phase !== "ended" && msg.t === "emote")) return;
     // who sits can only clap
     if (this.s.hall?.seated && !(msg.t === "emote" && msg.id === "clap")) return;
     if (!this.onTime(ws, msg.t, msg.t === "go" ? GO_GAP_MS : EMOTE_GAP_MS)) return;

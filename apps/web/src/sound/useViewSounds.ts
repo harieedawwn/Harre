@@ -14,7 +14,7 @@ function run(cues: Cue[]) {
   for (const { id, ...o } of cues) if (!isOwned(id)) pending.push({ id, stop: sfx.play(id, o), later: !!o.delay }); // else the 3D scene on this screen plays it when it happens
 }
 /** the board comes later than its view when a rare moment had the screen first */
-export const playBoardCues = (v: Parameters<typeof boardCues>[0]) => run(boardCues(v, motion()));
+export const playBoardCues = (v: Parameters<typeof boardCues>[0]) => run(boardCues(v));
 
 /** Projector: plays the right cues when the room's view changes. One line in host/App.tsx. */
 export function useViewSounds(view: AnyHostView | null, now: () => number): void {

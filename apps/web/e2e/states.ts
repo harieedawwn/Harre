@@ -32,6 +32,11 @@ const awards = AW.map((id, i) => ({ id, playerId: people(6)[i]!.id, name: people
 const teams = (n: number, m = 45) => Array.from({ length: n }, (_, i) => ({ index: i, score: 9200 - i * 1130, delta: 700 - i * 60, rank: i + 1, members: people(m).filter((_, k) => k % n === i).map(({ id, name, avatar, connected }) => ({ id, name, avatar, connected })) }));
 const team = (phase: string, n: number, x: object = {}) => hostBase(phase, 45, { mode: "team", cfg: { count: n, device: "person", allowSecond: false, self: false }, teams: teams(n), ...x });
 const tug = (phase: string, x: object = {}) => hostBase(phase, 45, { mode: "tug", cfg: { count: 2, device: "person", allowSecond: false, self: false }, teams: teams(2), minutes: 3, pos: -34, right: [148, 121], paused: null, winner: null, qi: -1, openAt: Date.now() - 60000, closesAt: Date.now() + 118000, ...x });
+const pace = (i: number, x: number, at: number) => ({ at, x, v: 3.9 - i * 0.28, p: 0.8 - i * 0.1, idle: at + 600_000, trip: false, cold: false });
+/** eight in the lanes, the first one `x` metres from the start at `at` */
+const racers = (x: number, at: number, n = 8) => people(45).slice(0, n).map((p, i) => ({ id: p.id, name: p.name, k: pace(i, Math.max(0, x - i * 4 - (i % 3)), at), done: null, place: 0, x: 0, low: 0, right: 0, n: 0 }));
+const raceOf = (at = Date.now()) => ({ mode: "race", qi: -1, total: 12, track: 325, pausedAt: null, openAt: at - 40_000, closesAt: at + 180_000, runners: racers(140, at) });
+const race = (phase: string, x: object = {}, n = 45) => hostBase(phase, n, { ...raceOf(), cfg: { length: "mid", shuffle: true }, line: people(n).slice(0, 8).map((p) => p.id), ran: {}, ...x });
 const CUP_CFG = { clock: 60, answer: 5, pace: "mid", minus: true, turns: false, champion: true, auto: true };
 const cupSide = (i: number, score = 0) => ({ id: people(45)[i]!.id, name: people(45)[i]!.name, score, time: 9000 });
 /** a round of n fighters of which the first `done` duels are over */
@@ -77,7 +82,11 @@ export const HOST: Record<string, () => object> = {
   tugMatch: () => tug("open"),
   tugPaused: () => tug("open", { paused: 73000, pos: 88 }),
   tugEnd: () => tug("podium", { podium, winner: 0, pos: -100 }),
-  race: () => hostBase("board", 45, { mode: "race", board, runners: people(12).map((p, i) => ({ id: p.id, name: p.name, place: i + 1, pos: i ? 96 - i * 7 : 100, from: 88 - i * 7, done: i === 0 })), crowd: { n: 33, pos: 12, from: 8 } }),
+  raceLobby: () => race("lobby", { runners: [] }),
+  raceReady: () => race("intro", { openAt: Date.now() + 4000, runners: racers(0, Date.now() + 4000) }),
+  race: () => race("open"),
+  racePaused: () => race("open", { pausedAt: Date.now() }),
+  raceEnd: () => { const at = Date.now(), r = racers(300, at).map((x, i) => ({ ...x, place: i + 1, low: i + 1, right: 12 - i, n: 15, x: i < 5 ? 325 : 300 - i * 9, done: i < 5 ? at - 20_000 + i * 2500 : null })); return race("podium", { runners: r, podium: r.slice(0, 3).map((x) => ({ id: x.id, name: x.name, score: x.right, rank: x.place, delta: 0 })) }); },
   cupLobby: () => cup("lobby", { rounds: [], line: people(45).slice(0, 7).map((p) => p.id) }),
   cupLobby32: () => cup("lobby", { rounds: [], line: people(45).slice(0, 32).map((p) => p.id) }),
   cupBracket: () => cup("bracket"),
@@ -123,6 +132,7 @@ let asked = 0;
 const ask = (type: string, prompt: string, texts: string[] = [], x: object = {}) => playBase("open", { ...tugP, team: 0, run: { n: ++asked, right: 12, ask: { n: asked, type, prompt, media: null, choices: texts.map((text, i) => ({ id: "abcdef"[i]!, text, image: null })), ...x } } });
 const LONGEST = "Tinh thần đoàn kết, lòng yêu nước của toàn dân cùng đường lối chiến lược, chiến thuật đúng đắn, sáng tạo của bộ chỉ huy";
 /** what a phone may have to show in tug; `normal` = the answers need no scrolling at any size */
+const raceP = (phase: string, x: object = {}) => { const r = raceOf(), list = r.runners.map(({ id, name, k, done }) => ({ id, name, k, done })); list[3] = { ...list[3]!, id: me.id, name: me.name }; return playBase(phase, { ...r, total: 0, runners: list, drawn: false, place: 0, time: null, top: [], ...x }); };
 export const ASKS: Record<string, { view: () => object; normal?: boolean }> = {
   short: { normal: true, view: () => ask("choice", "Thủ đô của Việt Nam là gì?", ["Hà Nội", "Huế", "Đà Nẵng", "Cần Thơ"]) },
   two: { normal: true, view: () => ask("choice", "Mặt Trăng tự phát sáng.", ["Đúng", "Sai"]) },
@@ -173,7 +183,13 @@ export const PLAY: Record<string, () => object> = {
   tugPaused: () => ({ ...ASKS.usual!.view(), paused: 73000 }),
   tugEnd: () => playBase("awards", { ...tugP, team: 1, winner: 1, pos: 100, run: { n: 31, right: 23 } }),
   tugAsk: () => ASKS.usual!.view(),
-  race: () => playBase("board", { mode: "race", place: 7, pos: 41, done: false, you: you() }),
+  raceDrawn: () => raceP("lobby", { drawn: true, runners: [] }),
+  raceAsk: () => raceP("open", { run: (ASKS.usual!.view() as { run: object }).run }),
+  racePaused: () => raceP("open", { run: (ASKS.usual!.view() as { run: object }).run, pausedAt: Date.now() }),
+  raceWatch: () => raceP("open", { me: { id: "zz", name: "Phương Uyên", avatar: "13h2ia00" } }),
+  raceHome: () => { const v = raceP("open", { run: { n: 9, right: 7 } }) as { runners: { done: number | null; k: { x: number } }[] }; v.runners[3]!.done = Date.now() - 900; v.runners[3]!.k.x = 324; return v; },
+  raceEnd: () => raceP("podium", { place: 2, time: 84_300, runners: [], run: { n: 15, right: 12 } }),
+  raceEndWatch: () => raceP("podium", { runners: [], top: people(3).map((p, i) => ({ name: p.name, place: i + 1 })) }),
   cupDrawn: () => cupP("lobby", { drawn: true, pair: null }),
   cupNext: () => cupP("bracket", { side: 0, drawn: true }),
   cupPads: () => cupPads(),

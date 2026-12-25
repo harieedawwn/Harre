@@ -65,12 +65,13 @@ test("five games in a row: memory and GPU resources stay flat", async ({ browser
   const at: Awaited<ReturnType<typeof lobby>>[] = [];
   for (const mode of [...WARM, ...MODES]) {
     if (mode !== "classic") await cmd({ t: "switch", mode });
+    if (mode === "race") await cmd({ t: "raceLine", ids: bots.slice(0, 8).map((b) => b.playerId) });
     await cmd({ t: "start" });
     for (const end = Date.now() + 60_000; bots[0]!.view?.phase !== "podium"; ) {
       if (Date.now() > end) throw new Error(`${mode}: stuck in ${bots[0]!.view?.phase}`);
       await look();
       const ph = bots[0]!.view?.phase;
-      if (mode === "tug" && ph === "open") { await host.waitForTimeout(3000); await look(); await cmd({ t: "endQuestion" }); }
+      if ((mode === "tug" || mode === "race") && ph === "open") { await host.waitForTimeout(3000); await look(); await cmd({ t: "endQuestion" }); }
       if (ph === "board") await host.waitForTimeout(3000); // the rare moment, then the board
       if (ph === "board" || ph === "reveal" || ph === "explain" || ph === "boost" || bots[0]!.view.question?.type === "info") { await look(); await cmd({ t: "next" }); }
       await host.waitForTimeout(200);

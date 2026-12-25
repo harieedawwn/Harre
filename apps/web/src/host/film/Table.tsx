@@ -14,6 +14,7 @@ import { Live, can3D } from "../live/Live";
 import type { CineState, Print } from "../live/cine";
 import { kOf, level } from "../motion";
 import { lines } from "../rare/Rare";
+import { timeOf } from "../race/result";
 import { lay, type Spot } from "./lay";
 import type { Story } from "./story";
 import s from "./table.module.css";
@@ -30,9 +31,11 @@ export interface TableProps {
   /** the prints lie still */
   onStill: () => void;
   onAwards: () => void; onAgain: () => void; onHome: () => void; onMode: () => void; onQuiz: () => void; onKeep?: () => void; busy: boolean;
+  /** in place of "Chơi lại": more than one way to go on in this room */
+  ways?: readonly (readonly [string, () => void])[] | null;
 }
 
-export function Table({ v, story, prints, frozen, onStill, onAwards, onAgain, onHome, onMode, onQuiz, onKeep, busy }: TableProps) {
+export function Table({ v, story, prints, frozen, onStill, onAwards, onAgain, onHome, onMode, onQuiz, onKeep, busy, ways }: TableProps) {
   const root = useRef<HTMLDivElement>(null);
   const quiet = level() === "low" || level() === "off";
   const [pics, setPics] = useState<Print[] | null>(quiet ? [] : prints);
@@ -130,7 +133,7 @@ export function Table({ v, story, prints, frozen, onStill, onAwards, onAgain, on
           {open && <button type="button" className={s.away} aria-label={t("prints.shut")} tabIndex={-1} onClick={() => setOpen(false)} />}
           <button type="button" className={s.tab} data-primary data-open={open || undefined} aria-expanded={open} aria-label={t("prints.menu")} onClick={() => setOpen(!open)}><i /></button>
           <div className={s.menu} data-open={open || undefined} role="menu" aria-hidden={!open} inert={!open}>
-            <button type="button" role="menuitem" disabled={busy} onClick={onAgain}>{t("end.again")}</button>
+            {(ways ?? [[t("end.again"), onAgain] as const]).map(([name, go]) => <button key={name} type="button" role="menuitem" disabled={busy} onClick={go}>{name}</button>)}
             <Home ask={v.players.length > 0} onHome={onHome} />
             <button type="button" role="menuitem" onClick={rank}>{t("board.title")}</button>
             <hr />
@@ -166,7 +169,7 @@ function Home({ ask, onHome }: { ask: boolean; onHome: () => void }) {
 interface Line { key: string; place: number; name: string; id?: string; score: string; team?: number }
 function linesOf(v: QuizView, story: Story): { teams: Line[]; people: Line[] } {
   const by = <T extends { score: number }>(l: readonly T[], x: T) => 1 + l.filter((y) => y.score > x.score).length;
-  if ("runners" in v) return { teams: [], people: (v as RaceHostView).runners.map((r) => ({ key: r.id, id: r.id, place: r.place, name: r.name, score: `${Math.round(r.pos)}%` })) };
+  if ("runners" in v) return { teams: [], people: (v as RaceHostView).runners.map((r) => ({ key: r.id, id: r.id, place: r.place, name: r.name, score: `${timeOf(v as RaceHostView, r)} · ${t("race.count", { right: r.right, n: r.n })}` })) };
   const tug = "right" in v, people = [...v.players].sort((a, b) => b.score - a.score).map((p) => ({ key: p.id, id: p.id, place: by(v.players, p), name: p.name, score: tug ? t("tug.count", { n: p.score }) : String(p.score) }));
   if (!("teams" in v)) return { teams: [], people };
   const teams = tug ? story.acts.map((a, i) => ({ key: `t${i}`, place: a.place, name: a.name, score: a.score, team: i }))

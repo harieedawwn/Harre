@@ -12,7 +12,7 @@
  */
 import { EMOTES, Pace } from "../packages/core/src/modes/hall/pace.ts";
 const BASE = "http://127.0.0.1:8787", N = 42;
-const QUIZZES = ["classic", "team", "race"], OWN = ["tug", "cup"], TOOLS = ["picker", "poll", "wall", "split"], PLACES = ["hall"];
+const QUIZZES = ["classic", "team"], OWN = ["tug", "cup"], TOOLS = ["picker", "poll", "wall", "split"], PLACES = ["hall"];
 const only = process.argv.slice(2).filter((a) => !/^\d+$/.test(a)), SECS = process.argv.slice(2).filter((a) => /^\d+$/.test(a)).map(Number)[0], HALL_S = SECS ?? 20;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const problems = [];
@@ -135,7 +135,7 @@ async function quizMode(mode, sizes) {
   };
   const teamOf = () => Object.fromEntries((host.view.teams ?? []).flatMap((t) => t.members.map((m) => [m.id, t.index])));
   let late = null, kicked = null;
-  const team = [0, 0, 0, 0, 0, 0], run = {}, ran = {}, finish = {};
+  const team = [0, 0, 0, 0, 0, 0];
   host.send({ t: "start" });
   for (let qi = 0; qi < QUIZ.questions.length; qi++) {
     const q = QUIZ.questions[qi], qid = `q${qi + 1}`, x = MULT[q.points ?? "standard"], me = `${mode} ${qid}`;
@@ -181,9 +181,6 @@ async function quizMode(mode, sizes) {
       p.pts[qid] = plain + (p.streak >= 3 ? Math.min(500, (p.streak - 2) * 100) : 0);
       p.total += p.pts[qid];
       p.time = (p.time ?? 0) + (e ?? T * 1000);
-      if (mode === "race" && run[p.id] === undefined) run[p.id] = 0;
-      if (mode === "race" && good && finish[p.id] === undefined) run[p.id] += x * (100 / Math.max(3, 0.75 * SCORED)) * (0.7 + 0.3 * (plain / x / 1000));
-      if (mode === "race" && run[p.id] >= 100) finish[p.id] ??= qi;
     }
     if (isScored(q) && mode === "team") {
       const avg = [...new Set(Object.values(t))].sort().map((k) => { const m = playing.filter((p) => t[p.id] === k); return Math.round(m.reduce((a, p) => a + p.pts[qid], 0) / m.length); });
@@ -197,7 +194,6 @@ async function quizMode(mode, sizes) {
       const h = host.view.players.find((y) => y.id === p.id);
       if (isScored(q)) { eq(me, `${p.name} points`, p.you[qid]?.points, p.pts[qid]); eq(me, `${p.name} total on the phone`, p.you[qid]?.total, p.total); }
       eq(me, `${p.name} score on the projector`, h?.score, p.total);
-      if (mode === "race") { ran[p.id] = Math.round(Math.min(100, run[p.id] ?? 0) * 10) / 10; if (Math.abs(p.view.pos - ran[p.id]) > 0.11) bad(me, `${p.name} runs ${p.view.pos}, expected ${ran[p.id]}`); }
     }
     if (mode === "team") eq(me, "team scores", host.view.teams.map((y) => y.score), team.slice(0, host.view.teams.length));
     if (mode === "classic") { const top = [...playing].sort((a, b) => b.total - a.total)[0]; eq(me, "leader", host.view.board.top[0].score, top.total); }
@@ -217,7 +213,7 @@ async function quizMode(mode, sizes) {
     await host.until((v) => v.phase === "podium" || v.qi > qi, "the next question");
     if (host.view.phase === "podium") {
       const early = qi < QUIZ.questions.length - 1;
-      if (early && !(mode === "race" && Object.keys(finish).length >= 3)) bad(me, "the game ended too early");
+      if (early) bad(me, "the game ended too early");
       break;
     }
   }
@@ -225,7 +221,6 @@ async function quizMode(mode, sizes) {
   eq(mode, "phase after the last question", v.phase, "podium");
   const live = ps.filter((p) => p !== kicked);
   if (mode === "classic" || mode === "team") eq(mode, "podium scores", v.podium.map((p) => p.score), live.map((p) => p.total).sort((a, b) => b - a).slice(0, 3));
-  if (mode === "race") { const o = live.sort((a, b) => (finish[a.id] ?? 99) - (finish[b.id] ?? 99) || run[b.id] - run[a.id] || a.time - b.time); eq(mode, "podium", v.podium.map((p) => p.id), o.slice(0, 3).map((p) => p.id)); }
   host.send({ t: "next" });
   await host.until((y) => y.phase === "awards", "awards");
   const aw = host.view.awards;
@@ -540,7 +535,7 @@ async function tug() {
 
 const jobs = [["tug", tug], ["cup", duels], ...QUIZZES.map((m) => [m, quizMode]), ...TOOLS.map((m) => [m, toolMode]), ["switch", switching], ["hall", hall],
   // from the hall into a game with a roster and uneven teams
-  ["roster", () => quizMode("team", [15, 9, 4])], ["uneven", () => quizMode("team", [21, 8])], ["watch", () => quizMode("race", [30])]].filter(([m]) => !only.length || only.includes(m));
+  ["roster", () => quizMode("team", [15, 9, 4])], ["uneven", () => quizMode("team", [21, 8])], ["watch", () => quizMode("classic", [30])]].filter(([m]) => !only.length || only.includes(m));
 const t0 = Date.now();
 await Promise.all(jobs.map(async ([m, f]) => {
   const line = await f(m).catch((e) => (e.message === "stuck" || bad(m, e.stack), "FAILED"));

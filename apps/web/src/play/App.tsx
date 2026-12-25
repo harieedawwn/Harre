@@ -16,12 +16,15 @@ import { TeamBadge, TeamChip, TeamPick, TeamSwap } from "./team/Team";
 import { Guess } from "./guess/Guess";
 import { keepAvatar, myAvatar } from "./wardrobe/mine";
 import { tugBus, type TugMsg } from "./tug/bus";
+import { strideBus, type Stride } from "../net/strides";
 import { ModeChip, ModeLine } from "./extra";
 import s from "./play.module.css";
 
 const Wardrobe = lazy(() => import("./wardrobe/Wardrobe"));
 const cupPlay = () => import("./cup/Cup");
 const CupPlay = lazy(() => cupPlay().then((m) => ({ default: m.CupPlay })));
+const racePlay = () => import("./race/Race");
+const RacePlay = lazy(() => racePlay().then((m) => ({ default: m.RacePlay })));
 /** the question is announced seconds before the first tap counts: time enough to fetch it */
 const PinPad = lazy(() => import("./pin/Pin").then((m) => ({ default: m.PinPad })));
 const HallPlay = lazy(() => import("./hall/HallPlay"));
@@ -126,6 +129,7 @@ export function App() {
             setDown(null);
             return setStage("over");
           }
+          if (m.t === "welcome" || m.t === "view") strideBus.view();
           if (m.t === "welcome") {
             ident.current.token = m.token as string;
             ident.current.name = (m.view as AnyPlayerView).me.name;
@@ -140,6 +144,8 @@ export function App() {
             if ((m.view as AnyPlayerView).phase === "open" && !("run" in (m.view as object))) conn.current?.sync();
           } else if (m.t === "judged" || m.t === "rope") {
             tugBus.push(m as unknown as TugMsg);
+          } else if (m.t === "stride") {
+            strideBus.push(m as unknown as Stride);
           } else if (m.t === "rejected") {
             tugBus.push(m as unknown as TugMsg);
             setRej({ qid: String(m.qid), reason: String(m.reason) });
@@ -267,6 +273,8 @@ export function App() {
         <Suspense fallback={null}><ModePlay view={view} send={(m) => conn.current?.send(m)} now={() => conn.current?.now() ?? Date.now()} /></Suspense>
       ) : "mode" in view && view.mode === "cup" ? (
         view.phase === "lobby" ? <InHall view={view} wait={view.drawn ? "cup.drawn" : "lobby.phoneWaiting"} send={(m) => conn.current?.send(m)}><CupLobby drawn={view.drawn} /></InHall> : <Suspense fallback={null}><CupPlay key={game} view={view} now={now} rej={rej} send={(m) => conn.current?.send(m)} /></Suspense>
+      ) : "mode" in view && view.mode === "race" ? (
+        view.phase === "lobby" ? <InHall view={view} wait={view.drawn ? "race.drawn" : "lobby.phoneWaiting"} send={(m) => conn.current?.send(m)}><RaceLobby drawn={view.drawn} /></InHall> : <Suspense fallback={null}><RacePlay key={game} view={view} now={now} send={(m) => conn.current?.send(m)} /></Suspense>
       ) : "mode" in view && view.mode === "split" ? (
         <Suspense fallback={null}><SplitPlay view={view} /></Suspense>
       ) : "watch" in view && view.watch ? (
@@ -288,6 +296,11 @@ export function App() {
 function CupLobby({ drawn }: { drawn: boolean }) {
   useEffect(() => { void cupPlay(); }, []);
   return drawn ? <p className={s.sub} data-testid="cup-drawn">{t("cup.drawnNote")}</p> : null;
+}
+
+function RaceLobby({ drawn }: { drawn: boolean }) {
+  useEffect(() => { void racePlay().catch(() => {}); }, []);
+  return drawn ? <p className={s.sub} data-testid="race-drawn">{t("race.drawnNote")}</p> : null;
 }
 
 /** lobbies whose projector shows the hall: walk, dance, listen; the wardrobe is one tap away */

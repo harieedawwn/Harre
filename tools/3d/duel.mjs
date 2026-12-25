@@ -12,7 +12,7 @@ const args = process.argv.slice(2).filter((a) => !a.startsWith("--")), flat = pr
 const [out, size, only] = args, [width, height] = size.split("x").map(Number);
 mkdirSync(out, { recursive: true });
 /** name, state, ms after it was sent */
-const FRAMES = [["bracket", "cupBracket", 400], ["enterA", "cupEnter", 1000], ["enterB", "cupEnter", 2150], ["both", "cupEnter", 2900], ["read", "cupRead", 700], ["answer", "cupAnswer", 900], ["result", "cupResult", 700], ["late", "cupLate", 700], ["turn", "cupTurn", 700], ["tie", "cupTie", 700], ["wait", "cupWait", 500], ["won", "cupWon", 2600], ["champion", "cupEnd", 3200], ["winners", "cupWinners", 700], ["paused", "cupPaused", 500], ["six", "cupAnswer6", 700]];
+const FRAMES = [["bracket", "cupBracket", 400], ["enterA", "cupEnter", 1000], ["enterB", "cupEnter", 2150], ["both", "cupEnter", 2900], ["read", "cupRead", 700], ["answer", "cupAnswer", 900], ["result", "cupResult", 700], ["late", "cupLate", 700], ["turn", "cupTurn", 700], ["tie", "cupTie", 700], ["wait", "cupWait", 500], ["advance", "cupAdvance", 3900], ["champion", "cupEnd", 3200], ["winners", "cupWinners", 700], ["paused", "cupPaused", 500], ["six", "cupAnswer6", 700]];
 const b = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ["--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const ctx = await context(b, { width, height, motion: "high" }, true);
 const theme = { color: "plum", ground: "silk" }, make = (k) => () => ({ ...HOST[k](), theme });

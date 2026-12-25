@@ -55,7 +55,7 @@ test("cup: two are drawn, one duel to the champion; a watcher backs and cheers; 
   }
   const line = host.getByTestId("cup-line"), begin = host.getByRole("button", { name: v["cup.start"]!, exact: true });
   await expect(begin).toBeDisabled();
-  // the flat hall: a press on a portrait draws one person; an odd line cannot start
+  // the flat hall: a press on a portrait draws one person; one alone cannot start
   await host.locator('[data-person]').filter({ hasText: "Dương" }).click();
   await expect(line.locator("[data-line]")).toHaveCount(1);
   await expect(host.getByText(fill("cup.missing", { n: 1 }))).toBeVisible();
@@ -104,6 +104,8 @@ test("cup: two are drawn, one duel to the champion; a watcher backs and cheers; 
   await host.getByRole("button", { name: v["cup.resume"]!, exact: true }).click();
   const tap = async (i: number, pad: number) => { const l = phones[i]!.locator(`[data-pad][data-i="${pad}"]:enabled`); if (await l.isVisible().catch(() => false)) await l.click({ timeout: 800 }).catch(() => {}); };
   await expect.poll(async () => { await tap(0, 1); await tap(1, 0); return host.getByTestId("champion").isVisible(); }, { timeout: 60_000, intervals: [100] }).toBe(true);
+  // the champion lands in the middle of the tree first
+  await expect(host.locator('[data-spot="top"]')).toHaveCount(0);
   await expect(host.getByTestId("champion")).toHaveText("Bình");
   await expect(phones[1]!.getByText(v["cup.youChampion"]!)).toBeVisible();
   await expect(phones[2]!.getByText(fill("cup.yourFans", { n: 1 }))).toBeVisible();
@@ -117,6 +119,76 @@ test("cup: two are drawn, one duel to the champion; a watcher backs and cheers; 
   spy.close();
   expect(errors).toEqual([]);
 });
+
+/** who stands where in the tree, and how */
+const treeOf = (host: Page) => host.locator("[data-spot]").evaluateAll((l) => (l as HTMLElement[]).map((e) => `${e.dataset.spot} ${e.dataset.state} ${e.querySelector("[data-name]")?.textContent?.trim() ?? ""} ${e.style.left} ${e.style.top}`).sort());
+
+for (const n of [5, 8])
+  test(`cup: ${n} people from the draw to the champion; a reload finds it as it stood`, async ({ browser }) => {
+    test.setTimeout(120_000);
+    const errors: string[] = [];
+    const quiz = { harre: 1, title: "Đấu loại", questions: Array.from({ length: 6 }, (_, i) => ({ type: "choice", prompt: `Câu ${i + 1}`, choices: [{ text: "Đúng", correct: true }, { text: "Sai" }] })) };
+    const room = await createRoom({ mode: "cup", quiz, settings: { clock: 15, answer: 3, pace: "fast", third: n === 8, auto: false } });
+    const host = await hostPage(browser, room, { motion: "high" });
+    watch(host, "host", errors);
+    // every start of a movement on the tree, counted from the first moment of each page
+    await host.context().addInitScript(() => {
+      const w = window as unknown as { moves: number };
+      w.moves = 0;
+      new MutationObserver((l) => { for (const m of l) if ((m.target as HTMLElement).dataset.hold && !m.oldValue) w.moves++; }).observe(document, { subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ["data-hold"] });
+    });
+    await host.reload();
+    const bots = Array.from({ length: n }, (_, i) => new Bot(room.code, `Bạn ${"ABCDEFGH"[i]}`, "silent", i));
+    for (const b of bots) await b.connect();
+    const moves = () => host.evaluate(() => (window as unknown as { moves: number }).moves);
+    const press = (k: string) => host.getByRole("button", { name: v[k]!, exact: true }).click();
+    await host.getByTestId("cup-draw").click();
+    await expect(host.getByTestId("cup-count")).toHaveText(String(n));
+    await press("cup.start");
+    const head = host.getByTestId("next-pair"), tree = host.getByTestId("bracket");
+    await expect(head).toBeVisible();
+    await expect(host.locator('[data-state="next"]')).toHaveCount(2);
+    await expect(host.locator("[data-spot] [data-card]")).toHaveCount(n);
+    await expect(tree).not.toHaveAttribute("data-hold", /./, { timeout: 6000 });
+    expect(await moves()).toBeGreaterThan(0);
+    const drawn = await moves();
+    // the first duel is fought: the one on the left answers right
+    const answer = () => { for (const b of bots) { const w = b.view; if (w?.question && !w.answered && w.openAt <= Date.now()) b.ws.send(JSON.stringify({ t: "answer", qid: w.question.qid, value: w.side ? "b" : "a", elapsed: 300 })); } };
+    const names = (await head.locator("b").allTextContents());
+    await press("cup.go");
+    await press("cup.skipEnter");
+    await expect.poll(async () => { answer(); return host.getByTestId("won").isVisible(); }, { timeout: 40_000, intervals: [150] }).toBe(true);
+    await expect(host.getByTestId("won")).toContainText(names[0]!);
+    expect(await moves()).toBeGreaterThan(drawn);
+    // a reload in the middle of it: the same tree, at once, and nothing moves again
+    const before = await treeOf(host);
+    expect(before.filter((x) => x.includes(" out "))).toHaveLength(1);
+    await host.reload();
+    await expect(host.getByTestId("won")).toBeVisible();
+    await expect.poll(() => treeOf(host)).toEqual(before);
+    await host.waitForTimeout(600);
+    expect(await moves()).toBe(0);
+    // the others have left: whoever stands first goes on
+    for (const b of bots) b.close();
+    const duels = n === 5 ? 4 : 8, at = async (i: number) => expect(host.getByTestId("bracket")).toContainText(fill("cup.match", { i, n: duels }));
+    for (let i = 2; i <= duels; i++) {
+      await press("q.hostNext");
+      await at(i);
+      await press("cup.go");
+      await press("cup.giveWin");
+      await expect(host.getByTestId("won")).toBeVisible();
+      if (i === duels - 1 && n === 8) await expect(tree).toContainText(v["cup.third"]!);
+    }
+    await expect(host.locator('[data-spot="top"]')).toHaveAttribute("data-state", "champion");
+    await assertNoOverflowOrClip(host);
+    await press("q.hostNext");
+    await expect(host.getByTestId("champion")).toBeVisible();
+    await press("cup.showTree");
+    await expect(host.locator('[data-state="out"]')).toHaveCount(n === 5 ? 4 : 8);
+    await press("cup.hideTree");
+    await expect(host.getByTestId("champion")).toBeVisible();
+    expect(errors).toEqual([]);
+  });
 
 test("a finished classic game goes on with the next one without rejoining", async ({ browser }) => {
   const errors: string[] = [], seen = new Set<string>();

@@ -6,6 +6,7 @@ import { t } from "../../text/t";
 import { Avatar } from "../../ui/Avatar";
 import { Pad } from "../../ui/base";
 import ps from "../play.module.css";
+import { roundName } from "./round";
 import s from "./cup.module.css";
 
 type Send = (m: object) => void;
@@ -61,17 +62,18 @@ function Fight({ view, now, rej, send }: { view: CupPlayerView; now: () => numbe
     : p === "result" && view.right !== null ? t(view.right ? "cup.right" : "cup.wrong")
     : p === "turn" || view.turn !== null ? (view.turn === view.side ? t("cup.yourTurn") : t("cup.turnOf", { name: rival.name }))
     : p === "tie" ? t("cup.tie")
-    : p === "won" ? t(won ? "cup.youWin" : "cup.youLose")
+    : p === "advance" ? t(won ? "cup.youWin" : "cup.youLose")
     : t("cup.youNext");
   const early = p === "bracket" || p === "wait" || p === "enter";
   return (
     <>
-      {(p === "result" && view.right) || (p === "won" && won) ? <i className={ps.wash} /> : null}
+      {(p === "result" && view.right) || (p === "advance" && won) ? <i className={ps.wash} /> : null}
       {!early && <Score view={view} />}
       <div className={ps.mid} data-testid="cup-fight" data-phase={p}>
         <Avatar code={view.me.avatar} mood={view.right || won ? "laugh" : "smile"} className={ps.me3d} />
         <p className={ps.pts}>{big}</p>
         {early && <p className={ps.big}>{t("cup.versus", { name: rival.name })}</p>}
+        {early && view.round && <p className={ps.sub}>{roundName(view.round)}</p>}
         {p === "tie" && <p className={ps.big}>{t("cup.tieNote")}</p>}
       </div>
     </>
@@ -107,7 +109,7 @@ function Watch({ view, now, send }: { view: CupPlayerView; now: () => number; se
   });
   const [mine, setMine] = useState(view.backing);
   useEffect(() => setMine(view.backing), [view.backing, view.pair![0].name, view.pair![1].name]); // eslint-disable-line react-hooks/exhaustive-deps
-  const over = view.phase === "won", name = mine === null ? null : view.pair![mine].name;
+  const over = view.phase === "advance", name = mine === null ? null : view.pair![mine].name;
   return (
     <>
       <Score view={view} />

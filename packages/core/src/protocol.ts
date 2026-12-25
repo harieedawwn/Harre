@@ -552,6 +552,7 @@ export type RacePlayerView = z.infer<typeof RacePlayerView>;
 
 // ---------- cup (duels on the stage) ----------
 export * from "./modes/cup/timing.js";
+export * from "./modes/cup/tree.js";
 export const CupConfig = z.object({
   /** clock of one duel; a question that has begun before zero is finished */
   clock: z.union([z.literal(15), z.literal(30), z.literal(45), z.literal(60), z.literal(120), z.literal(180)]),
@@ -565,21 +566,24 @@ export const CupConfig = z.object({
   turns: z.boolean(),
   /** go on until one is left; off = one round */
   champion: z.boolean(),
+  /** the losers of the semi-finals fight before the final */
+  third: z.boolean(),
   /** the next duel begins by itself */
   auto: z.boolean(),
 });
 export type CupConfig = z.infer<typeof CupConfig>;
-export const DEFAULT_CUP_CONFIG: CupConfig = { clock: 60, answer: 5, pace: "mid", minus: true, turns: false, champion: true, auto: true };
+export const DEFAULT_CUP_CONFIG: CupConfig = { clock: 60, answer: 5, pace: "mid", minus: true, turns: false, champion: true, third: false, auto: true };
 /**
- * bracket = who meets whom, the next pair · wait = a fighter is offline · enter = the pair walks in · turn = whose turn it is (`turns`)
- * open = a question, all its steps clocked by `ask` · result · tie = the scores are equal, a deciding question follows · won · podium
+ * bracket = the tree with the next pair · wait = a fighter is offline · enter = the pair walks in · turn = whose turn it is (`turns`)
+ * open = a question, all its steps clocked by `ask` · result · tie = the scores are equal, a deciding question follows · advance = the tree after a duel: who is out, who goes on · podium
  */
-export const CupPhase = z.enum(["lobby", "bracket", "wait", "enter", "turn", "open", "result", "tie", "won", "podium", "ended"]);
+export const CupPhase = z.enum(["lobby", "bracket", "wait", "enter", "turn", "open", "result", "tie", "advance", "podium", "ended"]);
 export type CupPhase = z.infer<typeof CupPhase>;
 const Slot = z.union([z.literal(0), z.literal(1)]);
 export const CupSide = z.object({ id: z.string(), name: z.string(), score: z.number(), /** ms spent answering */ time: z.number() });
 export type CupSide = z.infer<typeof CupSide>;
-export const CupMatch = z.object({ a: CupSide, b: CupSide, winner: Slot.nullable(), /** what decided it */ by: z.enum(["score", "time", "absent"]).nullable() });
+/** a side is null until somebody has got that far */
+export const CupMatch = z.object({ a: CupSide.nullable(), b: CupSide.nullable(), winner: Slot.nullable(), /** what decided it; `bye` = nobody to meet, `a` stands in the next round */ by: z.enum(["score", "time", "absent", "bye"]).nullable() });
 export type CupMatch = z.infer<typeof CupMatch>;
 /** All times are server ms. The question at `at`, the answers from `ansAt`, answering from `standAt`, the ring from `ringAt` to `closesAt`. */
 export const CupAsk = z.object({ at: z.number(), ansAt: z.number(), standAt: z.number(), ringAt: z.number(), closesAt: z.number() });
@@ -600,16 +604,17 @@ export const CupHostView = z.object({
   cfg: CupConfig,
   /** questions of the quiz a duel can use */
   fit: z.number(),
-  /** ids of the drawn, in order: 1st against 2nd, 3rd against 4th … */
+  /** ids of the drawn, in order: 1st against 2nd, 3rd against 4th …, the last ones have a bye (`firstDuels`) */
   line: z.array(z.string()),
   /** when this phase began, and when it ends by itself (null = the host decides) */
   at: z.number(),
   until: z.number().nullable(),
   /** the clock stands still at this moment; every time in this view is moved on when it goes on */
   pausedAt: z.number().nullable(),
-  /** the last one is running; `back` = the best loser of the round before, who made the number even */
-  rounds: z.array(z.object({ matches: z.array(CupMatch), back: z.string().nullable() })),
-  /** the running (or next) duel of the last round */
+  /** the whole tree from the start (modes/cup/tree.ts) */
+  rounds: z.array(z.object({ matches: z.array(CupMatch) })),
+  third: CupMatch.nullable(),
+  /** the running, next or (`advance`, `podium`) last duel in `duelOrder` */
   cur: z.number(),
   /** `wait`: who is missing */
   absent: z.array(z.string()),
@@ -647,6 +652,8 @@ export const CupPlayerView = z.object({
   phase: z.enum([...CupPhase.options, "duel"]),
   theme: ThemeShape,
   me: z.object({ id: z.string(), name: z.string(), avatar: z.string() }),
+  /** which round the running (or next) duel belongs to; `n` = 0: the third place; null = there is only one */
+  round: z.object({ n: z.number(), of: z.number() }).nullable(),
   /** in the line, or still in the game */
   drawn: z.boolean(),
   /** the running (or next) duel */

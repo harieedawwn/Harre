@@ -1,8 +1,8 @@
 /** The duel's clock on the projector: every step is a server time; a pause stops them all (`pausedAt`). */
 import { useEffect, useRef, useState } from "react";
-import type { CupHostView, CupMatch } from "@harre/core";
+import { duelAt, duelOrder, type CupHostView, type CupMatch, type CupSide } from "@harre/core";
 import { sfx, type CueId } from "../../sound";
-import { t } from "../../text/t";
+import { roundName } from "../../play/cup/round";
 
 export type Now = () => number;
 export const clockOf = (v: CupHostView, now: Now) => v.pausedAt ?? now();
@@ -47,11 +47,15 @@ export function useBeats(v: CupHostView, now: Now, beats: readonly Beat[]) {
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-export const sides = (m: CupMatch) => [m.a, m.b] as const;
+/** a duel whose two are known, as every one that is shown is */
+export type Pair = CupMatch & { a: CupSide; b: CupSide };
+const placeOf = (v: CupHostView, cur = v.cur) => duelOrder(v, v.cfg)[cur];
+export const current = (v: CupHostView, cur = v.cur) => duelAt(v, placeOf(v, cur)) as Pair | null;
+/** who still has a duel to fight, in the order of these */
+export const ahead = (v: CupHostView): CupSide[] => duelOrder(v, v.cfg).slice(v.cur).map((p) => duelAt(v, p)!).filter((m) => m.winner === null).flatMap((m) => [m.a, m.b]).filter((x) => x !== null);
+export const sides = (m: Pair) => [m.a, m.b] as const;
 export const points = (n: number) => String(n).replace("-", "−");
-/** the name of a round by how many still meet in it */
-export function roundName(v: CupHostView, r = v.rounds.length - 1): string {
-  const n = v.rounds[r]!.matches.length;
-  if (!v.cfg.champion) return t("cup.only");
-  return n === 1 ? t("cup.final") : n === 2 ? t("cup.semi") : n === 4 ? t("cup.quarter") : t("cup.round", { n: r + 1 });
+export function roundOf(v: CupHostView): string {
+  const r = placeOf(v)!.r, of = v.rounds.length;
+  return roundName(v.cfg.champion ? { n: r === of ? 0 : r + 1, of } : null);
 }

@@ -1,6 +1,6 @@
 /**
- * Duels (docs/spec/modes.md "cup"): the host draws an even line of fighters, pairs go on stage one after another, everybody
- * else watches and backs one of the two. A question is one phase whose steps are times (`ask`), so a step costs no save.
+ * Duels (docs/spec/modes.md "cup"): the host draws a line of fighters, the tree (`tree.ts`) stands from the first moment, its duels go
+ * on stage one after another, everybody else watches and backs one of the two. A question is one phase whose steps are times (`ask`), so a step costs no save.
  * Every deadline is `until` or `closeAt`; a pause stops the clock and moves all of them on when it ends.
  */
 import { CupConfig as CupConfigSchema, DEFAULT_CUP_CONFIG, type CupAsk, type CupConfig, type CupHostView, type CupMatch, type CupPhase, type CupPlayerView, type CupSide, type HostCmd } from "../../protocol.js";
@@ -11,7 +11,8 @@ import { resolveTheme } from "../../theme.js";
 import { isActivity, joinPlayer, kickPlayer, roster, type BasePlayer } from "../poll/common.js";
 import { cleanAvatar } from "../../avatar.js";
 import { cloneState, type InitParams, type Mode, type Out, type RestoredAnswer, type RoomEvent, type Soft, type Step } from "../types.js";
-import { ABSENT_MS, ANSWERS_MS, BRACKET_MS, ENTER_MS, GAP_MS, readMs, RESULT_MS, ringMs, TIE_MS, TIES, TURN_MS, WON_MS } from "./timing.js";
+import { duelAt, duelOrder, plant } from "./tree.js";
+import { ABSENT_MS, ADVANCE_LATE_MS, ADVANCE_MS, ANSWERS_MS, BRACKET_MS, DRAW_MS, ENTER_MS, GAP_MS, readMs, RESULT_MS, ringMs, TIE_MS, TIES, TURN_MS } from "./timing.js";
 
 export const CUP_MAX = 32;
 export const CUP_MIN_QUESTIONS = 5;
@@ -29,10 +30,8 @@ interface Player extends BasePlayer {
   /** came in before the roster was closed (switch) */
   picked: boolean;
 }
-interface Round {
-  matches: CupMatch[];
-  back: string | null;
-}
+/** a duel whose two are known */
+type Pair = CupMatch & { a: CupSide; b: CupSide };
 interface Duel {
   n: number;
   endsAt: number | null;
@@ -58,7 +57,9 @@ export interface CupState {
   players: Player[];
   banned: string[];
   line: string[];
-  rounds: Round[];
+  rounds: { matches: CupMatch[] }[];
+  third: CupMatch | null;
+  /** index in `duelOrder` */
   cur: number;
   duel: Duel | null;
   /** questions asked in this room so far, over all tournaments: makes their ids unique */
@@ -79,9 +80,13 @@ type S = CupState;
 // ---------- helpers ----------
 const usable = (q: Question): q is ChoiceQuestion => q.type === "choice";
 const pool = (quiz: Quiz): ChoiceQuestion[] => quiz.questions.filter(usable);
-const round = (s: S): Round | null => s.rounds[s.rounds.length - 1] ?? null;
-const match = (s: S): CupMatch | null => round(s)?.matches[s.cur] ?? null;
-const sides = (m: CupMatch): [CupSide, CupSide] => [m.a, m.b];
+const order = (s: S) => duelOrder(s, s.cfg);
+/** the running, next or last duel: its two are always known */
+const match = (s: S): Pair | null => duelAt(s, order(s)[s.cur]) as Pair | null;
+/** duels that have not been decided yet, from this one on */
+const ahead = (s: S): CupMatch[] => order(s).slice(s.cur).map((p) => duelAt(s, p)!).filter((m) => m.winner === null);
+const has = (m: CupMatch, id: string) => m.a?.id === id || m.b?.id === id;
+const sides = (m: Pair): [CupSide, CupSide] => [m.a, m.b];
 const sideOf = (s: S, id: string): Slot | null => {
   const m = match(s);
   return !m ? null : m.a.id === id ? 0 : m.b.id === id ? 1 : null;
@@ -111,26 +116,22 @@ function start(s: S, now: number, out: Out[]) {
   s.fan = {};
   s.champions = [];
   s.next = 0; // `qi` goes on: an id of the last tournament must not name a question of this one
-  s.rounds = [];
-  openRound(s, s.line.map((id) => fresh(by.get(id)!)), null, now, out);
-}
-const canStart = (s: S) => inLobby(s) && s.line.length >= 2 && s.line.length % 2 === 0 && pool(s.quiz).length >= CUP_MIN_QUESTIONS;
-
-function openRound(s: S, list: CupSide[], back: string | null, now: number, out: Out[]) {
-  const matches: CupMatch[] = [];
-  for (let i = 0; i + 1 < list.length; i += 2) matches.push({ a: list[i]!, b: list[i + 1]!, winner: null, by: null });
-  s.rounds.push({ matches, back });
+  s.rounds = plant(s.line.map((id) => fresh(by.get(id)!))).map((matches) => ({ matches }));
+  s.third = null;
+  s.third = order({ ...s, third: null }).some((p) => p.r === s.rounds.length) ? { a: null, b: null, winner: null, by: null } : null;
   s.cur = 0;
-  toBracket(s, now, out);
+  toBracket(s, now, out, DRAW_MS);
 }
-function toBracket(s: S, now: number, out: Out[]) {
+const canStart = (s: S) => inLobby(s) && s.line.length >= 2 && pool(s.quiz).length >= CUP_MIN_QUESTIONS;
+
+function toBracket(s: S, now: number, out: Out[], more = 0) {
   s.duel = null;
   s.question = null;
   s.ask = null;
   s.answers = {};
   s.result = null;
   s.back = {};
-  enter(s, "bracket", now, s.cfg.auto ? BRACKET_MS : null, out);
+  enter(s, "bracket", now, s.cfg.auto ? BRACKET_MS + more : null, out);
 }
 function begin(s: S, now: number, out: Out[]) {
   s.duel = { n: 0, endsAt: null, turn: null, ties: 0 };
@@ -155,28 +156,22 @@ function finish(s: S, winner: Slot, by: NonNullable<CupMatch["by"]>, now: number
   s.answers = {};
   s.question = null;
   for (const [id, side] of Object.entries(s.back)) if (side === winner) s.fan[id] = (s.fan[id] ?? 0) + 1;
-  enter(s, "won", now, WON_MS, out);
+  const at = order(s)[s.cur]!, last = s.rounds.length - 1;
+  if (at.r < last) s.rounds[at.r + 1]!.matches[at.i >> 1]![at.i % 2 ? "b" : "a"] = fresh(sides(m)[winner]);
+  if (at.r === last - 1 && s.third) s.third[at.i ? "b" : "a"] = fresh(sides(m)[1 - winner]!);
+  enter(s, "advance", now, s.cfg.champion && at.r >= last - 1 ? ADVANCE_LATE_MS : ADVANCE_MS, out);
 }
-/** after a duel: the next pair, the next round, or the end */
+/** after a duel: the next pair, or the end */
 function onward(s: S, now: number, out: Out[]) {
-  const r = round(s)!;
-  if (s.cur + 1 < r.matches.length) {
+  const all = order(s);
+  if (s.cur + 1 < all.length) {
     s.cur++;
     return toBracket(s, now, out);
   }
-  const won = r.matches.map((m) => sides(m)[m.winner!]);
-  if (!s.cfg.champion || won.length === 1) {
-    s.champions = won.map((x) => x.id);
-    s.duel = null;
-    return enter(s, "podium", now, null, out);
-  }
-  let back: CupSide | null = null;
-  if (won.length % 2) {
-    // whoever did not come does not come back, unless nobody else is left
-    const lost = r.matches.map((m) => ({ x: sides(m)[m.winner ? 0 : 1], away: m.by === "absent" }));
-    back = lost.sort((p, q) => Number(p.away) - Number(q.away) || q.x.score - p.x.score || p.x.time - q.x.time)[0]!.x;
-  }
-  openRound(s, [...won, ...(back ? [back] : [])].map(fresh), back?.id ?? null, now, out);
+  const won = (m: CupMatch) => (m.winner ? m.b : m.a)!.id;
+  s.champions = s.cfg.champion ? [won(match(s)!)] : all.map((p) => won(duelAt(s, p)!));
+  s.duel = null;
+  enter(s, "podium", now, null, out);
 }
 
 // ---------- a duel ----------
@@ -264,12 +259,12 @@ function advance(s: S, now: number, out: Out[]) {
     case "tie":
       s.duel!.ties = 1;
       return ask(s, now, out);
-    case "won": return onward(s, now, out);
+    case "advance": return onward(s, now, out);
   }
 }
 
 // ---------- the host ----------
-const BY_HAND: ReadonlySet<CupPhase> = new Set(["bracket", "wait", "enter", "won"]);
+const BY_HAND: ReadonlySet<CupPhase> = new Set(["bracket", "wait", "enter", "advance"]);
 /** every clock of the game moves by `d` ms */
 function shift(s: S, d: number): S {
   s.at += d;
@@ -290,19 +285,20 @@ function pause(s: S, on: boolean, now: number): boolean {
   }
   return true;
 }
+/** somebody else takes the place of one who has not begun their next duel; whoever is still in the tournament cannot stand in it twice */
 function swap(s: S, out: string, into: string): boolean {
-  const r = round(s), p = s.players.find((x) => x.id === into);
-  if (!r || !p || r.matches.some((m) => sides(m).some((x) => x.id === into))) return false;
-  const k = r.matches.findIndex((m) => sides(m).some((x) => x.id === out)), m = r.matches[k];
-  if (!m || k < s.cur || m.winner !== null || (k === s.cur && s.phase !== "bracket" && s.phase !== "wait")) return false;
-  if (m.a.id === out) m.a = fresh(p);
-  else m.b = fresh(p);
-  if (r.back === out) r.back = null;
-  if (k === s.cur) s.back = {};
+  const p = s.players.find((x) => x.id === into), open = ahead(s), m = open.find((x) => has(x, out));
+  if (inLobby(s) || !p || !m || open.some((x) => has(x, into))) return false;
+  if (m === match(s) && s.phase !== "bracket" && s.phase !== "wait") return false;
+  const k = m.a?.id === out ? "a" : "b";
+  m[k] = fresh(p);
+  // who has a bye is written down twice
+  for (const x of s.rounds[0]!.matches) if (x.by === "bye" && x.a!.id === out) x.a = fresh(p);
+  if (m === match(s)) s.back = {};
   return true;
 }
 function toLobby(s: S, now: number, out: Out[]) {
-  Object.assign(s, { rounds: [], cur: 0, duel: null, question: null, ask: null, answers: {}, result: null, back: {}, champions: [], pausedAt: null });
+  Object.assign(s, { rounds: [], third: null, cur: 0, duel: null, question: null, ask: null, answers: {}, result: null, back: {}, champions: [], pausedAt: null });
   s.line = s.line.filter((id) => s.players.some((p) => p.id === id));
   enter(s, "lobby", now, null, out);
 }
@@ -433,6 +429,12 @@ function join(s: S, ev: Extract<RoomEvent, { e: "join" }>, now: number, out: Out
 function wake(s: S, ev: Extract<RoomEvent, { e: "wake" }>, now: number) {
   // a tournament saved by the version before the duels: the same people in a fresh lobby
   if (!s.line) Object.assign(s, { ...init({ code: s.code, quiz: s.quiz, now }), players: s.players.map((p) => ({ ...p, rtt: DEFAULT_RTT, picked: true })), banned: s.banned, locked: s.locked });
+  // … or by the version before the tree, which had no `third`: its people, its line, the lobby
+  else if (s.cfg.third === undefined) {
+    s.cfg = { ...DEFAULT_CUP_CONFIG, ...s.cfg };
+    if (s.phase !== "ended") toLobby(s, now, []);
+    else Object.assign(s, { rounds: [], third: null, cur: 0 });
+  }
   for (const x of ev.soft) {
     const kept = x.p as Player | undefined, p = s.players.find((y) => y.id === x.id);
     if (kept && inLobby(s) && !s.banned.includes(kept.token)) {
@@ -446,7 +448,7 @@ function wake(s: S, ev: Extract<RoomEvent, { e: "wake" }>, now: number) {
   if (!ev.restarted) for (const p of s.players) p.connected = ev.online.includes(p.id);
   else if (s.phase === "open") s.ask!.closeAt = Math.max(s.ask!.closeAt, now + RECOVER_MS);
 }
-const duelKey = (s: S) => `${s.rounds.length}.${s.cur}`;
+const duelKey = (s: S) => `t${s.cur}`;
 
 function deadline(s: S): number | null {
   if (s.pausedAt !== null) return null;
@@ -541,6 +543,7 @@ function hostView(s: S): CupHostView {
     until: s.until,
     pausedAt: s.pausedAt,
     rounds: s.rounds,
+    third: s.third,
     cur: s.cur,
     absent: s.phase === "wait" ? absent(s) : [],
     duel: m && !["lobby", "podium", "ended"].includes(s.phase) ? { ...(s.duel ?? { n: 0, endsAt: null, turn: null, ties: 0 }), fans } : null,
@@ -564,7 +567,7 @@ const RUNNING: ReadonlySet<CupPhase> = new Set(["turn", "open", "result", "tie"]
 function playerView(s: S, id: string): CupPlayerView | null {
   const p = s.players.find((x) => x.id === id);
   if (!p) return null;
-  const m = match(s), side = sideOf(s, id), r = round(s);
+  const m = match(s), side = sideOf(s, id), at = order(s)[s.cur];
   const on = !!m && !["lobby", "podium", "ended"].includes(s.phase);
   const fights = on && side !== null;
   const mine = fights && s.phase === "open" && asked(s).includes(side);
@@ -577,7 +580,8 @@ function playerView(s: S, id: string): CupPlayerView | null {
     phase: !fights && RUNNING.has(s.phase) ? "duel" : s.phase,
     theme: theme(s),
     me: { id: p.id, name: p.name, avatar: p.avatar },
-    drawn: inLobby(s) ? s.line.includes(id) : on && !!r?.matches.some((x, i) => i >= s.cur && sides(x).some((y) => y.id === id)),
+    drawn: inLobby(s) ? s.line.includes(id) : on && ahead(s).some((x) => has(x, id)),
+    round: on && s.cfg.champion ? { n: at!.r === s.rounds.length ? 0 : at!.r + 1, of: s.rounds.length } : null,
     pair: on ? [{ name: m.a.name, score: m.a.score }, { name: m.b.name, score: m.b.score }] : null,
     side: fights ? side : null,
     turn: fights ? (s.duel?.turn ?? null) : null,
@@ -617,7 +621,7 @@ function init(p: InitParams): S {
   return {
     mode: "cup", code: p.code, quiz: seedQuiz(p.quiz, p.code), cfg: cfg.success ? cfg.data : DEFAULT_CUP_CONFIG,
     phase: "lobby", at: p.now, until: null, pausedAt: null, locked: false, roster: false, players: [], banned: [], line: [],
-    rounds: [], cur: 0, duel: null, qi: 0, next: 0, question: null, ask: null, answers: {}, result: null, back: {}, fan: {}, champions: [], lastActivity: p.now,
+    rounds: [], third: null, cur: 0, duel: null, qi: 0, next: 0, question: null, ask: null, answers: {}, result: null, back: {}, fan: {}, champions: [], lastActivity: p.now,
   };
 }
 

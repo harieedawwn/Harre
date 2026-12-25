@@ -95,10 +95,10 @@ People, lobby, podium and awards are the classic engine's; phases `lobby → int
 - `switch` starts question ids over: a phone drops everything it remembers about the last game when it sees `lobby`.
 
 ### cup (duels; rules in modes.md)
-Phases `lobby → bracket → wait? → enter → turn? → open ⇄ result → tie? → won → bracket … → podium → ended`. Views are its own (`CupHostView`, `CupPlayerView`), `players` are all people in the room.
+Phases `lobby → bracket → wait? → enter → turn? → open ⇄ result → tie? → advance → bracket … → podium → ended`. Views are its own (`CupHostView`, `CupPlayerView`), `players` are all people in the room.
 - A question is **one** phase, `open`: `ask {at, ansAt, standAt, ringAt, closesAt}` carries the server time of every step and the projector shows each at its time. So a question costs two saves, and a step no message. `until` = when the phase ends by itself (null = the host).
 - A pause sets `pausedAt`; when it ends every time in the state moves on by its length. Clients count with `pausedAt ?? now`. Without a projector the mode stands still the same way (`shift`).
-- Host → `cupSettings{settings}` and `cupLine{ids}` (lobby; the browser draws), `start`, `next` (bracket, wait = the other one wins, enter, won), `skip`, `cupPause{on}`, `cupSwap{out, in}`, `cupHold` (the first bracket waits 2.5 s more for the stage, 15 s at most), `cupStop`, `end`.
+- Host → `cupSettings{settings}` and `cupLine{ids}` (lobby; the browser draws), `start`, `next` (bracket, wait = the other one wins, enter, advance), `skip`, `cupPause{on}`, `cupSwap{out, in}`, `cupHold` (the first bracket waits 2.5 s more for the stage, 15 s at most), `cupStop`, `end`.
 - Phone → `answer` with `question.qid` (`d1`, `d2` … never repeated in a room, also after "Dừng đấu"), `back{side}` until `backUntil`; both soft. `emote` is forwarded to the projector during the whole game.
 - A fighter's phone gets `question {qid, n}` (pads only), `openAt` = pads on, `ringAt`, `closesAt`; accepted from 0.25 s before `openAt`. Everybody else gets phase `duel` from the first question to the last: a new frame only when a score moves.
 - `duel.fans` = ids per side. `sent` = who has locked, `result {correct, picks, right, gain}` only in `result`.

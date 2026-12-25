@@ -307,20 +307,22 @@ async function toolMode(mode) {
 /** 42 phones, 8 of them drawn: every duel to the champion, scores and winners worked out here; the others back somebody, one fighter loses the line */
 async function duels() {
   const host = await room("cup", { clock: 15, answer: 3, pace: "fast", auto: false }), ps = await fill(host), by = Object.fromEntries(ps.map((p) => [p.id, p]));
+  /** the tree of the room in the order of its duels: left and right half in turn, round by round */
+  const cur = (v) => { const all = v.rounds.flatMap(({ matches: l }) => (l.length === 1 ? l : l.map((_, k) => l[(k >> 1) + (k % 2) * (l.length / 2)]))); return all[v.cur]; };
   const fighters = ps.slice(0, 8), fan = {}, count = { questions: 0, messages: 0 };
-  host.send({ t: "cupLine", ids: fighters.slice(0, 7).map((p) => p.id) });
-  await host.until((v) => v.line.length === 7, "seven drawn");
+  host.send({ t: "cupLine", ids: fighters.slice(0, 1).map((p) => p.id) });
+  await host.until((v) => v.line.length === 1, "one drawn");
   host.send({ t: "start" });
   await sleep(150);
-  eq("cup", "an odd line cannot start", host.view.phase, "lobby");
+  eq("cup", "one alone cannot start", host.view.phase, "lobby");
   host.send({ t: "cupLine", ids: fighters.map((p) => p.id) });
   await host.until((v) => v.line.length === 8, "eight drawn");
   host.send({ t: "start" });
   let alive = fighters.map((p) => p.id);
   for (let d = 0; d < 7; d++) {
-    await host.until((v) => v.phase === "bracket" && !v.rounds.at(-1).matches[v.cur].winner && (d === 0 || v.duel.n === 0), `duel ${d + 1}`);
-    const m = host.view.rounds.at(-1).matches[host.view.cur], A = by[m.a.id], B = by[m.b.id], me = `cup duel ${d + 1}`, pts = [0, 0], time = [0, 0], back = {};
-    if (host.view.cur === 0) eq(me, "who is still in", host.view.rounds.at(-1).matches.flatMap((x) => [x.a.id, x.b.id]), alive);
+    await host.until((v) => v.phase === "bracket" && v.cur === d, `duel ${d + 1}`);
+    const m = cur(host.view), A = by[m.a.id], B = by[m.b.id], me = `cup duel ${d + 1}`, pts = [0, 0], time = [0, 0], back = {};
+    if (!alive.includes(m.a.id) || !alive.includes(m.b.id)) bad(me, "somebody who is out fights again");
     await sleep(60);
     for (const p of ps) if (p !== A && p !== B) { back[p.id] = p.i % 2; p.send({ t: "back", side: p.i % 2 }); count.messages++; }
     A.send({ t: "back", side: 0 }); // not in the own duel
@@ -329,8 +331,8 @@ async function duels() {
     await host.until((v) => v.phase === "enter", "the entrance");
     host.send({ t: "next" });
     for (let last = ""; ; ) {
-      await host.until((v) => v.phase === "won" || (v.phase === "open" && v.question.qid !== last), "the next question", 30000);
-      if (host.view.phase === "won") break;
+      await host.until((v) => v.phase === "advance" || (v.phase === "open" && v.question.qid !== last), "the next question", 30000);
+      if (host.view.phase === "advance") break;
       const { question: q, ask } = host.view, n = ++count.questions;
       last = q.qid;
       if (/"correct"/.test(JSON.stringify(host.view))) bad(me, "the answer is on the wire");
@@ -347,18 +349,18 @@ async function duels() {
       const r = host.view.result ?? null;
       plan.forEach(({ ok, skip }, i) => { pts[i] += ok && !skip ? 1 : -1; time[i] += skip ? ask.closesAt - ask.standAt : plan[i].p.acks[q.qid] ?? 0; });
       if (r) eq(me, "right and wrong", r.right, plan.map((x) => x.ok && !x.skip));
-      const now = host.view.rounds.at(-1).matches[host.view.cur];
+      const now = cur(host.view);
       eq(me, "scores", [now.a.score, now.b.score], pts);
       await sleep(60);
       if (A.view.pair?.[0].score !== pts[0] || ps[40].view.pair?.[1].score !== pts[1]) bad(me, "a phone shows another score");
     }
-    const end = host.view.rounds.at(-1).matches[host.view.cur], win = pts[0] !== pts[1] ? (pts[0] > pts[1] ? 0 : 1) : time[1] < time[0] ? 1 : 0;
+    const end = cur(host.view), win = pts[0] !== pts[1] ? (pts[0] > pts[1] ? 0 : 1) : time[1] < time[0] ? 1 : 0;
     eq(me, "winner", end.winner, win);
     if (pts[0] === pts[1]) eq(me, "decided by the time", end.by, "time");
     for (const [id, side] of Object.entries(back)) if (side === win) fan[id] = (fan[id] ?? 0) + 1;
     alive = alive.filter((id) => id !== (win ? A : B).id);
     host.send({ t: "next" });
-    await host.until((v) => v.phase !== "won", "what comes after");
+    await host.until((v) => v.phase !== "advance", "what comes after");
   }
   await host.until((v) => v.phase === "podium", "the champion");
   eq("cup", "champion", host.view.champions, alive);

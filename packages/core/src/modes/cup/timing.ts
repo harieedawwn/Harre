@@ -4,8 +4,12 @@ export const ENTER_MS = 3200;
 export const TURN_MS = 2000;
 export const TIE_MS = 1800;
 export const RESULT_MS = 1400;
-export const WON_MS = 4500;
-/** the bracket between two duels */
+/** after a duel the tree shows who is out and who goes on; slower from the semi-finals on */
+export const ADVANCE_MS = 4000;
+export const ADVANCE_LATE_MS = 5400;
+/** the first picture of the tree: the portraits fly to their places */
+export const DRAW_MS = 3000;
+/** the tree stands still: the next pair */
 export const BRACKET_MS = 5000;
 /** a fighter whose phone is away gets this long */
 export const ABSENT_MS = 20_000;

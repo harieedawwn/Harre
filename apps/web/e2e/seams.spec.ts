@@ -180,7 +180,7 @@ test("one lesson in one room: hall, tug, duels, a quiz with a streak, hide-and-s
 
   await mode("cup");
   await expect(host.getByTestId("cup-draw")).toBeEnabled();
-  for (let i = 0; i < 2; i++) await host.getByRole("button", { name: "−", exact: true }).click();
+  for (let i = 0; i < 4; i++) await host.getByRole("button", { name: "−", exact: true }).click();
   await host.getByRole("radio", { name: "15s", exact: true }).click();
   await host.getByRole("radio", { name: "3s", exact: true }).click();
   await host.getByTestId("cup-draw").click();

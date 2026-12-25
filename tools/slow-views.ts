@@ -32,7 +32,7 @@ export const GAMES: Step[] = [
   { name: "duelAsk", view: () => { const v = duel("cupRead")() as V & { ask: Record<string, number> }, at = Date.now(); return { ...v, at, ask: { at, ansAt: at + 1500, standAt: at + 1900, ringAt: at + 2400, closesAt: at + 7400 } }; }, ms: 4600 },
   { name: "duelResult", view: duel("cupResult"), ms: 1400 },
   { name: "duelAsk2", view: () => { const v = duel("cupRead")() as V & { ask: Record<string, number>; question: V }, at = Date.now(); return { ...v, at, question: { ...v.question, qid: "d6" }, ask: { at, ansAt: at + 1500, standAt: at + 1900, ringAt: at + 2400, closesAt: at + 7400 } }; }, ms: 3000 },
-  { name: "duelWon", view: duel("cupWon"), ms: 3000 },
+  { name: "duelAdvance", view: duel("cupAdvance"), ms: 3800 },
   { name: "duelNext", view: duel("cupBracket", { cur: 2 }), ms: 3000 },
   { name: "duelEnter2", view: duel("cupEnter", { cur: 2 }), ms: 3200 },
   { name: "duelEnd", view: duel("cupEnd"), ms: 3000 },

@@ -1,6 +1,6 @@
 /**
  * The stage of the duels: a dark hall in the quiz's colour, two desks turned to each other and to the class, a warm light on each figure
- * and a wide quiet one behind. It lives through the whole tournament; a new pair dresses while the bracket covers it. The page decides where
+ * and a wide quiet one behind. It lives through the whole tournament; a new pair dresses while the tree covers it. The page decides where
  * the two stand (`[data-fig]` boxes), so names, scores and the question never meet a figure.
  */
 import * as THREE from "three";
@@ -8,7 +8,6 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import type { Avatar } from "../../three/avatars";
 import { ContactShadows } from "../../three/fx";
-import { pride } from "../../three/habits";
 import { mapMaterial } from "../../three/look";
 import { Pace } from "../../three/pace";
 import type { Shot } from "../../three/camera";
@@ -145,9 +144,10 @@ export class Duel implements Scene<DuelState> {
     else if (old.beat !== s.beat && this.key === key) this.beat();
     if (old && s.phase === "open") for (const i of [0, 1] as const) if (s.sent[i] && !old.sent[i]) this.pair[i]?.av.setExpr("determined");
   }
-  /** the next two, in pieces, while the bracket covers the stage */
+  /** the next two, in pieces, while the tree covers the stage */
   private async change(s: DuelState, key: string) {
     const pace = new Pace();
+    if (s.phase === "advance") await new Promise((r) => setTimeout(r, 400)); // the tree has just begun to cover them
     await pace.breathe(true);
     await this.c.f.prepare(s.figs.map((f) => f.code), pace);
     await pace.breathe(true);
@@ -176,12 +176,12 @@ export class Duel implements Scene<DuelState> {
     this.step = "";
     this.burst = late && since > 1500;
     this.cup.visible = false;
-    this.desks.forEach((d) => (d.visible = !s.solo && s.phase !== "won"));
+    this.desks.forEach((d) => (d.visible = !s.solo));
     this.pair.forEach((o, i) => {
       const a = o.av, other = this.pair[1 - i]?.av;
       a.lookAt(null);
       o.walked = s.phase !== "enter" || still || late;
-      a.root.visible = s.phase === "bracket" ? late : !(s.solo && i !== s.winner);
+      a.root.visible = s.phase === "bracket" || s.phase === "advance" ? late : !(s.solo && i !== s.winner);
       switch (s.phase) {
         case "enter":
           a.rest(0);
@@ -189,7 +189,7 @@ export class Duel implements Scene<DuelState> {
           if (o.walked) this.stand(i);
           else a.place(this.x[i]! * 1.05, WALK_Z, 0), (a.root.visible = false);
           break;
-        case "bracket":
+        case "bracket": case "advance":
           a.rest(0);
           this.stand(i);
           break;
@@ -215,12 +215,12 @@ export class Duel implements Scene<DuelState> {
           else a.setExpr("surprised"), a.lookAt({ x: 0, y: 1.2, z: 2.2 });
           break;
         }
-        case "won": case "podium": case "ended":
+        case "podium": case "ended":
           if (i === s.winner) {
             a.place(this.x[i]!, 0.25, (i ? -1 : 1) * 0.3);
             a.setExpr("laugh");
-            if (still || late) s.solo ? a.play("Pose_Trophy", { hold: true, fade: 0 }) : pride(a);
-            else a.play("Victory_Jump", { fade: 0.12, then: () => (s.solo ? a.play("Pose_Trophy", { hold: true }) : pride(a)) });
+            if (still || late) a.play("Pose_Trophy", { hold: true, fade: 0 });
+            else a.play("Victory_Jump", { fade: 0.12, then: () => a.play("Pose_Trophy", { hold: true }) });
           } else a.setExpr("smile"), still || a.play("Good_Sport");
           break;
       }
@@ -230,8 +230,8 @@ export class Duel implements Scene<DuelState> {
   private shot(cut: boolean) {
     const s = this.s!, d = this.c.stage.director, k = this.c.k;
     if (s.phase === "enter") return this.beat(true);
-    if (s.phase === "won" || s.solo) {
-      const i = s.winner ?? 0, to = this.solo(i, s.solo ? 1.95 : 2.15, -13);
+    if (s.solo) {
+      const i = s.winner ?? 0, to = this.solo(i, 1.95, -13);
       if (cut) return d.cut(to);
       d.cut({ ...to, d: to.d * 1.16, az: to.az * 1.9 });
       return d.move(to, 2.6 * k, (t) => 1 - (1 - t) ** 3);
@@ -273,10 +273,10 @@ export class Duel implements Scene<DuelState> {
       this.step = "low";
       this.pair.forEach((o, i) => { if (!s.sent[i as 0 | 1] && (s.turn === null || s.turn === i)) o.av.setExpr("worried"); });
     }
-    if ((s.phase === "won" || s.solo) && !this.burst && c > s.at + 450) {
+    if (s.solo && !this.burst && c > s.at + 450) {
       this.burst = true;
       const x = this.x[s.winner ?? 0]!;
-      if (!calm && !still) for (const [dx, n] of s.solo ? [[-0.9, 90], [0.9, 90]] as const : [[0, 60]] as const) fx.confetti(x + dx, 2.1, -0.4, 0, n);
+      if (!calm && !still) for (const dx of [-0.9, 0.9]) fx.confetti(x + dx, 2.1, -0.4, 0, 90);
     }
     // while a question stands, the light is on the two
     const wall = (this.back.material as THREE.ShaderMaterial).uniforms.k!, far = ["wait", "turn", "open", "result", "tie"].includes(s.phase) ? 0.2 : 0.45;
@@ -285,10 +285,10 @@ export class Duel implements Scene<DuelState> {
     this.pair.forEach((o, i) => {
       const a = o.av;
       let on = 0.85;
-      if (s.phase === "bracket") on = 0;
+      if (s.phase === "bracket" || s.phase === "advance") on = 0;
       else if (s.phase === "enter") on = this.step === "both" ? 1 : (this.step === "a") === (i === 0) ? 1.15 : 0;
       else if (s.turn !== null && ["turn", "open", "result"].includes(s.phase)) on = s.turn === i ? 1.1 : 0.12;
-      else if (s.phase === "won" || s.solo) on = s.winner === i ? 1.2 : 0;
+      else if (s.solo) on = s.winner === i ? 1.2 : 0;
       o.on += (on - o.on) * (still ? 1 : 1 - Math.exp(-7 * dt));
       o.light.intensity = 5.2 * o.on;
       (o.halo.material as THREE.ShaderMaterial).uniforms.k!.value = 0.34 * o.on;

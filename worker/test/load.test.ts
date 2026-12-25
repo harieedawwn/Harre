@@ -90,7 +90,7 @@ describe("load and lost connections", () => {
     let asked = 0, frames = 0;
     for (let last = ""; ; ) {
       const from = host.msgs.length;
-      if (v().phase === "won") break;
+      if (v().phase === "advance") break;
       if (v().phase === "open" && v().question!.qid !== last) {
         last = v().question!.qid;
         asked++;

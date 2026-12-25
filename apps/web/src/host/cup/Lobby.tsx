@@ -1,14 +1,15 @@
 /** The lobby of the duels: the class waits in the hall, the drawn fly over into the line of pairs; the settings stand below it. */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import type { CupConfig, CupHostView } from "@harre/core";
+import { firstDuels, type CupConfig, type CupHostView } from "@harre/core";
 import { t } from "../../text/t";
 import { Avatar } from "../../ui/Avatar";
 import { HallStage } from "../hall/HallStage";
 import { warm3D } from "../live/Live";
 import { shortNames } from "../names";
-import { kOf, level } from "../motion";
+import { kOf, level, loadGsap } from "../motion";
 import { headCount, JoinCard, Scene } from "../Screens";
 import { Switch } from "../shell/Menu";
+import { keepLine } from "./tree-motion";
 import s from "./cup.module.css";
 
 const KEY = "harre.cup";
@@ -25,7 +26,7 @@ function Pick<T extends string | number>({ label, value, options, onChange }: { 
 }
 
 export function CupLobby({ v, cmd }: { v: CupHostView; cmd: (c: object) => void }) {
-  useEffect(() => { warm3D("cup"); void import("../../net/math"); }, []);
+  useEffect(() => { warm3D("cup"); void loadGsap(); void import("../../net/math"); }, []);
   // the settings of the last time come back with a new room
   useEffect(() => {
     const k = kept();
@@ -36,7 +37,7 @@ export function CupLobby({ v, cmd }: { v: CupHostView; cmd: (c: object) => void 
     cmd({ t: "cupSettings", settings: x });
   };
   const inside = new Set(v.line), waiting = v.players.filter((p) => !inside.has(p.id));
-  const most = Math.min(MAX, Math.floor(v.players.length / 2) * 2);
+  const most = Math.min(MAX, v.players.length);
   const [want, setWant] = useState(8);
   const n = Math.max(2, Math.min(want, most));
   const line = (ids: string[]) => cmd({ t: "cupLine", ids });
@@ -49,17 +50,22 @@ export function CupLobby({ v, cmd }: { v: CupHostView; cmd: (c: object) => void 
   };
   const box = useRef<HTMLDivElement>(null);
   const before = useFlight(box, v.line);
+  // the tree picks the portraits up where they stand now
+  useLayoutEffect(() => { const el = box.current; return () => keepLine(el); }, []);
   const c = v.cfg, name = (id: string) => v.players.find((p) => p.id === id)?.name ?? "";
   const short = shortNames(v.players), shown = (id: string) => (v.line.length > 10 ? (short.get(id) ?? "") : name(id));
   const rows: ReactNode[] = [];
-  for (let i = 0; i < v.line.length; i += 2)
+  const fight = firstDuels(v.line.length) * 2 || v.line.length;
+  for (let i = 0; i < v.line.length; i += 2) {
+    if (i === fight) rows.push(<li key="bye" className={s.byes}>{t("cup.byes")}</li>);
     rows.push(
-      <li key={v.line[i]}>
+      <li key={v.line[i]} data-bye={i >= fight || undefined}>
         {[v.line[i], v.line[i + 1]].map((id, k) => id ? (
           <button key={id} type="button" data-line={id} onClick={() => { before(); toggle(id); }} aria-label={t("cup.remove", { name: name(id) })}><Avatar id={id} bust className={s.lineFace} /><span>{shown(id)}</span></button>
-        ) : <i key={k} className={s.gap}>?</i>)}
+        ) : <i key={k} className={s.gap}>{v.line.length === 1 && "?"}</i>)}
       </li>,
     );
+  }
   return (
     <div className={s.lobby}>
       <div className={s.hall}>
@@ -71,9 +77,9 @@ export function CupLobby({ v, cmd }: { v: CupHostView; cmd: (c: object) => void 
         <header><h2>{t("cup.fighters")}</h2><b data-testid="cup-count">{v.line.length}</b>{v.line.length > 0 && <button type="button" onClick={() => line([])}>{t("cup.clear")}</button>}</header>
         <ol className={s.line} data-many={rows.length > 5 || undefined} data-testid="cup-line">{rows.length ? rows : <li className={s.none}>{t("cup.lineEmpty")}</li>}</ol>
         <div className={s.draw}>
-          <button type="button" aria-label="−" disabled={n <= 2} onClick={() => setWant(n - 2)}>−</button>
+          <button type="button" aria-label="−" disabled={n <= 2} onClick={() => setWant(n - 1)}>−</button>
           <output aria-label={t("cup.drawN")}>{n}</output>
-          <button type="button" aria-label="+" disabled={n + 2 > most} onClick={() => setWant(n + 2)}>+</button>
+          <button type="button" aria-label="+" disabled={n + 1 > most} onClick={() => setWant(n + 1)}>+</button>
           <button type="button" className={s.go} data-testid="cup-draw" disabled={v.players.length < 2} onClick={() => { before(); draw(); }}>{t("cup.draw")}</button>
         </div>
         <div className={s.set}>
@@ -83,6 +89,7 @@ export function CupLobby({ v, cmd }: { v: CupHostView; cmd: (c: object) => void 
           <Pick label={t("cup.order")} value={c.turns ? 1 : 0} onChange={(x) => set({ turns: !!x })} options={[[0, t("cup.together")], [1, t("cup.turns")]]} />
           <Switch label={t("cup.minus")} on={c.minus} onChange={(minus) => set({ minus })} />
           <Switch label={t("cup.toChampion")} on={c.champion} onChange={(champion) => set({ champion })} />
+          {c.champion && <Switch label={t("cup.third")} on={c.third} onChange={(third) => set({ third })} />}
           <Switch label={t("cup.auto")} on={c.auto} onChange={(auto) => set({ auto })} />
         </div>
         <p className={s.fit}>{t(v.fit < 5 ? "cup.fitLow" : "cup.fit", { n: v.fit })}</p>

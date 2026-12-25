@@ -1,12 +1,13 @@
 /** The duels of docs/spec/modes.md "cup", played through the real reducer (wrapped by the hall like in a room). */
 import { describe, expect, it } from "vitest";
-import type { CupConfig, CupHostView, CupPlayerView, HostCmd } from "../../protocol.js";
+import type { CupConfig, CupHostView, CupMatch, CupSide, CupPlayerView, HostCmd } from "../../protocol.js";
 import { CupHostView as HostShape, CupPlayerView as PlayerShape } from "../../protocol.js";
 import { parseQuiz } from "../../quiz/schema.js";
 import { modes, switchRoom } from "../index.js";
 import type { Out, RoomEvent } from "../types.js";
 import type { CupState } from "./reducer.js";
-import { ABSENT_MS, BRACKET_MS, ENTER_MS, readMs, readable, RESULT_MS, ringMs, TIE_MS, TURN_MS, WON_MS } from "./timing.js";
+import { duelAt, duelOrder, firstDuels, plant } from "./tree.js";
+import { ABSENT_MS, ADVANCE_LATE_MS, ADVANCE_MS, BRACKET_MS, DRAW_MS, ENTER_MS, readMs, readable, RESULT_MS, ringMs, TIE_MS, TURN_MS } from "./timing.js";
 
 const choice = { type: "choice", prompt: "Câu hỏi", choices: [{ text: "a", correct: true }, { text: "b" }, { text: "c" }] };
 const quizOf = (n: number, extra: object[] = []) => {
@@ -45,7 +46,9 @@ class G {
   get alarm() { return cup.alarmAt(this.s); }
   tick() { this.now = this.alarm!; return this.ev({ e: "tick" }); }
   draw(n: number) { this.host({ t: "cupLine", ids: Array.from({ length: n }, (_, i) => `p${i + 1}`) }); return this; }
-  get match() { return this.v.rounds.at(-1)!.matches[this.v.cur]!; }
+  get match() { const v = this.v; return duelAt(v, duelOrder(v, v.cfg)[v.cur]) as CupMatch & { a: CupSide; b: CupSide }; }
+  /** the tree in letters: who stands where, `-` = nobody yet */
+  get tree() { const id = (x: CupSide | null) => x?.id ?? "-"; return this.v.rounds.map((r) => r.matches.map((m) => (m.by === "bye" ? "" : `${id(m.a)}:${id(m.b)}`)).join(" ")); }
   /** from anywhere before it to the next phase of this name */
   to(phase: string) {
     for (let i = 0; i < 60 && this.s.phase !== phase; i++) this.tick();
@@ -74,12 +77,13 @@ class G {
       if (t === null) this.ask(win === 0, win === 1);
       else this.say((t ? this.match.b : this.match.a).id, t === win);
     }
-    expect(this.s.phase).toBe("won");
+    expect(this.s.phase).toBe("advance");
     expect(this.match.winner).toBe(win);
   }
 }
 const started = (n: number, cfg: Partial<CupConfig> = {}, players = n, q = 6) => { const g = new G(players, cfg, q).draw(n); g.host({ t: "start" }); return g; };
 
+const side = (i: number): CupSide => ({ id: `p${i + 1}`, name: `P${i + 1}`, score: 0, time: 0 });
 describe("timing", () => {
   it("reading: 1.2 s + 0.055 s a character, 1.5 to 6 s, a picture 1.5 s more, three paces", () => {
     expect(readMs("x".repeat(40), false, "mid")).toBe(3400);
@@ -120,20 +124,24 @@ describe("timing", () => {
     expect(h.v.result!.right).toEqual([true, true]);
   });
   it("entrance, result, bracket and winner have their own length", () => {
-    const g = started(4);
-    expect(g.alarm).toBe(g.now + BRACKET_MS);
+    const g = started(8);
+    expect(g.alarm).toBe(g.now + DRAW_MS + BRACKET_MS);
     g.tick();
     expect([g.s.phase, g.alarm]).toEqual(["enter", g.now + ENTER_MS]);
     g.ask(true, false);
     expect(g.alarm).toBe(g.now + RESULT_MS);
-    g.to("won");
-    expect(g.alarm).toBe(g.now + WON_MS);
+    g.to("advance");
+    expect(g.alarm).toBe(g.now + ADVANCE_MS);
+    g.tick();
+    expect(g.alarm).toBe(g.now + BRACKET_MS);
+    const final = started(2).to("advance");
+    expect(final.alarm).toBe(final.now + ADVANCE_LATE_MS);
   });
 });
 
 describe("the line", () => {
-  it("odd or empty is refused, so is a quiz with fewer than five questions that fit; only the drawn fight", () => {
-    const g = new G(5).draw(3);
+  it("one or nobody is refused, so is a quiz with fewer than five questions that fit; only the drawn fight", () => {
+    const g = new G(5).draw(1);
     g.host({ t: "start" });
     expect(g.s.phase).toBe("lobby");
     g.draw(0).host({ t: "start" });
@@ -143,7 +151,7 @@ describe("the line", () => {
     g.host({ t: "cupLine", ids: ["p2", "p2", "nobody", "p1"] });
     expect(g.v.line).toEqual(["p2", "p1"]);
     g.host({ t: "start" });
-    expect(g.v.rounds[0]!.matches.map((m) => [m.a.name, m.b.name])).toEqual([["P2", "P1"]]);
+    expect(g.v.rounds[0]!.matches.map((m) => [m.a!.name, m.b!.name])).toEqual([["P2", "P1"]]);
     const four = new G(2, {}, 4, [{ type: "info", prompt: "i" }, { type: "text", prompt: "t", accept: ["x"] }]).draw(2);
     expect(four.v.fit).toBe(4);
     four.host({ t: "start" });
@@ -168,41 +176,71 @@ describe("the line", () => {
 });
 
 describe("the tournament", () => {
-  for (const [n, rounds] of [[2, [1]], [6, [3, 2, 1]], [8, [4, 2, 1]], [10, [5, 3, 2, 1]], [32, [16, 8, 4, 2, 1]]] as const)
-    it(`${n} fighters to one champion`, () => {
+  it("2 to 32: the next power of two, byes even over both halves, never two in one pair, the line meets in the order it is shown", () => {
+    for (let n = 2; n <= 32; n++) {
+      const rounds = plant(Array.from({ length: n }, (_, i) => side(i))).map((matches) => ({ matches })), first = rounds[0]!.matches, half = first.length / 2;
+      expect(first.length * 2).toBe(2 ** Math.ceil(Math.log2(n)));
+      const byes = first.map((m, i) => (m.by === "bye" ? i : -1)).filter((i) => i >= 0);
+      expect(byes).toHaveLength(first.length * 2 - n);
+      expect(first.every((m) => m.a && (m.b || m.by === "bye"))).toBe(true);
+      if (half >= 1) expect(Math.abs(byes.filter((i) => i < half).length * 2 - byes.length)).toBeLessThanOrEqual(1);
+      // who has a bye stands in the second round, everybody stands in the first or there exactly once
+      for (const i of byes) expect(rounds[1]!.matches[i >> 1]![i % 2 ? "b" : "a"]!.id).toBe(first[i]!.a!.id);
+      expect(new Set(first.flatMap((m) => [m.a?.id, m.b?.id])).size).toBe(n + (byes.length ? 1 : 0));
+      const all = duelOrder({ rounds, third: null }, { champion: true, third: false });
+      expect(all).toHaveLength(n - 1);
+      expect(all.slice(0, firstDuels(n)).map((p) => duelAt({ rounds, third: null }, p)!.a!.id)).toEqual(Array.from({ length: firstDuels(n) }, (_, k) => `p${2 * k + 1}`));
+      expect(duelOrder({ rounds, third: null }, { champion: true, third: true })).toHaveLength(n >= 4 ? n : n - 1);
+    }
+  });
+  it("duels go round by round, left and right half in turn", () => {
+    const g = started(16);
+    expect(duelOrder(g.v, { champion: true, third: true }).map((p) => `${p.r}.${p.i}`)).toEqual(["0.0", "0.4", "0.1", "0.5", "0.2", "0.6", "0.3", "0.7", "1.0", "1.2", "1.1", "1.3", "2.0", "2.1", "4.0", "3.0"]);
+  });
+  for (const n of [2, 3, 5, 6, 8, 13, 32])
+    it(`${n} fighters to one champion; nobody ever changes their place`, () => {
       const g = started(n, { clock: 15 }, n + 1);
-      let duels = 0;
-      while (g.s.phase !== "podium") { g.duel(0); duels++; g.tick(); }
-      expect(g.v.rounds.map((r) => r.matches.length)).toEqual(rounds);
-      expect(duels).toBe(rounds.reduce((a, b) => a + b, 0));
-      expect(g.v.champions).toEqual(["p1"]);
-      expect([g.me("p1").champion, g.me("p2").champion]).toEqual([true, false]);
+      let duels = 0, seen = g.tree;
+      expect(g.me(`p${n}`).drawn).toBe(true);
+      while (g.s.phase !== "podium") {
+        const m = g.match, win = duels % 3 === 1 ? 1 : 0;
+        g.duel(win);
+        duels++;
+        const next = g.tree;
+        // a place that is taken stays as it is, exactly the winner is new
+        expect(next.join(" ").split(/[ :]/).filter((x, i) => x !== seen.join(" ").split(/[ :]/)[i])).toEqual(duels === n - 1 ? [] : [(win ? m.b : m.a).id]);
+        expect(g.me((win ? m.a : m.b).id).drawn).toBe(false);
+        expect(g.me((win ? m.b : m.a).id).drawn).toBe(duels < n - 1);
+        seen = next;
+        g.tick();
+      }
+      expect(duels).toBe(n - 1);
+      expect(g.v.champions).toEqual([(g.match.winner ? g.match.b : g.match.a).id]);
+      expect(g.me(g.v.champions[0]!).champion).toBe(true);
       expect(HostShape.safeParse(g.v).success && PlayerShape.safeParse(g.me("p1")).success).toBe(true);
     });
-  it("the best loser makes the number even: score first, then the time, never somebody who did not come", () => {
-    const g = started(6, { clock: 15 });
-    const lose = (extra: number, ms: number) => { // b loses, but is right `extra` times
-      g.to("open");
-      let k = 0;
-      while (g.s.phase === "open" || g.s.phase === "result") { if (g.s.phase === "result") g.tick(); else g.ask(true, k++ < extra, [500, ms]); }
-      g.tick();
-    };
-    lose(2, 900);
-    lose(2, 700);
-    lose(1, 100);
-    expect(g.v.rounds[1]).toMatchObject({ back: "p4", matches: [{ a: { id: "p1", score: 0 }, b: { id: "p3" } }, { a: { id: "p5" }, b: { id: "p4", score: 0, time: 0 } }] });
-    const h = started(6, { clock: 15 });
-    h.leave(2);
-    h.to("won").to("bracket").duel(0);
-    h.tick();
+  it("third place: the losers of the semi-finals, just before the final", () => {
+    const g = started(5, { third: true, clock: 15 }), rounds: unknown[] = [];
+    while (g.s.phase !== "podium") { rounds.push(g.me("p1").round!.n); g.duel(0); g.tick(); }
+    expect(rounds).toEqual([1, 2, 2, 0, 3]);
+    const semi = g.v.rounds[1]!.matches;
+    expect([g.v.third!.a!.id, g.v.third!.b!.id]).toEqual([semi[0]!.b!.id, semi[1]!.b!.id]);
+    expect(g.v.champions).toEqual([semi[0]!.a!.id]);
+    expect(started(3, { third: true }).v.third).toBeNull(); // one semi-final was a bye
+    const h = started(4, { third: true, clock: 15 });
     h.duel(0);
-    h.tick();
-    expect(h.v.rounds[1]!.back).not.toBe("p2");
+    expect(h.me("p2").drawn).toBe(true); // not out yet
+    expect(started(4, { third: true, champion: false }).v.third).toBeNull();
   });
   it("one round only: all winners are honoured", () => {
-    const g = started(6, { champion: false, clock: 15 });
-    for (const w of [0, 1, 0] as const) { g.duel(w); g.tick(); }
-    expect([g.s.phase, g.v.champions]).toEqual(["podium", ["p1", "p4", "p5"]]);
+    const g = started(8, { champion: false, clock: 15 });
+    for (const w of [0, 1, 0, 0] as const) { expect(g.me("p1").round).toBeNull(); g.duel(w); g.tick(); }
+    expect([g.s.phase, g.v.champions]).toEqual(["podium", ["p1", "p4", "p5", "p7"]]);
+    expect(g.me("p1").drawn).toBe(false);
+    const h = started(5, { champion: false, clock: 15 }); // who has a bye has won nothing
+    h.duel(1);
+    h.tick();
+    expect([h.s.phase, h.v.champions]).toEqual(["podium", ["p2"]]);
   });
   it("by hand: the bracket waits for the host", () => {
     const g = started(2, { auto: false });
@@ -237,7 +275,7 @@ describe("the tournament", () => {
   });
   it("the first duel waits for the stage of the projector, not forever", () => {
     const g = started(2);
-    g.now += 4900;
+    g.now += DRAW_MS + 4900;
     g.host({ t: "cupHold" });
     expect(g.alarm).toBe(g.now + 2500);
     g.now = g.s.at + 14_900;
@@ -267,7 +305,7 @@ describe("a duel", () => {
     const g = started(2, { clock: 15 }).to("open"), end = g.v.duel!.endsAt!;
     expect(end).toBe(g.v.ask!.at + 15_000);
     let last = 0;
-    while (g.s.phase !== "won") { if (g.s.phase === "open") last = g.v.ask!.at; if (g.s.phase === "open") g.ask(true, null); else g.tick(); }
+    while (g.s.phase !== "advance") { if (g.s.phase === "open") last = g.v.ask!.at; if (g.s.phase === "open") g.ask(true, null); else g.tick(); }
     expect(last).toBeLessThan(end);
     expect(last + 10_000).toBeGreaterThan(end);
     expect(g.now).toBeGreaterThan(end);
@@ -283,7 +321,7 @@ describe("a duel", () => {
     g.to("turn");
     expect([g.alarm, g.me("p1").turn, g.me("p2").side]).toEqual([g.now + TURN_MS, 0, 1]);
     const asked: number[][] = [[], []], clocks: number[] = [];
-    while (g.s.phase !== "won") {
+    while (g.s.phase !== "advance") {
       if (g.s.phase !== "open") { g.tick(); continue; }
       const t = g.v.duel!.turn!, [me, other] = t ? ["p2", "p1"] : ["p1", "p2"];
       if (!asked[t]!.length) clocks.push(g.v.duel!.endsAt! - g.v.ask!.at);
@@ -318,7 +356,7 @@ describe("a duel", () => {
       g.tick();
       expect(g.match).toMatchObject({ winner: 1, by: "score" });
       g = even();
-      for (let i = 0; i < 3; i++) { expect(g.s.phase).not.toBe("won"); g.ask(true, true, [900, 500]); if (i < 2) g.tick(); }
+      for (let i = 0; i < 3; i++) { expect(g.s.phase).not.toBe("advance"); g.ask(true, true, [900, 500]); if (i < 2) g.tick(); }
       g.tick();
       expect(g.match).toMatchObject({ winner: 1, by: "time" });
     });
@@ -363,12 +401,12 @@ describe("when something goes wrong", () => {
     g.tick();
     expect(g.v.result!.gain).toEqual([1, -1]);
   });
-  it("somebody else can fight instead until the duel begins, but nobody twice in a round", () => {
+  it("somebody else can fight instead until the duel begins, but nobody stands in the tournament twice", () => {
     const g = started(4, {}, 6);
     g.host({ t: "cupSwap", out: "p4", in: "p5" });
-    expect(g.v.rounds[0]!.matches[1]!.b.name).toBe("P5");
+    expect(g.tree).toEqual(["p1:p2 p3:p5", "-:-"]);
     g.host({ t: "cupSwap", out: "p3", in: "p1" });
-    expect(g.v.rounds[0]!.matches[1]!.a.name).toBe("P3");
+    expect(g.tree).toEqual(["p1:p2 p3:p5", "-:-"]);
     g.leave(2);
     g.tick();
     expect(g.s.phase).toBe("wait");
@@ -376,6 +414,29 @@ describe("when something goes wrong", () => {
     expect([g.s.phase, g.match.b.name]).toEqual(["enter", "P6"]);
     g.host({ t: "cupSwap", out: "p1", in: "p4" }); // too late
     expect(g.match.a.name).toBe("P1");
+  });
+  it("a swap reaches everybody whose next duel has not begun: byes, winners who wait; whoever is out may come back", () => {
+    const g = started(5, { clock: 15 }, 6); // p1 : p2, the others wait in the second round
+    g.host({ t: "cupSwap", out: "p4", in: "p6" });
+    expect(g.tree.join(" ")).not.toContain("p4");
+    expect(g.v.rounds[0]!.matches.some((m) => m.by === "bye" && m.a!.id === "p6")).toBe(true);
+    g.duel(0);
+    g.tick();
+    const before = g.tree;
+    g.host({ t: "cupSwap", out: "p1", in: "p2" });
+    expect(g.tree).toEqual([before[0], before[1]!.replace("p1", "p2"), before[2]]); // the duel that is over stays as it was
+    g.host({ t: "cupSwap", out: "p1", in: "p4" }); // p1 stands nowhere any more
+    expect(g.tree.join(" ")).not.toContain("p4");
+  });
+  it("a fighter who is kicked while waiting does not come: the other one goes on", () => {
+    const g = started(4, { clock: 15 });
+    g.host({ t: "kick", playerId: "p4" });
+    g.duel(0);
+    g.to("wait");
+    expect(g.v.absent).toEqual(["p4"]);
+    g.tick();
+    expect(g.match).toMatchObject({ winner: 0, by: "absent" });
+    expect(g.tree[1]).toBe("p1:p3");
   });
   it("a kicked fighter loses at once", () => {
     const g = started(2).to("open");
@@ -394,7 +455,7 @@ describe("when something goes wrong", () => {
     g.host({ t: "skip" });
     expect([g.s.phase, g.v.duel!.ties]).toEqual(["open", 1]);
   });
-  for (const phase of ["bracket", "wait", "enter", "turn", "open", "result", "tie", "won"])
+  for (const phase of ["bracket", "wait", "enter", "turn", "open", "result", "tie", "advance"])
     it(`pause in ${phase}: the clock stands still, then everything goes on where it was`, () => {
       const g = started(2, { turns: phase === "turn", clock: 15 });
       if (phase === "wait") g.leave(2);
@@ -469,6 +530,13 @@ describe("when something goes wrong", () => {
     g.s = saved;
     g.ev({ e: "wake", online: ["p1", "p2"], soft: [kept], restarted: false });
     expect(g.v.sent).toEqual([true, false]);
+    // the version before the tree: rounds of their own, a best loser who came back
+    const { third: _, ...cfg } = g.s.cfg, { third: __, ...rest } = g.s;
+    const round = { matches: [{ a: side(0), b: side(1), winner: null, by: null }], back: null }, before: any = { ...rest, cfg, phase: "won", until: 9, rounds: [round], line: ["p1", "p2"] };
+    const woken = cup.reduce(before, { e: "wake", online: ["p1", "p2"], soft: [], restarted: false }, 5);
+    expect([woken.persist, woken.alarmAt]).toEqual([true, null]);
+    expect(cup.hostView(woken.state)).toMatchObject({ phase: "lobby", line: ["p1", "p2"], rounds: [], third: null, cfg: { third: false, clock: 60 } });
+    expect(cup.hostView(cup.reduce(woken.state, { e: "host", cmd: { t: "start" } }, 6).state)).toMatchObject({ phase: "bracket", cur: 0 });
     const old: any = { mode: "cup", code: "1", quiz: quizOf(6), phase: "board", players: [{ id: "p1", name: "P1", token: "t", avatar: "", connected: true }], banned: [], locked: false, lastActivity: 0 };
     expect(cup.hostView(cup.reduce(old, { e: "wake", online: ["p1"], soft: [], restarted: false }, 5).state)).toMatchObject({ phase: "lobby", line: [], players: [{ id: "p1" }] });
   });

@@ -3,7 +3,7 @@
  * everything that is read, in 2D. Each step appears at its server time; nothing is loaded or measured once a question stands.
  */
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ANSWERS_MS, type CupHostView } from "@harre/core";
+import { ANSWERS_MS, duelOrder, type CupHostView } from "@harre/core";
 import { t } from "../../text/t";
 import { Avatar } from "../../ui/Avatar";
 import { Stage, Tile } from "../../ui/base";
@@ -18,22 +18,23 @@ import { can3D, Live, use3D } from "../live/Live";
 import { SHOW_B, SHOW_BOTH, type DuelState } from "../live/duel-times";
 import { shortNames } from "../names";
 import { Words } from "../Words";
-import { Bracket } from "./Bracket";
-import { clockOf, points, roundName, sides, useBeats, useSeconds, useSteps, type Beat, type Now } from "./clock";
+import { clockOf, current, points, roundOf, sides, useBeats, useSeconds, useSteps, type Beat, type Now } from "./clock";
+import { Tree } from "./Tree";
+import { landAt } from "./tree-motion";
 import s from "./cup.module.css";
 
 const scale = () => Number(document.documentElement.style.getPropertyValue("--scale")) || 1;
 
-export function DuelStage({ v, now, cmd }: { v: CupHostView; now: Now; cmd: (c: object) => void }) {
+export function DuelStage({ v, now, cmd, look, drawn }: { v: CupHostView; now: Now; cmd: (c: object) => void; /** the tree over a duel that is paused, or over the champion */ look: boolean; /** the lobby was on this page before */ drawn: boolean }) {
   const [three, onReady] = use3D();
   const [ready, setReady] = useState(!can3D());
-  const m = v.rounds[v.rounds.length - 1]?.matches[v.cur];
+  const m = current(v);
   const over = v.phase === "podium" || v.phase === "ended";
   const many = over && v.champions.length > 1;
   // all pictures of the quiz are one file: here before the first question
   useEffect(() => { void packFor(v.pack)?.load(); }, [v.pack]);
   // the first duel does not begin on a stage that is still being built
-  const first = v.phase === "bracket" && v.rounds.length === 1 && v.cur === 0;
+  const first = v.phase === "bracket" && v.cur === 0;
   useEffect(() => {
     if (!first || ready || v.until === null || v.pausedAt !== null) return;
     const id = setTimeout(() => cmd({ t: "cupHold" }), Math.max(0, v.until - now() - 500));
@@ -42,31 +43,39 @@ export function DuelStage({ v, now, cmd }: { v: CupHostView; now: Now; cmd: (c: 
   // words and picture of the entrance change on the same drawing
   const since = useSteps(v, now, v.phase === "enter" ? [v.at + SHOW_B, v.at + SHOW_BOTH] : []) - v.at;
   const beat = v.phase !== "enter" || since >= SHOW_BOTH ? "both" : since >= SHOW_B ? "b" : "a";
+  // what this page has seen before: only then is a change shown, a reload finds the tree as it stands
+  const key = `${v.phase}@${v.at}`, was = useRef({ key: "", fresh: false });
+  if (was.current.key !== key) was.current = { key, fresh: was.current.key !== "" || drawn };
+  // while the tree covers the stage the next two get dressed
+  const figs = v.phase === "advance" ? next2(v) ?? m : m;
   const code = (id: string) => v.players.find((p) => p.id === id)?.avatar ?? "00000000";
   const state = useMemo((): DuelState => ({
-    figs: m ? sides(m).map((x) => ({ id: x.id, name: x.name, code: code(x.id) })) : [],
+    figs: figs ? sides(figs).map((x) => ({ id: x.id, name: x.name, code: code(x.id) })) : [],
     phase: v.phase, beat, at: v.at, closesAt: v.ask?.closesAt ?? 0, clock: () => clockOf(v, now), turn: v.duel?.turn ?? null,
     sent: v.sent, right: v.result?.right ?? null, picked: v.result ? [v.result.picks[0] !== null, v.result.picks[1] !== null] : [false, false],
     winner: m?.winner ?? null, solo: over && !many,
   }), [v, beat]); // eslint-disable-line react-hooks/exhaustive-deps
   useBeats(v, now, beatsOf(v));
   if (!m) return null;
+  const tree = v.phase === "bracket" || v.phase === "advance" || look;
   return (
     <div className={s.duel} data-phase={v.phase} data-flat={!three || undefined} data-testid="duel">
       <Live kind="duel" state={state} flat={<div className={s.back} data-side={v.phase === "turn" || v.phase === "open" ? (v.duel?.turn ?? undefined) : undefined} />} onReady={(ok) => { onReady(ok); setReady(true); }} />
       <Stage fluid bg={false}>
         {!over && <Hud v={v} now={now} flat={!three} alone={beat !== "both"} />}
         {beat !== "both" && <Enter key={beat} v={v} side={beat === "a" ? 0 : 1} flat={!three} />}
-        {v.phase === "won" && <Won v={v} flat={!three} />}
         {over && <Champion v={v} flat={!three} />}
         {(v.phase === "wait" || v.phase === "turn" || v.phase === "tie") && <Say v={v} now={now} />}
-        {v.phase === "bracket" && <Bracket v={v} />}
-        {v.phase !== "bracket" && !over && <Cheers v={v} />}
-        {v.pausedAt !== null && <div className={s.paused} data-testid="paused"><span>{t("cup.paused")}</span></div>}
+        {tree && <Tree v={v} now={now} fresh={!look && was.current.fresh} />}
+        {!tree && !over && <Cheers v={v} />}
+        {v.pausedAt !== null && !tree && <div className={s.paused} data-testid="paused"><span>{t("cup.paused")}</span></div>}
       </Stage>
     </div>
   );
 }
+
+/** the two of the next duel, when both are known */
+const next2 = (v: CupHostView) => { const x = current(v, v.cur + 1); return x?.a && x.b ? x : null; };
 
 /** What is heard and when; every sound belongs to one frame of the picture (docs/spec/sound.md "duel"). */
 function beatsOf(v: CupHostView): Beat[] {
@@ -87,17 +96,20 @@ function beatsOf(v: CupHostView): Beat[] {
       const list = kind.sort((x, y) => Number(y.id === "duel.right") - Number(x.id === "duel.right"));
       return list.length > 1 && list[0]!.id === list[1]!.id ? [{ at: v.at, id: list[0]!.id }] : list.map((x, i) => ({ at: v.at + i * 420, ...x }));
     }
-    case "won": return [{ at: v.at + 250, id: "duel.won" }];
-    case "podium": return [{ at: v.at + 300, id: "duel.champion" }];
+    case "advance": {
+      const all = duelOrder(v, v.cfg), r = all[v.cur]!.r, of = v.rounds.length, late = v.cfg.champion && r >= of - 2;
+      return [{ at: v.at + landAt(late), id: v.cfg.champion && r === of - 1 ? "duel.champion" : "duel.won" }];
+    }
+    case "podium": return v.cfg.champion ? [] : [{ at: v.at + 300, id: "duel.champion" }];
     default: return [];
   }
 }
 
 function Hud({ v, now, flat, alone }: { v: CupHostView; now: Now; flat: boolean; alone: boolean }) {
-  const m = v.rounds[v.rounds.length - 1]!.matches[v.cur]!, d = v.duel;
-  // in the first seconds each has the stage alone, at the end the winner has it
-  const quiet = alone || v.phase === "won" || v.phase === "bracket";
-  const n = v.rounds[v.rounds.length - 1]!.matches.length;
+  const m = current(v)!, d = v.duel;
+  // in the first seconds each has the stage alone
+  const quiet = alone || v.phase === "bracket" || v.phase === "advance";
+  const n = duelOrder(v, v.cfg).length;
   // the lock is heard and seen once, unless the answer is out already
   const locks = v.phase === "open" ? v.sent : [false, false];
   const some = locks[0] || locks[1], both = locks[0] && locks[1], was = useRef(some);
@@ -108,7 +120,7 @@ function Hud({ v, now, flat, alone }: { v: CupHostView; now: Now; flat: boolean;
   return (
     <div className={s.hud} data-quiet={quiet || undefined}>
       <header className={s.head}>
-        <span>{roundName(v)}{n > 1 && <small>{t("cup.match", { i: v.cur + 1, n })}</small>}</span>
+        <span>{roundOf(v)}{n > 1 && <small>{t("cup.match", { i: v.cur + 1, n })}</small>}</span>
         {d?.endsAt != null && <Clock v={v} now={now} />}
         <span />
       </header>
@@ -157,7 +169,7 @@ function Ask({ v, now }: { v: CupHostView; now: Now }) {
     const sizes = tx.map((x) => fitText(x, x.closest<HTMLElement>("[data-slot]")!.clientHeight - 12, 40 * size, 13));
     tx.forEach((x) => (x.style.fontSize = `${Math.min(...sizes)}px`));
   }, [size, q.qid, n]);
-  const m = v.rounds[v.rounds.length - 1]!.matches[v.cur]!, r = v.phase === "result" ? v.result : null, names = useMemo(() => shortNames([m.a, m.b]), [m.a.name, m.b.name]); // eslint-disable-line react-hooks/exhaustive-deps
+  const m = current(v)!, r = v.phase === "result" ? v.result : null, names = useMemo(() => shortNames([m.a, m.b]), [m.a.name, m.b.name]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div ref={root} className={s.ask} data-testid="ask" data-step={r ? "result" : c < a.ansAt ? "read" : c < a.ringAt ? "answers" : "ring"}>
       <div className={s.prompt}>
@@ -197,7 +209,7 @@ function Ring({ v, now, on }: { v: CupHostView; now: Now; on: boolean }) {
 }
 
 function Enter({ v, side, flat }: { v: CupHostView; side: 0 | 1; flat: boolean }) {
-  const x = sides(v.rounds[v.rounds.length - 1]!.matches[v.cur]!)[side];
+  const x = sides(current(v)!)[side];
   return <Solo side={side} id={x.id} flat={flat}><Big text={x.name} /></Solo>;
 }
 /** somebody has the stage alone: they stand on their side, the words on the other */
@@ -210,21 +222,8 @@ function Big({ text, id }: { text: string; id?: string }) {
   return <h1 ref={el} data-fit data-testid={id}>{text}</h1>;
 }
 
-function Won({ v, flat }: { v: CupHostView; flat: boolean }) {
-  const m = v.rounds[v.rounds.length - 1]!.matches[v.cur]!, w = m.winner!, x = sides(m)[w], good = v.duel?.fans[w].length ?? 0;
-  return (
-    <Solo side={w} id={x.id} flat={flat} laugh>
-      <p>{t("cup.wins")}</p>
-      <Big text={x.name} />
-      <p className={s.wonScore} data-testid="won">{m.by === "absent" ? t("cup.byAbsent") : <><b>{points(x.score)}</b> : {points(sides(m)[1 - w]!.score)}</>}</p>
-      {m.by === "time" && <p>{t("cup.byTime")}</p>}
-      {good > 0 && <p className={s.muted}>{t("cup.guessed", { n: good })}</p>}
-    </Solo>
-  );
-}
-
 function Champion({ v, flat }: { v: CupHostView; flat: boolean }) {
-  const name = (id: string) => v.players.find((p) => p.id === id)?.name ?? v.rounds.flatMap((r) => r.matches.flatMap((m) => sides(m))).find((x) => x.id === id)?.name ?? "";
+  const name = (id: string) => v.players.find((p) => p.id === id)?.name ?? v.rounds.flatMap((r) => r.matches.flatMap((m) => [m.a, m.b])).find((x) => x?.id === id)?.name ?? "";
   const short = shortNames(v.supporters);
   const fans = v.supporters.length > 0 && (
     <section className={s.fansTop}>
@@ -250,7 +249,7 @@ function Champion({ v, flat }: { v: CupHostView; flat: boolean }) {
 
 /** the few words between two steps */
 function Say({ v, now }: { v: CupHostView; now: Now }) {
-  const m = v.rounds[v.rounds.length - 1]!.matches[v.cur]!, left = useSeconds(v, now, v.phase === "wait" ? v.until : null);
+  const m = current(v)!, left = useSeconds(v, now, v.phase === "wait" ? v.until : null);
   const gone = sides(m).filter((x) => v.absent.includes(x.id)).map((x) => x.name);
   return (
     <div className={s.say} data-testid="say">

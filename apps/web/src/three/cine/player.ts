@@ -5,19 +5,20 @@
 import * as THREE from "three";
 import type { Avatar, Expression, Personality } from "../avatars";
 import type { Stage3D } from "../stage";
-import { Beam, boards, curtain, Dust, figureMaterial, filmCurve, foreground, Haze, Paper, type Edge } from "./look";
-import { refine } from "./refine";
+import { Beam, boards, curtain, Dust, drapedMaterial, figureMaterial, filmCurve, foreground, Haze, Paper, type Edge } from "./look";
+import { drapes, refine } from "./refine";
 import type { Act, Take } from "./take";
 
 /** which performance somebody gives, and what their face does when the script says "smile" */
-export const CAST: Record<Personality, { act: string; face: Record<string, Expression> }> = {
+export type Nature = Exclude<Personality, "sleepy" | "dramatic">;
+/** the user wants neither a sleepy nor an over-excited winner */
+export const natureOf = (p: Personality): Nature => (p === "sleepy" ? "sweet" : p === "dramatic" ? "silly" : p);
+export const CAST: Record<Nature, { act: string; face: Record<string, Expression> }> = {
   confident: { act: "proud", face: { walk: "neutral", light: "neutral", name: "smile", smile: "proud", joy: "laugh" } },
   cool: { act: "proud", face: { walk: "neutral", light: "neutral", name: "smile", smile: "wink", joy: "proud" } },
-  shy: { act: "shy", face: { walk: "shy", fright: "surprised", light: "worried", name: "surprised", ask: "worried", smile: "shy", joy: "cry_happy" } },
+  shy: { act: "shy", face: { walk: "shy", fright: "surprised", light: "worried", name: "surprised", ask: "worried", smile: "shy", joy: "laugh" } },
   sweet: { act: "shy", face: { walk: "neutral", fright: "surprised", light: "worried", name: "surprised", ask: "smile", smile: "laugh", joy: "laugh" } },
-  sleepy: { act: "shy", face: { walk: "sleepy", fright: "surprised", light: "sleepy", name: "surprised", ask: "worried", smile: "smile", joy: "laugh" } },
   silly: { act: "bouncy", face: { walk: "smile", fright: "surprised", light: "neutral", name: "surprised", smile: "laugh", joy: "laugh" } },
-  dramatic: { act: "bouncy", face: { walk: "determined", fright: "surprised", light: "worried", name: "surprised", smile: "cry_happy", joy: "cry_happy" } },
 };
 /** seconds the eyes are shut in a blink */
 const BLINK = 0.12;
@@ -132,6 +133,9 @@ export class Player {
   private now = "";
   private lamps: Lamps = { back: 0, rim: 0, key: 0, fill: 0, wash: 0, haze: 0 };
   private toes: THREE.Object3D[];
+  /** where the legs are now: cloth keeps clear of them */
+  private legs = Array.from({ length: 8 }, () => new THREE.Vector3());
+  private joints: THREE.Object3D[];
   private v = new THREE.Vector3();
   private d = new THREE.Vector3();
   /** how far the picture reaches, against the 16:9 it was composed for */
@@ -141,23 +145,23 @@ export class Player {
   private shift = 0;
 
   constructor(private stage: Stage3D, readonly take: Take, readonly av: Avatar, who: Personality, atlas: THREE.Texture | null, colours: [number, number], private set: Theatre, fine = true) {
-    const c = CAST[who];
+    const c = CAST[natureOf(who)];
     this.name = c.act;
     this.act = take.acts[c.act]!;
     this.face = c.face;
     filmCurve(stage.renderer);
     stage.director.on = false;
-    const m = figureMaterial(atlas, ...colours, set.edge);
+    const m = figureMaterial(atlas, ...colours, set.edge), face = figureMaterial(atlas, ...colours, set.edge), body = drapedMaterial(m, this.legs);
     av.root.traverse((o) => {
       const s = o as THREE.SkinnedMesh;
       if (!s.isSkinnedMesh) return;
-      s.material = m;
+      s.material = s === av.mesh ? body : face;
       s.frustumCulled = false; // the way walked is in the hips
       s.castShadow = s.receiveShadow = true;
     });
+    this.plain = av.mesh.geometry;
+    av.mesh.geometry = drapes(fine ? refine(this.plain) : this.plain.clone());
     if (fine) {
-      this.plain = av.mesh.geometry;
-      av.mesh.geometry = refine(this.plain);
       av.fine = (g) => {
         let f = this.finer.get(g);
         if (!f) this.finer.set(g, (f = refine(g)));
@@ -168,6 +172,7 @@ export class Player {
     av.root.rotation.set(0, 0, 0);
     av.bone("chest").parent!.updateMatrixWorld(true);
     this.pose = take.bind(c.act, av.bone);
+    this.joints = ["upperleg.l", "lowerleg.l", "foot.l", "toes.l", "upperleg.r", "lowerleg.r", "foot.r", "toes.r"].map(av.bone);
     this.toes = [av.bone("foot.l"), av.bone("foot.r")];
     this.layout();
   }
@@ -210,6 +215,7 @@ export class Player {
     for (const k in L) L[k as keyof Lamps] = take.lamp(k, t);
     this.set.set(L, t, s.id, t - act.joy - 0.15, stage.renderer.domElement.height);
     av.root.updateMatrixWorld(true);
+    this.joints.forEach((b, k) => b.getWorldPosition(this.legs[k]!));
     this.toes.forEach((b, k) => {
       b.getWorldPosition(this.v);
       this.d.set(0, 1, 0).transformDirection(b.matrixWorld);

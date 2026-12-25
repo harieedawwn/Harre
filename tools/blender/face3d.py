@@ -157,7 +157,7 @@ EYES = ['open', 'wide', 'half', 'droopy', 'sad', 'angry', 'happy', 'closed', 'ti
 MOUTHS = ['soft', 'smile', 'grin', 'laugh', 'smirk', 'proud', 'wow', 'wobble', 'frown', 'line', 'yawn', 'shy', 'pout', 'kiss', 'dazed']
 _e = lambda e, b, m, x=None: dict(eyes=e, brows=b, mouth=m, extra=x)
 EXPR = dict(neutral=_e('open', 'soft', 'soft'), smile=_e('open', 'up', 'smile'), laugh=_e('happy', 'up', 'laugh'), proud=_e('closed', 'up', 'proud'), smug=_e('half', 'smug', 'smirk'), wink=_e('wink', 'up', 'grin'), surprised=_e('wide', 'high', 'wow'), worried=_e('open', 'sad', 'wobble'),
-            sad=_e('sad', 'sad', 'frown'), cry_happy=_e('happy', 'sad', 'laugh', 'tears'), determined=_e('angry', 'angry', 'line'), sleepy=_e('droopy', 'soft', 'yawn'), shy=_e('closed', 'sad', 'shy'), angry_cute=_e('angry', 'angry', 'pout'), kiss=_e('wink', 'up', 'kiss'), dizzy=_e('dizzy', 'sad', 'dazed'))
+            sad=_e('sad', 'sad', 'frown'), cry_happy=_e('happy', 'sad', 'laugh'), determined=_e('angry', 'angry', 'line'), sleepy=_e('droopy', 'soft', 'yawn'), shy=_e('closed', 'sad', 'shy'), angry_cute=_e('angry', 'angry', 'pout'), kiss=_e('wink', 'up', 'kiss'), dizzy=_e('dizzy', 'sad', 'dazed'))
 BLINKS = ['open', 'wide', 'half', 'droopy', 'sad', 'angry']
 
 

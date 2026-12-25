@@ -9,7 +9,7 @@ import { browse } from "../page.mjs";
 import { openCine } from "../cine-cases.mjs";
 
 const sizes = process.argv.length > 2 ? process.argv.slice(2).map((x) => x.split("x").map(Number)) : [[960, 540], [800, 600]];
-const NATURES = ["confident", "shy", "silly", "cool", "sweet", "dramatic", "sleepy"], BAR = 0.064;
+const NATURES = ["confident", "shy", "silly", "cool", "sweet"], BAR = 0.064;
 let bad = 0;
 const look = (BAR) => {
   const { scene, stage, ctx } = window.live, cam = stage.camera, av = scene.people()[0], v = ctx.vec(0, 0, 0), W = innerWidth, H = innerHeight, out = {}, note = (k, t) => (out[k] ??= []).push(t);
@@ -35,7 +35,7 @@ const look = (BAR) => {
   }
   return { out, least };
 };
-const jobs = sizes.flatMap((size) => Array.from({ length: 9 }, (_, p) => ({ size, p, as: NATURES[p % 7] })));
+const jobs = sizes.flatMap((size) => Array.from({ length: 9 }, (_, p) => ({ size, p, as: NATURES[p % 5] })));
 await Promise.all(Array.from({ length: Math.min(4, cpus().length) }, async () => {
   const b = await browse();
   for (let j; (j = jobs.shift()); ) {

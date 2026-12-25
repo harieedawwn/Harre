@@ -45,6 +45,32 @@ export function figureMaterial(atlas: THREE.Texture | null, skin: number, hair: 
   return m;
 }
 
+/** The same with cloth that gives way: hems and skirts (`out` = away from the body, from `drapes`) are pushed in front of the legs instead of letting them through. */
+export function drapedMaterial(m: THREE.MeshStandardMaterial, legs: THREE.Vector3[]): THREE.MeshStandardMaterial {
+  const base = m.onBeforeCompile;
+  m.onBeforeCompile = (s, r) => {
+    base.call(m, s, r);
+    s.uniforms.uLegs = { value: legs };
+    s.vertexShader = s.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute vec3 out3;\nuniform vec3 uLegs[ 8 ];")
+      .replace("#include <project_vertex>", /* glsl */ `if ( dot( out3, out3 ) > 0.1 ) {
+        vec3 w = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz, w0 = w, o = normalize( out3 ); float on = length( out3 ) > 1.2 ? 0.005 : 0.0;
+        for ( int i = 0; i < 8; i++ ) {
+          if ( i == 3 || i == 7 ) continue;
+          vec3 a = uLegs[ i ], ab = uLegs[ i + 1 ] - a, c = a + ab * clamp( dot( w - a, ab ) / dot( ab, ab ), 0.0, 1.0 ), d = w - c;
+          float along = dot( d, o ), side = length( d - along * o ), R = 0.094;
+          float need = sqrt( max( 0.0, R * R - side * side ) );
+          // layers of cloth keep their order
+          if ( along < need ) w += o * ( ( need - along ) * 0.94 + on ) * smoothstep( R, R * 0.8, side );
+        }
+        transformed += ( inverse( mat3( modelMatrix ) ) * ( w - w0 ) );
+      }
+      #include <project_vertex>`);
+  };
+  m.customProgramCacheKey = () => "cine-draped";
+  return m;
+}
+
 /** stage boards: long planks with dark joints, worn unevenly, so a lamp from behind draws a path on them */
 export function boards(color: THREE.Color): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color, roughness: 0.46, metalness: 0, dithering: true });

@@ -4,7 +4,7 @@ import { THEME_COLORS, type ThemeColor } from "@harre/core";
 import { sfx } from "../../sound";
 // words of a page nobody is linked to: vi.json travels to every phone
 import words from "../../text/cine.json";
-import { PERSONALITIES, type Personality } from "../../three/avatars";
+import type { Nature } from "../../three/cine/player";
 import { Cine } from "./Cine";
 import s from "./page.module.css";
 
@@ -27,10 +27,11 @@ const PEOPLE = [
   { id: "i", code: "0080qi01", name: "Christopher" },
 ];
 const SECS = 12.6;
+const NATURES: readonly Nature[] = ["confident", "shy", "silly", "cool", "sweet"];
 
 export function CinePage() {
   const [i, setI] = useState(Number(q.get("p") ?? 0) % PEOPLE.length);
-  const [as, setAs] = useState<Personality>((q.get("as") as Personality) || "confident");
+  const [as, setAs] = useState<Nature>((q.get("as") as Nature) || "confident");
   const [color, setColor] = useState<ThemeColor>((q.get("color") as ThemeColor) || "plum");
   const [four, setFour] = useState(q.get("size") === "4:3");
   const [rate, setRate] = useState(1);
@@ -41,7 +42,7 @@ export function CinePage() {
   useLayoutEffect(() => { Object.assign(document.documentElement.dataset, { color, ground: "silk" }); }, [color]);
   const [held, setHeld] = useState(false);
   hand.rate = held ? 0 : rate;
-  const who = PEOPLE[i]!;
+  const who = useMemo(() => ({ ...PEOPLE[i]!, ...(q.has("code") ? { code: q.get("code")! } : {}) }), [i]);
   const at = (x: number) => {
     line.current!.value = String(x);
     num.current!.value = x.toFixed(2).replace(".", ",");
@@ -67,7 +68,7 @@ export function CinePage() {
       </div>
       <div className={s.picks}>
         {pick("person", PEOPLE.map((p) => p.id), who.id, (id) => setI(PEOPLE.findIndex((p) => p.id === id)), (id) => PEOPLE.find((p) => p.id === id)!.name)}
-        {pick("nature", PERSONALITIES, as, setAs, (x) => t(`as.${x}`))}
+        {pick("nature", NATURES, as, setAs, (x) => t(`as.${x}`))}
         <div className={s.pick} role="group" aria-label={t("hue")}><span>{t("hue")}</span>{THEME_COLORS.map((x, n) => <button key={x} className={s.hue} data-color={x} aria-label={`${t("hue")} ${n + 1}`} aria-pressed={x === color} onClick={() => { setColor(x); setRun((k) => k + 1); }} />)}</div>
         {pick("size", ["16:9", "4:3"] as const, four ? "4:3" : "16:9", (x) => setFour(x === "4:3"), (x) => x)}
         <label className={s.pick}><span>{t("speed")}</span><select value={rate} onChange={(e) => setRate(Number(e.target.value))}>{[1, 0.5, 0.25, 0.1].map((x) => <option key={x} value={x}>{String(x).replace(".", ",")}×</option>)}</select></label>

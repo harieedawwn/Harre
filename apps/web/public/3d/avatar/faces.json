@@ -58,7 +58,7 @@
    "eyes": "happy",
    "brows": "sad",
    "mouth": "laugh",
-   "extra": "tears"
+   "extra": null
   },
   "determined": {
    "eyes": "angry",

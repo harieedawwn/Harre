@@ -155,7 +155,7 @@ def walk(c, steps, end, *, sway=0.02, bob=0.012, low=-0.018, twist=7, tip=4, swi
         mid = p.on + (nxt - p.on) * 0.62
         k = 1 if p.on < end - 0.45 else 0.5
         if not last:
-            c.key("hz", (mid, p.z + 0.004)); c.key("hx", (mid, p.x * 0.35 + sg * sway * k))
+            c.key("hz", (mid, p.z + 0.004)); c.key("hx", (mid, p.x * 0.1 + sg * sway * k))
             c.key("hy", (mid, bob * 0.3 * k), (p.on + 0.03, low * k))
             c.key("h.roll", (mid, sg * tip * k))
             c.key("h.yaw", (p.on + 0.02, -sg * twist * k)); c.key("c.yaw", (p.on + 0.02 + lag * 0.6, sg * twist * (1 + chest) * k))

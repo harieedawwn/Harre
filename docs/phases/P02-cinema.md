@@ -76,3 +76,5 @@ Other checks: `cine/check.mjs` 18 of 18 (9 people × 16:9 and 4:3: face ≥ 9 % 
 References from the web: none used (optional). Critic: 8 defects, all taken up in one round. Sheets opened: 10, the critic's two included.
 
 **Báo cáo.** Đã làm: cảnh người thắng 12,6 giây dựng trong Blender (3 màn diễn cho 7 tính cách), chạy ở cuối trò Trắc nghiệm có một người thắng rõ, và riêng ở `/cine.html`. Đã kiểm tra: các số ở trên. Chưa thử được: tốc độ khung hình trên card đồ họa thật, nghe âm thanh bằng tai. Đã giả định: hạng 3, hạng 2 và ảnh lớp tạm vắng trong phim của trò này cho tới P03. Cậu cần làm: xem `/cine.html`, ghi "đúng" hoặc nhận xét vào INBOX.md. Tiếp theo: P03 · Điện ảnh, phần 2 · Opus 5.6 · high, chỉ sau khi duyệt.
+
+**Sau khi xem (user):** cảnh được duyệt ("còn lại tốt") với các sửa sau, đã làm: bỏ tính cách ngái ngủ và sôi nổi khỏi cảnh (người có tính cách đó diễn như dịu dàng và nghịch ngợm); dáng đi bình thường, hông gần như đứng yên, bàn chân dưới hông; vạt áo, váy được đẩy ra trước chân (`drapes`, `drapedMaterial`), mép giày không còn rách khi làm mịn lưới; bỏ nước mắt ở mọi nơi (`faces.json`). Thêm 2 tờ ảnh (12 bộ đồ dài).

@@ -44,10 +44,10 @@ def hand(c, s, t0, t1, *way, off=None, wrist=None):
 def proud(rig):
     """takes their time: heels first, chest open, chin up to the light, a nod to themselves, one fist"""
     c = Curves("proud")
-    ps = path(c, "r", 13, 0.5, 0.182, 0.066, 9, heel=19, push=36)
-    walk(c, ps, STOP, swing=27, elbow=(12, 26), sway=0.032, low=-0.016, tip=6, twist=12)
+    ps = path(c, "r", 13, 0.5, 0.182, 0.08, 4, heel=13, push=27)
+    walk(c, ps, STOP, swing=27, elbow=(12, 26), sway=0.004, low=-0.012, tip=1.4, twist=4)
     stand(c, STOP, x=0.012)
-    for s, _ in SIDES: c.key(f"a.{s}.out", (0, 9), (4.8, 9), (5.6, 0), (SECS, 0))
+    for s, _ in SIDES: c.key(f"a.{s}.out", (0, 3), (4.8, 3), (5.6, 0), (SECS, 0))
     c.key("c.pitch", (0, -5), (STOP, -5), (5.6, 1), (6.5, -6), (7.4, -5), (8.6, -3), (9.25, 5), (9.7, -9), (10.2, -7), (SECS, -7)).key("s.pitch", (0, 3), (STOP, 2), (5.6, 3), (6.6, -1), (9.2, 5), (9.65, -3), (SECS, -2))
     # head: down in the dark, up into the light, round to us, a nod
     c.key("d.pitch", (5.55, 13), (5.95, 12), (6.75, -9), (7.05, -9), (7.5, -2), (7.95, -3), (8.18, 9), (8.5, -5), (9.2, 4), (9.62, -11), (10.3, -7), (SECS, -6))
@@ -68,8 +68,8 @@ def proud(rig):
 def shy(rig):
     """small steps, hands holding each other; the light is a fright; "me?"; then up on the toes"""
     c = Curves("shy")
-    ps = path(c, "l", 13, 0.47, 0.125, 0.052, -3, heel=9, push=26, last=(0.012, 0.0))
-    walk(c, ps, STOP, swing=4, sway=0.013, low=-0.008, tip=2.4, twist=4, chest=0.5, nod=1.8, arms=False)
+    ps = path(c, "l", 13, 0.47, 0.125, 0.066, 0, heel=8, push=20, last=(0.012, 0.0))
+    walk(c, ps, STOP, swing=4, sway=0.003, low=-0.008, tip=1, twist=2.5, chest=0.5, nod=1.8, arms=False)
     stand(c, STOP, over=0.008)
     c.key("s.pitch", (0, 5), (5.4, 6), (5.95, 6), (6.12, -4), (6.7, 3), (7.0, -1), (8.2, 1), (9.2, 6), (9.6, -3), (SECS, 0)).key("c.pitch", (0, 5), (5.9, 6), (6.12, -3), (6.8, 3), (7.05, -5), (8.3, 0), (9.2, 5), (9.6, -6), (SECS, -3))
     c.key("shrug", (0, 0.4), (5.9, 0.5), (6.1, 1.6), (6.9, 0.4), (7.05, 1.2), (8.2, 0.6), (8.6, 1.4), (9.6, 1.3), (10.6, 0.4), (SECS, 0.4))
@@ -103,8 +103,8 @@ def shy(rig):
 def bouncy(rig):
     """springs along, brakes too late, cannot believe it, and leaves the floor"""
     c = Curves("bouncy")
-    ps = path(c, "l", 15, 0.415, 0.195, 0.07, 6, heel=14, push=42, last=(0.03, -0.005))
-    walk(c, ps, STOP, swing=36, elbow=(26, 56), sway=0.018, low=-0.016, bob=0.04, tip=5, twist=11, nod=3, lag=0.045)
+    ps = path(c, "l", 15, 0.415, 0.185, 0.08, 3, heel=11, push=29, last=(0.03, -0.005))
+    walk(c, ps, STOP, swing=36, elbow=(26, 56), sway=0.004, low=-0.014, bob=0.03, tip=1.6, twist=5, nod=3, lag=0.045)
     stand(c, STOP, over=0.03, y=-0.006)
     c.key("s.pitch", (0, 2), (4.8, 1), (5.12, -5), (5.4, 9), (5.75, 2), (6.2, -3), (7.0, -2), (7.2, -8), (7.6, 0), (8.7, 4), (9.18, 15), (9.42, -4), (9.6, -7), (9.92, 11), (10.3, -3), (SECS, -2)).key("c.pitch", (0, -3), (5.0, -3), (5.4, 6), (5.8, 0), (6.3, -5), (7.2, -9), (7.7, 2), (9.18, 9), (9.45, -9), (9.95, 7), (10.35, -8), (SECS, -5))
     c.key("d.pitch", (5.42, 10), (5.8, 1), (6.15, -13), (6.9, -11), (7.14, -17), (7.5, -3), (8.1, 2), (8.7, 5), (9.18, 10), (9.45, -16), (9.68, -9), (9.94, -1), (10.35, -11), (10.9, -5), (11.4, -9), (SECS, -6))

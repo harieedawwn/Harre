@@ -45,25 +45,71 @@ export function figureMaterial(atlas: THREE.Texture | null, skin: number, hair: 
   return m;
 }
 
-/** The same with cloth that gives way: hems and skirts (`out` = away from the body, from `drapes`) are pushed in front of the legs instead of letting them through. */
-export function drape<M extends THREE.Material>(m: M, legs: THREE.Vector3[]): M {
+/** half the width and depth of the crate somebody sits on (host/live/cine.ts), with a breath of air */
+export const CRATE = { x: 0.232, z: 0.184 };
+/**
+ * The same with cloth that gives way: hems and skirts (`out` = away from the body, from `drapes`) are pushed in front of the legs instead of letting them through.
+ * `seat` = the crate under somebody: x, height of its top, z, and 1 + how much they sit (0 = there is none). Who sits has their skirt laid over the
+ * thighs and hanging from the knees, and nothing goes into the wood. tools/3d/cine/check.mjs has the same sums.
+ */
+export function drape<M extends THREE.Material>(m: M, legs: THREE.Vector3[], seat: THREE.Vector4): M {
   const base = m.onBeforeCompile, key = m.customProgramCacheKey;
   m.onBeforeCompile = (s, r) => {
     base.call(m, s, r);
     s.uniforms.uLegs = { value: legs };
+    s.uniforms.uSeat = { value: seat };
     s.vertexShader = s.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute vec3 out3;\nuniform vec3 uLegs[ 8 ];")
-      .replace("#include <project_vertex>", /* glsl */ `if ( dot( out3, out3 ) > 0.1 ) {
-        vec3 w = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz, w0 = w, o = normalize( out3 ); float on = length( out3 ) > 1.2 ? 0.005 : 0.0;
-        for ( int i = 0; i < 8; i++ ) {
-          if ( i == 3 || i == 7 ) continue;
-          vec3 a = uLegs[ i ], ab = uLegs[ i + 1 ] - a, c = a + ab * clamp( dot( w - a, ab ) / dot( ab, ab ), 0.0, 1.0 ), d = w - c;
-          float along = dot( d, o ), side = length( d - along * o ), R = 0.094;
-          float need = sqrt( max( 0.0, R * R - side * side ) );
-          // layers of cloth keep their order
-          if ( along < need ) w += o * ( ( need - along ) * 0.94 + on ) * smoothstep( R, R * 0.8, side );
+      .replace("#include <common>", /* glsl */ `#include <common>
+attribute vec3 out3;
+uniform vec3 uLegs[ 8 ];
+uniform vec4 uSeat;
+// a point of the cloth, r = where it hangs on somebody who stands, on the leg from i on; f = what was its front
+vec3 onLeg( int i, vec3 r, vec3 X, out vec3 f ) {
+  // from the knee on it falls straight down, wherever the shin swings
+  vec3 a = uLegs[ i ], b = uLegs[ i + 1 ], c = b - vec3( 0.0, 0.078, 0.0 );
+  f = normalize( mix( normalize( cross( b - a, X ) ), normalize( cross( c - b, X ) ), smoothstep( 0.19, 0.12, r.y ) ) );
+  vec3 p = r.y > 0.155 ? a + ( b - a ) * ( ( 0.275 - r.y ) / 0.12 ) : b + ( c - b ) * ( ( 0.155 - r.y ) / 0.078 );
+  return p + X * ( r.x - ( i == 0 ? 0.0906 : -0.0906 ) ) + f * r.z;
+}`)
+      .replace("#include <project_vertex>", /* glsl */ `{
+        vec3 w = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz, w0 = w; float far3 = length( out3 ), sits = uSeat.w - 1.0;
+        bool cloth = far3 > 0.3, cape = far3 < 0.8;
+        if ( cloth && sits > 0.0 && ! cape ) {
+          float size = length( modelMatrix[ 0 ].xyz ); vec3 r = position * size, X = modelMatrix[ 0 ].xyz / size, fl, fr;
+          vec3 l = onLeg( 0, r, X, fl ), q = onLeg( 4, r, X, fr ); float side = smoothstep( -0.07, 0.07, r.x ), k = sits * smoothstep( 0.34, 0.26, r.y );
+          w = mix( w, mix( q, l, side ), k );
+          #if defined( STANDARD ) && ! defined( FLAT_SHADED )
+            vec3 f = normalize( mix( fr, fl, side ) );
+            vNormal = normalize( mix( vNormal, mat3( viewMatrix ) * ( X * normal.x + cross( f, X ) * normal.y + f * normal.z ), k ) );
+          #endif
+          for ( int i = 0; i < 8; i++ ) {
+            if ( i == 3 || i == 7 ) continue;
+            vec3 a = uLegs[ i ], ab = uLegs[ i + 1 ] - a, d = w - a - ab * clamp( dot( w - a, ab ) / dot( ab, ab ), 0.0, 1.0 ); float n = max( length( d ), 0.001 );
+            w += d / n * max( 0.0, 0.062 + ( far3 > 1.2 ? 0.005 : 0.0 ) - n ) * sits;
+          }
         }
-        transformed += ( inverse( mat3( modelMatrix ) ) * ( w - w0 ) );
+        if ( cloth && sits < 1.0 ) {
+          vec3 v = w, o = normalize( mat3( modelMatrix ) * out3 ); float on = far3 > 1.2 ? 0.005 : 0.0;
+          for ( int i = 0; i < 8; i++ ) {
+            if ( i == 3 || i == 7 ) continue;
+            vec3 a = uLegs[ i ], ab = uLegs[ i + 1 ] - a, c = a + ab * clamp( dot( v - a, ab ) / dot( ab, ab ), 0.0, 1.0 ), d = v - c;
+            float along = dot( d, o ), side = length( d - along * o ), R = 0.094;
+            float need = sqrt( max( 0.0, R * R - side * side ) );
+            // layers of cloth keep their order
+            if ( along < need ) v += o * ( ( need - along ) * 0.94 + on ) * smoothstep( R, R * 0.8, side );
+          }
+          w = mix( v, w, max( 0.0, sits ) );
+        }
+        if ( uSeat.w > 0.0 ) {
+          vec3 d = w - uSeat.xyz; float rest = position.y * length( modelMatrix[ 0 ].xyz );
+          if ( abs( d.x ) < ${CRATE.x} && abs( d.z ) < ${CRATE.z} && d.y < 0.002 ) {
+            // what hangs from the knees hangs before the wood, a cape behind it, everything else lies on top
+            if ( ! ( cloth && cape ) && rest < 0.155 ) w.z = uSeat.z + ${CRATE.z};
+            else if ( cape && cloth && d.z + ${CRATE.z} < - d.y ) w.z = uSeat.z - ${CRATE.z};
+            else w.y = uSeat.y + 0.002;
+          }
+        }
+        transformed += inverse( mat3( modelMatrix ) ) * ( w - w0 );
       }
       #include <project_vertex>`);
   };

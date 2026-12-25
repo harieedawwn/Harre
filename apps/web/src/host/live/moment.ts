@@ -7,7 +7,7 @@ import { Figure } from "../../three/cine/figure";
 import { Clock, Take } from "../../three/cine/take";
 import { ContactShadows } from "../../three/fx";
 import type { Pace } from "../../three/pace";
-import { brim, hatTop } from "./overhead";
+import { hatTop } from "./overhead";
 import type { Ctx, Scene } from "./scenes";
 
 export type RareKind = "solo" | "streak" | "jump" | "lastUp" | "close" | "noneRight" | "allRight";
@@ -24,6 +24,33 @@ function places(n: number, rows: number, dx: number): { x: number; z: number }[]
     out.push(...line.map((x) => ({ x, z: -r * 1.55 })));
   }
   return out;
+}
+/** how far somebody reaches behind their back while they measure, metres by height (4 cm each): hair, hat and what they carry. Arms and legs do not count. */
+function behind(f: Figure, take: Take, mirror: boolean, h: number, at: number): number[] {
+  const { mesh } = f.av, g = mesh.geometry, p = g.getAttribute("position"), si = g.getAttribute("skinIndex"), sw = g.getAttribute("skinWeight"), { bones, boneInverses } = mesh.skeleton;
+  // of every bone only the outermost point per direction and height: a few hundred instead of thousands
+  const far = new Map<number, [number, THREE.Vector3, number]>(), v = new THREE.Vector3(), m = new THREE.Matrix4(), out: number[] = [];
+  for (let i = 0; i < p.count; i++) {
+    let k = 0;
+    for (let j = 1; j < 4; j++) if (sw.getComponent(i, j) > sw.getComponent(i, k)) k = j;
+    const b = si.getComponent(i, k);
+    if (!/^(head|chest|spine|hips)$/.test(bones[b]!.name)) continue;
+    const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x, z), key = (b * 64 + Math.round(p.getY(i) * 20)) * 32 + Math.round((Math.atan2(x, z) / Math.PI + 1) * 15), o = far.get(key);
+    if (!o || o[0] < r) far.set(key, [r, new THREE.Vector3().fromBufferAttribute(p, i), b]);
+  }
+  f.perform(take, "close", { mirror });
+  f.place(0, 0, h);
+  const side = Math.sign(h);
+  for (let t = 0; t <= 3; t += 0.2) {
+    f.seek(t - at);
+    for (const [, q, b] of far.values()) {
+      v.copy(q).applyMatrix4(mesh.bindMatrix).applyMatrix4(m.multiplyMatrices(bones[b]!.matrixWorld, boneInverses[b]!));
+      const y = Math.max(0, Math.round(v.y / 0.04));
+      // a triangle reaches into the heights next to its corners
+      for (const n of [y - 1, y, y + 1]) if (n >= 0) out[n] = Math.max(out[n] ?? 0, -side * v.x);
+    }
+  }
+  return Array.from(out, (x) => x ?? 0);
 }
 interface One { fig: Figure; act: string; mirror?: boolean; at: number; x: number; z: number; h: number }
 
@@ -66,8 +93,10 @@ export class MomentScene implements Scene<MomentState> {
       this.ones.push(o);
     });
     if (s.id === "close") {
-      const w = Math.min(0.42, Math.max(0.2, this.ones.reduce((a, o) => a + brim(o.fig.av), 0) / 2));
-      this.ones.forEach((o, i) => (o.x = i ? w : -w));
+      const back = this.ones.map((o) => behind(o.fig, this.take!, !!o.mirror, o.h, o.at)), n = Math.max(...back.map((b) => b.length));
+      let gap = 0.2;
+      for (let y = 0; y < n; y++) gap = Math.max(gap, (back[0]?.[y] ?? 0) + (back[1]?.[y] ?? 0) + 0.02);
+      this.ones.forEach((o, i) => (o.x = ((i ? 1 : -1) * gap) / 2));
     }
     this.layout();
     // the wave runs from the left to the right
@@ -102,7 +131,7 @@ export class MomentScene implements Scene<MomentState> {
       case "jump": return push([0.72, 14, 24, Math.max(1.95, 1.5 / wide)], [hat / 2, 4, 5, Math.max(hat * 1.12, 1.35 / wide)]);
       // the lower edge of the picture is the edge they come over
       case "lastUp": { const m = Math.max(hat * 1.1, 1.3 / wide); return push([m / 2 - 0.02, 7, 0, m], [m / 2 - 0.03, -3, 0, m * 1.03]); }
-      case "close": { const m = Math.max(hat * 1.1, 1.75 / wide); return push([hat / 2 - 0.02, 9, 2, m * 1.12], [hat / 2, 0, 5, m]); }
+      case "close": { const m = Math.max(hat * 0.98, (1.33 + 2 * Math.abs(this.ones[0]!.x)) / wide); return push([hat / 2 - 0.02, 9, 2, m * 1.06], [hat / 2, 0, 5, m]); }
       case "noneRight": { const m = Math.max(hat * 1.08, 3.7 / wide); return push([0.6, -7, 38, m * 1.12], [0.62, 0, 24, m], 12); }
       case "allRight": {
         const n = this.ones.length;
@@ -136,7 +165,6 @@ export class MomentScene implements Scene<MomentState> {
       if (s.id === "allRight" && !this.shutter && t > SHUTTER) (this.shutter = true), say("ui.press");
       const hit = this.ones[0]?.fig.act?.marks.hit;
       if (hit && was < hit && t >= hit) {
-        fx.dust(0, 0, 0, 8, 0.08, 0xffffff);
         say("lobby.land", this.v.set(0, 0, 0));
         say("board.lead", null, { delay: 0.12 });
         if (!calm) fx.confetti(0, 1.7, -0.3, 0, 90);

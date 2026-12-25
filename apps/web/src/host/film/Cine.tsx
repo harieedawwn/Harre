@@ -29,7 +29,8 @@ const moves = (titles: readonly Title[]): Move[] => [
       [`${q} [data-why]`, x.place + 0.5, x.place + 1.4, RISE, OUT],
       // a title is never quite still
       [`${q} [data-title]`, x.from, x.to, [{ transform: "scale(.985)" }, { transform: "scale(1.02)" }], "linear"],
-      [q, x.to - 0.3, x.to, [{ opacity: 1 }, { opacity: 0 }], SOFT],
+      // the dark under a low name comes and goes with it: it must not lie on another name
+      [q, x.from - 0.2, x.to, [{ opacity: 0 }, { opacity: 1, offset: 0.2 / (x.to - x.from + 0.2) }, { opacity: 1, offset: 1 - 0.3 / (x.to - x.from + 0.2) }, { opacity: 0 }]],
     ];
   }),
 ];

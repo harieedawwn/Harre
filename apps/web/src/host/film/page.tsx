@@ -35,7 +35,7 @@ const now = () => start;
 
 interface ShowProps { scene: SceneId; n: number; first: number; as: Nature; hand: { rate: number; to: number | null }; onTime: (x: number, secs: number) => void }
 function Show({ scene, n, first, as, hand, onTime }: ShowProps) {
-  const all = useMemo(() => pupils(n, first), [n, first]), codes = useMemo(() => new Map(all.map((p) => [p.id, p.code])), [all]);
+  const all = useMemo(() => pupils(n, first).map((p, i) => (q.has("code") && !i ? { ...p, code: q.get("code")! } : p)), [n, first]), codes = useMemo(() => new Map(all.map((p) => [p.id, p.code])), [all]);
   const story = useMemo(() => storyFor(isFilm(scene) ? (scene.slice(5) as StoryId | "even") : "classic", all), [scene, all]);
   const [prints, setPrints] = useState<Print[] | null>(null), [over, setOver] = useState(false);
   // the tug's end begins from a match that runs

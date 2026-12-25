@@ -2,10 +2,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { THEME_COLORS, type ThemeColor } from "@harre/core";
 import { sfx } from "../../sound";
-import { t, type TextKey } from "../../text/t";
+// words of a page nobody is linked to: vi.json travels to every phone
+import words from "../../text/cine.json";
 import { PERSONALITIES, type Personality } from "../../three/avatars";
 import { Cine } from "./Cine";
 import s from "./page.module.css";
+
+type Word = keyof typeof words;
+const t = (k: Word) => words[k];
 
 const q = new URLSearchParams(location.search);
 // ?slow=on / off: what a weak machine gets
@@ -44,7 +48,7 @@ export function CinePage() {
   };
   const again = () => { hand.to = 0; setHeld(false); };
   useEffect(() => { void sfx.load("end"); }, []);
-  const pick = <T extends string>(label: TextKey, list: readonly T[], v: T, set: (x: T) => void, name: (x: T) => string) => (
+  const pick = <T extends string>(label: Word, list: readonly T[], v: T, set: (x: T) => void, name: (x: T) => string) => (
     <label className={s.pick}><span>{t(label)}</span><select value={v} onChange={(e) => { set(e.target.value as T); setRun((n) => n + 1); }}>{list.map((x) => <option key={x} value={x}>{name(x)}</option>)}</select></label>
   );
   return (
@@ -52,21 +56,21 @@ export function CinePage() {
       <div className={s.room}>
         <div className={s.screen} data-four={four || undefined}>
           {begun ? <Cine key={`${run}:${i}:${as}:${color}:${four}`} who={who} all={PEOPLE} as={as} hand={hand} onTime={at} onDone={() => {}} />
-            : <button className={s.start} data-primary onClick={() => { sfx.wake(); setBegun(true); }}>{t("cine.start")}</button>}
+            : <button className={s.start} data-primary onClick={() => { sfx.wake(); setBegun(true); }}>{t("start")}</button>}
         </div>
       </div>
       <div className={s.time}>
-        <button onClick={() => setHeld(!held)}>{t(held ? "cine.play" : "cine.pause")}</button>
-        <button onClick={again}>{t("cine.again")}</button>
-        <input ref={line} type="range" min={0} max={SECS} step={0.01} defaultValue={0} aria-label={t("cine.time")} onInput={(e) => { hand.to = Number(e.currentTarget.value); setHeld(true); }} />
+        <button onClick={() => setHeld(!held)}>{t(held ? "play" : "pause")}</button>
+        <button onClick={again}>{t("again")}</button>
+        <input ref={line} type="range" min={0} max={SECS} step={0.01} defaultValue={0} aria-label={t("time")} onInput={(e) => { hand.to = Number(e.currentTarget.value); setHeld(true); }} />
         <output ref={num}>0,00</output>
       </div>
       <div className={s.picks}>
-        {pick("cine.person", PEOPLE.map((p) => p.id), who.id, (id) => setI(PEOPLE.findIndex((p) => p.id === id)), (id) => PEOPLE.find((p) => p.id === id)!.name)}
-        {pick("cine.nature", PERSONALITIES, as, setAs, (x) => t(`cine.as.${x}` as TextKey))}
-        <div className={s.pick} role="group" aria-label={t("cine.hue")}><span>{t("cine.hue")}</span>{THEME_COLORS.map((x, n) => <button key={x} className={s.hue} data-color={x} aria-label={`${t("cine.hue")} ${n + 1}`} aria-pressed={x === color} onClick={() => { setColor(x); setRun((k) => k + 1); }} />)}</div>
-        {pick("cine.size", ["16:9", "4:3"] as const, four ? "4:3" : "16:9", (x) => setFour(x === "4:3"), (x) => x)}
-        <label className={s.pick}><span>{t("cine.speed")}</span><select value={rate} onChange={(e) => setRate(Number(e.target.value))}>{[1, 0.5, 0.25, 0.1].map((x) => <option key={x} value={x}>{String(x).replace(".", ",")}×</option>)}</select></label>
+        {pick("person", PEOPLE.map((p) => p.id), who.id, (id) => setI(PEOPLE.findIndex((p) => p.id === id)), (id) => PEOPLE.find((p) => p.id === id)!.name)}
+        {pick("nature", PERSONALITIES, as, setAs, (x) => t(`as.${x}`))}
+        <div className={s.pick} role="group" aria-label={t("hue")}><span>{t("hue")}</span>{THEME_COLORS.map((x, n) => <button key={x} className={s.hue} data-color={x} aria-label={`${t("hue")} ${n + 1}`} aria-pressed={x === color} onClick={() => { setColor(x); setRun((k) => k + 1); }} />)}</div>
+        {pick("size", ["16:9", "4:3"] as const, four ? "4:3" : "16:9", (x) => setFour(x === "4:3"), (x) => x)}
+        <label className={s.pick}><span>{t("speed")}</span><select value={rate} onChange={(e) => setRate(Number(e.target.value))}>{[1, 0.5, 0.25, 0.1].map((x) => <option key={x} value={x}>{String(x).replace(".", ",")}×</option>)}</select></label>
       </div>
     </main>
   );

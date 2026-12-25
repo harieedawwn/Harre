@@ -8,6 +8,7 @@ import { seededRng } from "../../teams.js";
 import { modes, switchRoom } from "../index.js";
 import type { RoomEvent, Soft, Step } from "../types.js";
 import { advance, newRun } from "./deck.js";
+import { tugLate } from "../../protocol.js";
 import { TUG_STEP, tugPull, type TugState } from "./reducer.js";
 
 const pick = (n: number, x = {}) => ({ type: "choice", prompt: `chọn ${n}`, choices: Array.from({ length: n }, (_, i) => ({ text: `c${i}`, correct: i === 0 })), ...x });
@@ -119,6 +120,27 @@ describe("tug: questions", () => {
     for (let k = 0; k < 9; k++) { seen.push(r.deck[r.i]!); advance(r, k % 2 === 0, "s", k, false); }
     expect(seen).toEqual([0, 1, 2, 3, 0, 1, 2, 3, 0]);
   });
+  it("the switch of the lobby: off = everybody in the order of the quiz, latecomers too; kept by the settings", () => {
+    const g = new G([0, 1]);
+    expect(g.h.shuffle).toBe(true);
+    g.host({ t: "tugSettings", shuffle: false }).host({ t: "tugSettings", minutes: 5 });
+    expect(g.h).toMatchObject({ shuffle: false, minutes: 5 });
+    g.play().join(2);
+    for (let k = 0; k < 9; k++) for (const i of [0, 1, 2]) { expect(g.q(i).prompt).toBe(g.s.quiz.questions[k % 4]!.prompt); g.calm().go(i, k % 2 === 0); }
+    expect(new G([0, 1], undefined, { shuffle: false }).h.shuffle).toBe(false);
+  });
+  it("how everybody did is told to the projector from the podium on, never to a phone", () => {
+    const g = new G([0, 1, 1]).play();
+    g.go(0, true); g.go(0, false); g.go(1, true);
+    expect(g.h.tally).toBeUndefined();
+    expect(g.h.players.map((p) => p.score)).toEqual([0, 0, 0]);
+    g.host({ t: "endQuestion" });
+    const tally = [{ id: "p0", right: 1, answered: 2 }, { id: "p1", right: 1, answered: 1 }, { id: "p2", right: 0, answered: 0 }];
+    expect(g.h.tally).toEqual(tally);
+    g.host({ t: "next" });
+    expect(g.h.tally).toEqual(tally);
+    expect(JSON.stringify(g.me(0))).not.toContain("tally");
+  });
   it("no answer leaves before the question is answered: views, frames, pictures ahead", () => {
     const g = new G([0, 1], [pick(4), MULTI, TEXT, ORDER, PIN, pick(3, { image: "images/x.webp", explain: { text: "BÍMẬT" } })]);
     const clean = (x: unknown) => expect(JSON.stringify(x)).not.toMatch(/correct"|accept|regions|BÍMẬT|"key"|Hà Nội/);
@@ -137,19 +159,40 @@ describe("tug: questions", () => {
 });
 
 describe("tug: the rope", () => {
-  it("a right answer pulls STEP / members, a wrong one slips by that / (choices − 1), one third for other types", () => {
-    const g = new G([0, 0, 0, 1], [pick(4)]).play();
-    g.go(0, true);
-    expect(g.h.pos).toBeCloseTo(-TUG_STEP / 3, 2);
-    g.go(0, false);
-    expect(g.h.pos).toBeCloseTo(-TUG_STEP / 3 + TUG_STEP / 9, 2);
+  it("a right answer pulls STEP / members, wrong ones 0.6, 0.8 and 1 of that the other way, for every type", () => {
+    const g = new G([0, 0, 0, 1], [pick(4)]).play(), step = TUG_STEP / 3;
+    let pos = 0;
+    for (const [ok, by] of [[true, 1], [false, -0.6], [false, -0.8], [false, -1], [false, -1], [true, 1], [false, -0.6]] as const) {
+      g.go(0, ok);
+      expect(g.h.pos).toBeCloseTo((pos -= by * step), 2);
+    }
+    g.go(1, false); // the row is the player's own
+    expect(g.h.pos).toBeCloseTo((pos += 0.6 * step), 2);
     g.go(3, true);
-    expect(g.h.pos).toBeCloseTo(TUG_STEP - (TUG_STEP * 2) / 9, 2);
-    expect(g.h.right).toEqual([1, 1]);
-    const t = new G([0, 1], [TEXT]).play();
-    t.go(1, false);
-    expect(t.h.pos).toBeCloseTo(-TUG_STEP / 3, 2);
-    expect(tugPull(false, 1, 2)).toBe(-TUG_STEP);
+    expect(g.h.pos).toBeCloseTo(pos + TUG_STEP, 2);
+    expect(g.h.right).toEqual([2, 1]);
+    for (const q of [pick(2), MULTI, TEXT, ORDER, PIN]) {
+      const t = new G([0, 1], [q]).play();
+      t.go(1, false);
+      expect(t.h.pos).toBeCloseTo(-TUG_STEP * 0.6, 2);
+    }
+  });
+  it("everything counts more near the end, up to double; a pause does not eat that time", () => {
+    for (const [minutes, last] of [[3, 30_000], [1, 20_000]] as const) {
+      const at = (left: number, ok: boolean, pause = false) => {
+        const g = new G([0, 1], undefined, { minutes }).play();
+        if (pause) { g.now = g.s.closesAt - 50_000; g.host({ t: "pause", on: true }); g.now += 400_000; g.host({ t: "pause", on: false }); }
+        g.now = g.s.closesAt - left - 400;
+        g.go(1, ok);
+        return g.h.pos / TUG_STEP;
+      };
+      expect(at(last + 1000, true)).toBeCloseTo(1, 2);
+      expect(at(last, true)).toBeCloseTo(1, 2);
+      expect(at(last / 2, true)).toBeCloseTo(1.5, 2);
+      expect(at(last / 2, false)).toBeCloseTo(-0.9, 2);
+      expect(at(last / 2, true, true)).toBeCloseTo(1.5, 2);
+      expect(at(1, true)).toBeCloseTo(2, 2);
+    }
   });
   it("only phones that are there count as members", () => {
     const g = new G([0, 0, 1]).play();
@@ -163,11 +206,12 @@ describe("tug: the rope", () => {
     expect(g.s.phase).toBe("open");
     expect(g.h.pos).toBeCloseTo(0, 2);
   });
-  it("tapping at random gains nothing over 1,000 answers", () => {
+  it("tapping at random pulls the own team back, from three choices on", () => {
     const rnd = seededRng(7);
-    for (const n of [2, 3, 4, 6]) {
+    for (const n of [3, 4, 6]) {
       let sum = 0;
       const g = new G([0, 1], [pick(n), pick(n), pick(n)]).play();
+      g.s.closesAt += 600_000;
       for (let k = 0; k < 1000; k++) {
         g.now += 400;
         const c = g.ask(1).choices;
@@ -176,7 +220,7 @@ describe("tug: the rope", () => {
         sum += g.s.runs.p1!.pull;
         g.s.runs.p1!.pull = 0; // the rope would end the match by chance
       }
-      expect(Math.abs(sum / 1000), `${n} choices`).toBeLessThan(TUG_STEP * 0.1); // three standard deviations with two choices
+      expect(sum / 1000, `${n} choices`).toBeLessThan(-TUG_STEP * 0.1);
     }
   });
   it("|pos| = 100 wins at once; the clock decides otherwise; the middle is a draw", () => {
@@ -328,31 +372,56 @@ describe("tug: the match", () => {
   });
 });
 
-describe("tug: how long a match takes (tunes TUG_STEP)", () => {
-  /** 2 × 15 pupils, 4 choices, one answer every 3–8 s; the skill of a pupil is spread around that of the team */
-  const match = (a: number, b: number, seed: number) => {
-    const rnd = seededRng(seed), per = 15;
-    const p = Array.from({ length: 2 * per }, (_, i) => ({ side: i % 2, skill: Math.min(0.98, Math.max(0.2, (i % 2 ? b : a) + (rnd() + rnd() - 1) * 0.35)), every: 3 + rnd() * 5, at: rnd() * 5 }));
+describe("tug: simulated matches (tune TUG_STEP)", () => {
+  interface Pupil { side: number; skill: number; at: number; miss: number; gap: () => number; rnd: () => number }
+  /** 3 minutes with the real pull */
+  const match = (p: Pupil[]) => {
+    const per = p.length / 2;
     let pos = 0;
     for (let t = 0; t < 180; t += 0.25)
       for (const x of p) {
         if (t < x.at) continue;
-        x.at += x.every * (0.6 + rnd() * 0.8);
-        pos += (x.side ? 1 : -1) * tugPull(rnd() < x.skill, per, 4);
+        x.at += x.gap();
+        const ok = x.rnd() < x.skill;
+        pos += (x.side ? 1 : -1) * tugPull(ok, per, x.miss, tugLate(3, (180 - t) * 1000));
+        x.miss = ok ? 0 : x.miss + 1;
         if (Math.abs(pos) >= 100) return { t, pos };
       }
     return { t: 180, pos };
   };
-  const many = (a: number, b: number) => {
-    const all = Array.from({ length: 300 }, (_, i) => match(a, b, i + 1)).sort((x, y) => x.t - y.t);
-    return { quick: all[30]!.t, mid: all[150]!.t, slow: all[270]!.t, right: all.filter((x) => x.pos * (b - a) > 0).length / 300 };
+  /** a class: the skill of a pupil is spread around that of the team, everybody has a pace of their own around 3–8 s */
+  const klass = (a: number, b: number, per: number, seed: number) => {
+    const rnd = seededRng(seed);
+    return match(Array.from({ length: 2 * per }, (_, i) => {
+      const every = 3 + rnd() * 5;
+      return { side: i % 2, skill: Math.min(0.98, Math.max(0.2, (i % 2 ? b : a) + (rnd() + rnd() - 1) * 0.35)), gap: () => every * (0.6 + rnd() * 0.8), at: rnd() * 5, miss: 0, rnd };
+    }));
   };
-  it("a normal class ends in 1.5–3 minutes, a clearly better team wins earlier", () => {
+  /** everybody 75 % right, 3–8 s from answer to answer; one of the left team is always wrong */
+  const oneWrong = (per: number, seed: number) => {
+    const rnd = seededRng(seed), gap = () => 3 + rnd() * 5;
+    return match(Array.from({ length: 2 * per }, (_, i) => ({ side: i % 2, skill: i ? 0.75 : 0, gap, at: rnd() * 5, miss: 0, rnd })));
+  };
+  const N = 200, play = (f: (seed: number) => { t: number; pos: number }) => Array.from({ length: N }, (_, i) => f(i + 1)).sort((x, y) => x.t - y.t);
+  const many = (a: number, b: number) => {
+    const all = play((i) => klass(a, b, 15, i));
+    return { quick: all[N / 10]!.t, mid: all[N / 2]!.t, right: all.filter((x) => x.pos * (b - a) > 0).length / N };
+  };
+  it("equal teams play to the end or nearly, a clearly better team wins earlier", () => {
     const even = many(0.7, 0.7), better = many(0.6, 0.8), far = many(0.5, 0.85);
-    expect(even.quick).toBeGreaterThan(90);
+    expect(even.quick).toBeGreaterThan(150);
+    expect(even.mid).toBe(180);
+    expect(better.mid).toBeGreaterThan(90);
     expect(better.mid).toBeLessThan(120);
     expect(better.right).toBeGreaterThan(0.95);
     expect(far.mid).toBeLessThan(90);
     expect(far.quick).toBeGreaterThan(30);
+  });
+  it("the team with somebody who is always wrong loses: 95 % of the matches of 15, 99 % of 4", () => {
+    for (const [per, least] of [[15, 0.95], [4, 0.99]] as const)
+      expect(play((i) => oneWrong(per, i)).filter((x) => x.pos > 0).length / N, `${per} a side`).toBeGreaterThanOrEqual(least);
+  });
+  it("few matches between equal classes end in the middle", () => {
+    for (const per of [15, 4]) expect(play((i) => klass(0.75, 0.75, per, i)).filter((x) => Math.abs(x.pos) < 5).length / N, `${per} a side`).toBeLessThan(0.08);
   });
 });

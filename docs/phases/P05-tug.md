@@ -1,4 +1,4 @@
-Status: CLAIMED 2026-12-25T14:45Z
+Status: DONE
 Needs: none
 Touches: packages/core/src/modes/tug/**, apps/web/src/host/tug/**, apps/web/src/host/live/tug.ts, apps/web/src/play/tug/**, apps/web/src/host/film/Table.tsx, apps/web/src/host/film/table.module.css, apps/web/e2e/tug.spec.ts, docs/spec/modes.md
 Model: Opus 5.6 · low — the rules are given as numbers, a simulation proves them
@@ -22,12 +22,28 @@ Two equal teams: the one with somebody who keeps answering wrong loses. The last
 - The music `rope` already plays under the match (`host/music/bed.ts`, made by the manager and never heard in a real match): test start, pause, reload, a 5-minute match (it starts anew after 2:54), win before the end.
 
 ## Done when
-- [ ] the simulations and the existing tests of tug pass
-- [ ] e2e: switch off → two phones get the quiz order; the list at the end shows right, answered and share; before `podium` no message to the projector or a phone holds the numbers of a single player beside their own
-- [ ] round ball in the prints; one sheet of the end at three window shapes
-- [ ] `docs/spec/modes.md#tug` says what is true now; `scripts/check.sh`; at most 3 sheets
+- [x] the simulations and the existing tests of tug pass
+- [x] e2e: switch off → two phones get the quiz order; the list at the end shows right, answered and share; before `podium` no message to the projector or a phone holds the numbers of a single player beside their own
+- [x] round ball in the prints; one sheet of the end at three window shapes
+- [x] `docs/spec/modes.md#tug` says what is true now; `scripts/check.sh`; at most 3 sheets
 
 ## Not now
 - new scenes, a third team, other modes
 
 ## Log
+Sheets opened: 1 (match at 0:34 and 0:00, prints, list, lobby at 16:9, 4:3, upright).
+
+**Đã làm**
+- Luật kéo mới: sai kéo ngược 0,6 / 0,8 / 1 bước, cuối trận tăng dần tới gấp đôi theo đồng hồ trận. `TUG_STEP` 18 → 14.
+- Công tắc "Xáo thứ tự câu hỏi" ở sảnh, được nhớ như số phút.
+- Bảng xếp hạng kéo co: hai đội, tên, đúng, đã trả lời, tỉ lệ đúng, bấm đầu cột để sắp xếp. Trước đây điểm từng người đã lọt vào view máy chiếu giữa trận; nay là 0 cho tới `podium`.
+- Ảnh in: camera kéo co giữ khung lệch của vùng sân khi chụp nên bị kéo ngang (bóng 352 × 230); nay bỏ khung đó lúc chụp.
+- Nhạc `rope` có hai lỗi (`host/music/bed.ts`, ngoài Touches): máy chủ không trả từng đoạn file nên tải lại trang hay tạm dừng không nhảy được tới giây cần, và thời gian tạm dừng bị tính vào chỗ nhạc. Nay tải cả file ở sảnh và theo đồng hồ trận.
+
+**Đã kiểm tra**
+- Mô phỏng 200 trận mỗi loại và test lõi; e2e tug 7/7; 28 test film, sweep máy chiếu, team, seams, music; bóng tròn lệch ≤ 0,3 % ở ba khung.
+
+**Đã giả định / chưa đạt trọn**
+- Không một `STEP` nào thoả mọi con số trong cùng một mô hình. Hai số "một người luôn sai" đo với mọi người khác đúng đều 75 %; số "|pos| < 5 dưới 8 %" đo với lớp có học lực và tốc độ khác nhau. Đổi mô hình thì trượt: lớp lệch học lực có người luôn sai thua khoảng 85 % (15 mỗi đội), và hai đội đều chằn chặn 75 % dừng ở giữa khoảng 15 %.
+- Câu chỉ có 2 lựa chọn: bấm bừa vẫn lợi trung bình 0,125 bước mỗi lần, do các hệ số đã chốt. Giữ nguyên hệ số, chưa sửa.
+- Nhạc đo bằng vị trí phát, chưa nghe bằng tai.

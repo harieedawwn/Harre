@@ -1,6 +1,6 @@
 /** Kéo co on the projector: one picture from "ready" to the winner. The lobby is the team lobby with two sides. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { TugHostView } from "@harre/core";
+import { tugLate, type TugHostView } from "@harre/core";
 import { t } from "../../text/t";
 import { Stage } from "../../ui/base";
 import { fitText, useRefit } from "../fit";
@@ -33,7 +33,10 @@ export function TugStage({ v, now, end }: { v: TugHostView; now: () => number; e
   const people = r.sides.map((x) => x.members.map((m) => m.id + m.name).join("|")).join("#");
   const looks = useRef(new Map<string, string>());
   looks.current = useMemo(() => new Map(v.players.map((p) => [p.id, p.avatar])), [v.players]);
-  const scene = useMemo(() => ({ ...r, people, code: (id: string) => looks.current.get(id) ?? "", ready: v.phase === "intro", ...end }), [r.pos, r.force[0], r.force[1], r.winner, people, end]); // eslint-disable-line react-hooks/exhaustive-deps
+  const clock = useRef({ v, now });
+  clock.current = { v, now };
+  const tense = useCallback(() => { const { v, now } = clock.current; return v.phase === "open" ? tugLate(v.minutes, v.paused ?? v.closesAt - now()) - 1 : 0; }, []);
+  const scene = useMemo(() => ({ ...r, people, tense, code: (id: string) => looks.current.get(id) ?? "", ready: v.phase === "intro", ...end }), [r.pos, r.force[0], r.force[1], r.winner, people, end]); // eslint-disable-line react-hooks/exhaustive-deps
   useRefit(root, () => {
     root.current?.querySelectorAll<HTMLElement>("[data-list]").forEach((el) => { el.style.visibility = fitText(el, LIST_PX, 28, 22) && el.scrollHeight > LIST_PX + 1 ? "hidden" : ""; });
   }, [people]);

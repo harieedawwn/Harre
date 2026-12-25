@@ -18,7 +18,7 @@ import { onto, snap } from "./film/snap";
 import { faceBox, hatTop, headAt } from "./overhead";
 import type { Ctx, Scene } from "./scenes";
 
-export type TugScene = RopeState & { code: (id: string) => string; /** changes when somebody comes or goes */ people: string; /** the match has not begun: the teams come in */ ready?: boolean; /** the end is left early */ stop?: boolean; /** the last picture stands: one print per team, in the order of their places */ onEnd?: (p: Print[]) => void };
+export type TugScene = RopeState & { code: (id: string) => string; /** changes when somebody comes or goes */ people: string; /** the match has not begun: the teams come in */ ready?: boolean; /** the end is left early */ stop?: boolean; /** 0 … 1: how near the end of the clock is */ tense?: () => number; /** the last picture stands: one print per team, in the order of their places */ onEnd?: (p: Print[]) => void };
 
 /** metres: how far the rope travels to a win, the first puller from the flag, the gap between pullers */
 const REACH = 1.7, FIRST = 1, STEP = 0.88;
@@ -57,6 +57,8 @@ export class Tug implements Scene<TugScene> {
   private from = 0;
   private force: [number, number] = [0, 0];
   private hard: [boolean, boolean] = [false, false];
+  /** the last seconds: more weight on the rope, the camera a little nearer */
+  private tense = 0;
   private stage = 0;
   private take: Take | null = null;
   private clock2 = new Clock();
@@ -324,14 +326,22 @@ export class Tug implements Scene<TugScene> {
     for (const q of this.fans) q.av.root.visible = false;
     const team = (i: 0 | 1) => this.men.filter((m) => m.side === i).map((m) => m.av), order: (0 | 1)[] = w === 1 ? [1, 0] : [0, 1];
     for (const m of this.men) tags.show(m.id, false);
-    const out = order.filter((i) => team(i).length).map((i, act) => ({ act, img: snap(stage, () => {
-      const l = team(i), x = l.reduce((a, b) => a + b.bone("hips").getWorldPosition(this.point).x, 0) / l.length;
+    const aim = (l: Avatar[], i: 0 | 1) => {
+      const x = l.reduce((a, b) => a + b.bone("hips").getWorldPosition(this.point).x, 0) / l.length;
       cam.fov = 21;
       cam.near = 0.5;
       cam.position.set(x + (i ? 0.7 : -0.7), 1.25, 7);
       cam.lookAt(x, 0.6, 0);
+    };
+    // the match is framed in a part of the screen (`area`); a lens that keeps that window would squeeze the print
+    stage.director.window(null);
+    const out = order.filter((i) => team(i).length).map((i, act) => ({ act, img: snap(stage, () => {
+      const l = team(i);
+      aim(l, i);
       onto(cam, l, 0.05);
     }) }));
+    stage.director.window(this.c.region());
+    if (out.length) aim(team(order.find((i) => team(i).length)!), order.find((i) => team(i).length)!), cam.updateProjectionMatrix(), cam.updateMatrixWorld();
     stage.render();
     s.onEnd(out);
   }
@@ -381,14 +391,15 @@ export class Tug implements Scene<TugScene> {
   /** the match runs: the rope glides to where it is, nothing jumps */
   private pull(dt: number) {
     const s = this.s!, { say, fx, stage } = this.c;
-    for (const i of [0, 1] as const) this.force[i] += (s.force[i] - this.force[i]) * (1 - Math.exp(-dt * 1.6));
+    this.tense += ((s.tense?.() ?? 0) - this.tense) * (1 - Math.exp(-dt * 1.2));
+    for (const i of [0, 1] as const) this.force[i] += (Math.min(1, s.force[i] + 0.3 * this.tense) - this.force[i]) * (1 - Math.exp(-dt * 1.6));
     const to = (s.pos / 100) * REACH, w = 2 / GLIDE;
     // critically damped: soft start, soft landing, never past the goal
     const a = w * w * (to - this.x) - 2 * w * this.vx;
     this.vx += a * dt;
     this.x += this.vx * dt;
     this.strain();
-    const hard = Math.max(...this.force);
+    const hard = Math.max(0, Math.max(...this.force) - 0.3 * this.tense); // what is heard stays as it was
     if (hard > HARD && this.clock > this.quietTill) {
       this.quietTill = this.clock + 14 + Math.random() * 6;
       say("tug.strain", this.rope.position, { gain: 0.6 });
@@ -398,8 +409,10 @@ export class Tug implements Scene<TugScene> {
       say("tug.creak", this.rope.position, { gain: 0.35 + hard * 0.35 });
       for (const m of this.men) if (Math.random() < 0.3) fx.dust(m.av.x + (m.side ? -0.1 : 0.1), 0, 0.12, 2, 0.05, 0xfff0d0);
     }
-    stage.director.chase({ ...this.shot!, at: this.along() }, 1.6);
-    this.pose(0.15 + hard * 0.6);
+    // nearer only while the flag is near the middle: the last ones in the row stay in the picture
+    const near = this.c.calm ? 0 : 0.07 * this.tense * (1 - Math.min(1, Math.abs(this.x) / REACH));
+    stage.director.chase({ ...this.shot!, at: this.along(), d: this.shot!.d * (1 - near) }, 1.6);
+    this.pose(0.15 + hard * 0.6 + 0.3 * this.tense);
   }
 
   update(dt: number) {

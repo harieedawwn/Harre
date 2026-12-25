@@ -14,6 +14,7 @@ import { Live, can3D } from "../live/Live";
 import type { CineState, Print } from "../live/cine";
 import { kOf, level } from "../motion";
 import { lines } from "../rare/Rare";
+import { sideName } from "../tug/state";
 import { lay, type Spot } from "./lay";
 import type { Story } from "./story";
 import s from "./table.module.css";
@@ -140,7 +141,7 @@ export function Table({ v, story, prints, frozen, onStill, onAwards, onAgain, on
           </div>
         </>
       )}
-      {list && <Ranking v={v} story={story} onBack={() => setList(false)} />}
+      {list && <Ranking v={v} onBack={() => setList(false)} />}
     </div>
   );
 }
@@ -164,25 +165,47 @@ function Home({ ask, onHome }: { ask: boolean; onHome: () => void }) {
 }
 
 interface Line { key: string; place: number; name: string; id?: string; score: string; team?: number }
-function linesOf(v: QuizView, story: Story): { teams: Line[]; people: Line[] } {
+function linesOf(v: QuizView): { teams: Line[]; people: Line[] } {
   const by = <T extends { score: number }>(l: readonly T[], x: T) => 1 + l.filter((y) => y.score > x.score).length;
   if ("runners" in v) return { teams: [], people: (v as RaceHostView).runners.map((r) => ({ key: r.id, id: r.id, place: r.place, name: r.name, score: `${Math.round(r.pos)}%` })) };
-  const tug = "right" in v, people = [...v.players].sort((a, b) => b.score - a.score).map((p) => ({ key: p.id, id: p.id, place: by(v.players, p), name: p.name, score: tug ? t("tug.count", { n: p.score }) : String(p.score) }));
+  const people = [...v.players].sort((a, b) => b.score - a.score).map((p) => ({ key: p.id, id: p.id, place: by(v.players, p), name: p.name, score: String(p.score) }));
   if (!("teams" in v)) return { teams: [], people };
-  const teams = tug ? story.acts.map((a, i) => ({ key: `t${i}`, place: a.place, name: a.name, score: a.score, team: i }))
-    : [...(v as TeamHostView | TugHostView).teams].filter((x) => x.members.length).sort((a, b) => a.rank - b.rank || a.index - b.index).map((x) => ({ key: `t${x.index}`, place: x.rank, name: t("team.name", { n: x.index + 1 }), score: String(x.score), team: x.index }));
+  const teams = [...(v as TeamHostView).teams].filter((x) => x.members.length).sort((a, b) => a.rank - b.rank || a.index - b.index).map((x) => ({ key: `t${x.index}`, place: x.rank, name: t("team.name", { n: x.index + 1 }), score: String(x.score), team: x.index }));
   return { teams, people };
 }
+type Col = "name" | "right" | "answered" | "share";
+const COLS: readonly [Col, TextKey][] = [["name", "tug.name"], ["right", "tug.rightCol"], ["answered", "tug.answered"], ["share", "tug.share"]];
+/** a tug: every player of both teams in numbers; the head of a column sorts by it */
+function Tally({ v }: { v: TugHostView }) {
+  const [by, setBy] = useState<Col>("right");
+  const did = new Map(v.tally!.map((x) => [x.id, { ...x, share: x.answered ? x.right / x.answered : -1 }]));
+  const given = (n: string) => n.trim().split(/\s+/).at(-1)!;
+  return (
+    <div className={s.list} tabIndex={0}>
+      {v.teams.map((x) => {
+        const rows = x.members.flatMap((m) => { const d = did.get(m.id); return d ? [{ ...d, name: m.name }] : []; });
+        rows.sort((a, b) => (by === "name" ? 0 : b[by] - a[by] || b.right - a.right) || given(a.name).localeCompare(given(b.name), "vi") || a.name.localeCompare(b.name, "vi"));
+        return (
+          <table key={x.index} className={s.tally} data-tally={x.index}>
+            <caption>{sideName(x.index)}</caption>
+            <thead><tr>{COLS.map(([c, k]) => <th key={c} scope="col" aria-sort={by === c ? (c === "name" ? "ascending" : "descending") : undefined}><button type="button" onClick={() => setBy(c)}>{t(k)}</button></th>)}</tr></thead>
+            <tbody>{rows.map((r) => <tr key={r.id}><td>{r.name}</td><td>{r.right}</td><td>{r.answered}</td><td>{r.share < 0 ? "–" : `${Math.round(r.share * 100)}%`}</td></tr>)}</tbody>
+          </table>
+        );
+      })}
+    </div>
+  );
+}
 /** how everybody did */
-function Ranking({ v, story, onBack }: { v: QuizView; story: Story; onBack: () => void }) {
-  const { teams, people } = linesOf(v, story), back = useRef<HTMLButtonElement>(null);
+function Ranking({ v, onBack }: { v: QuizView; onBack: () => void }) {
+  const tug = "tally" in v ? (v as TugHostView) : null, { teams, people } = tug ? { teams: [], people: [] } : linesOf(v), back = useRef<HTMLButtonElement>(null);
   useEffect(() => back.current?.focus({ preventScroll: true }), []);
   const row = (x: Line) => <li key={x.key} data-place={x.place} data-team={x.team}><b>{x.place}</b>{x.id && <Avatar id={x.id} small className={s.face} />}<span>{x.name}</span><em>{x.score}</em></li>;
   return (
     <section className={s.board} data-panel data-testid="ranking" aria-label={t("board.title")}>
       <header><button ref={back} type="button" className={s.back} onClick={onBack}><Icon n="back" size={26} />{t("prints.back")}</button><h1>{t("board.title")}</h1></header>
-      <div className={s.cols}>
-        <div className={s.list} tabIndex={0}>{teams.length > 0 && <ol>{teams.map(row)}</ol>}<ol>{people.map(row)}</ol></div>
+      <div className={s.cols} data-tug={tug ? true : undefined}>
+        {tug ? <Tally v={tug} /> : <div className={s.list} tabIndex={0}>{teams.length > 0 && <ol>{teams.map(row)}</ol>}<ol>{people.map(row)}</ol></div>}
         {!!v.awards?.length && (
           <aside><h2>{t("awards.title")}</h2><ul>{v.awards.map((a) => <li key={a.id}><Avatar id={a.playerId} small className={s.face} /><span><small>{t(`awards.${a.id}` as TextKey)}</small><b>{a.name}</b></span></li>)}</ul></aside>
         )}

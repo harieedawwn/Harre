@@ -1,11 +1,11 @@
 /**
  * Kéo co (docs/spec/modes.md "tug"): one match with a clock. Everybody answers question after question on their own phone,
- * and every right answer pulls the rope. People, teams, lobby and the end come from the team battle; between `start` and
+ * every right answer pulls the rope and every wrong one lets it go the other way. People, teams, lobby and the end come from the team battle; between `start` and
  * `podium` the phases `intro` (ready) and `open` (the match) are this file's own, and the classic engine asks nothing.
  * pos −100 … 100: team 0 pulls left (negative), team 1 right. It is the sum of what every player did (`Run.pull`), so
  * whatever the sockets kept over a sleep puts it back exactly.
  */
-import { TUG_MINUTES, type HostView, type ServerMsg, type TugHostView, type TugMinutes, type TugPlayerView } from "../../protocol.js";
+import { TUG_MINUTES, tugLate, type HostView, type ServerMsg, type TugHostView, type TugMinutes, type TugPlayerView } from "../../protocol.js";
 import { judge } from "../../scoring.js";
 import { patchOut } from "../classic/extend.js";
 import { enterPodium, type ClassicState } from "../classic/reducer.js";
@@ -13,8 +13,10 @@ import { team, type TeamState } from "../team/reducer.js";
 import { cloneState, type InitParams, type Mode, type Out, type RoomEvent, type Soft, type Step } from "../types.js";
 import { advance, askOf, keyOf, newRun, playable, toOwn, type Run } from "./deck.js";
 
-/** a team that is right once per head moves the rope this far (tuned in tug.sim.test.ts) */
-export const TUG_STEP = 18;
+/** a team that is right once per head moves the rope this far early in the match (tuned in tug.test.ts) */
+export const TUG_STEP = 14;
+/** share of a step the rope goes the other way: first wrong answer, second in a row, third and later */
+const WRONG = [0.6, 0.8, 1] as const;
 export const TUG_END = 100;
 export const READY_MS = 3000;
 /** an answer sooner than this after its question is a double tap */
@@ -30,6 +32,8 @@ const MIN_ANSWERS = 5;
 export interface TugState extends Omit<TeamState, "mode"> {
   mode: "tug";
   minutes: TugMinutes;
+  /** every player in an order of their own; off = the order of the quiz */
+  shuffle: boolean;
   runs: Record<string, Run>;
   /** pull and right answers of people who were kicked */
   gone: { pull: number; right: [number, number] };
@@ -59,10 +63,10 @@ function rights(s: S): [number, number] {
   for (const [id, r] of Object.entries(s.runs)) if (s.teamOf[id] !== undefined) n[s.teamOf[id] as 0 | 1] += r.right;
   return n;
 }
-/** what one answer does to the rope, in the direction of the player's own team */
-export function tugPull(ok: boolean, members: number, choices: number | null): number {
-  const step = TUG_STEP / Math.max(1, members);
-  return ok ? step : -step / (choices ? Math.max(1, choices - 1) : 3);
+/** what one answer does to the rope, in the direction of the player's own team; `miss` = wrong answers in a row before this one */
+export function tugPull(ok: boolean, members: number, miss: number, late: number): number {
+  const step = (TUG_STEP / Math.max(1, members)) * late;
+  return ok ? step : -step * WRONG[Math.min(miss, WRONG.length - 1)]!;
 }
 
 function start(s: S, now: number, out: Out[]) {
@@ -93,8 +97,8 @@ function answer(s: S, ev: Extract<RoomEvent, { e: "answer" }>, now: number, out:
   const j = judge(q, toOwn(q, seed, n, ev.value), 0, { ignoreDiacritics: s.settings.ignoreDiacritics });
   if (!j) return no("invalid");
   const side = s.teamOf[p.id]!;
-  r.pull += (side ? 1 : -1) * tugPull(j.correct, pullers(s, side), q.type === "choice" ? q.choices.length : null);
-  advance(r, j.correct, seed, now);
+  r.pull += (side ? 1 : -1) * tugPull(j.correct, pullers(s, side), r.miss ?? 0, tugLate(s.minutes, s.closesAt - now));
+  advance(r, j.correct, seed, now, s.shuffle);
   p.score = r.right;
   out.push({ to: "self", msg: { t: "judged", n, ok: j.correct, ...(j.correct ? {} : { key: keyOf(q, seed, n) }), right: r.right, next: askOf(s.quiz, r, seed) } });
   if (Math.abs(posOf(s)) >= TUG_END) finish(s, now, out);
@@ -121,7 +125,11 @@ function tellRope(s: S, now: number, out: Out[]) {
 function command(s: S, cmd: Extract<RoomEvent, { e: "host" }>["cmd"], now: number, out: Out[]): boolean {
   switch (cmd.t) {
     case "tugSettings":
-      if (s.phase === "lobby") (s.minutes = cmd.minutes), out.push(views);
+      if (s.phase === "lobby") {
+        s.minutes = cmd.minutes ?? s.minutes;
+        s.shuffle = cmd.shuffle ?? s.shuffle;
+        out.push(views);
+      }
       return true;
     case "start":
       start(s, now, out);
@@ -171,12 +179,13 @@ function deadline(s: S): number | null {
 const alarmAt = (s: S) => (s.phase === "open" && s.dirty ? Math.min(deadline(s) ?? Infinity, s.hostAt + ROPE_LULL_MS) : deadline(s));
 
 /** A room saved while the rope still followed the class's questions: back to its lobby. */
-const fromOld = (s: S): S => ({ ...s, ...FRESH(), minutes: 3, ...(["podium", "awards", "ended"].includes(s.phase) ? {} : { phase: "lobby" as const, qi: -1 }) });
+const fromOld = (s: S): S => ({ ...s, ...FRESH(), minutes: 3, shuffle: true, ...(["podium", "awards", "ended"].includes(s.phase) ? {} : { phase: "lobby" as const, qi: -1 }) });
 
 function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
   let s = cloneState(state);
   const out: Out[] = [];
   if (!s.runs) s = fromOld(s);
+  s.shuffle ??= true;
   let persist: Step<S>["persist"] = true;
   // people who left between two equal teams are dealt with before the match, as in the team battle
   if (ev.e === "host" && ev.cmd.t === "start" && s.phase === "lobby" && s.cfg.device === "person" && !s.custom)
@@ -208,7 +217,7 @@ function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
       }
     out.push(...step.out.filter((o) => !("msg" in o && o.msg.t === "you"))); // places and points are not part of this game
   }
-  if (live(s)) for (const p of s.players) if (s.teamOf[p.id] !== undefined) s.runs[p.id] ??= newRun(s.quiz, seedOf(s, p.id), now);
+  if (live(s)) for (const p of s.players) if (s.teamOf[p.id] !== undefined) s.runs[p.id] ??= newRun(s.quiz, seedOf(s, p.id), now, s.shuffle);
   if (s.phase === "awards" && state.phase !== "awards") s.awards = awards(s);
   if (s.phase !== state.phase) persist = true;
   return { state: s, out: patchOut(out, (id) => playerView(s, id)), alarmAt: alarmAt(s), hardAlarmAt: deadline(s), persist };
@@ -222,7 +231,10 @@ function soft(s: S, id: string): Soft | null {
 function hostView(s: S): TugHostView {
   const v = team.hostView(asTeam(s));
   const on = [0, 1].map((i) => pullers(s, i));
-  return { ...v, mode: "tug", total: playable(s.quiz).length, nextBoost: null, boost: null, connected: on[0]! + on[1]!, minutes: s.minutes, pos: posOf(s), right: rights(s), paused: s.paused, winner: s.winner };
+  // what a single player did is nobody's business while the match runs
+  const people = live(s) ? { players: v.players.map((p) => ({ ...p, score: 0 })) } : {};
+  const tally = s.phase === "podium" || s.phase === "awards" || s.phase === "ended" ? { tally: s.players.flatMap((p) => { const r = s.runs[p.id]; return r ? [{ id: p.id, right: r.right, answered: r.n }] : []; }) } : {};
+  return { ...v, ...people, ...tally, mode: "tug", total: playable(s.quiz).length, nextBoost: null, boost: null, connected: on[0]! + on[1]!, minutes: s.minutes, shuffle: s.shuffle ?? true, pos: posOf(s), right: rights(s), paused: s.paused, winner: s.winner };
 }
 function playerView(s: S, id: string): TugPlayerView | null {
   const v = team.playerView(asTeam(s), id);
@@ -234,11 +246,12 @@ function playerView(s: S, id: string): TugPlayerView | null {
 }
 const FRESH = () => ({ runs: {}, gone: { pull: 0, right: [0, 0] as [number, number] }, paused: null, winner: null, hostAt: 0, phoneAt: 0, dirty: false });
 function init(p: InitParams): S {
-  const want = (p.settings as { minutes?: unknown } | undefined)?.minutes;
+  const { minutes: want, shuffle } = (p.settings ?? {}) as { minutes?: unknown; shuffle?: unknown };
   return {
     ...team.init({ ...p, settings: { ...p.settings, count: 2 } }),
     mode: "tug",
     minutes: TUG_MINUTES.find((m) => m === want) ?? 3,
+    shuffle: shuffle !== false,
     ...FRESH(),
   } as unknown as S;
 }

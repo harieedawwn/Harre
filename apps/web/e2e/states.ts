@@ -31,7 +31,7 @@ const AW = ["fastest", "streak", "comeback", "accurate", "allAnswered", "hardest
 const awards = AW.map((id, i) => ({ id, playerId: people(6)[i]!.id, name: people(6)[i]!.name, value: 1 }));
 const teams = (n: number, m = 45) => Array.from({ length: n }, (_, i) => ({ index: i, score: 9200 - i * 1130, delta: 700 - i * 60, rank: i + 1, members: people(m).filter((_, k) => k % n === i).map(({ id, name, avatar, connected }) => ({ id, name, avatar, connected })) }));
 const team = (phase: string, n: number, x: object = {}) => hostBase(phase, 45, { mode: "team", cfg: { count: n, device: "person", allowSecond: false, self: false }, teams: teams(n), ...x });
-const tug = (phase: string, x: object = {}) => hostBase(phase, 45, { mode: "tug", cfg: { count: 2, device: "person", allowSecond: false, self: false }, teams: teams(2), minutes: 3, pos: -34, right: [148, 121], paused: null, winner: null, qi: -1, openAt: Date.now() - 60000, closesAt: Date.now() + 118000, ...x });
+const tug = (phase: string, x: object = {}) => hostBase(phase, 45, { mode: "tug", cfg: { count: 2, device: "person", allowSecond: false, self: false }, teams: teams(2), minutes: 3, shuffle: true, pos: -34, right: [148, 121], paused: null, winner: null, qi: -1, openAt: Date.now() - 60000, closesAt: Date.now() + 118000, ...x });
 const CUP_CFG = { clock: 60, answer: 5, pace: "mid", minus: true, turns: false, champion: true, auto: true };
 const cupSide = (i: number, score = 0) => ({ id: people(45)[i]!.id, name: people(45)[i]!.name, score, time: 9000 });
 /** a round of n fighters of which the first `done` duels are over */
@@ -76,7 +76,7 @@ export const HOST: Record<string, () => object> = {
   tugReady: () => tug("intro", { pos: 0, right: [0, 0], openAt: Date.now() + 3000, closesAt: Date.now() + 183000 }),
   tugMatch: () => tug("open"),
   tugPaused: () => tug("open", { paused: 73000, pos: 88 }),
-  tugEnd: () => tug("podium", { podium, winner: 0, pos: -100 }),
+  tugEnd: () => tug("podium", { podium, winner: 0, pos: -100, tally: people(45).map((p, i) => ({ id: p.id, right: (i * 7) % 23, answered: i === 44 ? 0 : ((i * 7) % 23) + (i % 9) })) }),
   race: () => hostBase("board", 45, { mode: "race", board, runners: people(12).map((p, i) => ({ id: p.id, name: p.name, place: i + 1, pos: i ? 96 - i * 7 : 100, from: 88 - i * 7, done: i === 0 })), crowd: { n: 33, pos: 12, from: 8 } }),
   cupLobby: () => cup("lobby", { rounds: [], line: people(45).slice(0, 7).map((p) => p.id) }),
   cupLobby32: () => cup("lobby", { rounds: [], line: people(45).slice(0, 32).map((p) => p.id) }),

@@ -33,6 +33,7 @@ async function answer(p: Page) {
 test("a full classic game: every cue once at its phase, none over itself, mute is silent and remembered", async ({ browser }) => {
   test.setTimeout(260_000);
   const host = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+  await host.addInitScript(() => localStorage.setItem("harre.music", JSON.stringify({ q: false }))); // the clock of the last seconds sounds only without music (music.spec.ts)
   // phases as the host receives them
   const phases: { phase: string; qid: string | null; type: string | null; at: number; left: number }[] = [];
   host.on("websocket", (ws) => ws.on("framereceived", (f) => {

@@ -1,5 +1,5 @@
-# Sound effects (no background music yet)
-The user approved this set by ear on 2026-12-23. Change a sound only when they ask.
+# Sound effects and music
+The user approved this set of effects by ear on 2026-12-23. Change a sound only when they ask.
 
 The user's ear: soft, warm, modern game sounds that fit the event. Not everything made of wood.
 - **No random tones.** A frequent or functional sound (landing, vote, card, cloth, swoosh, bars, question open, reveal) has no melody and never changes pitch between plays. The engine adds no random pitch either.
@@ -28,6 +28,22 @@ Ids live in `apps/web/src/sound/cues.json` (generated). Groups load on demand.
 | phone | `ph.tap` `ph.lock` `ph.good` `ph.ok` `ph.wear` | `PhoneSound`; wear by the wardrobe |
 
 Primary buttons on the host press softly (`.btn` in a CSS module, or `data-primary`); every other click is silent. At `board`, `view.moment` adds its sound after the shuffle: `leadChange` plays `board.lead`, the other common ones are silent on purpose. A rare moment has the sound first (`moment.none` for `noneRight`, `ui.press` as the shutter of `allRight`, `board.lead` for the rest; landings `lobby.land`), and the cues of the board (`boardCues`) wait until it is there.
+
+## Music of the questions (projector only)
+- Classic, team and race, during `open`, from 8 s up. Not in tug, not in duels, not on info pages. Ten tracks by the user in `public/music`, untouched. `sound/music/plan.ts` is the composer: which theme for which question, where a track is entered, where two overlap, what evens their loudness.
+- `sound/music/score.ts` puts the pieces on the audio clock of any context (the test renders the same graph offline): equal-power fades of 0.5 s, gain only. `host/music/question.ts` keeps the closing hit on `closesAt`: it asks four times a second which context time leaves the loudspeaker (`getOutputTimestamp`) and moves the music with a 0.12 s fade when it is more than 20 ms off, so a reload, a pause while the projector was away, a tab that slept and a slipping audio clock all end on time. Measured: within 11 ms of the clock the room was given.
+- Order: seed = room code and number of the game (counted in `sessionStorage`, `harre.music.game`), index = place of the question in the quiz.
+- Everybody answered, the host moves on, line lost, page hidden: gone in 0.35 s under a closing low-pass. At zero the hit rings on, 10 dB down within 0.8 s, gone at the reveal.
+- Files: the next question's theme is fetched while the class looks at the lobby, the reveal or the board (at most three files) and only the tracks it needs are decoded at its intro; everything older is let go. Not decoded when the first piece should start: that question stays without music and `q.last` counts down as before. With music `q.last` is silent (`sound/music/carried.ts`).
+
+## The host's own songs
+- Files picked on this computer, kept in IndexedDB (`harre.music`), never uploaded; settings in `localStorage` (`harre.music`). One `<audio>` element streams them (`host/music/own.ts`). Loudness is measured once when a file is added (`sound/music/loudness.ts`): toward −16 LUFS, at most ±6 dB, peak at most −1 dBTP; files over 15 minutes get −3 dB unmeasured.
+- "Khi nào" (`whenOf` in `host/music/prefs.ts`): the lobby of every mode, class tools included (on); the match of tug; board, podium and awards; class tools after their lobby. In between it stands still and goes on where it stopped. 0.6 s fades; question music and songs wait for each other.
+- 14 dB down while somebody speaks to the seated class, in the ending film and at rare moments (`host/music/stage.tsx`).
+- The button is in the bar beside the strip, so it never covers the stage. Untouched for 3 s the panel closes and the button fades to 30 %. Gone in films and duels.
+
+## Music and effects together
+Both music channels go straight to the output, beside the limiter of the effects, and follow the switch and the volume of the effects as well as their own slider. Tracks come out at −16 LUFS ± 0.6; at the starting volumes that is 9 dB under the loudest 0.4 s of `q.reveal`, and with every volume at its top the sum peaks at −1.2 dBTP. Cues of question, reveal and ending dip the music by 4 dB for half a second. `e2e/music.spec.ts` measures all of this.
 
 ## Engine
 `apps/web/src/sound/`: Web Audio, buffers decoded ahead of time, unlock on first gesture, resume after interruption, silent while the page is hidden. Setting per device in `harre.sound.host` (on, 60 %) and `harre.sound.play` (muted), read with `useSound()`.

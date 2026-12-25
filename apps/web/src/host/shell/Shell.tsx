@@ -51,7 +51,7 @@ function onKey(e: KeyboardEvent) {
   b.click();
 }
 
-export function Shell({ children, strip, leave, menu, menuOpen, onMenu, menuLabel, keys = true }: { children: ReactNode; strip?: ReactNode; /** the way out of a room, beside the menu */ leave?: ReactNode; menu?: ReactNode; menuOpen: boolean; onMenu: (open: boolean) => void; menuLabel: string; /** false where Space and → belong to the content (editor) */ keys?: boolean }) {
+export function Shell({ children, strip, leave, music, menu, menuOpen, onMenu, menuLabel, keys = true }: { children: ReactNode; strip?: ReactNode; /** the way out of a room, beside the menu */ leave?: ReactNode; /** the music button, beside the strip */ music?: ReactNode; menu?: ReactNode; menuOpen: boolean; onMenu: (open: boolean) => void; menuLabel: string; /** false where Space and → belong to the content (editor) */ keys?: boolean }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [side, setSide] = useState<HTMLElement | null>(null);
   useEffect(() => {
@@ -72,6 +72,7 @@ export function Shell({ children, strip, leave, menu, menuOpen, onMenu, menuLabe
         <footer className={s.bar}>
           {menu && <button type="button" className={s.menuBtn} aria-expanded={menuOpen} aria-label={menuLabel} onClick={() => onMenu(!menuOpen)}><Icon n={menuOpen ? "close" : "menu"} size={24} /></button>}
           {leave}
+          {music}
           <div ref={setSide} className={s.strip}>{strip}</div>
           <div ref={setSlot} className={s.acts} />
         </footer>

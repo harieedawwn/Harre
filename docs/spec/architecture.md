@@ -57,6 +57,7 @@ Worker: ~3 per phone (ws upgrade, media pack, join) + host ≈ 130. DO: 42 conne
 - Weak machine (`weak()` in `host/motion.ts`; setting "Máy yếu": Tự động, Bật, Tắt): ≤ 4 cores, ≤ 4 GB, or 5 s in a row below 25 fps in any 3D scene, kept as `harre.slow` until the setting is touched. Then: no blur over the screen, 3D starts at quality level 4, no confetti or camera drift, small figures posed on every 2nd frame.
 - A browser that draws WebGL on the processor gets the flat screens everywhere, the picker included (`hasGl`; `?gl` forces 3D in tests).
 - Phone avatars: pre-rendered layered WebP sprites from the same GLB (`apps/web/public/avatar/`), loaded per category on demand. Fonts: self-hosted woff2 with Vietnamese subset, `font-display: swap`.
+- Music on the projector (docs/spec/sound.md): `host/music/` is a lazy chunk that comes with a room; the first load carries only `stage.tsx` and `carried.ts`. The host's own songs stay in IndexedDB of that browser.
 - Settings stored per browser: projector text scale (auto-fit text with a max scale), motion level high/medium/low/off (prefers-reduced-motion → low), theme light/dark, phone sound (default muted, remembered).
 - Zalo/in-app: no fullscreen dependence, no Service Worker dependence, survive storage wipes (token also in URL hash), keep memory low (decode only the current question's image; revoke object URLs).
 

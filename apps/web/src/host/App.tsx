@@ -15,6 +15,7 @@ import { Chooser, Home, NextUp, OpenRoom, QuizPicker, sampleItem } from "./home/
 import { library, markPlayed, picked, pickedItem, ticks, type LibraryItem, type Picked } from "./home/library";
 import { current, end, enter, forget, leftOpen, type Room } from "./room";
 import { Leave } from "./shell/Leave";
+import { Hushed } from "./music/stage";
 import { MODES, modeOf, viewMode, type ModeId } from "./modes";
 import { kOf, level, loadGsap } from "./motion";
 import { Question } from "./Question";
@@ -35,6 +36,7 @@ import s from "./host.module.css";
 
 const itemOf = (id: string): LibraryItem => { const p = picked(id); return library().find((x) => x.id === id) ?? (p ? pickedItem(p) : { ...sampleItem(), id }); };
 const QuestionLibrary = lazy(() => import("./library/Library").then((m) => ({ default: m.QuestionLibrary })));
+const Music = lazy(() => import("./music/Music"));
 const KeepSheet = lazy(() => import("./library/Save").then((m) => ({ default: m.KeepSheet })));
 
 /** lazy screens of the modes that own the whole stage */
@@ -260,6 +262,7 @@ export function App() {
     <Codes.Provider value={codes}>
     <Shell strip={strip} menuOpen={menu} onMenu={setMenu} menuLabel={view ? t("settings.menu") : t("settings.title")}
       leave={view && <Leave ask={view.players.length > 0} onLeave={leave} />}
+      music={view && <Suspense fallback={null}><Music view={view} now={now} live={!down} /></Suspense>}
       menu={<>{view && <RoomMenu v={view} cmd={cmd} onClose={() => setMenu(false)} />}<Prefs prefs={prefs} set={setPrefs} /></>}>
       {(down && view) || note ? <div className={s.banner} role="status">{down && view ? <><Icon n="offline" />{t(down)}</> : t(note!)}</div> : null}
       {body}
@@ -367,10 +370,10 @@ function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz, o
   if (v.phase === "boost") return <><Stage fluid>{null}</Stage>{next}</>;
   if (v.phase === "explain") return <><Explain v={v} />{next}</>;
   if (rare && told !== rare)
-    return <><Rare key={rare} v={v} m={v.moment!} onDone={toBoard} /><Ctl primary={{ label: t("q.hostNext"), onClick: toBoard }} /></>;
+    return <><Hushed by="rare" /><Rare key={rare} v={v} m={v.moment!} onDone={toBoard} /><Ctl primary={{ label: t("q.hostNext"), onClick: toBoard }} /></>;
   if (v.phase === "board") return <>{screen}{next}</>;
   if (rope) return <>{screen}<Ctl primary={{ label: t("q.hostNext"), onClick: roll }} /></>;
-  if (story && ending) return <><Film story={story} all={v.players} onDone={settle} /><Ctl primary={{ label: t("film.skip"), onClick: settle }} /></>;
+  if (story && ending) return <><Hushed by="film" /><Film story={story} all={v.players} onDone={settle} /><Ctl primary={{ label: t("film.skip"), onClick: settle }} /></>;
   return (
     <>
       {screen}

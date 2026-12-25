@@ -1,4 +1,4 @@
-Status: CLAIMED 2026-12-25T07:42Z
+Status: DONE
 Needs: none
 Touches: apps/web/src/sound/**, apps/web/src/host/music/**, apps/web/src/host/App.tsx, apps/web/src/host/shell/**, apps/web/src/text/vi.json, apps/web/e2e/**, docs/spec/sound.md, docs/spec/architecture.md, assets/CREDITS.md
 Model: Opus 5.6 · low — files, cuts and order are done and tested; this is wiring plus one small panel
@@ -42,14 +42,24 @@ While the class thinks, music carries the seconds and lands its last hit exactly
 Budget: 2 sheets (panel closed, faded, open on lobby, question, board, upright).
 
 ## Done when
-- [ ] tests of `plan.ts`: never the same family twice in a row, last question comes home, pieces close at `secs` for 8–240 s (the manager's one-off check found 0 violations)
-- [ ] e2e with an offline or recorded audio graph: hit within 40 ms of zero for 10, 20, 30 and 45 s, after a reload at half time, after an early close no hit
-- [ ] measured on the rendered mix: tracks within 1.5 LU of each other, no peak over −1 dBTP together with the cues
-- [ ] e2e: pick a file, lobby plays, question music takes over, the board gives it back when "Bảng xếp hạng" is on, reload keeps file and settings, remove
-- [ ] first load of the host grows by less than 5 KB; music loads only when a room needs it
-- [ ] sound.md describes both in place; CREDITS names the user's tracks
+- [x] tests of `plan.ts`: never the same family twice in a row, last question comes home, pieces close at `secs` for 8–240 s (the manager's one-off check found 0 violations)
+- [x] e2e with an offline or recorded audio graph: hit within 40 ms of zero for 10, 20, 30 and 45 s, after a reload at half time, after an early close no hit
+- [x] measured on the rendered mix: tracks within 1.5 LU of each other, no peak over −1 dBTP together with the cues
+- [x] e2e: pick a file, lobby plays, question music takes over, the board gives it back when "Bảng xếp hạng" is on, reload keeps file and settings, remove
+- [x] first load of the host grows by less than 5 KB; music loads only when a room needs it
+- [x] sound.md describes both in place; CREDITS names the user's tracks
 
 ## Not now
 - music in tug and duels made for them, music on phones, streaming services
 
 ## Log
+Sheets opened: 1 of 2.
+- `host/music/` (players, panel; lazy) and `sound/music/{score,loudness,carried}.ts`. `plan.ts` unchanged: its hits were checked against the files.
+- Gotcha: `AudioContext.currentTime` runs ahead of the ear and slips when a buffer drops (seen: 66-150 ms while a page loads). Only `getOutputTimestamp`, read afresh, kept the hit in place.
+- Gotcha: the music volume is linear, not squared: with the square the sum at full volume peaked at +4.8 dBTP.
+- The button and its icons add width to the bar: the room code is 15-17 px on narrow upright screens so that it stays.
+- The phone bundle holds all of vi.json: 89.8 of 90 KB. The next phase with new texts has to make room first.
+
+Đã làm: nhạc câu hỏi (thường, đội, đua), nhạc riêng của người dạy, nút và bảng nhỏ ở thanh dưới.
+Đã kiểm tra: nốt kết lệch tối đa 11 ms ở 10, 20, 30, 45 giây, sau khi tải lại và sau khi tạm dừng (phòng giả lập); một phòng thật tải lại giữa câu; trả lời xong sớm thì không có nốt kết; các bài lệch nhau 1,2 LU, thấp hơn tiếng mở đáp án 9,1 dB, đỉnh -1,2 dBTP khi mọi âm lượng ở mức cao nhất; chọn, phát, nhường, tải lại, bỏ bài; host tăng 0,5 KB.
+Chưa thử được / đã giả định: chưa ai nghe bằng tai; chưa thử Safari, loa Bluetooth hay TV; chỉ thử tệp WAV; số thứ tự nhạc tính cả trang thông tin; phòng chờ của công cụ lớp học tính là "Phòng chờ"; tắt "Âm thanh" thì tắt cả nhạc, bấm Phát thì bật lại; ẩn tab thì nhạc dừng; tệp dài hơn 15 phút không đo độ to, chỉ giảm 3 dB.

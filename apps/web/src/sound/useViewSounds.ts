@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import type { AnyHostView } from "@harre/core";
 import { sfx, type CueId, type Group, type Stop } from "./engine";
 import { isOwned, takeover } from "../host/live/own";
+import { carried, onCarried } from "./music/carried";
 import { boardCues, hostCues, type Cue } from "./viewCues";
 
 const GROUPS: Record<string, Group[]> = { classic: ["quiz", "end"], team: ["quiz", "end"], picker: ["quiz", "picker"], poll: ["quiz", "tools"], wall: ["quiz", "tools"], split: ["quiz", "tools"], tug: ["quiz", "end", "modes"], race: ["quiz", "end", "modes"], cup: ["quiz", "duel"] };
@@ -48,17 +49,22 @@ export function useViewSounds(view: AnyHostView | null, now: () => number): void
     return () => void takeover.delete(f);
   }, []);
 
-  // the last five seconds: one sound that ends exactly at the bell, cut short when the question closes early
+  // the last five seconds: one sound that ends exactly at the bell, cut short when the question closes early. Music counts down by itself
   const q = view && "closesAt" in view && view.phase === "open" && view.question && view.question.type !== "info" && view.question.timeMs > (LAST + 2) * 1000 ? view : null;
   const closesAt = q?.closesAt ?? 0;
   useEffect(() => {
     if (!closesAt) return;
     let stop: Stop | null = null;
-    const wait = closesAt - clock.current() - LAST * 1000;
-    const id = window.setTimeout(() => {
+    let id = 0;
+    const tick = () => {
+      if (carried()) return;
       const late = Math.max(0, LAST - (closesAt - clock.current()) / 1000);
       if (late < LAST - 0.5) stop = sfx.play("q.last", { offset: late });
-    }, Math.max(0, wait));
-    return () => { clearTimeout(id); stop?.(0.08); };
+    };
+    const arm = () => { clearTimeout(id); id = window.setTimeout(tick, Math.max(0, closesAt - clock.current() - LAST * 1000)); };
+    arm();
+    // music came in (after a reload) or went (switched off) while the clock runs
+    const off = onCarried(() => { if (carried()) { stop?.(0.3); stop = null; } else if (!stop && closesAt > clock.current()) arm(); });
+    return () => { off(); clearTimeout(id); stop?.(0.08); };
   }, [closesAt]);
 }

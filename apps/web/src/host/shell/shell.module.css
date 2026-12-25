@@ -15,7 +15,9 @@
 /* the address is there whole or not at all: what does not fit goes to a second line, which is cut off */
 .strip:has([data-wide]){flex-wrap:wrap;height:34px;align-content:flex-start}.strip>*{line-height:34px}.strip>svg{height:34px}.strip>[data-wide]{max-width:none}
 .strip>*{overflow:hidden;text-overflow:ellipsis}.strip>b{flex:none}
-@container (max-width:84px){.strip b{visibility:hidden}} /* never a cut room code */
+/* never a cut room code */
+@media (min-width:401px){@container (max-width:76px){.strip b{visibility:hidden}}}
+@media (max-width:400px){.strip b{font-size:15px !important}@container (max-width:67px){.strip b{visibility:hidden}}}
 .strip strong{font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
 .acts{flex:none;display:flex;flex-direction:row-reverse;align-items:center;gap:10px;min-height:48px;max-width:100%}
 .pri,.sec{min-height:48px;padding:8px 22px;border:0;border-radius:var(--r-ctl);font-weight:700;font-size:18px;line-height:1.4;transition:transform .14s var(--ease-out),background-color .15s}
@@ -67,7 +69,7 @@
 @media (max-width:720px){
  .bar{gap:10px;min-height:56px;padding:6px max(10px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));flex-wrap:wrap}
  .strip{font-size:15px;gap:10px}
- .strip b{font-size:20px}
+ .strip b{font-size:17px}
  .strip [data-wide]{display:none}
  .menuBtn{width:44px;height:44px}
  .leave{width:44px;min-height:44px;padding:0;justify-content:center;margin-left:-6px}.leave span{display:none}
@@ -87,4 +89,5 @@
  .app .bar:has([data-onerow]) .acts :is(.pri,.sec){flex:1 1 auto;padding-inline:8px;font-size:15px;white-space:nowrap}
  .panel{bottom:calc(66px + env(safe-area-inset-bottom));max-height:calc(100% - 78px)}
 }
+@media (max-width:380px){.bar{gap:6px !important}.menuBtn{width:40px}.leave{width:36px}}
 @media (max-height:480px){.leave{min-height:44px}.bar{min-height:52px;padding-block:4px}.menuBtn{width:44px;height:44px}.pri,.sec,.acts{min-height:44px}.panel{bottom:58px;max-height:calc(100% - 66px)}}

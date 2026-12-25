@@ -167,6 +167,7 @@ function play(id: CueId, o: PlayOpts = {}): Stop {
     small.gain.setTargetAtTime(DUCK, at, 0.015);
     small.gain.setTargetAtTime(1, at + 0.35, 0.18);
   }
+  onCue.forEach((f) => f(id, at));
   const entry = { id, at: performance.now() + (at - c.currentTime) * 1000, end: performance.now() + (end - c.currentTime) * 1000 };
   log.push(entry);
   if (log.length > 300) log.shift();
@@ -192,4 +193,8 @@ function play(id: CueId, o: PlayOpts = {}): Stop {
   return (f) => v.stop(f);
 }
 
+/** told about every sound that starts, with its time on the audio clock: the music gives way (host/music) */
+export const onCue = new Set<(id: string, at: number) => void>();
+/** The music shares the clock and the volume of the effects, but has its own way out: nothing here compresses it. */
+export const rig = { start, level };
 export const sfx = { play, load, /** a gesture handler may call this to allow audio */ wake };

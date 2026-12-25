@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-25T14:45Z
 Needs: none
 Touches: packages/core/src/modes/tug/**, apps/web/src/host/tug/**, apps/web/src/host/live/tug.ts, apps/web/src/play/tug/**, apps/web/src/host/film/Table.tsx, apps/web/src/host/film/table.module.css, apps/web/e2e/tug.spec.ts, docs/spec/modes.md
 Model: Opus 5.6 · low — the rules are given as numbers, a simulation proves them

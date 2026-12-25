@@ -154,6 +154,8 @@ export function castEdit(take: Take, id: string, who: (role: string) => Figure |
   }) };
 }
 
+/** the top of the crate (host/live/cine.ts), whose middle is 14 cm behind the act */
+const TOP = 0.296;
 export class Player {
   shot = "";
   piece: Piece | null = null;
@@ -185,13 +187,14 @@ export class Player {
     if (this.piece === p) return;
     this.piece = p;
     for (const f of this.figs) f.av.root.visible = false;
-    for (const x of p.parts) x.fig.perform(x.take, x.act, { mirror: x.mirror }), x.fig.place(x.x, x.z, x.h, x.y), (x.fig.av.root.visible = true);
+    for (const x of p.parts) x.fig.perform(x.take, x.act, { mirror: x.mirror }), x.fig.place(x.x, x.z, x.h, x.y), /^wait/.test(x.act) && x.fig.sit(TOP, -0.14);
   }
   /** everybody and everything at second t of the edit */
   seek(t: number) {
     const p = this.piece;
     if (!p) return;
-    for (const x of p.parts) x.fig.seek(t - x.at, false);
+    // whoever comes later is not there at all before: they come in from outside the picture
+    for (const x of p.parts) x.fig.av.root.visible = t >= x.at || !/^late/.test(x.act), x.fig.seek(t - x.at, false);
     // joints of everybody once; the renderer does not do it again
     this.stage.scene.updateMatrixWorld();
     for (const x of p.parts) x.fig.read();
@@ -224,7 +227,7 @@ export class Player {
     for (const k in L) L[k as keyof Lamps] = take.lamp(id, k, t);
     this.set.set(L, t, { side: edit.marks.side ?? 1, since: edit.marks.joy === undefined || edit.marks.plain ? -1 : t - edit.marks.joy - 0.15, px: this.stage.renderer.domElement.height, wing: this.shot === "dark", cloth: edit.marks.cloth });
     let n = 0;
-    for (const { fig } of parts) for (const k of [2, 6]) {
+    for (const { fig } of parts) if (fig.av.root.visible) for (const k of [2, 6]) {
       const at = fig.legs[k]!, to = fig.legs[k + 1]!;
       this.d.copy(to).sub(at);
       const l = Math.hypot(this.d.x, this.d.z) || 1;

@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-25T14:46Z
 Needs: none
 Touches: packages/core/src/modes/cup/**, apps/web/src/host/cup/**, apps/web/src/host/live/duel.ts, apps/web/src/host/live/duel-times.ts, apps/web/src/play/cup/**, apps/web/e2e/modes3.spec.ts, docs/spec/modes.md
 Model: Opus 5.6 · medium — the look and the motion of one screen everybody stares at

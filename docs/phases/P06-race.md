@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-25T14:46Z
 Needs: none
 Touches: packages/core/src/modes/race/**, packages/core/src/protocol.ts, apps/web/src/host/race/**, apps/web/src/host/live/race.ts, apps/web/src/play/race/**, apps/web/src/host/music/bed.ts, apps/web/src/host/music/question.ts, apps/web/e2e/race.spec.ts, docs/spec/modes.md, docs/spec/protocol.md
 Model: Opus 5.6 · medium — new rules, a live 3D run and a camera that has to feel right

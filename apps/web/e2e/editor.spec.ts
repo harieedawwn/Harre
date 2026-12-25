@@ -1,4 +1,5 @@
 /** Editor: draft survives a reload, undo brings a deleted question back, dropped files import, the preview is the projector tile. */
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { vi, watch } from "./m1.helpers";
 
@@ -31,9 +32,9 @@ test("draft, undo, drop import, live preview, AI guide", async ({ browser }) => 
   await expect(items.nth(0)).toContainText("Câu đầu tiên");
 
   await page.getByRole("button", { name: vi["editor.aiGuide"] }).click();
-  await page.getByRole("button", { name: vi["editor.aiGuideCopy"] }).click();
-  await expect(page.getByTestId("status")).toHaveText(vi["editor.copied"]);
-  expect((await page.evaluate(() => navigator.clipboard.readText())).length).toBeGreaterThan(500);
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: vi["editor.aiGuideFile"] }).click()]);
+  expect(file.suggestedFilename()).toBe("huong-dan-ra-de-harre.txt");
+  expect(readFileSync(await file.path(), "utf8")).toBe(readFileSync(new URL("../../../docs/spec/ai-guide.md", import.meta.url), "utf8"));
   const quiz = { harre: 1, title: "Thả vào", questions: [{ type: "info", prompt: "Một" }, { type: "info", prompt: "Hai" }, { type: "info", prompt: "Ba" }] };
   const dt = await page.evaluateHandle((text) => { const d = new DataTransfer(); d.items.add(new File([text], "quiz.json", { type: "application/json" })); return d; }, JSON.stringify(quiz));
   await page.dispatchEvent("main", "drop", { dataTransfer: dt });

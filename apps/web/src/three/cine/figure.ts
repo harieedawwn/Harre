@@ -33,6 +33,8 @@ export class Figure {
   act: Act | null = null;
   /** where the legs are now: cloth keeps clear of them */
   readonly legs = Array.from({ length: 8 }, () => new THREE.Vector3());
+  /** the crate under them, see `drape` */
+  readonly seat = new THREE.Vector4();
   private joints: THREE.Object3D[];
   private bones: THREE.Object3D[];
   private pose: ((t: number) => void) | null = null;
@@ -44,6 +46,7 @@ export class Figure {
   /** the pose a new act grows out of */
   private from: { q: THREE.Quaternion[]; p: THREE.Vector3; /** the lean of whoever was running */ x: number; z: number } | null = null;
   private melt = 0;
+  private shade: THREE.Material | null = null;
 
   /** `fine` = a rounder mesh for close-ups; `plain` = one of a crowd: no cloth that gives way, no shadows */
   constructor(readonly av: Avatar, o: { as?: Personality; look?: Look; fine?: boolean; plain?: boolean } = {}) {
@@ -58,7 +61,7 @@ export class Figure {
       return f;
     };
     const make = () => (o.look ? figureMaterial(o.look.atlas, o.look.skin, o.look.hair, o.look.edge) : null), body = make() ?? av.dressed(), face = make();
-    if (!o.plain) drape(body, this.legs);
+    if (!o.plain) drape(body, this.legs, this.seat);
     av.root.traverse((m) => {
       const s = m as THREE.SkinnedMesh;
       if (!s.isSkinnedMesh) return;
@@ -66,6 +69,8 @@ export class Figure {
       s.material = s === av.mesh ? body : (face ?? s.material);
       s.frustumCulled = false; // the way walked is in the hips
       s.castShadow = s.receiveShadow = !o.plain;
+      // the shadow of a skirt is that of the skirt as it lies
+      if (!o.plain && s === av.mesh) s.customDepthMaterial = this.shade = drape(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), this.legs, this.seat);
     });
   }
   /** the figure goes back as it came, but its material stays with whoever has it now */
@@ -76,6 +81,8 @@ export class Figure {
   /** the figure goes back as it came */
   dispose() {
     this.av.fine = null;
+    this.shade?.dispose();
+    this.av.mesh.customDepthMaterial = undefined;
     for (const { mesh, material } of this.own) if (mesh.material !== material) (mesh.material as THREE.Material).dispose(), (mesh.material = material);
     if (this.plain && this.av.mesh.geometry !== this.plain) this.av.mesh.geometry.dispose(), (this.av.mesh.geometry = this.plain);
     this.plain = null;
@@ -103,6 +110,7 @@ export class Figure {
     this.melt = o.melt ?? 0;
     this.from = this.melt ? { q: this.bones.map((b) => b.quaternion.clone()), p: this.av.bone("hips").position.clone(), x: this.av.lean3.x, z: this.av.lean3.z } : null;
     this.av.lean3.set(0, 0, 0);
+    this.seat.set(0, 0, 0, 0);
   }
   /** x and z in the room, heading in radians */
   place(x: number, z: number, h: number, y = 0) {
@@ -121,6 +129,7 @@ export class Figure {
       this.av.lean3.set(this.from.x * u, 0, this.from.z * u);
     }
     else this.av.lean3.set(0, 0, 0);
+    if (this.seat.w) { const k = Math.min(1, Math.max(0, (t - this.until[0]) / (this.until[1] - this.until[0]))); this.seat.w = 2 - k * k * (3 - 2 * k); }
     if (placed) this.settle();
     let f = a.face[0]![1], shut = false;
     for (const [at, n] of a.face) if (at <= t) f = n;
@@ -133,6 +142,13 @@ export class Figure {
     this.av.root.updateMatrixWorld(true);
     this.read();
   }
+  /** sits on a crate at x, z (middle) until the act says `off`; from then on the cloth falls, till they land */
+  sit(top: number, z: number) {
+    const m = this.act?.marks ?? {}, p = this.av.root.position;
+    this.seat.set(p.x, top, p.z + z, 2);
+    this.until = [(m.off ?? 1e9) - 0.05, (m.hit ?? 1e9) + 0.12];
+  }
+  private until: [number, number] = [0, 1];
   read() {
     this.joints.forEach((b, k) => this.legs[k]!.setFromMatrixPosition(b.matrixWorld));
   }

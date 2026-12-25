@@ -70,20 +70,21 @@ def comeback(name="comeback"):
 
 def wait(name="wait"):
     """sits there with one leg over the other foot, counts the lamps; hears steps, looks, makes room; down from the crate, arms wide: where have you been?"""
-    E, off, on = 10.2, 7.0, 7.28; c = Curves(name); up = CRATE + 0.005
-    ps = still(0.075, 5, z=(0.135, 0.135))
+    E, off, on = 10.2, 7.0, 7.28; c = Curves(name); up = 0.215     # the shoes hang before the front of the crate (z = 0.04)
+    SIT = CRATE + 0.002 - 0.215                          # the seat rests on the top; thighs forward, knees over the edge
+    ps = still(0.075, 5, z=(0.134, 0.134))
     for q in ps: q.off, q.push = off, 0
     for s, a in SIDES: ps.append(Plant(s, on, 99, a * 0.085, 0.36, a * 6, heel=0, push=0, roll=0))
-    keys(c, knees_up=[(0, 1.6), (off, 1.6), (on, 0)], f_y=[(0, up), (off - 0.08, up), (off, up - 0.01), (on - 0.02, 0.02), (on, 0), (E, 0)])
-    keys(c, hy=[(0, SIT), (6.8, SIT), (6.94, SIT - 0.012), (7.08, SIT + 0.02), (7.3, -0.02), (7.42, -0.055), (7.7, 0.002), (8.3, -0.004), (8.6, -0.035), (8.9, 0), (E, -0.004)], hz=[(0, -0.02), (6.7, -0.02), (6.94, 0.02), (7.1, 0.16), (7.32, 0.33), (7.48, 0.355), (7.8, 0.345), (E, 0.345)], hx=[(0, 0), (7.7, 0), (8.2, 0.012), (E, 0.012)], h_pitch=[(0, -6), (6.7, -6), (6.98, 4), (7.33, 0), (E, 0)])
+    keys(c, f_pitch=[(0, 2), (off - 0.1, 2), (on, 0)], knees_up=[(0, 1.6), (off, 1.6), (on, 0)], f_y=[(0, up), (off - 0.08, up), (off, up - 0.01), (on - 0.02, 0.02), (on, 0), (E, 0)])
+    keys(c, hy=[(0, SIT), (6.8, SIT), (6.94, SIT + 0.004), (7.08, SIT + 0.03), (7.3, -0.02), (7.42, -0.055), (7.7, 0.002), (8.3, -0.004), (8.6, -0.035), (8.9, 0), (E, -0.004)], hz=[(0, -0.03), (6.7, -0.03), (6.94, 0.0), (7.1, 0.16), (7.32, 0.33), (7.48, 0.355), (7.8, 0.345), (E, 0.345)], hx=[(0, 0), (7.7, 0), (8.2, 0.012), (E, 0.012)], h_pitch=[(0, -6), (6.7, -6), (6.98, 4), (7.33, 0), (E, 0)])
     keys(c, s_pitch=[(0, -8), (2.4, -8), (3.0, 4), (4.0, 2), (6.6, 0), (6.96, 14), (7.18, 2), (7.42, 16), (7.73, -3), (8.3, 0), (8.6, 8), (8.95, -4), (E, -2)], c_pitch=[(0, -3), (2.4, -3), (3.0, 3), (6.6, 0), (6.96, 8), (7.42, 8), (7.78, -6), (8.6, 4), (9.0, -8), (E, -6)])
     # up along the lamps, a sigh, to the left where the steps come from, from one to the other, to us
     keys(c, d_yaw=[(0, -18), (0.9, -16), (1.5, 16), (2.2, 18), (2.7, 2), (3.4, 0), (3.72, -58), (4.6, -56), (5.3, -46), (5.9, -60), (6.4, -58), (6.8, -10), (7.5, -30), (8.2, -36), (8.7, 0), (E, 2)], d_pitch=[(0, -20), (0.9, -20), (1.5, -23), (2.2, -20), (2.7, 8), (3.4, 4), (3.72, 0), (4.6, 2), (5.3, 5), (6.4, 0), (6.95, 10), (7.4, 11), (7.76, -5), (8.3, -2), (8.62, 5), (8.95, -12), (E, -6)], d_roll=[(0, 5), (1.5, -5), (2.6, 0), (3.7, 5), (4.6, 7), (5.6, 3), (6.6, 0), (7.8, 6), (8.6, 0), (9.1, -6), (E, -5)], c_yaw=[(0, -4), (1.5, 4), (2.7, 0), (3.8, -12), (6.4, -14), (6.9, 0), (7.8, -10), (8.6, 0), (9.0, -6), (E, -5)])
-    for i in range(22): c.key("f.r.z", (0.1 + i * 0.29, (0.034 if i % 2 else -0.02) * (0.15 if 2.6 < i * 0.29 < 3.6 else 1))); c.key("f.l.z", (0.1 + i * 0.29, (-0.02 if i % 2 else 0.034) * (0.15 if 2.6 < i * 0.29 < 3.6 else 1)))
+    for i in range(22): c.key("f.r.z", (0.1 + i * 0.29, (0.018 if i % 2 else -0.012) * (0.15 if 2.6 < i * 0.29 < 3.6 else 1))); c.key("f.l.z", (0.1 + i * 0.29, (-0.012 if i % 2 else 0.018) * (0.15 if 2.6 < i * 0.29 < 3.6 else 1)))
     c.key("f.r.z", (6.9, 0), (E, 0)); c.key("f.l.z", (6.9, 0), (E, 0))
     for s, a in SIDES:
         pole(c, s, E, 0.7, -0.2, -0.7); c.key(f"i.{s}", (0, 1), (E, 1)); hold(c, s, (0, a * 0.19, CRATE + 0.035, -0.17), (2.3, a * 0.19, CRATE + 0.035, -0.17), (6.7, a * 0.2, CRATE + 0.04, -0.06))
-        c.key(f"g.{s}", *(((0, 1), (6.7, 1), (7.2, 0)) if s == "l" else ((0, 1), (1.7, 1), (2.8, 0), (3.32, 0), (4.35, 1), (6.7, 1), (7.2, 0))))
+        c.key(f"g.{s}", *(((0, 1), (6.7, 1), (7.2, 0)) if s == "l" else ((0, 1), (1.5, 1), (2.9, 0), (3.32, 0), (4.35, 1), (6.7, 1), (7.2, 0))))
     # chin in the hand, till somebody comes; later a wave: over here
     move(c, "r", (1.7, 0.2, -0.2, 0.08), (2.85, 0.1, 0.06, 0.2), (3.32, 0.1, 0.06, 0.2), (4.2, 0.22, -0.18, 0.0))
     for s, a in SIDES:
@@ -93,7 +94,7 @@ def wait(name="wait"):
     jump(c, 0, 0.01, 0, E, True); alive(c, 0, E, 2.6, 1.1)
     # a second look at the lamps, legs still swinging, a longer breath
     for ch in c.keys: c.keys[ch] = L8(c.keys[ch])
-    for i in range(8): c.key("f.r.z", (3.4 + i * 0.29, (0.034 if i % 2 else -0.02) * 0.6)); c.key("f.l.z", (3.4 + i * 0.29, (-0.02 if i % 2 else 0.034) * 0.6))
+    for i in range(8): c.key("f.r.z", (3.4 + i * 0.29, (0.018 if i % 2 else -0.012) * 0.6)); c.key("f.l.z", (3.4 + i * 0.29, (-0.012 if i % 2 else 0.018) * 0.6))
     c.key("d.yaw", (3.75, 20), (4.6, 22), (5.2, 4)); c.key("d.pitch", (3.8, -16), (4.6, -18), (5.2, 6)); c.key("d.roll", (4.2, -6), (5.2, 0)); c.key("s.pitch", (4.2, 1), (4.75, 9), (5.3, 3))
     for q in ps:
         if q.on > 3: q.on += D
@@ -101,16 +102,16 @@ def wait(name="wait"):
     S.act(name, c, ps, E + D, fast=[(6.85 + D, 7.7 + D)], face=L8([(0, "light"), (1.5, "calm"), (3.8, "surprised"), (4.4, "glad"), (8.86, "joy")]), blink=[0.8, 1.44, 2.5, 3.7, 4.68] + [x + D for x in (3.66, 4.34, 5.6, 6.84, 8.0, 8.8)], marks=dict(off=off + D, hit=on + D))
 
 
-def late(name, stop, first, second):
+def late(name, stop, first, second, dt=0.18):
     """comes running, bends over with the hands on the knees (`second`: or puts the head back, hands on the hips); up again, claps for the one who has been there all the time"""
-    E = 6.4; c = Curves(name); n = math.ceil(stop / 0.2) + 3; ps = strides(first, n, 0.21, 0.28, 0.07, stop, z=-0.04, stance=0.5); T = stop
-    run(c, ps, swing=28, elbow=70); swing_arms(c, T + 0.6); a = 1 if first == "l" else -1; other = "r" if first == "l" else "l"
+    E = 6.4; c = Curves(name); n = math.ceil(stop / dt) + 3; ps = strides(first, n, dt, 0.28, 0.07, stop, z=-0.04, stance=0.5); T = stop
+    run(c, ps, swing=22, elbow=64); swing_arms(c, T + 0.6); a = 1 if first == "l" else -1; other = "r" if first == "l" else "l"
     ps[-1].off = 99; ps[-1].push = 0; ps[-2].off = T - 0.07; step(ps, other, T - 0.07, T + 0.18, -a * 0.09, 0.08, -a * 6, push=30); step(ps, first, T + 0.2, T + 0.4, a * 0.09, 0.05, a * 6)
     keys(c, hz=[(T, -0.03), (T + 0.26, 0.1), (T + 0.5, 0.06), (E, 0.055)], hx=[(T + 0.3, 0), (E, 0)], hy=[(T + 0.05, -0.02), (T + 0.3, -0.032), (T + 0.7, -0.026), (T + 1.6, -0.024), (T + 2.1, 0), (E, -0.004)], h_yaw=[(T + 0.2, 0), (E, 0)], h_roll=[(T + 0.2, 0), (E, 0)])
     k = 0.15 if second else 1
     keys(c, s_pitch=[(T + 0.05, 4), (T + 0.25, -8), (T + 0.65, 30 * k), (T + 1.6, 28 * k), (T + 2.1, 0), (E, 0)], c_pitch=[(T + 0.07, 2), (T + 0.27, -6), (T + 0.65, 14 * k), (T + 1.6, 12 * k), (T + 2.1, -3), (E, -2)])
-    # heading 90°: the winner sits ahead, the audience is on the right hand
-    keys(c, d_pitch=[(T + 0.15, 4), (T + 0.65, -14 if second else 30), (T + 1.3, -10 if second else 26), (T + 1.7, 0), (T + 2.6, -3), (E, -3)], d_yaw=[(0, 0), (T + 1.5, 0), (T + 2.0, -26), (T + 2.8, -24), (T + 3.3, -4), (E, -30)], d_roll=[(0, 0), (T + 0.4, 0), (T + 0.8, 6 if second else 0), (T + 2.0, -5), (E, 5)], c_yaw=[(T + 0.05, 0), (T + 1.5, 0), (T + 2.1, -20), (E, -22)])
+    # heading about 78°: the winner sits ahead, the audience is on the right hand
+    keys(c, d_pitch=[(T + 0.15, 4), (T + 0.65, -14 if second else 30), (T + 1.3, -10 if second else 26), (T + 1.7, 0), (T + 2.6, -3), (E, -3)], d_yaw=[(0, 0), (T + 1.5, 0), (T + 2.0, -44), (T + 2.8, -42), (T + 3.3, -16), (E, -44)], d_roll=[(0, 0), (T + 0.4, 0), (T + 0.8, 6 if second else 0), (T + 2.0, -5), (E, 5)], c_yaw=[(T + 0.05, 0), (T + 1.5, 0), (T + 2.1, -20), (E, -22)])
     for s, b in SIDES:
         pole(c, s, E, 0.9, -0.55, -0.25); c.key(f"a.{s}.out", (0, 2), (T, 3), (T + 0.27, 34), (T + 0.6, 10), (E, 4)); c.key(f"w.{s}.bend", (0, 4), (T + 0.4, 4), (T + 0.8, 30), (T + 1.6, 30), (T + 2.1, 8), (E, 8))
         spot = (0.205, -0.12, 0.05) if second else (0.13, -0.2, 0.18); hand(c, s, T + 0.35, T + 0.8, (T + 0.35, 0.2, -0.2, 0.14), (T + 0.8, *spot), (T + 1.6, *spot), (T + 2.1, 0.12, -0.06, 0.2))
@@ -126,7 +127,7 @@ L8 = lambda ks: [(k[0] + D if k[0] > 3.3 else k[0], *k[1:]) for k in ks]
 L9 = lambda ks: [(k[0] if k[0] == 10.2 + D else L8([k])[0][0], *k[1:]) for k in ks]
 
 S = Scene()
-duo("close.a", True); duo("close.b", False); comeback(); wait(); late("late.a", 1.5, "l", False); late("late.b", 1.7, "r", True)
+duo("close.a", True); duo("close.b", False); comeback(); wait(); late("late.a", 1.85, "l", False); late("late.b", 1.7, "r", True)
 # ---------- close: x = ∓0.37 each; the hands meet in the middle
 def pair(n, partner, both):
     E = 9.0
@@ -146,11 +147,11 @@ S.edit("comeback", E, [["p1", "comeback", 0, 0, 0, 0]], [
     dict(id="face", t=(4.86, 6.88), mm=[(0, 62)], x=[(4.8, -0.95), (6.9, -0.72)], y=[(4.8, 0.7), (6.9, 0.8)], z=[(4.8, 3.0), (6.9, 2.75)], at=(0, 0.83, 0.03), side=[(4.8, -0.27), (6.9, -0.28)], shake=0.7),
     dict(id="joy", t=(6.88, E), mm=[(0, 35)], x=[(6.8, -0.42), (E, -0.25)], y=[(6.8, 0.3), (E, 0.44)], z=[(6.8, 2.75), (E, 2.95)], at=(0, 0.7, 0), side=[(6.8, -0.5), (E, -0.5)], shake=0.9),
 ], dict(back=[(0, 0.25), (1.2, 0.7), (3, 0.8), (E, 1)], rim=[(0, 0.35), (1.2, 0.9), (4.8, 0.9), (E, 0.7)], key=[(0, 0), (4.5, 0), (4.8, 0.3), (5.3, 0.95), (E, 1)], fill=[(0, 0.1), (3.2, 0.3), (4.8, 0.35), (5.6, 0.6), (7.4, 1), (E, 1)], wash=[(0, 0), (6.4, 0), (7.6, 0.9), (E, 1)], haze=[(0, 0.7), (2, 1), (5, 0.6), (E, 0.45)], back_z=[(0, -0.5), (E, 0)]), dict(name=5.2, joy=6.95, print=8.5, side=-1, look=0))
-# ---------- runaway: the crate on the right, the others come from the left
+# ---------- runaway: the crate on the right, the others come from the left, from outside the picture: they are not there before their second
 E = 10.2 + D
-S.edit("runaway", E, [["p1", "wait", 0.52, -0.34, 0, 0], ["p2", "late.a", -0.2, 0.02, 52, 3.35 + D], ["p3", "late.b", -0.84, -0.2, 58, 3.8 + D]], [
+S.edit("runaway", E, [["p1", "wait", 0.52, -0.34, 0, 0], ["p2", "late.a", -0.5, 0.02, 76, 3.64 + D], ["p3", "late.b", -1.1, -0.16, 80, 4.05 + D]], [
     dict(id="alone", t=(0, 3.62 + D), mm=[(0, 46)], x=L9([(0, -0.35), (3.7, 0.15)]), y=L9([(0, 0.5), (3.7, 0.6)]), z=L9([(0, 3.6), (3.7, 3.3)]), at=(0.52, 0.76, -0.25), side=L9([(0, 0.42), (3.7, 0.42)]), shake=0.8),
     dict(id="come", t=(3.62 + D, 8.62 + D), mm=[(0, 38)], x=L9([(3.6, 0.35), (8.7, -0.05)]), y=L9([(3.6, 0.55), (8.7, 0.6)]), z=L9([(3.6, 3.95), (8.7, 3.8)]), at=(-0.1, 0.62, -0.1), shake=1.0),
-    dict(id="joy", t=(8.62 + D, E), mm=[(0, 40)], x=L9([(8.6, 0.5), (E, 0.4)]), y=L9([(8.6, 0.42), (E, 0.5)]), z=L9([(8.6, 3.35), (E, 3.2)]), at=(0.36, 0.68, 0), side=L9([(8.6, 0.2), (E, 0.2)]), shake=0.8),
-], dict(back=L9([(0, 0), (0.6, 0.5), (E, 0.8)]), rim=L9([(0, 0), (0.6, 0.8), (E, 0.6)]), key=L9([(0, 0), (0.7, 0), (1.3, 0.9), (E, 1)]), fill=L9([(0, 0), (1.4, 0.35), (4, 0.6), (6, 0.9), (E, 1)]), wash=L9([(0, 0), (4, 0.05), (8, 0.35), (9.4, 0.9), (E, 0.9)]), haze=L9([(0, 0.3), (1, 0.9), (E, 0.45)]), key_x=L9([(0, 0.5), (3.6, 0.5), (5.0, -0.1), (E, 0)]), wide=L9([(0, 0), (3.6, 0), (5.0, 1), (E, 1)]), back_x=L9([(0, 0.4), (3.6, 0.4), (5, 0), (E, 0)])), dict(name=1.5, second=5.1 + D, third=5.9 + D, joy=8.8 + D, print=10.05 + D, side=1, look=0.52, crate=0.52, plain=1))
+    dict(id="joy", t=(8.62 + D, E), mm=[(0, 40)], x=L9([(8.6, 0.5), (E, 0.4)]), y=L9([(8.6, 0.42), (E, 0.5)]), z=L9([(8.6, 3.35), (E, 3.2)]), at=(0.3, 0.68, 0), side=L9([(8.6, 0.2), (E, 0.2)]), shake=0.8),
+], dict(back=L9([(0, 0), (0.6, 0.5), (E, 0.8)]), rim=L9([(0, 0), (0.6, 0.8), (E, 0.6)]), key=L9([(0, 0), (0.7, 0), (1.3, 0.9), (E, 1)]), fill=L9([(0, 0), (1.4, 0.35), (4, 0.6), (6, 0.9), (E, 1)]), wash=L9([(0, 0), (4, 0.05), (8, 0.35), (9.4, 0.9), (E, 0.9)]), haze=L9([(0, 0.3), (1, 0.9), (E, 0.45)]), key_x=L9([(0, 0.5), (3.6, 0.5), (5.0, -0.1), (E, 0)]), wide=L9([(0, 0), (3.6, 0), (5.0, 1), (E, 1)]), back_x=L9([(0, 0.4), (3.6, 0.4), (5, 0), (E, 0)])), dict(name=1.5, second=5.5 + D, third=6.1 + D, joy=8.8 + D, print=10.05 + D, side=1, look=0.52, crate=0.52, plain=1))
 S.write("stories")

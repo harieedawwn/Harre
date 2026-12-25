@@ -20,25 +20,56 @@ describe("import", () => {
       if (r.ok) {
         expect([...r.images.keys()].sort()).toEqual(imageRefs(r.quiz).map(([, p]) => p).sort());
         const again = importJsonText(JSON.stringify(r.quiz)); // normalised output re-imports (images aside)
-        expect(again.ok || again.issues.every((i) => i.code === "image_missing")).toBe(true);
+        expect(again.ok).toBe(true);
       }
     }
   });
 
-  it("reports a missing image with its path, and builds a pasteable report", () => {
-    const quiz = { harre: 1, title: "T", questions: [{ type: "info", prompt: "p", image: "images/nope.webp" }] };
-    const r = importZip(zipSync({ "quiz.json": strToU8(JSON.stringify(quiz)) }));
-    expect(r.ok).toBe(false);
-    if (r.ok) return;
-    expect(r.issues).toEqual([expect.objectContaining({ path: "questions[0].image", code: "image_missing" })]);
-    expect(issuesReport(r.issues)).toContain("questions[0].image: ");
-    expect(issuesReport(r.issues)).toContain("images/nope.webp");
-  });
+  /** a zip of these files; the quiz has one question with `image` */
+  const zipOf = (image: string, files: Record<string, Uint8Array>, json = "quiz.json", wrap = (x: string) => x) =>
+    importZip(zipSync({ [json]: strToU8(wrap(JSON.stringify({ harre: 1, title: "T", questions: [{ type: "info", prompt: "p", image }] }))), ...files }));
+  const found = (r: ReturnType<typeof importZip>) => (r.ok ? { missing: r.missing, n: r.images.size, same: r.images.has(r.quiz.questions[0]!.image ?? "") } : r.issues);
+  const fine = { missing: [], n: 1, same: true };
 
-  it("accepts a zip wrapped in one folder, with ./ and backslash paths, ignoring __MACOSX", () => {
-    const quiz = { harre: 1, title: "T", questions: [{ type: "info", prompt: "p", image: "images/a.png" }] };
-    const r = importZip(zipSync({ "bai/quiz.json": strToU8(JSON.stringify(quiz)), "bai/images/a.png": png, "__MACOSX/x": png }));
-    expect(r.ok).toBe(true);
+  it("a picture that is not there: the quiz opens, each question is named once", () => {
+    const quiz = { harre: 1, title: "T", questions: [{ type: "info", prompt: "p" }, { type: "choice", prompt: "p", image: "images/a.png", choices: [{ image: "images/b.png", correct: true }, "x"] }, { type: "pinpoint", prompt: "p", image: "images/map.png", regions: [{ x: 0, y: 0, w: 1, h: 1 }] }] };
+    for (const r of [importZip(zipSync({ "quiz.json": strToU8(JSON.stringify(quiz)) })), importJsonText(JSON.stringify(quiz))]) {
+      if (!r.ok) throw new Error(issuesReport(r.issues));
+      expect(r.missing).toEqual([{ n: 2, paths: ["images/a.png", "images/b.png"] }, { n: 3, paths: ["images/map.png"] }]);
+      expect(imageRefs(r.quiz)).toEqual([]);
+    }
+  });
+  it("everything inside one folder", () => {
+    expect(found(zipOf("images/a.png", { "bai/images/a.png": png }, "bai/quiz.json"))).toEqual(fine);
+    expect(found(zipOf("images/a.png", { "x/bai/images/a.png": png }, "x/bai/quiz.json"))).toEqual(fine);
+  });
+  it("the only JSON may have any name, two unknown ones may not", () => {
+    expect(found(zipOf("images/a.png", { "images/a.png": png }, "de-thi.JSON"))).toEqual(fine);
+    expect(zipOf("images/a.png", { "b.json": strToU8("{}") }, "a.json")).toMatchObject({ ok: false, issues: [{ code: "zip_no_quiz" }] });
+  });
+  it("Windows backslashes, in the zip and in the JSON", () => {
+    expect(found(zipOf("images/a.png", { "bai\\images\\a.png": png }, "bai\\quiz.json"))).toEqual(fine);
+    expect(found(zipOf(".\\images\\a.png", { "images/a.png": png }))).toEqual(fine);
+  });
+  it("__MACOSX and its twins do not count", () => {
+    expect(found(zipOf("images/a.png", { "images/a.png": png, "__MACOSX/._de.json": png, "__MACOSX/images/._a.png": png, "images/._a.png": png }, "de.json"))).toEqual(fine);
+  });
+  it("upper and lower case", () => {
+    expect(found(zipOf("images/cau-01.png", { "Images/Cau-01.PNG": png }, "Quiz.json"))).toEqual(fine);
+  });
+  it("another picture ending than written, but never a guess between two", () => {
+    expect(found(zipOf("images/cau-01.png", { "images/cau-01.jpg": png, "images/cau-01-a.jpg": png }))).toEqual(fine);
+    expect(found(zipOf("images/cau-01.png", { "images/cau-01.jpg": png, "images/cau-01.webp": png }))).toMatchObject({ missing: [{ n: 1 }] });
+  });
+  it("pictures beside the JSON instead of in images/", () => {
+    expect(found(zipOf("images/a.png", { "a.png": png }))).toEqual(fine);
+    expect(found(zipOf("a.png", { "images/a.png": png }))).toEqual(fine);
+  });
+  it("JSON inside a fence, with words around it", () => {
+    const fence = (x: string) => `Đây là bộ câu hỏi {xong}:\n\`\`\`json\n${x}\n\`\`\`\nChúc bạn dạy tốt!`;
+    expect(found(zipOf("images/a.png", { "images/a.png": png }, "quiz.json", fence))).toEqual(fine);
+    expect(importJsonText(fence('{"harre":1,"title":"T","questions":[{"type":"info","prompt":"p"}]}')).ok).toBe(true);
+    expect(importJsonText('Của bạn: {"harre":1,"title":"T","questions":[{"type":"info","prompt":"p"}]}').ok).toBe(true);
   });
 
   it("errors: bad json, bad zip, no quiz.json", () => {
@@ -47,11 +78,8 @@ describe("import", () => {
     expect(importFiles(new Map([["a.txt", png]]))).toMatchObject({ ok: false, issues: [{ code: "zip_no_quiz" }] });
   });
 
-  it("plain JSON with an image reference reports it missing; shorthand still works", () => {
-    const q = { harre: 1, title: "T", questions: [{ type: "choice", prompt: "p", image: "images/a.png", choices: ["x", "y"], answer: "A" }] };
-    expect(importJsonText(JSON.stringify(q))).toMatchObject({ ok: false, issues: [{ code: "image_missing" }] });
-    q.questions[0]!.image = undefined as never;
-    expect(importJsonText(JSON.stringify(q)).ok).toBe(true);
+  it("shorthand works in plain JSON", () => {
+    expect(importJsonText(JSON.stringify({ harre: 1, title: "T", questions: [{ type: "choice", prompt: "p", choices: ["x", "y"], answer: "A" }] })).ok).toBe(true);
   });
 });
 
@@ -110,7 +138,8 @@ describe("ai-guide.md", () => {
     expect(ex.length).toBeGreaterThan(0);
     for (const e of ex) {
       expect(importJsonText(e)).toMatchObject({ ok: true });
-      expect(importZip(zipSync({ "quiz.json": strToU8(e) }))).toMatchObject({ ok: true });
+      const refs = [...e.matchAll(/"(images\/[^"]+)"/g)].map((m) => m[1]!);
+      expect(importZip(zipSync({ "quiz.json": strToU8(e), ...Object.fromEntries(refs.map((p) => [p, png])) }))).toMatchObject({ ok: true, missing: [] });
     }
   });
 });

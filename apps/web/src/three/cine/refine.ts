@@ -13,16 +13,16 @@ function welded(pos: ArrayLike<number>): Uint32Array {
   }
   return out;
 }
-/** Marks what hangs round both legs (skirts, long tunics, robes, capes) with the way out from the body; everything else gets zero. Rig units. */
+/** Marks what hangs round both legs (skirts, long tunics, robes, capes) with the way out from the body; everything else gets zero. What hangs behind only (a cape) is 0.6 long. Rig units. */
 export function drapes(g: THREE.BufferGeometry): THREE.BufferGeometry {
   const p = g.getAttribute("position").array, idx = g.index!.array, K = welded(p), n = K.length, up = Uint32Array.from(K), out = new Float32Array(n * 3);
   const root = (a: number) => { while (up[a] !== a) a = up[a] = up[up[a]!]!; return a; };
   for (let i = 0; i < idx.length; i += 3) for (const k of [1, 2]) up[root(up[idx[i + k]!]!)] = root(up[idx[i]!]!);
-  const box = new Map<number, [number, number, number, number]>(); // left, right, low, high
-  for (let i = 0; i < n; i++) { const r = root(i), b = box.get(r) ?? [9, -9, 9, -9], x = p[i * 3]!, y = p[i * 3 + 1]!; box.set(r, [Math.min(b[0], x), Math.max(b[1], x), Math.min(b[2], y), Math.max(b[3], y)]); }
+  const box = new Map<number, [number, number, number, number, number]>(); // left, right, low, high, front
+  for (let i = 0; i < n; i++) { const r = root(i), b = box.get(r) ?? [9, -9, 9, -9, -9], x = p[i * 3]!, y = p[i * 3 + 1]!; box.set(r, [Math.min(b[0], x), Math.max(b[1], x), Math.min(b[2], y), Math.max(b[3], y), Math.max(b[4], p[i * 3 + 2]!)]); }
   for (let i = 0; i < n; i++) {
-    const [l, r, low, high] = box.get(root(i))!, x = p[i * 3]!, z = p[i * 3 + 2]!, d = Math.hypot(x, z);
-    if (l < -0.2 && r > 0.2 && low < 0.41 && high - low > 0.12 && p[i * 3 + 1]! < 0.72 && d > 0.05) out.set([x / d, 0, z / d], i * 3);
+    const [l, r, low, high, front] = box.get(root(i))!, x = p[i * 3]!, z = p[i * 3 + 2]!, d = Math.hypot(x, z);
+    if (l < -0.2 && r > 0.2 && low < 0.41 && high - low > 0.12 && p[i * 3 + 1]! < 0.72 && d > 0.05) { const k = front < 0.05 ? 0.6 : 1; out.set([(k * x) / d, 0, (k * z) / d], i * 3); }
   }
   // what is sewn on (zips, sashes, buttons, prints) goes with the cloth, a little in front of it: its way out is 1.5 long
   const cloth: number[] = [], NEAR = 0.05;

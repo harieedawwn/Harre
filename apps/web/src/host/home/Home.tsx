@@ -13,7 +13,7 @@ import s from "./home.module.css";
 const SAMPLE_N = 8;
 /** the built-in quiz; its theme is the one in core's sample-vi.json */
 export const sampleItem = (): LibraryItem => ({ id: "", title: t("home.sample"), n: SAMPLE_N, theme: { color: "bronze", ground: "class" }, mode: lastMode("") });
-const facts = (x: LibraryItem) => [x.n !== undefined && t("home.questionCount", { n: x.n }), x.at && t("home.lastPlayed", { when: when(x.at) })].filter(Boolean).join(", ");
+export const facts = (x: LibraryItem) => [x.n !== undefined && t("home.questionCount", { n: x.n }), x.at && t("home.lastPlayed", { when: when(x.at) })].filter(Boolean).join(", ");
 /** the first five covers make the shelf, the rest follow in rows */
 const SHELF = 5;
 
@@ -87,7 +87,7 @@ export function Home({ busy, err, onQuiz, onTool, top }: { /** a line above ever
       <header className={s.top}>
         <h1 className="x">{t("app.name")}</h1>
         <JoinField />
-        <a className={s.btn2} {...link("/host?library")}>{t("lib.title")}</a>
+        <a className={s.btn2} {...link("/host?library")}>{t("sets.title")}</a>
         <a className={s.btn} {...link("/host?edit")}>{t("home.newQuiz")}</a>
       </header>
       {err && <p role="alert" className={s.err}>{t(err as "net.overloaded")}</p>}
@@ -124,10 +124,10 @@ export function Chooser({ quiz, busy, err, onBack, onMode, onHide }: { /** betwe
 }
 
 /** "Another quiz" from the end of a game. */
-export function QuizPicker({ busy, onBack, onPick, onLibrary }: { busy: boolean; onBack: () => void; onLibrary: () => void; onPick: (x: LibraryItem) => void }) {
+export function QuizPicker({ busy, onBack, onPick }: { busy: boolean; onBack: () => void; onPick: (x: LibraryItem) => void }) {
   return (
     <main className={s.home}>
-      <header className={s.top}><h1 className="x">{t("home.pickQuiz")}</h1><button type="button" className={s.btn2} onClick={onLibrary}>{t("lib.title")}</button></header>
+      <header className={s.top}><h1 className="x">{t("home.pickQuiz")}</h1></header>
       <section><Library onOpen={onPick} busy={busy} edit={false} /></section>
       <Ctl><Sec onClick={onBack}>{t("editor.back")}</Sec></Ctl>
     </main>
@@ -135,10 +135,10 @@ export function QuizPicker({ busy, onBack, onPick, onLibrary }: { busy: boolean;
 }
 
 /** The hall goes on: a quiz (then its mode) or another class tool, with the same people. */
-export function NextUp({ busy, onBack, onQuiz, onTool, onLibrary }: { busy: boolean; onBack: () => void; onLibrary: () => void; onQuiz: (x: LibraryItem) => void; onTool: (id: ModeId) => void }) {
+export function NextUp({ busy, onBack, onQuiz, onTool }: { busy: boolean; onBack: () => void; onQuiz: (x: LibraryItem) => void; onTool: (id: ModeId) => void }) {
   return (
     <main className={s.home}>
-      <header className={s.top}><h1 className="x">{t("hall.next")}</h1><button type="button" className={s.btn2} onClick={onLibrary}>{t("lib.title")}</button></header>
+      <header className={s.top}><h1 className="x">{t("hall.next")}</h1></header>
       <section aria-label={t("home.quizzes")}><Library onOpen={onQuiz} busy={busy} edit={false} /></section>
       <section aria-label={t("home.tools")}><Tools busy={busy} onTool={onTool} but="hall" /></section>
       <Ctl><Sec onClick={onBack}>{t("editor.back")}</Sec></Ctl>

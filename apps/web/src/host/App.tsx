@@ -39,6 +39,7 @@ import { playBoardCues, useViewSounds } from "../sound";
 import s from "./host.module.css";
 
 const itemOf = (id: string): LibraryItem => { const p = picked(id); return library().find((x) => x.id === id) ?? (p ? pickedItem(p) : { ...sampleItem(), id }); };
+const Sets = lazy(() => import("./home/Sets").then((m) => ({ default: m.Sets })));
 const QuestionLibrary = lazy(() => import("./library/Library").then((m) => ({ default: m.QuestionLibrary })));
 const Music = lazy(() => import("./music/Music"));
 const KeepSheet = lazy(() => import("./library/Save").then((m) => ({ default: m.KeepSheet })));
@@ -235,7 +236,7 @@ export function App() {
   const [kept, setKept] = useState(0);
   const chosen = useMemo(() => picked(current()?.quizId), [view?.code, view?.phase, kept]); // eslint-disable-line react-hooks/exhaustive-deps
   const query = useSearch();
-  const shelf = !view && page.p === "home" && new URLSearchParams(query).has("library");
+  const shelf = !view && page.p === "home" && new URLSearchParams(query).has("questions"), sets = !view && page.p === "home" && new URLSearchParams(query).has("library");
   const playing = itemOf(current()?.quizId ?? "");
   const over = view && OVER.has(view.phase);
   const under = useUnder(view && "boost" in view ? (view as QuizView) : null, now);
@@ -260,9 +261,11 @@ export function App() {
     const quiz = page.quiz;
     body = <Chooser quiz={quiz} busy={busy} err={err} onBack={() => vt(() => setPage(page.back ?? { p: "home" }))} onMode={(m) => (view ? next(m, quiz.id) : void create(m, quiz.id || undefined))} onHide={view ? () => next("picker") : undefined} />;
   } else if (page.p === "next" && view) {
-    body = <NextUp busy={busy} onBack={() => vt(() => setPage({ p: "home" }))} onQuiz={(quiz) => vt(() => setPage({ p: "mode", quiz }))} onTool={(m) => next(m)} onLibrary={() => vt(() => setPage({ p: "library", back: page }))} />;
+    body = <NextUp busy={busy} onBack={() => vt(() => setPage({ p: "home" }))} onQuiz={(quiz) => vt(() => setPage({ p: "mode", quiz }))} onTool={(m) => next(m)} />;
   } else if (page.p === "quiz" && view) {
-    body = <QuizPicker busy={busy} onBack={() => vt(() => setPage({ p: "home" }))} onPick={(x) => next(viewMode(view), x.id)} onLibrary={() => vt(() => setPage({ p: "library", back: page }))} />;
+    body = <QuizPicker busy={busy} onBack={() => vt(() => setPage({ p: "home" }))} onPick={(x) => next(viewMode(view), x.id)} />;
+  } else if (sets) {
+    body = <Suspense fallback={null}><Sets busy={busy} onOpen={(quiz) => { setErr(null); vt(() => setPage({ p: "mode", quiz, back: page })); }} /></Suspense>;
   } else if (shelf || (page.p === "library" && view)) {
     const back = page.p === "library" ? page.back : null;
     body = <Suspense fallback={null}><QuestionLibrary busy={busy} onBack={() => (back ? vt(() => setPage(back)) : go("/host"))}

@@ -37,7 +37,7 @@ async function upload(page: Page, name: string, body: Uint8Array | string) {
   await page.getByRole("button", { name: t("editor.save"), exact: true }).click();
   await expect(page.getByTestId("status")).toHaveText(t("editor.saved"));
 }
-const open = async (page: Page) => { await page.goto("/host"); await page.getByRole("link", { name: t("lib.title") }).click(); };
+const open = async (page: Page) => { await page.goto("/host?questions"); };
 const rows = (page: Page) => page.getByTestId("lib-row");
 const tick = (page: Page, prompt: string) => page.getByRole("checkbox", { name: t("lib.tick", { q: prompt }) });
 const btn = (page: Page, k: keyof typeof vi, v = {}) => page.getByRole("button", { name: t(k, v), exact: true });

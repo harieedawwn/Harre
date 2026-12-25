@@ -6,4 +6,4 @@ User writes bugs and wishes here. Executors fix small items in their own area an
 
 ## Later
 - Tracks for 40, 45, 60 s, Google sign-in.
-- **Library (user, 2026-12-26):** not single questions. He wants a library of whole sets like Kahoot's: cards with a picture, name and number of questions, a search field, press one and play. The page "Thư viện câu hỏi" (tick questions, random, filters) goes. Not begun.
+- The library is now whole quizzes (`host/home/Sets.tsx`, `/host?library`). The page of single questions (`host/library/**`, `/host?questions`) is linked from nowhere; remove it with its texts and the button "Lấy từ thư viện" in the editor when the user agrees.

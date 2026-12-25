@@ -1,26 +1,36 @@
-/** Full screen on the projector: the bar goes, comes with the mouse, and the keys work without it. */
+/** Full screen on the projector and the bar that folds away. */
 import { expect, test } from "@playwright/test";
 import { createRoom, hostPage, vi, watch } from "./m1.helpers";
 
-test("full screen hides the bar until the mouse moves", async ({ browser }) => {
+test("the bar folds away to one button; full screen folds it by itself", async ({ browser }) => {
   const errors: string[] = [], room = await createRoom({ mode: "hall" }), page = await hostPage(browser, room);
   watch(page, "host", errors);
-  const bar = page.locator("footer"), shown = async () => { const r = (await bar.boundingBox())!; return r.y < page.viewportSize()!.height - 20; };
-  const h = (await bar.boundingBox())!.height;
+  const bar = page.locator("footer"), show = page.getByRole("button", { name: vi["host.barShow"] });
+  const whole = () => page.evaluate(() => (document.querySelector("footer")!.previousElementSibling as HTMLElement).clientHeight === innerHeight);
+  await expect(bar).toBeVisible();
+  await page.getByRole("button", { name: vi["host.barHide"] }).click();
+  await expect(bar).toBeHidden();
+  expect(await whole()).toBe(true);
+  await show.click();
+  await expect(bar).toBeVisible();
   await page.getByRole("button", { name: vi["host.full"] }).click();
-  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
-  await page.mouse.move(400, 200);
-  await expect.poll(shown).toBe(true);
-  await expect.poll(shown, { timeout: 6000 }).toBe(false);
-  // the picture has the whole window
-  expect(await page.evaluate(() => (document.querySelector("footer")!.previousElementSibling as HTMLElement).clientHeight === innerHeight)).toBe(true);
+  await expect(bar).toBeHidden();
   await page.mouse.move(500, 300);
-  await expect.poll(shown).toBe(true);
+  await page.mouse.move(300, 400);
+  await page.waitForTimeout(400);
+  await expect(bar).toBeHidden();
+  expect(await whole()).toBe(true);
+  await show.click(); // under the picture, never over it
+  await expect(bar).toBeVisible();
+  expect(await whole()).toBe(false);
+  await page.keyboard.press("b");
+  await expect(bar).toBeHidden();
   await page.keyboard.press("f");
-  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
-  await page.waitForTimeout(2500);
-  expect(await shown()).toBe(true);
-  expect((await bar.boundingBox())!.height).toBe(h);
+  await expect(bar).toBeVisible();
+  // game and music have a volume each
+  await page.getByRole("button", { name: vi["settings.menu"] }).click();
+  await expect(page.getByLabel(new RegExp(vi["settings.gameVolume"]))).toBeVisible();
+  await expect(page.getByLabel(new RegExp(vi["settings.musicVolume"]))).toBeVisible();
   expect(errors).toEqual([]);
 });
 

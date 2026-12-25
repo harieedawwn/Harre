@@ -47,7 +47,7 @@ Primary buttons on the host press softly (`.btn` in a CSS module, or `data-prima
 - The button is in the bar beside the strip, so it never covers the stage. Untouched for 3 s the panel closes and the button fades to 30 %. Gone in films and duels.
 
 ## Music and effects together
-Both music channels go straight to the output, beside the limiter of the effects, and follow the switch and the volume of the effects as well as their own slider. Tracks come out at −16 LUFS ± 0.6; at the starting volumes that is 9 dB under the loudest 0.4 s of `q.reveal`, and with every volume at its top the sum peaks at −0.3 dBTP. Cues of question, reveal and ending dip the music by 4 dB for half a second. `e2e/music.spec.ts` measures all of this.
+Both music channels go straight to the output, beside the limiter of the effects, and follow the switch of the effects but only their own volume ("Âm lượng nhạc" beside "Âm lượng trò chơi" in the menu). Tracks come out at −16 LUFS ± 0.6; at the starting volumes that is 9 dB under the loudest 0.4 s of `q.reveal`, and with every volume at its top the sum peaks at −0.3 dBTP. Cues of question, reveal and ending dip the music by 4 dB for half a second. `e2e/music.spec.ts` measures all of this.
 
 ## Engine
 `apps/web/src/sound/`: Web Audio, buffers decoded ahead of time, unlock on first gesture, resume after interruption, silent while the page is hidden. Setting per device in `harre.sound.host` (on, 60 %) and `harre.sound.play` (muted), read with `useSound()`.

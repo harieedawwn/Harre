@@ -90,7 +90,7 @@ test("cup: two are drawn, one duel to the champion; a watcher backs and cheers; 
   await phones[2]!.locator('[data-emote="clap"]').click();
   await phones[0]!.locator('[data-pad][data-i="1"]').click(); // waits until they wake
   await phones[1]!.locator('[data-pad][data-i="0"]').click();
-  await expect(host.getByTestId("score-1")).toHaveText("1");
+  await expect(host.getByTestId("score-1")).toHaveText("3");
   await expect(host.getByTestId("score-0")).toHaveText("−1");
   await expect(phones[1]!.getByText(v["cup.right"]!, { exact: true })).toBeVisible();
   // pause in the next question: the pads go dark, the clock of the duel stands

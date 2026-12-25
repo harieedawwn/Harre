@@ -113,9 +113,9 @@ const ON = ["#fff", "#fff", "var(--on3)", "#fff"];
 /** The name fills the screen: sized to its length, never cut. */
 function Band({ names }: { names: { id: string; name: string; spot: number }[] }) {
   const longest = Math.max(...names.map((n) => n.name.length));
-  const lines = names.length > 2 ? 2 : 1;
+  const lines = names.length > 12 ? 4 : names.length > 6 ? 3 : names.length > 2 ? 2 : 1;
   const per = Math.ceil(names.length / lines);
-  const size = Math.min(names.length === 1 ? 160 : names.length === 2 ? 104 : 76, 1440 / (longest * 0.74 * per + per * 0.6));
+  const size = Math.min(names.length === 1 ? 160 : names.length === 2 ? 104 : lines === 2 ? 76 : lines === 3 ? 60 : 46, 1440 / (longest * 0.74 * per + per * 0.6));
   return (
     <div className={s.band} data-testid="caught" style={{ ["--cc" as string]: `var(--c${(names[0]!.spot % 4) + 1})`, ["--on" as string]: ON[names[0]!.spot % 4] }}>
       <p>{t("picker.found")}</p>
@@ -165,7 +165,7 @@ function Panel({ v, cmd, openList }: { v: PickerHostView; cmd: (c: object) => vo
         </label>
         <label>{t("picker.catches")}
           <select value={st.catches} disabled={st.seeker === "manual"} onChange={(e) => set({ catches: Number(e.target.value) })}>
-            {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
+            {[1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20].map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
         </label>
         <label>{t("picker.pace")}

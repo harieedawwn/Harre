@@ -29,5 +29,14 @@ export function readMs(prompt: string, picture: boolean, pace: keyof typeof PACE
   const base = Math.min(4400, Math.max(1100, 850 + 40 * readable(prompt)));
   return Math.round((base + (picture ? 1100 : 0)) * PACE[pace]);
 }
+/** Quick answers are worth more. Seconds on the ring: up to the first +3, up to the second +2, after that +1. */
+const QUICK: Record<number, readonly [number, number]> = { 3: [1, 2], 5: [2, 3], 8: [3, 5], 10: [4, 7] };
+/** the two moments at which it gets less, ms on the ring */
+export const quickMs = (answer: number): readonly [number, number] => { const q = QUICK[answer] ?? [answer * 0.4, answer * 0.65]; return [q[0] * 1000, q[1] * 1000]; };
+/** @param ms since the ring began to run (negative = before)  @param answer seconds of the ring */
+export function speedPoints(ms: number, answer: number): 1 | 2 | 3 {
+  const [three, two] = QUICK[answer] ?? [answer * 0.4, answer * 0.65];
+  return ms <= three * 1000 ? 3 : ms <= two * 1000 ? 2 : 1;
+}
 /** from the moment the answers stand to the start of the ring */
 export const ringMs = (answers: readonly string[]): number => Math.min(3000, 500 + 30 * Math.max(0, answers.reduce((n, a) => n + readable(a), 0) - 40));

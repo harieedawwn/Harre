@@ -64,6 +64,25 @@ export function Tree({ v, now, fresh }: { v: CupHostView; now: Now; fresh: boole
   // a new mount shows its own change
   useEffect(() => () => { shown.current = { key: "", since: 0 }; }, []);
 
+  // the whole tree first, then a little closer to the next two, until the host begins
+  const [close, setClose] = useState(false);
+  useEffect(() => {
+    if (v.phase !== "bracket") return setClose(false);
+    const id = setTimeout(() => setClose(true), kind === "draw" ? 3300 : kind === "next" ? 1300 : 0);
+    return () => clearTimeout(id);
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lens = useMemo(() => {
+    if (!box || !p || p.spots.size < 4) return undefined;
+    const pair = (["a", "b"] as const).flatMap((k) => p.spots.get(keyOf(at, k, R)) ?? []);
+    if (!pair.length) return undefined;
+    const x0 = Math.min(...pair.map((x) => Math.min(x.x, x.name.x))), x1 = Math.max(...pair.map((x) => Math.max(x.x + x.f, x.name.x + x.name.w)));
+    const y0 = Math.min(...pair.map((x) => x.y)), y1 = Math.max(...pair.map((x) => Math.max(x.y + x.f, x.name.y + x.name.h)));
+    const z = Math.max(1, Math.min(1.28, (box.W * 0.7) / (x1 - x0), (box.H * 0.8) / (y1 - y0)));
+    // most of the way to the middle: the tree around them stays in sight
+    const to = (c: number, all: number) => { const mid = all / 2, want = c + (mid - c) * 0.5; return want - c * z; };
+    return `translate(${to((x0 + x1) / 2, box.W).toFixed(1)}px,${to((y0 + y1) / 2, box.H).toFixed(1)}px) scale(${z.toFixed(3)})`;
+  }, [p, box, at, R]);
+
   const spot = (x: Spot, st: State, just: boolean) => (
     <div key={x.key} className={s.spot} data-spot={x.key} data-state={st} data-just={just || undefined} style={{ left: x.x, top: x.y, width: x.f, height: x.f, "--b": `${Math.max(3, Math.round(x.f * 0.06))}px` } as CSSProperties}>
       <i className={s.slotFrame}>{x.key === "top" && v.cfg.champion && <b style={{ fontSize: x.f * 0.17 }}>{t("cup.champion")}</b>}</i>
@@ -88,7 +107,7 @@ export function Tree({ v, now, fresh }: { v: CupHostView; now: Now; fresh: boole
   // the line on top has one row between the round and its mirror image
   const letters = (measure(name(0)) + measure(name(1))) * 1.24 / 100, line = box ? Math.max(20, Math.min(46, (box.W - (box.W < box.H ? 60 : 860) - (m.by === "time" && over ? 560 : 160)) / letters)) : 46;
   return (
-    <div ref={root} className={s.tree} data-testid="bracket" data-phase={v.phase} data-late={(v.cfg.champion && at.r >= R - 2 && R > 2) || undefined}>
+    <div ref={root} className={s.tree} data-testid="bracket" data-phase={v.phase} data-close={(close && !!lens) || undefined} data-late={(v.cfg.champion && at.r >= R - 2 && R > 2) || undefined}>
       <header className={s.treeHead}>
         <h1>{roundOf(v)}{order.length > 1 && <small>{t("cup.match", { i: v.cur + 1, n: order.length })}</small>}</h1>
         {w !== null && over ? (
@@ -98,7 +117,7 @@ export function Tree({ v, now, fresh }: { v: CupHostView; now: Now; fresh: boole
         )}
         {v.pausedAt !== null && <em data-testid="paused">{t("cup.paused")}</em>}
       </header>
-      <div className={s.view}><div ref={world} className={s.world}>
+      <div className={s.view}><div className={s.lens} style={{ transform: close ? lens : undefined }}><div ref={world} className={s.world}>
         {p && box && (
           <>
             <svg className={s.ways} width={box.W} height={box.H} aria-hidden="true">
@@ -111,7 +130,7 @@ export function Tree({ v, now, fresh }: { v: CupHostView; now: Now; fresh: boole
             {spot(p.spots.get("top")!, champion ? "champion" : "empty", false)}
           </>
         )}
-      </div></div>
+      </div></div></div>
     </div>
   );
 }

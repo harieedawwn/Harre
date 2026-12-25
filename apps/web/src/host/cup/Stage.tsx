@@ -3,7 +3,7 @@
  * everything that is read, in 2D. Each step appears at its server time; nothing is loaded or measured once a question stands.
  */
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ANSWERS_MS, duelOrder, type CupHostView } from "@harre/core";
+import { ANSWERS_MS, duelOrder, quickMs, speedPoints, type CupHostView } from "@harre/core";
 import { t } from "../../text/t";
 import { Avatar } from "../../ui/Avatar";
 import { Stage, Tile } from "../../ui/base";
@@ -86,7 +86,7 @@ function beatsOf(v: CupHostView): Beat[] {
       const n = v.question!.choices.length;
       return [
         { at: a!.at, id: "duel.ask" },
-        ...Array.from({ length: n }, (_, i): Beat => ({ at: a!.ansAt + (i * ANSWERS_MS) / n, id: "duel.tick", rate: 1 + i * 0.06, pan: i % 2 ? 0.25 : -0.25 })),
+        ...Array.from({ length: n }, (_, i): Beat => ({ at: a!.ansAt + (i * ANSWERS_MS) / n, id: "duel.tick", gain: 0.35, rate: 1 + i * 0.06, pan: i % 2 ? 0.25 : -0.25 })),
         { at: a!.closesAt - 3000, id: "duel.last" },
       ];
     }
@@ -94,7 +94,8 @@ function beatsOf(v: CupHostView): Beat[] {
       const r = v.result!, kind = ([0, 1] as const).flatMap((i) => (r.right[i] === null ? [] : [{ id: r.right[i] ? "duel.right" : r.picks[i] === null ? "duel.late" : "duel.wrong", pan: i ? 0.35 : -0.35 } as const]));
       // the good one first; the same for both is heard once, in the middle
       const list = kind.sort((x, y) => Number(y.id === "duel.right") - Number(x.id === "duel.right"));
-      return list.length > 1 && list[0]!.id === list[1]!.id ? [{ at: v.at, id: list[0]!.id }] : list.map((x, i) => ({ at: v.at + i * 420, ...x }));
+      const soft = (id: Beat["id"]) => (id === "duel.right" ? { gain: 0.6 } : {});
+      return list.length > 1 && list[0]!.id === list[1]!.id ? [{ at: v.at, id: list[0]!.id, ...soft(list[0]!.id) }] : list.map((x, i) => ({ at: v.at + i * 420, ...x, ...soft(x.id) }));
     }
     case "advance": {
       const all = duelOrder(v, v.cfg), r = all[v.cur]!.r, of = v.rounds.length, late = v.cfg.champion && r >= of - 2;
@@ -134,7 +135,7 @@ function Hud({ v, now, flat, alone }: { v: CupHostView; now: Now; flat: boolean;
               <div className={s.score}><b key={x.score} data-testid={`score-${i}`}>{points(x.score)}</b>
               {!!d?.fans[i as 0 | 1].length && <i className={s.fans} data-testid={`fans-${i}`}>{t("cup.fans", { n: d.fans[i as 0 | 1].length })}</i>}
               {locks[i] && <i className={s.lock}><Icon n="check" size={30} />{t("cup.locked")}</i>}
-              {r != null && <i className={s.gain} data-good={r || undefined}>{v.result!.picks[i] === null ? t("cup.late") : ""}{v.result!.gain[i] !== 0 && <b>{v.result!.gain[i]! > 0 ? "+1" : "−1"}</b>}</i>}</div>
+              {r != null && <i className={s.gain} data-good={r || undefined}>{v.result!.picks[i] === null ? t("cup.late") : ""}{v.result!.gain[i] !== 0 && <b>{v.result!.gain[i]! > 0 ? `+${v.result!.gain[i]}` : `−${-v.result!.gain[i]!}`}</b>}</i>}</div>
             </div>
           </section>
         );
@@ -199,11 +200,13 @@ function Ask({ v, now }: { v: CupHostView; now: Now }) {
 /** Two half discs turned by the compositor: no paint while it runs. */
 function Ring({ v, now, on }: { v: CupHostView; now: Now; on: boolean }) {
   const a = v.ask!, c = clockOf(v, now), left = Math.min(v.cfg.answer, useSeconds(v, now, a.closesAt));
+  // what a right answer is worth now
+  const worth = speedPoints(useSteps(v, now, [2, 1].map((n) => a.ringAt + quickMs(v.cfg.answer)[2 - n]! + 1)) - a.ringAt, v.cfg.answer);
   // measured once per plan (question, pause): the animation runs by itself from there
   const delay = useMemo(() => a.ringAt - c, [a.ringAt, v.pausedAt]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div key={`${a.ringAt}.${v.pausedAt}`} className={s.ring} data-on={on || undefined} data-low={left <= 3 || undefined} data-testid="ring" style={{ "--dur": `${a.closesAt - a.ringAt}ms`, "--delay": `${delay}ms`, "--run": v.pausedAt === null ? "running" : "paused" } as CSSProperties}>
-      <i><u /></i><i><u /></i><b>{left}</b>
+      <i><u /></i><i><u /></i><b>{left}</b><small key={worth} data-testid="worth">+{worth}</small>
     </div>
   );
 }

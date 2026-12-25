@@ -681,34 +681,37 @@ export class PickerWorld {
       return Math.min(0.5, clearance(this.map.data, q.x, q.z)) - Math.abs(this.map.y(q.x, q.z) - this.map.y(at.x, at.z)) * 4;
     };
     const side = room(-1) >= room(1) ? -1 : 1;
+    // up to five side by side; more stand in rows of up to seven, the back ones in the gaps
+    const rows = list.length <= 5 ? 1 : Math.ceil(list.length / 7), cols = Math.ceil(list.length / rows), beat = Math.min(0.32, 2.4 / list.length);
     list.forEach((c, i) => {
       const a = this.actors.get(c.id);
       if (!a) return;
-      const x = at.x + (i - (list.length - 1) / 2) * 0.92;
+      const row = Math.floor(i / cols), inRow = Math.min(cols, list.length - row * cols);
+      const x = at.x + ((i % cols) - (inRow - 1) / 2 + (inRow === cols ? (row % 2) * 0.5 : 0)) * 0.92, z = at.z - row * 0.85;
       a.st = "found";
       a.lift = 0;
       a.av.root.visible = true;
       a.av.root.scale.setScalar(1);
-      this.stepOut(a, x, at.z, az / DEG, 0.12 + i * 0.32);
+      this.stepOut(a, x, z, az / DEG, 0.12 + i * beat);
       this.tags.show(a.id, false);
     });
     for (let i = 0; i < this.eyes.count; i++) this.eyes.show(i, false, true);
     // the beam falls where they come to stand; then the day comes back
     this.beam = new THREE.Vector3(at.x, this.map.y(at.x, at.z) + 0.55, at.z);
     this.light(FOUND, true);
-    this.after(1.9 + list.length * 0.3, () => { if (this.v?.phase !== "seeking") this.light(1); });
+    this.after(1.9 + list.length * Math.min(0.3, beat), () => { if (this.v?.phase !== "seeking") this.light(1); });
     const y = this.map.y(at.x, at.z);
     if (solo) this.seeker.place(at.x + right.x * 0.95 * side, at.z + right.z * 0.95 * side, (az - side * 30) / DEG);
-    else this.seeker.place(at.x - (list.length / 2) * 0.92 - 0.55, at.z, 0.3);
+    else this.seeker.place(at.x - (cols / 2) * 0.92 - 0.55, at.z, 0.3);
     this.seeker.lookAt(null);
     this.seeker.resync(0);
     this.seeker.play("Peek", { fade: 0, speed: 0.6, then: () => this.seeker.play("Cheer") });
     this.torch.snap(this.hand(), this.beam);
     this.plan = null;
     this.seeker.setExpr("laugh");
-    const wide = Math.max(1, (list.length + 1) * 0.42);
+    const wide = Math.max(1, (cols + 1) * 0.42);
     const mid = solo ? 0.14 * side : 0;
-    const shot: Shot = { at: new THREE.Vector3(at.x + right.x * mid - (solo ? 0 : 0.35), y + 0.72, at.z + right.z * mid), az, el: 15, d: solo ? 4.4 : 3.6 + wide * 1.5, fov: 30 };
+    const shot: Shot = { at: new THREE.Vector3(at.x + right.x * mid - (solo ? 0 : 0.35), y + 0.72, at.z + right.z * mid), az, el: 15, d: solo ? 4.4 : 3.6 + wide * 1.5 + (rows - 1) * 0.5, fov: 30 };
     this.setHero(true);
     // a cut on the surprise, then a slow push in
     this.stage.director.cut(solo && !this.o.still ? { ...shot, d: 6.2 } : shot);

@@ -7,7 +7,7 @@ import { modes, switchRoom } from "../index.js";
 import type { Out, RoomEvent } from "../types.js";
 import type { CupState } from "./reducer.js";
 import { duelAt, duelOrder, firstDuels, plant } from "./tree.js";
-import { ABSENT_MS, ADVANCE_LATE_MS, ADVANCE_MS, BRACKET_MS, DRAW_MS, ENTER_MS, readMs, readable, RESULT_MS, ringMs, TIE_MS, TURN_MS } from "./timing.js";
+import { ABSENT_MS, ADVANCE_LATE_MS, ADVANCE_MS, BRACKET_MS, DRAW_MS, ENTER_MS, readMs, readable, RESULT_MS, ringMs, speedPoints, TIE_MS, TURN_MS } from "./timing.js";
 
 const choice = { type: "choice", prompt: "Câu hỏi", choices: [{ text: "a", correct: true }, { text: "b" }, { text: "c" }] };
 const quizOf = (n: number, extra: object[] = []) => {
@@ -23,7 +23,7 @@ class G {
   now = 1000;
   out: Out[] = [];
   constructor(players: number, cfg: Partial<CupConfig> = {}, questions = 6, extra: object[] = []) {
-    this.s = cup.init({ code: "123456", quiz: quizOf(questions, extra), settings: cfg, now: 0 });
+    this.s = cup.init({ code: "123456", quiz: quizOf(questions, extra), settings: { auto: true, ...cfg }, now: 0 });
     for (let i = 1; i <= players; i++) this.join(i);
   }
   ev(e: RoomEvent) {
@@ -93,6 +93,13 @@ describe("timing", () => {
     expect(readMs("x".repeat(40), false, "fast")).toBe(1838);
     expect(readMs("x".repeat(40), false, "slow")).toBe(3308);
     expect(readable("Tính $\\frac{a}{b}$ ệ")).toBe(10); // letters as seen, not the code of a formula
+  });
+  it("quick answers are worth more, in whole seconds of the ring", () => {
+    const at = (answer: number) => Array.from({ length: answer }, (_, i) => speedPoints(i * 1000 + 900, answer));
+    expect(at(3)).toEqual([3, 2, 1]);
+    expect(at(5)).toEqual([3, 3, 2, 1, 1]);
+    expect(at(8)).toEqual([3, 3, 3, 2, 2, 1, 1, 1]);
+    expect(speedPoints(-300, 5)).toBe(3);
   });
   it("the ring waits 0.5 s + 0.03 s a character over 40, at most 3 s", () => {
     expect(ringMs(["a", "b"])).toBe(500);
@@ -285,21 +292,21 @@ describe("the tournament", () => {
 });
 
 describe("a duel", () => {
-  it("+1 for right, −1 for wrong or late, below zero; first earns nothing extra", () => {
+  it("up to +3 for right, −1 for wrong or late, below zero", () => {
     const g = started(2);
     g.ask(false, null);
     expect(g.v.result).toEqual({ correct: "a", picks: ["b", null], right: [false, false], gain: [-1, -1] });
     expect([g.match.a.score, g.match.b.score]).toEqual([-1, -1]);
     expect([g.me("p1").right, g.me("p1").pair![0].score]).toEqual([false, -1]);
     g.ask(true, true, [3000, 100]);
-    expect([g.match.a.score, g.match.b.score]).toEqual([0, 0]);
+    expect([g.match.a.score, g.match.b.score]).toEqual([1, 2]);
   });
   it("without minus a wrong answer costs nothing", () => {
     const g = started(2, { minus: false });
     g.ask(false, null);
     expect(g.v.result!.gain).toEqual([0, 0]);
     g.ask(true, false);
-    expect([g.match.a.score, g.match.b.score]).toEqual([1, 0]);
+    expect([g.match.a.score, g.match.b.score]).toEqual([3, 0]);
   });
   it("a question that has begun before zero is finished, none begins after it", () => {
     const g = started(2, { clock: 15 }).to("open"), end = g.v.duel!.endsAt!;
@@ -399,7 +406,7 @@ describe("when something goes wrong", () => {
     g.say("p1", true);
     expect(g.s.phase).toBe("open");
     g.tick();
-    expect(g.v.result!.gain).toEqual([1, -1]);
+    expect(g.v.result!.gain).toEqual([3, -1]);
   });
   it("somebody else can fight instead until the duel begins, but nobody stands in the tournament twice", () => {
     const g = started(4, {}, 6);

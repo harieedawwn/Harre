@@ -1,5 +1,5 @@
 /** Frame of every host screen: the screen on top, one bar below (menu, room code, actions). The primary button is always the bottom-right one; Space and → press it. */
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../../ui/Icon";
 import { t } from "../../text/t";
@@ -38,32 +38,24 @@ export const Need = ({ n, teams, text }: { n?: number; teams?: boolean; text?: s
 
 const fullNow = () => !!document.fullscreenElement || matchMedia("(display-mode: fullscreen)").matches;
 const toggleFull = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())?.catch?.(() => {});
-/** Full screen: nothing but the picture. The bar slides in while the mouse moves; Space and → work without it. */
-function useFull(): { full: boolean; awake: boolean } {
-  const [full, setFull] = useState(fullNow), [awake, setAwake] = useState(false);
+/** The bar can be folded away: a small button in the corner (or B) brings it back. Full screen folds it, leaving full screen unfolds it. Space and → work without it. */
+function useBar() {
+  const [full, setFull] = useState(fullNow), [folded, setFolded] = useState(full);
   useEffect(() => {
     const m = matchMedia("(display-mode: fullscreen)"), look = () => setFull(fullNow());
-    const key = (e: KeyboardEvent) => { if (e.key.toLowerCase() === "f" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !typing(e.target as HTMLElement)) toggleFull(); };
+    const key = (e: KeyboardEvent) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e.target as HTMLElement)) return;
+      if (e.key.toLowerCase() === "f") toggleFull();
+      if (e.key.toLowerCase() === "b") setFolded((x) => !x);
+    };
     document.addEventListener("fullscreenchange", look);
     m.addEventListener("change", look);
     addEventListener("keydown", key);
     return () => { document.removeEventListener("fullscreenchange", look); m.removeEventListener("change", look); removeEventListener("keydown", key); };
   }, []);
-  useEffect(() => {
-    if (!full) return setAwake(false);
-    let id = 0, x = -1, y = -1;
-    const move = (e: PointerEvent) => {
-      if (e.type === "pointermove" && Math.abs(e.clientX - x) + Math.abs(e.clientY - y) < 4) return; // a layout change under a still mouse
-      x = e.clientX; y = e.clientY;
-      setAwake(true);
-      clearTimeout(id);
-      id = window.setTimeout(() => setAwake(false), 2000);
-    };
-    addEventListener("pointermove", move);
-    addEventListener("pointerdown", move);
-    return () => { clearTimeout(id); removeEventListener("pointermove", move); removeEventListener("pointerdown", move); };
-  }, [full]);
-  return { full, awake };
+  const was = useRef(full);
+  useEffect(() => { if (was.current !== full) { was.current = full; setFolded(full); } }, [full]);
+  return { full, folded, setFolded };
 }
 
 const typing = (e: HTMLElement) => e.matches("input:not([type=checkbox]):not([type=radio]),textarea,select,[contenteditable]");
@@ -82,7 +74,7 @@ function onKey(e: KeyboardEvent) {
 }
 
 export function Shell({ children, strip, leave, music, menu, menuOpen, onMenu, menuLabel, keys = true }: { children: ReactNode; strip?: ReactNode; /** the way out of a room, beside the menu */ leave?: ReactNode; /** the music button, beside the strip */ music?: ReactNode; menu?: ReactNode; menuOpen: boolean; onMenu: (open: boolean) => void; menuLabel: string; /** false where Space and → belong to the content (editor) */ keys?: boolean }) {
-  const { full, awake } = useFull();
+  const { full, folded, setFolded } = useBar();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [side, setSide] = useState<HTMLElement | null>(null);
   useEffect(() => {
@@ -98,7 +90,7 @@ export function Shell({ children, strip, leave, music, menu, menuOpen, onMenu, m
   }, [menuOpen, onMenu]);
   return (
     <Slot.Provider value={slot}><StripSlot.Provider value={side}>
-      <div className={s.app} data-full={full || undefined} data-awake={awake || menuOpen || undefined}>
+      <div className={s.app} data-folded={(folded && !!leave) || undefined}>
         <div className={s.view}>{children}</div>
         <footer className={s.bar}>
           {menu && <button type="button" className={s.menuBtn} aria-expanded={menuOpen} aria-label={menuLabel} onClick={() => onMenu(!menuOpen)}><Icon n={menuOpen ? "close" : "menu"} size={24} /></button>}
@@ -106,8 +98,10 @@ export function Shell({ children, strip, leave, music, menu, menuOpen, onMenu, m
           {music}
           <div ref={setSide} className={s.strip}>{strip}</div>
           {leave && document.fullscreenEnabled && <button type="button" className={`${s.menuBtn} ${s.fullBtn}`} aria-label={t(full ? "host.fullOff" : "host.full")} onClick={toggleFull}><Icon n={full ? "small" : "full"} size={22} /></button>}
+          {leave && <button type="button" className={`${s.menuBtn} ${s.fullBtn}`} aria-label={t("host.barHide")} onClick={() => { onMenu(false); setFolded(true); }}><Icon n="down" size={22} /></button>}
           <div ref={setSlot} className={s.acts} />
         </footer>
+        {folded && leave && <button type="button" className={s.unfold} aria-label={t("host.barShow")} onClick={() => setFolded(false)}><Icon n="up" size={22} /></button>}
         {menuOpen && (
           <>
             <button type="button" className={s.scrim} aria-label={t("host.menuClose")} tabIndex={-1} onClick={() => onMenu(false)} />

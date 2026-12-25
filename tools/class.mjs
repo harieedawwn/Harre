@@ -347,7 +347,7 @@ async function duels() {
       await host.until((v) => v.phase === "result", "the result");
       if (n % 5 === 0) await host.open(); // the teacher reloads
       const r = host.view.result ?? null;
-      plan.forEach(({ ok, skip }, i) => { pts[i] += ok && !skip ? 1 : -1; time[i] += skip ? ask.closesAt - ask.standAt : plan[i].p.acks[q.qid] ?? 0; });
+      plan.forEach(({ ok, skip }, i) => { pts[i] += ok && !skip ? 3 : -1; /* all of them answer in the first second of the ring */ time[i] += skip ? ask.closesAt - ask.standAt : plan[i].p.acks[q.qid] ?? 0; });
       if (r) eq(me, "right and wrong", r.right, plan.map((x) => x.ok && !x.skip));
       const now = cur(host.view);
       eq(me, "scores", [now.a.score, now.b.score], pts);

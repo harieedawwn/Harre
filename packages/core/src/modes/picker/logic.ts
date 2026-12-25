@@ -79,7 +79,7 @@ const CRUISE_MIN = 1.5;
 
 export function seekDuration(st: PickerSettings, targets: number): number {
   const base = st.durationMs || PACE_MS[st.pace];
-  return Math.round(base * (1 + 0.3 * Math.max(0, targets - 1)));
+  return Math.round(base * (1 + 0.3 * Math.min(4, Math.max(0, targets - 1)) + 0.14 * Math.max(0, targets - 5)));
 }
 
 type RawStep = Pick<SeekStep, "spot" | "kind">;

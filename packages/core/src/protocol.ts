@@ -248,7 +248,7 @@ export const PickerSettings = z.object({
   /** number of hiding spots; 0 = auto from the player count (6–12) */
   spots: z.number().int().refine((n) => n === 0 || (n >= 6 && n <= 12)),
   /** people caught per round */
-  catches: z.number().int().min(1).max(5),
+  catches: z.number().int().min(1).max(20),
   pace: z.enum(["fast", "cinematic"]),
   /** seek length in ms; 0 = pace default (fast 12 s, cinematic 20 s) */
   durationMs: z.number().int().refine((n) => n === 0 || (n >= 6000 && n <= 40000)),
@@ -579,7 +579,7 @@ export const CupConfig = z.object({
   auto: z.boolean(),
 });
 export type CupConfig = z.infer<typeof CupConfig>;
-export const DEFAULT_CUP_CONFIG: CupConfig = { clock: 60, answer: 5, pace: "mid", minus: true, turns: false, champion: true, third: false, auto: true };
+export const DEFAULT_CUP_CONFIG: CupConfig = { clock: 60, answer: 5, pace: "mid", minus: true, turns: false, champion: true, third: false, auto: false };
 /**
  * bracket = the tree with the next pair · wait = a fighter is offline · enter = the pair walks in · turn = whose turn it is (`turns`)
  * open = a question, all its steps clocked by `ask` · result · tie = the scores are equal, a deciding question follows · advance = the tree after a duel: who is out, who goes on · podium

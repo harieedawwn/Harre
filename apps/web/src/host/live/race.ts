@@ -129,6 +129,7 @@ export class Race implements Scene<RaceScene> {
       if (this.t < 0) {
         m.act = "mark";
         av.place(0, m.z, Math.PI / 2);
+        m.fig.place(0, m.z, Math.PI / 2); // the act turns nobody: they look down the track
         m.fig.perform(take, MARK[(lane * 2) % 3]!);
       } else {
         const x = this.way(m);

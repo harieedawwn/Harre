@@ -12,7 +12,7 @@ import { isActivity, joinPlayer, kickPlayer, roster, type BasePlayer } from "../
 import { cleanAvatar } from "../../avatar.js";
 import { cloneState, type InitParams, type Mode, type Out, type RestoredAnswer, type RoomEvent, type Soft, type Step } from "../types.js";
 import { duelAt, duelOrder, plant } from "./tree.js";
-import { ABSENT_MS, ADVANCE_LATE_MS, ADVANCE_MS, ANSWERS_MS, BRACKET_MS, DRAW_MS, ENTER_MS, GAP_MS, readMs, RESULT_MS, ringMs, TIE_MS, TIES, TURN_MS } from "./timing.js";
+import { ABSENT_MS, ADVANCE_LATE_MS, ADVANCE_MS, ANSWERS_MS, BRACKET_MS, DRAW_MS, ENTER_MS, GAP_MS, readMs, RESULT_MS, ringMs, speedPoints, TIE_MS, TIES, TURN_MS } from "./timing.js";
 
 export const CUP_MAX = 32;
 export const CUP_MIN_QUESTIONS = 5;
@@ -211,7 +211,7 @@ function close(s: S, now: number, out: Out[]) {
   const res: NonNullable<S["result"]> = { correct: q.choices.find((c) => c.correct)!.id, picks: [null, null], right: [null, null], gain: [0, 0] };
   for (const i of asked(s)) {
     const x = sides(m)[i], got = s.answers[x.id];
-    const gain = got?.correct ? 1 : s.cfg.minus ? -1 : 0;
+    const gain = got?.correct ? speedPoints(got.elapsed - (a.ringAt - a.standAt), s.cfg.answer) : s.cfg.minus ? -1 : 0;
     x.score += gain;
     x.time += got ? got.elapsed : a.closesAt - a.standAt;
     res.picks[i] = got ? String(got.value) : null;

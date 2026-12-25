@@ -12,7 +12,7 @@ import { Switch } from "../shell/Menu";
 import { keepLine } from "./tree-motion";
 import s from "./cup.module.css";
 
-const KEY = "harre.cup";
+const KEY = "harre.cup.2";
 const kept = (): Partial<CupConfig> => { try { return JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<CupConfig>; } catch { return {}; } };
 const MAX = 32;
 
@@ -84,7 +84,7 @@ export function CupLobby({ v, cmd }: { v: CupHostView; cmd: (c: object) => void 
         </div>
         <div className={s.set}>
           <Pick label={t("cup.clock")} value={c.clock} onChange={(clock) => set({ clock })} options={([15, 30, 45, 60, 120, 180] as const).map((x) => [x, x < 60 ? `${x}s` : t("cup.mins", { n: x / 60 })] as const)} />
-          <Pick label={t("cup.answer")} value={c.answer} onChange={(answer) => set({ answer })} options={([3, 5, 8, 10] as const).map((x) => [x, `${x}s`] as const)} />
+          <Pick label={t("cup.answer")} value={c.answer} onChange={(answer) => set({ answer })} options={([3, 5, 8] as const).map((x) => [x, `${x}s`] as const)} />
           <Pick label={t("cup.pace")} value={c.pace} onChange={(pace) => set({ pace })} options={[["fast", t("cup.paceFast")], ["mid", t("cup.paceMid")], ["slow", t("cup.paceSlow")]]} />
           <Pick label={t("cup.order")} value={c.turns ? 1 : 0} onChange={(x) => set({ turns: !!x })} options={[[0, t("cup.together")], [1, t("cup.turns")]]} />
           <Switch label={t("cup.minus")} on={c.minus} onChange={(minus) => set({ minus })} />

@@ -3,7 +3,9 @@ import type { AnyHostView, HostView, Settings as RoomSettings } from "@harre/cor
 import { t, type TextKey } from "../../text/t";
 import { Avatar } from "../../ui/Avatar";
 import { Icon } from "../../ui/Icon";
+import { useSyncExternalStore } from "react";
 import { useSound } from "../../sound";
+import { musicPrefs, onMusic, setMusic } from "../music/prefs";
 import { forgetSlow } from "../motion";
 import type { HostPrefs } from "../settings";
 import s from "./shell.module.css";
@@ -36,7 +38,7 @@ function Steps({ label, value, options, onChange }: { label: string; value: numb
 
 export function Prefs({ prefs, set }: { prefs: HostPrefs; set: (p: Partial<HostPrefs>) => void }) {
   const pct = Math.round(prefs.textScale * 100);
-  const [sound, setSound] = useSound();
+  const [sound, setSound] = useSound(), music = useSyncExternalStore(onMusic, musicPrefs);
   return (
     <section className={s.sect} aria-label={t("settings.title")}>
       <h2>{t("settings.title")}</h2>
@@ -48,8 +50,11 @@ export function Prefs({ prefs, set }: { prefs: HostPrefs; set: (p: Partial<HostP
       <Seg label={t("settings.slow")} value={prefs.slow} onChange={(slow) => { forgetSlow(); set({ slow }); }} options={[["auto", t("settings.slowAuto")], ["on", t("settings.slowOn")], ["off", t("settings.slowOff")]]} />
       <Seg label={t("settings.theme")} value={prefs.look} onChange={(look) => set({ look })} options={[["light", t("settings.themeLight")], ["dark", t("settings.themeDark")]]} />
       <Switch label={t("settings.sound")} on={sound.on} onChange={(on) => setSound({ on })} />
-      <label className={s.range}><span>{t("settings.volume")}<b>{Math.round(sound.volume * 100)}%</b></span>
+      <label className={s.range}><span>{t("settings.gameVolume")}<b>{Math.round(sound.volume * 100)}%</b></span>
         <input type="range" min="0.1" max="1" step="0.05" value={sound.volume} disabled={!sound.on} onChange={(e) => setSound({ volume: Number(e.target.value) })} />
+      </label>
+      <label className={s.range}><span>{t("settings.musicVolume")}<b>{Math.round((music.q ? music.qVolume : 0) * 100)}%</b></span>
+        <input type="range" min="0" max="1" step="0.05" value={music.q ? music.qVolume : 0} disabled={!sound.on} onChange={(e) => { const x = Number(e.target.value); setMusic(x ? { q: true, qVolume: x, volume: x } : { q: false }); }} />
       </label>
     </section>
   );

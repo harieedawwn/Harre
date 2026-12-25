@@ -80,7 +80,7 @@ describe("race and cup over real sockets", () => {
     await tick(320);
     ps[1]!.send({ t: "answer", qid: q.qid, value: "b", elapsed: 330 });
     await host.wait((m) => m.t === "host" && m.view.phase === "result", from);
-    expect(cv()).toMatchObject({ result: { correct: "a", picks: ["a", "b"], gain: [1, -1] }, rounds: [{ matches: [{ a: { score: 1 }, b: { score: -1 } }] }] });
+    expect(cv()).toMatchObject({ result: { correct: "a", picks: ["a", "b"], gain: [3, -1] }, rounds: [{ matches: [{ a: { score: 3 }, b: { score: -1 } }] }] });
     // nothing says which answer is right before the result
     const frames = wire.slice(start), end = frames.findIndex((f) => f.raw.includes('"phase":"result"'));
     for (const f of frames.slice(0, end)) expect(f.raw).not.toMatch(/"correct":|"picks":|"right":(true|false)/);

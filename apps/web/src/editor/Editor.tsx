@@ -1,6 +1,6 @@
 /** Quiz editor: question list, the edited question, and the projector tile as the class will see it. */
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
-import { CHOICE_IDS, resolveTheme, THEME_COLORS, TIMES, type Choice, type Question, type Quiz, type QuizIssue, type Region } from "@harre/core";
+import { CHOICE_IDS, questionImages, resolveTheme, THEME_COLORS, TIMES, type Choice, type Question, type Quiz, type QuizIssue, type Region } from "@harre/core";
 import { newId, withIds } from "@harre/core/quiz/library.js";
 import { importJsonText, importZip, issuesReport } from "@harre/core/quiz/import.js";
 import { MediaPack } from "../net/media";
@@ -57,6 +57,8 @@ export function Editor({ quizId, copy: asCopy = false }: { quizId: string | null
   const [images, setImages] = useState<Map<string, Blob>>(new Map());
   const uploaded = useRef(new Set<string>());
   const [issues, setIssues] = useState<QuizIssue[]>([]);
+  /** questions of the file just opened whose pictures were not in it */
+  const [lost, setLost] = useState<{ n: number; paths: string[] }[]>([]);
   const [status, setStatus] = useState<ReactNode>(null);
   const [busy, setBusy] = useState(false);
   const [guide, setGuide] = useState<string | null>(null);
@@ -197,25 +199,31 @@ export function Editor({ quizId, copy: asCopy = false }: { quizId: string | null
     setBusy(true);
     setStatus(t("editor.importing"));
     setIssues([]);
+    setLost([]);
     try {
-      const isZip = /\.zip$/i.test(f.name) || f.type.includes("zip");
-      const r = isZip ? importZip(new Uint8Array(await f.arrayBuffer())) : importJsonText(await f.text());
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      const isZip = /\.zip$/i.test(f.name) || f.type.includes("zip") || (bytes[0] === 0x50 && bytes[1] === 0x4b); // "PK"
+      const r = isZip ? importZip(bytes) : importJsonText(new TextDecoder().decode(bytes));
       if (!r.ok) return setIssues(r.issues), setStatus(null);
       const m = new Map<string, Blob>();
-      const rename = new Map<string, string>();
+      const rename = new Map<string, string>(), broken = new Set<string>();
       for (const [p, bytes] of r.images) {
         const type = /\.png$/i.test(p) ? "image/png" : /\.jpe?g$/i.test(p) ? "image/jpeg" : /\.gif$/i.test(p) ? "image/gif" : /\.svg$/i.test(p) ? "image/svg+xml" : "image/webp";
-        const blob = await compressImage(new Blob([bytes as BlobPart], { type }));
+        const blob = await compressImage(new Blob([bytes as BlobPart], { type })).catch(() => null);
+        if (!blob) { broken.add(p); continue; } // the file is there but no picture: as good as missing
         const np = await imagePath(blob);
         rename.set(p, np);
         m.set(np, blob);
       }
-      const fix = (p: string | null) => (p ? (rename.get(p) ?? p) : p);
+      const fix = (p: string | null) => (p && rename.get(p)) || null;
       const questions = r.quiz.questions.map((q) => {
         const c = { ...q, image: fix(q.image), explain: q.explain ? { ...q.explain, image: fix(q.explain.image) } : null } as Question;
         if (c.type === "choice" || c.type === "multi") c.choices = c.choices.map((x) => ({ ...x, image: fix(x.image) }));
         return c;
       });
+      const lack = new Map(r.missing.map((x) => [x.n, x.paths]));
+      r.quiz.questions.forEach((q, k) => { const bad = questionImages(q).filter((p) => broken.has(p)); if (bad.length) lack.set(k + 1, [...new Set([...(lack.get(k + 1) ?? []), ...bad])]); });
+      setLost([...lack].sort((a, b) => a[0] - b[0]).map(([n, paths]) => ({ n, paths })));
       const old = quiz, oldImages = images;
       if (old.title || old.questions.some((q) => q.prompt)) setUndo({ text: t("editor.replaced"), back: () => old, images: oldImages });
       setQuiz({ ...r.quiz, theme: { ...old.theme, ...r.quiz.theme }, questions: withIds(questions) });
@@ -299,6 +307,13 @@ export function Editor({ quizId, copy: asCopy = false }: { quizId: string | null
     if (guide) return setGuide(null);
     setGuide((await import("../../../../docs/spec/ai-guide.md?raw")).default);
   };
+  const guideFile = () => {
+    const a = document.createElement("a"), url = URL.createObjectURL(new Blob([guide!], { type: "text/plain;charset=utf-8" }));
+    a.href = url;
+    a.download = "huong-dan-ra-de-harre.txt";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  };
   const [manual, setManual] = useState<string | null>(null);
   /** clipboard is blocked in some in-app browsers: then the text is shown to copy by hand */
   const copy = async (text: string, done: string = t("editor.copied")) => {
@@ -364,7 +379,7 @@ export function Editor({ quizId, copy: asCopy = false }: { quizId: string | null
         {guide && (
           <section className={s.guide} aria-label={t("editor.guideTitle")}>
             <ol>
-              <li><b>1</b><span>{t("editor.guideStep1")}</span><button type="button" className={s.btn} onClick={() => void copy(guide)}><Icon n="copy" />{t("editor.aiGuideCopy")}</button></li>
+              <li><b>1</b><span>{t("editor.guideStep1")}</span><button type="button" className={s.btn} onClick={guideFile}><Icon n="file" />{t("editor.aiGuideFile")}</button></li>
               <li><b>2</b><span>{t("editor.guideStep2")}</span></li>
               <li data-drop><b>3</b><span>{t("editor.guideStep3")}</span><FileButton icon="file" accept={files} label={t("editor.chooseFile")} onFile={importFile} /></li>
             </ol>
@@ -372,6 +387,13 @@ export function Editor({ quizId, copy: asCopy = false }: { quizId: string | null
           </section>
         )}
         {manual && <textarea className={s.manual} readOnly rows={5} value={manual} aria-label={t("editor.copyFailed")} onFocus={(e) => e.target.select()} />}
+        {lost.length > 0 && (
+          <section role="status" data-testid="lost" className={s.issues}>
+            <p>{t("editor.lostTitle")}</p>
+            <ul>{lost.map((x) => <li key={x.n}>{t("editor.lostItem", { n: x.n, files: x.paths.join(", ") })}</li>)}</ul>
+            <button type="button" className={s.btn} onClick={() => setLost([])}><Icon n="close" />{t("editor.lostClose")}</button>
+          </section>
+        )}
         {issues.length > 0 && (
           <section role="alert" data-testid="issues" className={s.issues}>
             <p>{t("editor.importErrors")}</p>

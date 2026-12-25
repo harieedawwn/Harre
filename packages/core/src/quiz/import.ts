@@ -1,71 +1,124 @@
 /**
- * Import a quiz upload: plain quiz.json text, or a .zip with quiz.json + images/.
+ * Import a quiz upload: plain quiz.json text, or a .zip with quiz.json + images/. Forgives what AIs get wrong about files: folders, names,
+ * slashes, capitals, picture endings, a ``` fence. A picture that still cannot be found leaves the quiz (`missing` names it), never blocks it.
  * Pure (fflate is pure JS). Image decoding/recompression happens in the browser (apps/web/src/import).
  */
 import { unzipSync } from "fflate";
-import { imageRefs, parseQuiz, type Quiz, type QuizIssue } from "./schema.js";
+import { parseQuiz, type Question, type Quiz, type QuizIssue } from "./schema.js";
 
+/** a question that lost pictures: its number from 1, and the paths it asked for */
+export interface MissingImages { n: number; paths: string[] }
 export interface ImportOk {
   ok: true;
   quiz: Quiz;
   /** image path (as referenced in the quiz) → raw bytes from the zip */
   images: Map<string, Uint8Array>;
+  /** each question once */
+  missing: MissingImages[];
 }
 export type ImportResult = ImportOk | { ok: false; issues: QuizIssue[] };
 
 const MAX_ZIP = 40 * 1024 * 1024;
+const PICTURE = /\.(webp|png|jpe?g|gif|svg)$/i;
 const decoder = new TextDecoder("utf-8", { fatal: false });
 
-function normPath(p: string): string {
-  return p.replace(/\\/g, "/").replace(/^(\.\/)+/, "").replace(/^\/+/, "");
-}
+const normPath = (p: string) => p.normalize("NFC").replace(/\\/g, "/").replace(/^(\.?\/)+/, "");
+/** what a Mac adds to every zip */
+const junk = (p: string) => /(^|\/)(__MACOSX\/|\._|\.DS_Store$)/.test(p);
+const base = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 
 function fail(path: string, code: string, message: string): ImportResult {
   return { ok: false, issues: [{ path, code, message }] };
 }
 
-/** quiz.json text (BOM tolerated). Images can't be present: any image reference is reported missing. */
+/** the JSON of an answer that may have a fence or words around it */
+function readJson(text: string): unknown {
+  const s = text.replace(/^\uFEFF/, "");
+  try {
+    return JSON.parse(s);
+  } catch (e) {
+    for (const part of [/```[a-z]*\s*\n([\s\S]*?)\n\s*```/i.exec(s)?.[1], s.slice(s.indexOf("{"), s.lastIndexOf("}") + 1)]) {
+      if (part) try { return JSON.parse(part); } catch { /* the first error says where it is broken */ }
+    }
+    throw e;
+  }
+}
+
+/** The file a path in the quiz means: as written, else in other capitals, with another ending, in another folder; never a guess between two. */
+function finder(names: string[]): (ref: string) => string | null {
+  const keys = [(p: string) => p, (p: string) => p.toLowerCase(), (p: string) => p.toLowerCase().replace(PICTURE, ""), (p: string) => base(p).toLowerCase(), (p: string) => base(p).toLowerCase().replace(PICTURE, "")];
+  const maps = keys.map((key) => {
+    const m = new Map<string, string[]>();
+    for (const n of names) m.set(key(n), [...(m.get(key(n)) ?? []), n]);
+    return m;
+  });
+  return (ref) => {
+    for (const [i, key] of keys.entries()) {
+      const hit = maps[i]!.get(key(ref));
+      if (hit?.length === 1) return hit[0]!;
+    }
+    return null;
+  };
+}
+
+function build(raw: unknown, files: Map<string, Uint8Array>): ImportResult {
+  const r = parseQuiz(raw);
+  if (!r.ok) return r;
+  const find = finder([...files.keys()].filter((n) => PICTURE.test(n))), images = new Map<string, Uint8Array>(), missing: MissingImages[] = [];
+  const questions = r.quiz.questions.map((q, i) => {
+    const lost = new Set<string>();
+    const fix = (p: string | null) => {
+      const name = p && find(normPath(p));
+      if (name) images.set(name, files.get(name)!);
+      else if (p) lost.add(p);
+      return name || null;
+    };
+    const c = { ...q, image: fix(q.image), explain: q.explain && { ...q.explain, image: fix(q.explain.image) } } as Question;
+    if (c.explain && !c.explain.text && !c.explain.image) c.explain = null;
+    if (c.type === "choice" || c.type === "multi") c.choices = c.choices.map((x) => ({ ...x, image: fix(x.image) }));
+    if (lost.size) missing.push({ n: i + 1, paths: [...lost] });
+    return c;
+  });
+  return { ok: true, quiz: { ...r.quiz, questions }, images, missing };
+}
+
+/** quiz.json text. Pictures can't be present: every question that wants one is in `missing`. */
 export function importJsonText(text: string): ImportResult {
   let raw: unknown;
   try {
-    raw = JSON.parse(text.replace(/^\uFEFF/, ""));
+    raw = readJson(text);
   } catch (e) {
     return fail("", "bad_json", (e as Error).message);
   }
-  const r = parseQuiz(raw, { files: new Set() });
-  return r.ok ? { ok: true, quiz: r.quiz, images: new Map() } : r;
+  return build(raw, new Map());
 }
 
 export function importFiles(files: Map<string, Uint8Array>): ImportResult {
-  const names = [...files.keys()];
-  const jsonName = names.find((n) => n === "quiz.json") ?? names.find((n) => /(^|\/)quiz\.json$/.test(n) && n.split("/").length <= 2);
+  const real = new Map([...files].map(([n, b]) => [normPath(n), b] as const).filter(([n]) => !junk(n)));
+  const jsons = [...real.keys()].filter((n) => /\.json$/i.test(n)), depth = (n: string) => n.split("/").length;
+  const own = jsons.filter((n) => base(n).toLowerCase() === "quiz.json").sort((a, b) => depth(a) - depth(b))[0], jsonName = own ?? (jsons.length === 1 ? jsons[0] : undefined);
   if (!jsonName) return fail("quiz.json", "zip_no_quiz", "quiz.json not found in the zip");
-  // everything in a zip may sit under one top folder: strip it
-  const prefix = jsonName.slice(0, jsonName.length - "quiz.json".length);
-  const rel = new Map<string, Uint8Array>();
-  for (const [n, b] of files) if (n.startsWith(prefix)) rel.set(n.slice(prefix.length), b);
+  // everything in a zip may sit in a folder: paths count from where the JSON is
+  const prefix = jsonName.slice(0, jsonName.length - base(jsonName).length);
+  const rel = new Map([...real].map(([n, b]) => [n.startsWith(prefix) ? n.slice(prefix.length) : n, b]));
   let raw: unknown;
   try {
-    raw = JSON.parse(decoder.decode(rel.get("quiz.json")!).replace(/^\uFEFF/, ""));
+    raw = readJson(decoder.decode(real.get(jsonName)!));
   } catch (e) {
-    return fail("quiz.json", "bad_json", (e as Error).message);
+    return fail(base(jsonName), "bad_json", (e as Error).message);
   }
-  const r = parseQuiz(raw, { files: new Set(rel.keys()) });
-  if (!r.ok) return r;
-  const images = new Map<string, Uint8Array>();
-  for (const [, p] of imageRefs(r.quiz)) images.set(p, rel.get(p)!);
-  return { ok: true, quiz: r.quiz, images };
+  return build(raw, rel);
 }
 
 export function importZip(bytes: Uint8Array): ImportResult {
   if (bytes.length > MAX_ZIP) return fail("", "zip_too_large", "zip larger than 40 MB");
   let entries: Record<string, Uint8Array>;
   try {
-    entries = unzipSync(bytes, { filter: (f) => !f.name.endsWith("/") && !f.name.startsWith("__MACOSX/") && f.originalSize <= 20 * 1024 * 1024 });
+    entries = unzipSync(bytes, { filter: (f) => !/[/\\]$/.test(f.name) && f.originalSize <= 20 * 1024 * 1024 });
   } catch (e) {
     return fail("", "zip_bad", (e as Error).message);
   }
-  return importFiles(new Map(Object.entries(entries).map(([n, b]) => [normPath(n), b])));
+  return importFiles(new Map(Object.entries(entries)));
 }
 
 /** Plain-text error report the user pastes back to the AI ("path: message"; message = English code text). */

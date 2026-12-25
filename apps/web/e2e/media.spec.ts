@@ -66,9 +66,20 @@ test("a broken zip lists errors with paths and copies the report", async ({ brow
   const ctx = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
   const page = await ctx.newPage();
   await page.goto("/host?edit");
-  const bad = { ...quiz, questions: [{ type: "info", prompt: "p", image: "images/none.png" }] };
+  const bad = { ...quiz, questions: [{ type: "choice", prompt: "p", choices: ["a"], answer: "A" }] };
   await page.getByTestId("file").setInputFiles({ name: "x.zip", mimeType: "application/zip", buffer: Buffer.from(zipSync({ "quiz.json": strToU8(JSON.stringify(bad)) })) });
-  await expect(page.getByTestId("issues")).toContainText("questions[0].image");
+  await expect(page.getByTestId("issues")).toContainText("questions[0].choices");
   await page.getByRole("button", { name: vi["editor.copyReport"] }).click();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("questions[0].image");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("questions[0].choices");
+});
+
+test("a zip without one of its pictures opens anyway and names the question once; dropped on the home page too", async ({ page }) => {
+  await page.goto("/host");
+  const lame = { ...quiz, questions: [{ type: "info", prompt: "Một" }, { type: "choice", prompt: "Hai", image: "images/cau-02.png", choices: [{ image: "images/cau-02-a.png", correct: true }, "x"] }] };
+  const zip = [...zipSync({ "de/bai.json": strToU8(JSON.stringify(lame)) })];
+  const dt = await page.evaluateHandle((b) => { const d = new DataTransfer(); d.items.add(new File([new Uint8Array(b)], "de.zip", { type: "application/zip" })); return d; }, zip);
+  await page.dispatchEvent("main", "drop", { dataTransfer: dt });
+  await expect(page.getByTestId("qitem")).toHaveCount(2);
+  await expect(page.getByTestId("lost").locator("li")).toHaveText([vi["editor.lostItem"].replace("{n}", "2").replace("{files}", "images/cau-02.png, images/cau-02-a.png")]);
+  await expect(page.getByTestId("issues")).toHaveCount(0);
 });

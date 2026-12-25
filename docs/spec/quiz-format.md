@@ -1,6 +1,6 @@
 # Harre quiz format v1 (source of truth: packages/core/src/quiz/schema.ts; tests parse every example here)
 
-Upload as `quiz.json`, or a `.zip` containing `quiz.json` + an `images/` folder. Outside AIs produce these from the in-app AI guide, so validation must be forgiving where harmless (trim strings, accept `"answer": "B"` shorthand) and precise in errors (path + message, e.g. `questions[3].choices: cần ít nhất 2 lựa chọn`).
+Upload as `quiz.json`, or a `.zip` containing `quiz.json` + an `images/` folder. Outside AIs produce these from the guide the editor hands out as a file (`huong-dan-ra-de-harre.txt` = `ai-guide.md`), so validation must be forgiving where harmless (trim strings, accept `"answer": "B"` shorthand) and precise in errors (path + message, e.g. `questions[3].choices: cần ít nhất 2 lựa chọn`).
 
 ```json
 {
@@ -68,5 +68,6 @@ Upload as `quiz.json`, or a `.zip` containing `quiz.json` + an `images/` folder.
 - `order`: `items` 3–6 strings (≤ 120 chars) **in the correct order**. The projector shows them shuffled under letters A–F (shuffle fixed per room, never already solved); the phone shows the letters as pads, the player taps them in order (tap the last one again to undo) and confirms. Full points only if fully correct; with the room setting `partial`: points × longest run of correctly placed positions / n.
 - `pinpoint`: `image` (required) and `regions` 1–10 × `{x, y, w, h}` in 0–1 of the image (x+w ≤ 1, y+h ≤ 1). The player taps a point; correct if inside any region. Exception to the screen split: the phone shows this one image (single request, not the media pack). Reveal shows the regions and a heat of every tap. Use it for map/location questions (a map image).
 - Rich text in `prompt`, `text`, `body`: plain text + inline math `$…$`, display math `$$…$$`, chemistry `\ce{…}` inside math (KaTeX + mhchem). No HTML; `**bold**` only. Line breaks with `\n`.
-- Images: webp/png/jpg/gif/svg-as-image(not inline). The editor recompresses everything to WebP ≤ 1600 px long edge, ≤ 1 MB. Missing image file → error with the path.
+- Images: webp/png/jpg/gif/svg-as-image(not inline). The editor recompresses everything to WebP ≤ 1600 px long edge, ≤ 1 MB. A file is found by its path, else in other capitals, with another ending (`cau-01.jpg` for `cau-01.png`) or in another folder, never by a guess between two. One that is not there leaves the quiz: it opens, and each question concerned is named once.
+- Zip: `quiz.json` at the root, in a folder, or under another name when it is the only JSON; backslashes, `__MACOSX` and a ``` fence or words around the JSON do no harm.
 - Shorthand accepted on import and normalised: `"answer": "B"` or `"answer": [0,2]` instead of `correct` flags; `"answers"` as alias of `choices`; `timeSec` as string digits.

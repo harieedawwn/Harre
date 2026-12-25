@@ -80,7 +80,7 @@ export function OpenRoom({ code, busy, onBack, onEnd }: { code: string; busy: bo
 export function Home({ busy, err, onQuiz, onTool, top }: { /** a line above everything else */ top?: ReactNode; busy: boolean; err: string | null; onQuiz: (x: LibraryItem) => void; onTool: (id: ModeId) => void }) {
   const file = useRef<HTMLInputElement>(null);
   return (
-    <main className={s.home}>
+    <main className={s.home} onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }} onDrop={(e) => { const f = e.dataTransfer.files[0]; if (f) e.preventDefault(), go("/host?edit", f); }}>
       {top}
       <header className={s.top}>
         <h1 className="x">{t("app.name")}</h1>

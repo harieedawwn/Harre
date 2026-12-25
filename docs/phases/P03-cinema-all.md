@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-25T09:07Z
 Needs: P02
 Touches: apps/web/src/host/**, apps/web/src/three/**, apps/web/public/3d/**, tools/3d/**, apps/web/e2e/**, apps/web/src/text/vi.json, packages/core and worker only if a view lacks the full ranking, docs/**
 Model: Opus 5.6 · high — the same craft for every scene

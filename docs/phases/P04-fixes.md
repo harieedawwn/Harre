@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-25T14:45Z
 Needs: none
 Touches: tools/3d/cine/stories.py, tools/3d/cine/moments.py, tools/3d/cine/perform.py, tools/3d/cine/scene.py, apps/web/public/3d/cine/stories.glb, apps/web/public/3d/cine/moments.glb, apps/web/src/three/cine/**, apps/web/src/host/live/film/**, apps/web/src/host/live/moment.ts, apps/web/src/host/film/**, apps/web/src/host/rare/**, apps/web/src/editor/**, apps/web/src/host/home/**, apps/web/src/hare/**, apps/web/src/play/App.tsx, packages/core/src/quiz/import*.ts, docs/spec/ai-guide.md, docs/spec/quiz-format.md
 Model: Opus 5.6 · medium — several causes to find in scenes made by script, each small

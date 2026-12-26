@@ -73,7 +73,7 @@ function onKey(e: KeyboardEvent) {
   b.click();
 }
 
-export function Shell({ children, strip, leave, music, menu, menuOpen, onMenu, menuLabel, keys = true }: { children: ReactNode; strip?: ReactNode; /** the way out of a room, beside the menu */ leave?: ReactNode; /** the music button, beside the strip */ music?: ReactNode; menu?: ReactNode; menuOpen: boolean; onMenu: (open: boolean) => void; menuLabel: string; /** false where Space and → belong to the content (editor) */ keys?: boolean }) {
+export function Shell({ waits, children, strip, leave, music, menu, menuOpen, onMenu, menuLabel, keys = true }: { /** nothing goes on until the host presses the main button: it stays in sight when the bar is folded */ waits?: boolean; children: ReactNode; strip?: ReactNode; /** the way out of a room, beside the menu */ leave?: ReactNode; /** the music button, beside the strip */ music?: ReactNode; menu?: ReactNode; menuOpen: boolean; onMenu: (open: boolean) => void; menuLabel: string; /** false where Space and → belong to the content (editor) */ keys?: boolean }) {
   const { full, folded, setFolded } = useBar();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [side, setSide] = useState<HTMLElement | null>(null);
@@ -90,7 +90,7 @@ export function Shell({ children, strip, leave, music, menu, menuOpen, onMenu, m
   }, [menuOpen, onMenu]);
   return (
     <Slot.Provider value={slot}><StripSlot.Provider value={side}>
-      <div className={s.app} data-folded={(folded && !!leave) || undefined}>
+      <div className={s.app} data-folded={(folded && !!leave) || undefined} data-waits={waits || undefined}>
         <div className={s.view}>{children}</div>
         <footer className={s.bar}>
           {menu && <button type="button" className={s.menuBtn} aria-expanded={menuOpen} aria-label={menuLabel} onClick={() => onMenu(!menuOpen)}><Icon n={menuOpen ? "close" : "menu"} size={24} /></button>}

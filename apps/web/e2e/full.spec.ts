@@ -76,3 +76,30 @@ test("a duel has its music, and its end is the end of the clock", async ({ brows
   await expect.poll(() => page.evaluate(() => (window as any).el.paused), { timeout: 45_000 }).toBe(true);
   eye.close();
 });
+
+test("a line that died without a word: the press goes through on a new one, and the folded bar keeps the way on", async ({ browser }) => {
+  const { Bot } = await import("./m1.helpers");
+  const room = await createRoom({ quiz: { harre: 1, title: "T", questions: ["1", "2"].map((x) => ({ type: "choice", prompt: x, choices: ["a", "b"], answer: "a", time: 10 })) }, settings: { introMs: 1000, closedMs: 1000 } }), page = await hostPage(browser, room), bot = new Bot(room.code, "An", "silent", 0);
+  await bot.connect();
+  let cut = false, lines = 0;
+  await page.routeWebSocket(/\/ws\//, (ws) => {
+    const server = ws.connectToServer(), mine = ++lines;
+    ws.onMessage((m) => { if (!(cut && mine === 1)) server.send(m); });
+    server.onMessage((m) => { if (!(cut && mine === 1)) ws.send(m); });
+  });
+  await page.reload();
+  await page.getByRole("button", { name: vi["lobby.hostStart"] }).click();
+  const next = page.getByRole("button", { name: vi["q.hostNext"], exact: true });
+  await expect.poll(() => bot.view?.phase, { timeout: 30_000 }).toBe("reveal");
+  await page.keyboard.press("b");
+  await expect(page.getByRole("button", { name: vi["host.barHide"] })).toBeHidden();
+  await expect(next).toBeVisible();
+  cut = true;
+  const t0 = Date.now();
+  await next.click();
+  await expect.poll(() => bot.view?.phase, { timeout: 8000 }).not.toBe("reveal");
+  console.log("after", Date.now() - t0, bot.view?.phase);
+  expect(lines).toBe(2);
+  await page.screenshot({ path: "/tmp/next.png" });
+  await page.context().close();
+});

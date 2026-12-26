@@ -2,6 +2,8 @@
 .view{position:relative;flex:1;min-height:0}
 .bar{position:relative;z-index:31;flex:none;display:flex;align-items:center;gap:16px;min-height:64px;padding:8px max(16px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:var(--g0)}
 .app[data-folded] .bar{display:none}
+.app[data-folded][data-waits] .bar{display:block;position:absolute;z-index:31;left:auto;right:calc(max(10px,env(safe-area-inset-right)) + 54px);bottom:max(10px,env(safe-area-inset-bottom));width:auto;height:auto;min-height:0;padding:0;background:none;border:0}
+.app[data-folded][data-waits] .bar>:not(.acts),.app[data-folded][data-waits] .acts>:not(.pri){display:none}
 .unfold{position:absolute;z-index:31;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:var(--r-ctl);background:oklch(.17 .01 262/.72);color:#fff;opacity:.45;transition:opacity .15s}
 .unfold:focus-visible{opacity:1}
 @media (hover:hover){.unfold:hover{opacity:1}}

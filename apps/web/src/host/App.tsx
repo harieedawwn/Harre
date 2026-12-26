@@ -94,6 +94,7 @@ export function App() {
   /** a room of this browser that is still running, while this page shows home */
   const [open, setOpen] = useState<Room | null>(null);
   const conn = useRef<Conn | null>(null);
+  const pressed = useRef<{ c: object; at: string; t: number } | null>(null), fresh = useRef(false);
   /** the room refused what `next` asked for */
   const lost = useRef<(() => void) | null>(null);
   useViewSounds(view, () => conn.current?.now() ?? Date.now());
@@ -124,7 +125,7 @@ export function App() {
         show(null);
       },
       onStatus: (st) => setDown((d) => (st === "open" ? null : st === "overloaded" || d === "net.overloaded" ? "net.overloaded" : "net.reconnecting")),
-      onOpen: () => {},
+      onOpen: () => { fresh.current = true; },
       onMsg: (m: Msg) => {
         if (m.t === "host" && (m.view as AnyHostView).shut) { // closed in another tab
           conn.current?.close();
@@ -134,6 +135,10 @@ export function App() {
           show(null);
         } else if (m.t === "host") {
           setBusy(false);
+          const p = pressed.current, again = fresh.current && p && p.at === spot(m.view as AnyHostView) && Date.now() - p.t < AGAIN_MS;
+          if (fresh.current || (p && p.at !== spot(m.view as AnyHostView))) pressed.current = null;
+          fresh.current = false;
+          if (again) conn.current?.send(p.c);
           strideBus.view();
           show(m.view as AnyHostView);
           setProg(null);
@@ -152,6 +157,13 @@ export function App() {
     if (r) connect(r.code, r.hostKey);
     return () => conn.current?.close();
   }, [connect]);
+  // the room's alarm may fail (a daily limit, a restart): a tap on the shoulder makes it do what is due; not due = nothing happens
+  const moving = !!view && movesOn(view);
+  useEffect(() => {
+    if (!moving) return;
+    const id = setInterval(() => { conn.current?.probe(); conn.current?.send({ t: "flush" }); }, NUDGE_MS);
+    return () => clearInterval(id);
+  }, [view, moving]);
   useEffect(() => {
     if (view) return;
     let dead = false;
@@ -190,8 +202,14 @@ export function App() {
   useEffect(() => { if (!inLobby) { clearTimeout(titled.current); titled.current = 0; setTitle(null); } }, [inLobby]);
   const cmd = useCallback((c: object) => {
     const v = latest.current;
+    const tell = () => {
+      const at = latest.current;
+      if (at && AGAIN.has((c as { t: string }).t)) pressed.current = { c, at: spot(at), t: Date.now() };
+      conn.current?.send(c);
+      conn.current?.probe();
+    };
     if ((c as { t?: string }).t === "start" && v?.phase === "lobby" && "title" in v && v.title && level() !== "off") {
-      const go = () => { titled.current = -1; conn.current?.send(c); setTimeout(() => { if (latest.current?.phase === "lobby") { titled.current = 0; setTitle(null); } }, 2500); };
+      const go = () => { titled.current = -1; tell(); setTimeout(() => { if (latest.current?.phase === "lobby") { titled.current = 0; setTitle(null); } }, 2500); };
       if (titled.current < 0) return;
       if (titled.current) { clearTimeout(titled.current); return go(); }
       setTitle({ name: v.title, n: "total" in v ? v.total : 0 });
@@ -199,7 +217,7 @@ export function App() {
       return;
     }
     if (latest.current) keepSets(viewMode(latest.current), c);
-    conn.current?.send(c);
+    tell();
   }, []);
   const leave = () => {
     conn.current?.close();
@@ -282,7 +300,7 @@ export function App() {
 
   return (
     <Codes.Provider value={codes}>
-    <Shell strip={strip} menuOpen={menu} onMenu={setMenu} menuLabel={view ? t("settings.menu") : t("settings.title")}
+    <Shell waits={!!view && view.phase !== "lobby" && !movesOn(view)} strip={strip} menuOpen={menu} onMenu={setMenu} menuLabel={view ? t("settings.menu") : t("settings.title")}
       leave={view && <Leave ask={view.players.length > 0} onLeave={leave} />}
       music={view && <Suspense fallback={null}><Music view={view} now={now} live={!down} /></Suspense>}
       menu={<>{view && <RoomMenu v={view} cmd={cmd} onClose={() => setMenu(false)} />}<Prefs prefs={prefs} set={setPrefs} /></>}>
@@ -294,6 +312,20 @@ export function App() {
     </Codes.Provider>
   );
 }
+
+/** Phases that end by themselves. In all others the class waits for the host. */
+const MOVES = new Set(["intro", "ready", "open", "closed", "hiding", "seeking", "wait", "enter", "turn", "result", "tie", "advance"]);
+const movesOn = (v: AnyHostView) => {
+  if (!MOVES.has(v.phase) || ["poll", "wall"].includes(viewMode(v))) return false;
+  const st = (v as { settings?: { introMs?: number; closedMs?: number } }).settings;
+  return !(v.phase === "intro" && st?.introMs === 0) && !(v.phase === "closed" && st?.closedMs === 0);
+};
+/** ms without a word from the room in such a phase after which the projector asks it to look at its clock */
+const NUDGE_MS = 4000;
+/** a press the room may not have heard is sent again over the new line, if the game still stands where it was (its clock may have moved: the room holds it while the projector is away) */
+const AGAIN_MS = 20_000;
+const AGAIN = new Set(["start", "next", "endQuestion"]);
+const spot = (v: AnyHostView) => { const x = v as { qi?: number; cur?: unknown }; return JSON.stringify([v.code, v.phase, x.qi, x.cur]); };
 
 /** the name of the quiz before its first question */
 const TITLE_MS = 2600;

@@ -28,6 +28,8 @@ interface Sent {
 const DEAD_MS = 6000;
 /** … and after an answer, whose ack normally takes one round trip: the sooner the line is replaced, the likelier it still counts */
 const ACK_MS = 3500;
+/** … and for the projector, where a class is waiting */
+const PROBE_MS = 2500;
 const CONNECT_MS = 10000;
 
 /** WebSocket with backoff reconnect, keepalive "p"/"q", clock sync and visibility rejoin. */
@@ -45,6 +47,8 @@ export class Conn {
   private choice: { m: { t?: string; spot?: number | null }; round: number } | null = null;
   private deadTimer = 0;
   private flushTimer = 0;
+  /** a probe is out until then: asking again must not move its limit */
+  private probing = 0;
   /** when the last frame came */
   private heard = 0;
   private samples: { rtt: number; off: number }[] = [];
@@ -122,6 +126,14 @@ export class Conn {
     }
   };
 
+  /** Is the line alive? Answered without waking the room; no answer in `PROBE_MS` = a new line. */
+  probe(): void {
+    if (this.ws?.readyState !== 1 || Date.now() < this.probing) return;
+    this.probing = Date.now() + PROBE_MS;
+    this.ws.send("p");
+    this.watch(PROBE_MS);
+  }
+
   private ping(): void {
     this.ws?.send("p");
     this.watch(DEAD_MS);
@@ -146,6 +158,7 @@ export class Conn {
     this.o.onStatus?.("connecting");
     const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${this.o.url()}`);
     this.ws = ws;
+    this.probing = 0;
     this.watch(CONNECT_MS);
     ws.onopen = () => {
       clearTimeout(this.deadTimer);
@@ -162,6 +175,7 @@ export class Conn {
       if (this.ws !== ws) return;
       clearTimeout(this.deadTimer);
       this.heard = Date.now();
+      this.probing = 0;
       const d = String(ev.data);
       if (d === "q") return;
       let m: (Record<string, unknown> & { t: string }) | null = null;

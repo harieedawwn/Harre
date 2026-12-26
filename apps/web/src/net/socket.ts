@@ -143,8 +143,11 @@ export class Conn {
   private watch(ms: number): void {
     const ws = this.ws;
     clearTimeout(this.deadTimer);
+    const due = Date.now() + ms;
     this.deadTimer = window.setTimeout(() => {
       if (this.ws !== ws || this.dead) return;
+      // the page itself stood still (a heavy scene, a slow computer): the answer may be waiting in the queue
+      if (Date.now() - due > 250) return this.watch(1000);
       // close() on a dead line can take a minute to report back, so don't wait for it
       this.ws = null;
       ws?.close(4000); // not a goodbye: the room waits longer for a lost line

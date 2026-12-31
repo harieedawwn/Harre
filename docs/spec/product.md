@@ -21,10 +21,10 @@ Team battle, group splitter, poll, anonymous wall and word cloud, order and pinp
 ## Milestone 3 (current, decided 2026-12-23; specs: modes.md, art-kit.md, DESIGN.md)
 3D avatars and a 3D world; hide-and-seek rebuilt in 3D with bot and manual seeker; tug-of-war, race, tournament; class guess; same room for the next game; UI brought to one polished style; 200-player rooms and many rooms at once on the free plan; leftovers from INBOX.
 Also in: designed sound effects (sound.md), an ending cutscene, moments between questions, compact phone UI.
-Later, not now: background music, Google sign-in.
+Music is in (sound.md). Later, not now: Google sign-in.
 
 ## Dropped
 Blooket-style attack/steal cards (toxic for this class: "thắng là do leo lên, không phải đẩy người khác xuống").
 
 ## Hard taste rules (details in DESIGN.md)
-Clean with breathing room, a touch of game show; several colours used smartly (not monochrome); every press has smooth, tasteful motion; bounce only at real highlight moments; never robotic linear slides; projector motion 4/5, phone 2/5. Bans: emoji as UI icons, neon purple + glass cards, "AI-made" look, cheap/"phèn", school-admin dryness, ad clutter, bells, folk drums, ASMR-like sounds. Mascot (rabbit) appears selectively, not everywhere; its colours may change. Fonts: personality, readable, not default-looking (not Be Vietnam Pro).
+Clean with breathing room, a touch of game show; several colours used smartly (not monochrome); every press has smooth, tasteful motion; bounce only at real highlight moments; never robotic linear slides; projector motion 4/5, phone 2/5. Bans: emoji as UI icons, neon purple + glass cards, "AI-made" look, cheap/"phèn", school-admin dryness, ad clutter, bells, folk drums, ASMR-like sounds. The rabbit is the app icon only (DESIGN.md). Fonts: personality, readable, not default-looking (not Be Vietnam Pro).

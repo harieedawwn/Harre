@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2026-12-31T22:59Z
 Needs: none
 Touches: apps/web/src/net/**, apps/web/src/play/App.tsx, apps/web/src/play/play.module.css, worker/src/room/**, worker/test/**, tools/messy.mjs, tools/load.mjs, apps/web/e2e/network.spec.ts, apps/web/e2e/weak.spec.ts
 Model: Opus 5.6 · high — a bug seen in class and not yet reproduced, in code where every mode depends on being right

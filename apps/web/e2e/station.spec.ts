@@ -161,6 +161,18 @@ for (const [width, height] of [[360, 640], [390, 844]] as const) test.describe(`
   test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
   for (const st of ["kho", "pha", "giao"] as const) test(st, ({ page }) => STATIONS[st](page, width === 390 && st === "giao" ? "&clear" : ""));
 });
+test("a coarser picture does not blink", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await enter(page, "st=kho");
+  const lit = await page.evaluate(() => {
+    const w = (window as unknown as W).tea.world, c: HTMLCanvasElement = w.re.domElement, g = Object.assign(document.createElement("canvas"), { width: 20, height: 20 }).getContext("2d")!;
+    w.dpr = 0.4; w.size(); // as the loop does when it gets slow: what is on the canvas now is what the screen shows
+    g.drawImage(c, 0, 0, 20, 20);
+    const d = g.getImageData(0, 0, 20, 20).data;
+    return d.filter((_, i) => i % 4 === 3 && d[i]! > 200).length;
+  });
+  expect(lit).toBeGreaterThan(300);
+});
 test.describe("flat", () => {
   test.use({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
   for (const st of ["kho", "pha", "giao"] as const) test(st, ({ page }) => STATIONS[st](page, "&flat"));

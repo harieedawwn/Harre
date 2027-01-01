@@ -188,6 +188,8 @@ export abstract class World {
     this.cam.aspect = this.w / this.h;
     this.cam.fov = (Math.atan(this.tall / 2 / DIST) * 360) / Math.PI;
     this.cam.updateProjectionMatrix();
+    // a new size empties the picture: without this the room blinks each time it gets coarser
+    if (this.raf) this.re.render(this.scene, this.cam);
   }
   /** height of the picture at z = 0 */
   get tall() { return Math.max(TALL_VIEW, WIDE_VIEW / (this.w / this.h || 0.5)); }

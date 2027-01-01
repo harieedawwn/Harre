@@ -19,11 +19,11 @@ export function Watch({ view }: { view: PlayerView }) {
           <i style={{ transform: `scaleX(${(view.qi + (view.phase === "board" ? 1 : 0.5)) / Math.max(1, view.total)})` }} />
         </div>
       )}
-      {top.length > 0 ? (
-        <ol className={s.top} aria-label={t(over ? "watch.end" : "watch.top")}>
+      {!over && top.length > 0 && (
+        <ol className={s.top} aria-label={t("watch.top")}>
           {top.map((x, i) => <li key={i}>{x.team === undefined ? <span>{x.name}</span> : <TeamChip team={x.team} />}<b>{x.score}</b></li>)}
         </ol>
-      ) : over && <p className={ps.sub}>{t("picker.phoneLookUp")}</p>}
+      )}
     </div>
   );
 }

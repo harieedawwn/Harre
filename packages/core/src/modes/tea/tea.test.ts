@@ -122,14 +122,19 @@ describe("tea: from the draw to the champion", () => {
     expect(safeName(g.v.teams[0]!.name!)).not.toBe(null);
     expect(JSON.stringify(g.v.rounds)).not.toContain("Ngõ");
     expect(g.v.rounds.map((r) => r.matches.length)).toEqual([2, 1]);
-    g.win(0);
+    const sold = [0, 0, 0, 0], win = (side: 0 | 1) => { const pair = g.v.pair!; g.win(side); g.v.rounds.flatMap((r) => r.matches).filter((m) => m.a?.id === String(pair[0]) && m.b?.id === String(pair[1])).forEach((m) => { sold[pair[0]]! += m.a!.score; sold[pair[1]]! += m.b!.score; }); };
+    win(0);
     expect([g.s.phase, g.v.last, g.v.cur]).toEqual(["tree", 0, 1]);
-    g.win(1);
+    win(1);
     expect(g.v.pair).toEqual([0, 3]);
     expect(g.me("p4").team!.alive).toBe(false);
-    g.win(1);
+    expect(g.me("p4").team!.cups).toBe(null);
+    win(1);
     expect([g.s.phase, g.v.champion]).toEqual(["podium", 3]);
     expect([g.me("p10").champion, g.me("p1").champion]).toEqual([true, false]);
+    // the end on the phone: the cups of the own shop, all matches together
+    expect([1, 4, 7, 10].map((i) => g.me(`p${i}`).team!.cups)).toEqual(sold);
+    expect(Math.max(...sold)).toBeGreaterThan(0);
   });
   it("byes as in the duels; 2 to 8 teams", () => {
     for (let n = 2; n <= 8; n++) {

@@ -119,7 +119,7 @@ test("race: a short one with eight runners and four watchers, to the table and i
   await expect(host.getByTestId("prints")).toHaveAttribute("data-still", "true", { timeout: 90_000 });
   expect(bots[0]!.strides).toBeGreaterThan(20);
   await expect(a.getByTestId("race-end")).toContainText(/Hạng \d/);
-  await expect(w.getByTestId("race-end").locator("li")).toHaveCount(3);
+  await expect(w.getByTestId("race-end")).toContainText(vi["watch.title"]); // who was first is on the TV
   const menu = () => host.getByRole("button", { name: vi["prints.menu"] }).click();
   await menu();
   await host.getByRole("menuitem", { name: vi["board.title"] }).click();

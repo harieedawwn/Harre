@@ -482,7 +482,7 @@ function Game({ view, team, taken, you, conn, rej }: { view: PlayerView; team?: 
       </Dress>
     );
   // the projector tells who won; until then the phone keeps still
-  if (view.held) return <>{bar}<Center><Avatar code={view.me.avatar} className={s.me3d} /><p className={s.big}>{t("picker.phoneLookUp")}</p></Center></>;
+  if (view.held) return <>{bar}<Center><Avatar code={view.me.avatar} className={s.me3d} /></Center></>;
   if (q && q.type !== "info" && (view.phase === "intro" || view.phase === "open" || ((view.phase === "closed" || view.phase === "reveal" || view.phase === "explain") && view.answered))) {
     const off = !enabled || !view.eligible || view.phase !== "open";
     const done = locked || view.phase !== "open";

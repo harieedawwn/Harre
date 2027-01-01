@@ -583,7 +583,7 @@ function hostView(s: S): TeaHostView {
 function playerView(s: S, id: string): TeaPlayerView | null {
   const p = s.players.find((x) => x.id === id);
   if (!p) return null;
-  const m = staged(s), n = node(s), here = place(s, id), k = teamOf(s, id), x = s.teams[k], r = s.runs[id], seed = seedOf(s, id);
+  const m = staged(s), n = node(s), here = place(s, id), k = teamOf(s, id), team = String(k), x = s.teams[k], r = s.runs[id], seed = seedOf(s, id);
   const on = n && !["lobby", "setup", "podium", "ended"].includes(s.phase), asks = s.phase === "enter" || s.phase === "open";
   const mine = orderOf(s, id), lost = s.rounds.some(({ matches }) => matches.some((y) => y.winner !== null && y.by !== "bye" && (y.winner ? y.a : y.b)?.id === String(k)));
   return {
@@ -608,6 +608,7 @@ function playerView(s: S, id: string): TeaPlayerView | null {
           mates: x.ids.flatMap((y) => { const q = s.players.find((z) => z.id === y), i = x.seats.indexOf(y); return q ? [{ id: q.id, name: q.name, avatar: q.avatar, station: i < 0 ? null : TEA_STATIONS[i]! }] : []; }),
           station: TEA_STATIONS[x.seats.indexOf(id)] ?? null,
           alive: !lost,
+          cups: s.phase === "podium" || s.phase === "ended" ? s.rounds.reduce((n, { matches }) => n + matches.reduce((k, y) => k + (y.a?.id === team ? y.a.score : y.b?.id === team ? y.b.score : 0), 0), 0) : null,
         }
       : null,
     side: here?.side ?? null,

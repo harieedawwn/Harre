@@ -26,7 +26,7 @@ Prices like a real shop in Vietnam, all in 5.000đ: truyền thống 25.000, mat
 - On the TV a pupil stands under the shortest end of their name that only they have in this class, so it can be big.
 
 ## Winning
-Most cups sold. Equal: more tips. Equal again: one decider of 30 s. Money is shown only at the end, each phone shows only its own shop (cups, then money), never who won: that is on the TV.
+Most cups sold. Equal: more tips. Equal again: one decider of 30 s. Money is shown only at the end, each phone shows only its own shop (cups, then money), never who won: that is on the TV. After the last match: the cups of the own shop in all matches together; a customer sees how many drinks they had.
 
 ## Flow
 draw teams (3 each, 2–8 teams) → each team takes its stations and names its shop, 30 s, all at once; host may skip: unnamed shops get a name from a safe list → tree → host starts a match → dark stage, the two teams walk in, their sign lights up → 2:02 → gong, signs turn to "Đóng cửa", people leave, 2 s of quiet → counts → tree. The host starts every match by hand. Byes as in `cup`.

@@ -107,13 +107,17 @@ async function paint(code: string, parts: Part[], ims: HTMLImageElement[], k: 1 
 }
 
 const done = new Map<string, Promise<HTMLCanvasElement>>();
+const drawn = new WeakMap<Promise<HTMLCanvasElement>, HTMLCanvasElement>();
+/** the same picture when it is already there: somebody who moves to the next screen must not vanish for a moment */
+export const ready = (code: string, mood: Mood, k: 1 | 2) => drawn.get(done.get(`${code}${mood}${k}`)!);
 /** The finished picture, 480 × 720 or half of it. Shared: draw from it, don't draw on it. */
 export function figure(code: string, mood: Mood = "smile", k: 1 | 2 = 1): Promise<HTMLCanvasElement> {
   const key = `${code}${mood}${k}`;
   let p = done.get(key);
   if (!p) {
     p = build(code, mood, k);
-    p.catch(() => done.delete(key));
+    const made = p;
+    p.then((f) => drawn.set(made, f), () => done.delete(key));
     done.set(key, p);
     // a full class in small pictures, or a few large ones
     let n = 0;

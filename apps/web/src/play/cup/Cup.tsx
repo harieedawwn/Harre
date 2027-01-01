@@ -62,20 +62,20 @@ function Pads({ view, now, rej, send, head }: { view: CupPlayerView; now: () => 
 function Fight({ view, now, rej, send }: { view: CupPlayerView; now: () => number; rej: { qid: string } | null; send: Send }) {
   const me = view.pair![view.side!], rival = view.pair![1 - view.side!]!;
   if (view.question) return <Pads view={view} now={now} rej={rej} send={send} head={<><span>{me!.name}</span><b data-testid="cup-own">{points(me!.score)}</b></>} />;
-  const p = view.phase, won = view.won === view.side;
+  const p = view.phase;
   const big = view.paused ? t("cup.paused")
     : p === "result" && view.right !== null ? t(view.right ? "cup.right" : "cup.wrong")
     : p === "turn" || view.turn !== null ? (view.turn === view.side ? t("cup.yourTurn") : t("cup.turnOf", { name: rival.name }))
     : p === "tie" ? t("cup.tie")
-    : p === "advance" ? t(won ? "cup.youWin" : "cup.youLose")
+    : p === "advance" ? t("cup.fanPoints", { n: points(me!.score) })
     : t("cup.youNext");
   const early = p === "bracket" || p === "wait" || p === "enter";
   return (
     <>
-      {(p === "result" && view.right) || (p === "advance" && won) ? <i className={ps.wash} /> : null}
-      {!early && <Score view={view} />}
+      {p === "result" && view.right ? <i className={ps.wash} /> : null}
+      {!early && p !== "advance" && <Score view={view} />}
       <div className={ps.mid} data-testid="cup-fight" data-phase={p}>
-        <Avatar code={view.me.avatar} mood={view.right || won ? "laugh" : "smile"} className={ps.me3d} />
+        <Avatar code={view.me.avatar} mood={view.right ? "laugh" : "smile"} className={ps.me3d} />
         <p className={ps.pts}>{big}</p>
         {early && <p className={ps.big}>{t("cup.versus", { name: rival.name })}</p>}
         {early && view.round && <p className={ps.sub}>{roundName(view.round)}</p>}
@@ -120,7 +120,7 @@ function Watch({ view, now, rej, send }: { view: CupPlayerView; now: () => numbe
   const pads = !open && view.question !== null;
   return (
     <>
-      {!pads && <Score view={view} />}
+      {!pads && !over && <Score view={view} />}
       {pads ? <Pads view={view} now={now} rej={rej} send={send} head={<span>{name ? t("cup.picked", { name }) : view.me.name}</span>} />
       : open ? (
         <div className={s.pick} data-testid="cup-pick">
@@ -130,7 +130,7 @@ function Watch({ view, now, rej, send }: { view: CupPlayerView; now: () => numbe
       ) : (
         <div className={s.now} data-testid="cup-watch">
           <Avatar code={view.me.avatar} mood={view.right || (over && mine !== null && mine === view.won) ? "laugh" : "smile"} className={ps.me3d} />
-          {told ? <p className={ps.pts}>{t(view.right ? "cup.right" : "cup.wrong")}</p> : over ? <p className={ps.pts}>{mine !== null && mine === view.won ? t("cup.guessRight") : t("cup.won", { name: view.pair![view.won ?? 0].name })}</p> : name && <p className={ps.big}>{t("cup.picked", { name })}</p>}
+          {told ? <p className={ps.pts}>{t(view.right ? "cup.right" : "cup.wrong")}</p> : over ? mine !== null && mine === view.won && <p className={ps.pts}>{t("cup.guessRight")}</p> : name && <p className={ps.big}>{t("cup.picked", { name })}</p>}
           {view.drawn && <p className={ps.sub}>{t("cup.again")}</p>}
           {view.fanPoints > 0 && <p className={ps.sub}>{t("cup.yourFans", { n: view.fanPoints })}</p>}
         </div>
@@ -157,15 +157,14 @@ export function Cheer({ send }: { send: Send }) {
   );
 }
 
+/** the own points only: who has won is on the TV */
 function End({ view }: { view: CupPlayerView }) {
   return (
-    <>
-      {view.champion && <i className={ps.wash} />}
-      <div className={ps.mid} data-testid="cup-end">
-        <Avatar code={view.me.avatar} mood={view.champion ? "laugh" : "smile"} className={ps.me3d} />
-        <p className={view.champion ? ps.pts : ps.big}>{view.champion ? t("cup.youChampion") : view.fanPoints > 0 ? t("cup.yourFans", { n: view.fanPoints }) : t("picker.phoneLookUp")}</p>
-        {view.phase === "ended" && <p className={ps.sub}>{t("podium.phoneEnded")}</p>}
-      </div>
-    </>
+    <div className={ps.mid} data-testid="cup-end">
+      <Avatar code={view.me.avatar} mood={view.champion ? "laugh" : "smile"} className={ps.me3d} />
+      {view.own != null && <p className={ps.pts}>{t("cup.fanPoints", { n: points(view.own) })}</p>}
+      {view.fanPoints > 0 && <p className={view.own != null ? ps.sub : ps.big}>{t("cup.yourFans", { n: view.fanPoints })}</p>}
+      {view.phase === "ended" && <p className={ps.sub}>{t("podium.phoneEnded")}</p>}
+    </div>
   );
 }

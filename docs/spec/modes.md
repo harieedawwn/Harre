@@ -92,13 +92,26 @@ Awards in addition to fastest, streak, comeback, accurate: `allAnswered` (no mis
 Between any two games there is one screen, "Chơi gì tiếp?" (`NextUp`): on top the quiz that is in (cover, name, number of questions) with "Đổi bộ", below it the six modes, below them the class tools. Choosing another quiz only changes that disc and comes back here; nothing starts until a mode or a tool is pressed, which opens its lobby with everybody in the room, watchers of the last game included. A class tool in between keeps the disc. The end of a game ("Đổi chế độ", "Đổi bộ câu hỏi", which goes through the quiz list first), the end of the duels and the hall all lead here; the "Cho vào trận" sheet starts with the disc selected. "Chơi lại" stays one press. The first press (button or Space) within 3 s of the final film does nothing.
 Host command `{t:"switch", mode, quizId?, settings?}` from lobby, podium, awards or ended: the room keeps code, host key, players, tokens, avatars and bans, and opens the new mode's lobby. Phones follow without rejoining. Scores start fresh. Without an answer within 8 s, or when the quiz is gone, the room stays as it is and the projector says so; it never opens another room by itself.
 - The projector remembers the settings of each mode in the browser (`harre.sets`, the duels `harre.cup`) and sends them with `switch` and with a new room. Teams the host brings count more than the remembered device.
-- `roster` (ids) says who plays a quiz mode, `teams` their team in the same order. Everybody else, and whoever joins later, **watches**: a watcher is not in `players` at all, so no count, ranking, moment, award, film or wait can include one. Their phone says so and follows the question number; the three leaders appear once the projector has shown them. The next switch has everybody again unless it brings a roster. Tools always have everybody.
+- `roster` (ids) says who plays a quiz mode, `teams` their team in the same order. Everybody else, and whoever joins later, **watches**: a watcher is not in `players` at all, so no count, ranking, moment, award, film or wait can include one. Their phone says so and follows the question number; the three leaders appear once the projector has shown them, until the end. The next switch has everybody again unless it brings a roster. Tools always have everybody.
 - Names typed by the host (picker, split) have no phone. They go along through every switch, stand in the teams of team and tug, and play only in the picker.
 - Minimum phones: team, tug and cup 2, the others 1 (`missingPlayers`); the start buttons say how many are missing.
 - "Cho vào trận" (`host/roster/Sheet.tsx`) opens from the caught list and from a finished split, whose teams come along.
 
 ## The end on the phone
 At `podium` a phone keeps still (`held`, no `you`, no winner) until the host sends `told`: when the prints lie still on the table. Without a host the reducer tells after 45 s (`TELL_MS`); `next` and `end` tell at once.
+
+What it shows is one's own result and nothing else: never who won or lost, never "look at the board" (that stays for hide-and-seek while the seeker walks and between two questions). `held` = the own figure alone.
+
+| Mode | On the phone at the end |
+|---|---|
+| classic, team | own rank and points, own team |
+| tug | own right answers of those answered |
+| race | a runner: place, right answers. Anybody else: "Bạn đang xem ván này" |
+| cup | own points in the last duel fought (`own`), points as a supporter. After every duel: a fighter's own points, a supporter's right guess |
+| tea | the own shop and the cups it sold in all its matches (`team.cups`); a customer: how many drinks they had |
+| watchers of any mode | that they are watching; the three leaders only while the game runs |
+
+`e2e/ends.spec.ts` reads all of them. A mode that is added gets its ends there.
 
 ## picker additions
 - `seeker: "bot" | "manual"`. Manual: after hiding closes, hidden players are identical pairs of eyes in the dark, one pair each, spaced so each can be clicked at 4:3 with 45 players; slots are shuffled so position doesn't reveal the spot chosen. The host clicks a pair (`{t:"seekPick", slot}`), the seeker runs there with a torch, the eyes go wide, and with the name from the room that person steps into the beam. Until picked, no frame says whose eyes they are.

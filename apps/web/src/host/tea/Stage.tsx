@@ -58,7 +58,7 @@ export function TeaStage({ v, now, over }: { v: TeaHostView; now: Now; /** the t
             ))}
             <div className={s.middle}>
               {counting ? said && <h1>{v.winner === null ? t("tea.equal") : t("tea.won", { name: signOf(v.teams[pair[v.winner]]!.name) })}{v.winner !== null && (v.decider || v.shops![0].sold === v.shops![1].sold) && <small>{t(v.decider ? "tea.byDecider" : "tea.byTips")}</small>}</h1>
-                : <><b data-testid="tea-clock" data-low={(v.phase === "open" && len - time <= 16_000) || undefined}>{mmss(soon ? len : closed ? 0 : len - time)}</b>{title && <small>{title}</small>}</>}
+                : <><b data-testid="tea-clock" data-low={(v.phase === "open" && len - time <= 16_000) || undefined}>{mmss(closed ? 0 : Math.min(Math.floor(len / 1000) * 1000, soon ? len : len - time)) /* 2:02, the gong is at 122.2 s */}</b>{title && <small>{title}</small>}</>}
             </div>
           </header>
           {([0, 1] as const).map((i) => <ShopBox key={i} v={v} side={i} shop={shops[i]} time={time} team={pair[i]} does={does} flat={!three} />)}

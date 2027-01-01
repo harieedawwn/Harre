@@ -216,12 +216,15 @@ describe("the tournament", () => {
     it(`${n} fighters to one champion; nobody ever changes their place`, () => {
       const g = started(n, { clock: 15 }, n + 1);
       let duels = 0, seen = g.tree;
+      const own: Record<string, number> = {};
       expect(g.me(`p${n}`).drawn).toBe(true);
+      expect(g.me(`p${n}`).own).toBe(null);
       while (g.s.phase !== "podium") {
         const m = g.match, win = duels % 3 === 1 ? 1 : 0;
         g.duel(win);
         duels++;
-        const next = g.tree;
+        const next = g.tree, after = g.match;
+        for (const x of [after.a, after.b]) own[x!.id] = x!.score;
         // a place that is taken stays as it is, exactly the winner is new
         expect(next.join(" ").split(/[ :]/).filter((x, i) => x !== seen.join(" ").split(/[ :]/)[i])).toEqual(duels === n - 1 ? [] : [(win ? m.b : m.a).id]);
         expect(g.me((win ? m.a : m.b).id).drawn).toBe(false);
@@ -232,6 +235,7 @@ describe("the tournament", () => {
       expect(duels).toBe(n - 1);
       expect(g.v.champions).toEqual([(g.match.winner ? g.match.b : g.match.a).id]);
       expect(g.me(g.v.champions[0]!).champion).toBe(true);
+      for (let i = 1; i <= n; i++) expect(g.me(`p${i}`).own).toBe(own[`p${i}`]);
       expect(HostShape.safeParse(g.v).success && PlayerShape.safeParse(g.me("p1")).success).toBe(true);
     });
   it("third place: the losers of the semi-finals, just before the final", () => {

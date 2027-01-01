@@ -63,7 +63,8 @@ export function Guest({ view, send, rej }: { view: TeaPlayerView; send: Send; re
     return (
       <div className={ps.mid} data-testid="tea-wait">
         <Avatar code={view.me.avatar} className={ps.me3d} />
-        <p className={ps.big}>{stop ? t("tea.paused") : t(view.phase === "enter" ? "tea.soon" : view.phase === "closing" ? "tea.closed" : "picker.phoneLookUp")}</p>
+        <p className={ps.big}>{stop ? t("tea.paused") : t(view.phase === "enter" ? "tea.soon" : "tea.closed")}</p>
+        {view.phase === "count" && g.drink && <p className={ps.sub}>{t("tea.drunk", { n: g.drink.n })}</p>}
         {view.phase === "enter" && view.pair && <p className={ps.sub}>{t("tea.meets", { a: signOf(view.pair[0]), b: signOf(view.pair[1]) })}</p>}
       </div>
     );

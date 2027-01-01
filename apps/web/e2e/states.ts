@@ -197,6 +197,8 @@ export const ASKS: Record<string, { view: () => object; normal?: boolean }> = {
 };
 const cupP = (phase: string, x: object = {}) => ({ role: "play", mode: "cup", phase, theme: theme(), me, drawn: false, round: null, pair: [{ name: people(2)[0]!.name, score: 3 }, { name: people(2)[1]!.name, score: -1 }], side: null, turn: null, won: null, question: null, openAt: 0, ringAt: 0, closesAt: 0, paused: false, answered: false, myAnswer: null, right: null, ms: null, canBack: false, backUntil: null, backing: null, fanPoints: 2, champion: false, ...x });
 const cupPads = (x: object = {}) => { const now = Date.now(); return cupP("open", { side: 0, drawn: true, question: { qid: "d5", n: 4 }, openAt: now - 900, ringAt: now - 400, closesAt: now + 4600, ...x }); };
+const teaTeam = (alive: boolean) => ({ name: TEA_SIGNS[0], naming: false, mates: people(3).map((p, i) => ({ id: p.id, name: p.name, avatar: p.avatar, station: ["kho", "pha", "giao"][i] })), station: "pha", alive, cups: 24 });
+const teaP = (phase: string, x: object = {}) => ({ role: "play", mode: "tea", phase, title: TITLE, theme: theme(), pack: null, me, cfg: { clear: false, names: true }, until: null, pausedAt: null, openAt: 0, closesAt: 0, decider: false, pair: null, team: null, side: null, shop: null, did: 0, run: { n: 0, right: 0 }, guest: null, champion: false, ...x });
 const pt = (mode: string, phase: string, x: object) => ({ role: "play", mode, phase, round: 1, me, ...x });
 export const PLAY: Record<string, () => object> = {
   lobby: () => playBase("lobby"),
@@ -252,7 +254,14 @@ export const PLAY: Record<string, () => object> = {
   cupPick: () => cupP("enter", { canBack: true, backing: 0 }),
   cupWatch: () => cupP("duel", { backing: 1, drawn: true }),
   cupWon: () => cupP("advance", { won: 0, backing: 0 }),
-  cupChampion: () => cupP("podium", { pair: null, champion: true }),
+  cupChampion: () => cupP("podium", { pair: null, champion: true, own: 9 }),
+  cupOut: () => cupP("ended", { pair: null, own: -1 }),
+  cupFans: () => cupP("podium", { pair: null }),
+  cupLost: () => cupP("advance", { won: 1, side: 0 }),
+  teaChampion: () => teaP("podium", { champion: true, team: teaTeam(true) }),
+  teaOut: () => teaP("ended", { team: teaTeam(false) }),
+  teaDrank: () => teaP("podium", { guest: { bar: 1, free: [0, 0], order: null, drink: { n: 3, shop: TEA_SIGNS[0], tea: 1, top: 2, cov: 0 } } }),
+  teaDry: () => teaP("podium", { guest: { bar: 1, free: [0, 0], order: null, drink: null } }),
   poll: () => pt("poll", "open", { options: 5, multi: true, mine: null }),
   pollDone: () => pt("poll", "open", { options: 4, multi: false, mine: [2] }),
   wall: () => pt("wall", "open", { left: 2, nextAt: 0, approve: false }),

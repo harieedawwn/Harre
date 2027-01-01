@@ -119,7 +119,10 @@ test("cup: two are drawn, one duel to the champion; a watcher backs and cheers; 
   // the champion lands in the middle of the tree first
   await expect(host.locator('[data-spot="top"]')).toHaveCount(0);
   await expect(host.getByTestId("champion")).toHaveText("Bình");
-  await expect(phones[1]!.getByText(v["cup.youChampion"]!)).toBeVisible();
+  // the end on a phone: the own points, not who has won
+  const own = await phones[1]!.getByTestId("cup-end").textContent();
+  expect(own).toMatch(/\d/);
+  expect(own).not.toMatch(/thắng|thua|vô địch/i);
   await expect(phones[2]!.getByText(fill("cup.yourFans", { n: 3 + 1 }))).toBeVisible(); // three for the winner, one for the right answer
   await assertNoOverflowOrClip(host);
   const seen = await host.evaluate(() => (window as unknown as { seen: [string, number][] }).seen);

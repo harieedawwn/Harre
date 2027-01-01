@@ -19,7 +19,7 @@ export default function TeaPlay(p: Props) {
   useEffect(() => { if (plays) void warm(guests); }, [plays, guests]);
   if (view.phase === "podium" || view.phase === "ended") return <End view={view} />;
   if (view.phase === "setup") return team ? <Setup {...p} /> : <Wait view={view} text={t("tea.waitSetup")} />;
-  if (view.phase === "tree") return <Wait view={view} text={team ? t(team.alive ? "tea.next" : "tea.outNow") : t("picker.phoneLookUp")} sign={team ? signOf(team.name) : undefined} />;
+  if (view.phase === "tree") return <Wait view={view} text={team ? t(team.alive ? "tea.next" : "tea.outNow") : t("tea.soon")} sign={team ? signOf(team.name) : undefined} />;
   if (view.side === null || !view.shop) return view.guest ? <Guest {...p} /> : null;
   if (view.phase === "count" || view.phase === "closing") return <Count view={view} />;
   return <Live {...p} />;
@@ -65,13 +65,14 @@ function Count({ view }: { view: TeaPlayerView }) {
   );
 }
 
-const End = ({ view }: { view: TeaPlayerView }) => (
-  <>
-    {view.champion && <i className={ps.wash} />}
+/** the tournament is over: what the own shop has sold in all its matches, or how much one drank */
+const End = ({ view }: { view: TeaPlayerView }) => {
+  const cups = view.team?.cups, drunk = view.guest?.drink?.n;
+  return (
     <div className={ps.mid} data-testid="tea-end">
       <Avatar code={view.me.avatar} mood={view.champion ? "laugh" : "smile"} className={ps.me3d} />
-      <p className={ps.big}>{t(view.champion ? "tea.youChampion" : "picker.phoneLookUp")}</p>
+      {cups != null ? <><p className={ps.sub}>{signOf(view.team!.name)}</p><p className={ps.pts}>{t("tea.cups", { n: cups })}</p></> : drunk && <p className={ps.big}>{t("tea.drunk", { n: drunk })}</p>}
       {view.phase === "ended" && <p className={ps.sub}>{t("podium.phoneEnded")}</p>}
     </div>
-  </>
-);
+  );
+};

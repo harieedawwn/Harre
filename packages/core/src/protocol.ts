@@ -699,6 +699,8 @@ export const CupPlayerView = z.object({
   backUntil: z.number().nullable(),
   backing: Slot.nullable(),
   fanPoints: z.number(),
+  /** own points in the last duel this phone fought, once it is over; null = none yet */
+  own: z.number().nullable().default(null),
   champion: z.boolean(),
 });
 export type CupPlayerView = z.infer<typeof CupPlayerView>;
@@ -862,6 +864,8 @@ export const TeaPlayerView = z.object({
       station: Station.nullable(),
       /** still in the tournament */
       alive: z.boolean(),
+      /** sold in all matches together, once the tournament is over */
+      cups: z.number().nullable().default(null),
     })
     .nullable(),
   /** whoever plays in this match (`enter` … `count`): which side, and the own shop. Everybody else is the class */

@@ -97,6 +97,11 @@ const match = (s: S): Pair | null => duelAt(s, order(s)[s.cur]) as Pair | null;
 /** duels that have not been decided yet, from this one on */
 const ahead = (s: S): CupMatch[] => order(s).slice(s.cur).map((p) => duelAt(s, p)!).filter((m) => m.winner === null);
 const has = (m: CupMatch, id: string) => m.a?.id === id || m.b?.id === id;
+/** what somebody had at the end of the last duel they fought */
+function lastPoints(s: S, id: string): number | null {
+  const m = order(s).map((p) => duelAt(s, p)!).filter((x) => x.winner !== null && x.by !== "bye" && has(x, id)).at(-1);
+  return m ? (m.a?.id === id ? m.a : m.b)!.score : null;
+}
 const sides = (m: Pair): [CupSide, CupSide] => [m.a, m.b];
 const sideOf = (s: S, id: string): Slot | null => {
   const m = match(s);
@@ -653,6 +658,7 @@ function playerView(s: S, id: string): CupPlayerView | null {
     backUntil: back && firstAsk(s) ? s.ask!.ansAt : null,
     backing: on ? (s.back[id] ?? null) : null,
     fanPoints: s.fan[id] ?? 0,
+    own: inLobby(s) ? null : lastPoints(s, id),
     champion: s.champions.includes(id),
   };
 }

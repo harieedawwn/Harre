@@ -92,7 +92,7 @@ function Watch({ view, send, now, field }: P & { field: Field }) {
 }
 
 function End({ view }: { view: RacePlayerView }) {
-  if (view.held) return <div className={ps.mid}><Avatar code={view.me.avatar} className={ps.me3d} /><p className={ps.big}>{t("picker.phoneLookUp")}</p></div>;
+  if (view.held) return <div className={ps.mid}><Avatar code={view.me.avatar} className={ps.me3d} /></div>;
   const ran = view.place > 0;
   return (
     <>
@@ -104,7 +104,7 @@ function End({ view }: { view: RacePlayerView }) {
             <p className={ps.pts}>{t("race.place", { n: view.place })}</p>
             {view.run && view.run.n > 0 && <p className={ps.sub}>{t("tug.mine", { right: view.run.right, n: view.run.n })}</p>}
           </>
-        ) : <ol className={s.lead}>{view.top.map((q, i) => <li key={i}><b>{q.place}</b><span>{q.name}</span></li>)}</ol>}
+        ) : <p className={ps.big}>{t("watch.title")}</p>}
         {view.phase === "ended" && <p className={ps.sub}>{t("podium.phoneEnded")}</p>}
       </div>
     </>

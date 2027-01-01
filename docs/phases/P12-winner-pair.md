@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2027-01-01T00:12Z
 Needs: none
 Touches: tools/3d/cine/**, apps/web/public/3d/cine/**, apps/web/src/three/cine/**, apps/web/src/host/live/film/**, apps/web/src/host/live/cine.ts, apps/web/src/host/film/story.ts, apps/web/src/host/film/cast.ts, apps/web/src/host/film/Cine.tsx, apps/web/src/host/film/page.tsx, apps/web/e2e/film.spec.ts, apps/web/e2e/cine.spec.ts
 Model: Opus 5.6 · high — acting and light: no test says "beautiful", and the whole class looks at it

@@ -4,6 +4,7 @@ import { BEDS } from "../../sound/music/plan";
 import { soundPrefs } from "../../sound/prefs";
 import { viewMode } from "../modes";
 import { musicBus } from "./bus";
+import { DIP, gong, Keeper, lagOf, OFF } from "./keep";
 import { musicPrefs } from "./prefs";
 
 /** seconds to come in, to go out, and to go out before the track starts anew */
@@ -23,21 +24,25 @@ function fetched(id: string): string | undefined {
   }
   return files.get(id) || undefined;
 }
-/** ms between what is heard and what should be, last time it was measured (e2e) */
-export let drift = 0;
-/**
- * The tea shops close with the gong of their track, so what is heard keeps to the match's clock: small differences by a speed nobody hears, large ones by a leap.
- * Closed early: a leap to the gong.
- */
-function keep(want: number, gong: number, closing: boolean) {
-  const ctx = fade.context as AudioContext, late = ctx.outputLatency || ctx.baseLatency || 0;
-  if (el!.ended || el!.readyState < 3) return;
-  const d = el!.currentTime - late - want;
-  drift = d * 1000;
-  if (closing && Math.abs(d) > 0.25) { el!.playbackRate = 1; el!.currentTime = Math.max(0, want - gong < 0.6 ? gong - 0.01 : want); }
-  else if (closing) el!.playbackRate = 1;
-  else if (Math.abs(d) > 0.25) { el!.playbackRate = 1; el!.currentTime = Math.max(0, want + late + 0.03); }
-  else el!.playbackRate = Math.abs(d) < 0.012 ? 1 : 1 - Math.sign(d) * Math.min(0.03, Math.abs(d) * 0.4);
+const keeper = new Keeper();
+let leaping = 0;
+/** out, to the place, in again */
+function leap(to: () => number) {
+  keeper.leapt(performance.now());
+  ramp(0, DIP);
+  clearTimeout(leaping);
+  leaping = window.setTimeout(() => { leaping = 0; if (!on) return; el!.currentTime = Math.max(0, to()); ramp(1, DIP); }, DIP * 1000 + 10);
+}
+/** s the speakers are behind `currentTime` */
+const late = () => { const ctx = fade.context as AudioContext; return ctx.outputLatency || ctx.baseLatency || 0; };
+/** The tea shops close with the gong of their track: what is heard stays near the match's clock, and the picture takes the rest (keep.ts). `want` = s into the track */
+function keep(want: () => number, end: number, closing: boolean) {
+  if (leaping || el!.ended || el!.seeking || el!.readyState < 3) return;
+  const heard = el!.currentTime - late(), w = want();
+  // closed early: to the gong at once, or silence if there was a leap just now
+  if (closing && end - heard > OFF) return keeper.may(performance.now()) ? leap(() => end - 0.01) : off();
+  if (!closing && keeper.look(heard, w, performance.now())) return leap(() => want() + late() + 0.03);
+  if (!closing) gong.lag = lagOf(heard, w);
 }
 let id = "", on = false, turning = false, stopping = 0;
 function ramp(to: number, secs: number) {
@@ -49,6 +54,9 @@ function ramp(to: number, secs: number) {
 function off() {
   if (!on || !el) return;
   on = turning = false;
+  gong.lag = 0;
+  clearTimeout(leaping);
+  leaping = 0;
   ramp(0, OUT);
   const x = el;
   clearTimeout(stopping);
@@ -78,7 +86,7 @@ export function bed(view: AnyHostView | null, now: () => number, live: boolean, 
     el.src = src;
     even.gain.value = 10 ** (b.gain / 20);
   }
-  if (on && b === BEDS.tea) return keep((now() - from) / 1000, TEA_LEN_MS / 1000, rings);
+  if (on && b === BEDS.tea) return keep(() => (now() - from) / 1000, TEA_LEN_MS / 1000, rings);
   if (on) {
     if (!turning && el.currentTime > b.secs - TURN) { turning = true; ramp(0, TURN); }
     else if (turning && (el.currentTime >= b.secs || el.ended)) { turning = false; el.currentTime = 0; void el.play().catch(() => {}); ramp(1, IN); }
@@ -88,8 +96,8 @@ export function bed(view: AnyHostView | null, now: () => number, live: boolean, 
   on = true;
   // a reload or a pause comes back at the place the match has reached
   const at = zero !== null ? (b.secs - (((zero - now()) / 1000) % b.secs)) % b.secs : Math.max(0, (now() - from) / 1000) % b.secs;
-  if (at > 2 && Math.abs(el.currentTime - at) > 1) el.currentTime = at; else if (at <= 2) el.currentTime = 0;
-  el.playbackRate = 1;
+  if (b === BEDS.tea) el.currentTime = at + late();
+  else if (at > 2 && Math.abs(el.currentTime - at) > 1) el.currentTime = at; else if (at <= 2) el.currentTime = 0;
   ramp(1, IN);
   el.play().catch(() => { on = false; }); // blocked until a click: tried again then
 }

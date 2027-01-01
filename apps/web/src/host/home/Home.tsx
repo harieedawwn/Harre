@@ -7,6 +7,7 @@ import { go, link } from "../shell/nav";
 import { Ctl, Sec } from "../shell/Shell";
 import { Cover, ModePic } from "./Cover";
 import { fillCounts, lastMode, library, type LibraryItem } from "./library";
+import { onPage, Posters, usePage } from "./Posters";
 import { when } from "./when";
 import s from "./home.module.css";
 
@@ -103,21 +104,21 @@ export function Home({ busy, err, onQuiz, onTool, top }: { /** a line above ever
 
 /** Mode chooser of a new room. A poster opens the lobby at once; the bar's button takes the marked one. */
 export function Chooser({ quiz, busy, err, onBack, onMode }: { quiz: LibraryItem; busy: boolean; err: string | null; onBack: () => void; onMode: (id: ModeId) => void }) {
-  const list = CHOICE.filter((m) => m.group === "quiz");
-  const [on, setOn] = useState<ModeId>(list.some((m) => m.id === quiz.mode) ? quiz.mode! : "classic");
+  const [page, setPage] = usePage();
+  /** the marked one is always in sight: this quiz's last mode if it is on the page, else the first */
+  const mine = (p: number) => { const list = onPage(p); return (list.find((m) => m.id === quiz.mode) ?? list[0]!).id; };
+  const [on, setOn] = useState<ModeId>(() => mine(page));
   const mark = useRef<HTMLButtonElement>(null);
-  useEffect(() => mark.current?.focus({ preventScroll: true }), []);
+  useEffect(() => mark.current?.focus({ preventScroll: true }), [page]);
   return (
     <main className={`gr ${s.chooser}`} style={{ viewTransitionName: "scene" }}>
       <div className={s.what}><h1 className="x">{t("home.chooseMode")}</h1><p aria-live="polite">{t(`mode.${on}.desc`)}</p></div>
       {err && <p role="alert" className={s.err}>{t(err as "net.overloaded")}</p>}
-      <ul className={s.posters}>
-        {list.map((m) => (
-          <li key={m.id}><button ref={on === m.id ? mark : undefined} type="button" data-on={on === m.id || undefined} disabled={busy} onPointerEnter={(e) => e.pointerType === "mouse" && setOn(m.id)} onFocus={() => setOn(m.id)} onClick={() => { setOn(m.id); onMode(m.id); }}>
-            <ModePic id={m.id} /><b className="x">{t(`mode.${m.id}.name`)}</b>
-          </button></li>
-        ))}
-      </ul>
+      <Posters page={page} onPage={(p) => { setPage(p); setOn(mine(p)); }} card={(m) => (
+        <button ref={on === m.id ? mark : undefined} type="button" data-on={on === m.id || undefined} disabled={busy} onPointerEnter={(e) => e.pointerType === "mouse" && setOn(m.id)} onFocus={() => setOn(m.id)} onClick={() => { setOn(m.id); onMode(m.id); }}>
+          <ModePic id={m.id} /><b className="x">{t(`mode.${m.id}.name`)}</b>
+        </button>
+      )} />
       <Ctl primary={{ label: busy ? t("host.creating") : t("host.create"), onClick: () => onMode(on), disabled: busy }}><Sec onClick={onBack}>{t("editor.back")}</Sec></Ctl>
     </main>
   );
@@ -136,6 +137,7 @@ export function QuizPicker({ busy, onBack, onPick }: { busy: boolean; onBack: ()
 
 /** "Chơi gì tiếp?", between any two games: the quiz is the disc that is in, the modes and the class tools play it. Nothing starts by itself. */
 export function NextUp({ quiz, busy, onBack, onChange, onMode }: { quiz: LibraryItem; busy: boolean; onBack: () => void; onChange: () => void; onMode: (id: ModeId) => void }) {
+  const [page, setPage] = usePage();
   return (
     <main className={s.home}>
       <header className={s.top}><h1 className="x">{t("hall.next")}</h1></header>
@@ -146,11 +148,7 @@ export function NextUp({ quiz, busy, onBack, onChange, onMode }: { quiz: Library
         </Cover>
         <button type="button" className={s.btn} disabled={busy} onClick={onChange}>{t("next.change")}</button>
       </section>
-      <ul className={`${s.posters} ${s.console}`}>
-        {CHOICE.filter((m) => m.group === "quiz").map((m) => (
-          <li key={m.id}><button type="button" disabled={busy} onClick={() => onMode(m.id)}><ModePic id={m.id} /><b className="x">{t(`mode.${m.id}.name`)}</b></button></li>
-        ))}
-      </ul>
+      <Posters page={page} onPage={setPage} className={s.console} card={(m) => <button type="button" disabled={busy} onClick={() => onMode(m.id)}><ModePic id={m.id} /><b className="x">{t(`mode.${m.id}.name`)}</b></button>} />
       <section aria-label={t("home.tools")}><Tools busy={busy} onTool={onMode} /></section>
       <Ctl><Sec onClick={onBack}>{t("editor.back")}</Sec></Ctl>
     </main>

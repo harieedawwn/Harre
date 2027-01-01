@@ -10,6 +10,8 @@ export interface ModeDef {
   id: "classic" | "team" | "tug" | "race" | "cup" | "tea" | "picker" | "poll" | "wall" | "split" | "hall";
   group: "quiz" | "tool";
   needsQuiz: boolean;
+  /** quiz modes: on which page of the chooser (home/Posters.tsx); the five everybody knows are page 1 */
+  page?: 2;
   /** not finished yet: only the test page /thu offers it */
   hidden?: boolean;
   /** screen that takes over the whole stage; without it the mode runs in the shared question flow (App.tsx Game) */
@@ -23,7 +25,7 @@ const ALL: ModeDef[] = [
   { id: "tug", group: "quiz", needsQuiz: true },
   { id: "race", group: "quiz", needsQuiz: true },
   { id: "cup", group: "quiz", needsQuiz: true, load: () => import("./cup/Cup") },
-  { id: "tea", group: "quiz", needsQuiz: true, load: () => import("./tea/Tea") },
+  { id: "tea", group: "quiz", needsQuiz: true, page: 2, load: () => import("./tea/Tea") },
   { id: "hall", group: "tool", needsQuiz: false, load: () => import("./hall/Hall") },
   { id: "picker", group: "tool", needsQuiz: false, load: () => import("./picker/Picker") },
   { id: "poll", group: "tool", needsQuiz: false, load: () => import("./poll/Poll") },

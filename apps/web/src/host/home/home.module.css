@@ -60,7 +60,19 @@
 .what{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 1.6cqw}
 .what p{margin:0;font-weight:700;font-size:clamp(16px,1.5cqw,28px)}
 .chooser h1{margin:0;font-size:clamp(26px,3.4cqw,64px)}
-.posters{flex:1;min-height:0;grid-template-columns:repeat(6,1fr);gap:.9cqw}
+.pages{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;touch-action:pan-y}
+.posters{flex:1;min-height:0;grid-template-columns:repeat(5,1fr);gap:.9cqw}
+.posters[data-way]{animation:page .26s var(--ease-out) both;--from:36px}.posters[data-way=back]{--from:-36px}
+@keyframes page{from{opacity:0;transform:translateX(var(--from))}}
+.posters button{user-select:none}.posters img{pointer-events:none}
+.pager{flex:none;display:flex;justify-content:center;align-items:center}
+.pager button{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:var(--r-ctl);background:none;color:var(--ink);transition:transform .14s var(--ease-out),background-color .15s}
+.pager button:active:not(:disabled){transform:scale(.94)}
+.pager .turn{width:64px}.pager .turn:disabled{opacity:.3}.turn[data-by="1"] svg{transform:scaleX(-1)}
+@media (hover:hover){.pager button:hover:not(:disabled){background:var(--g1)}}
+.dot i{width:11px;height:11px;border-radius:50%;background:var(--ink);opacity:.35;transition:opacity .2s,transform .2s var(--ease-out)}
+.dot[aria-current] i{opacity:1;transform:scale(1.25)}
+@media (prefers-reduced-motion:reduce){.posters[data-way]{animation:none}}
 .posters li{min-height:0}
 .posters button{position:relative;display:block;width:100%;height:100%;padding:0;border:0;border-radius:var(--r-tile);overflow:hidden;background:var(--g3);text-align:left;transition:background-color .2s}
 .posters img{position:absolute;inset:0;width:100%;height:calc(100% - 5cqh);object-fit:contain;object-position:50% 78%;transition:transform .35s var(--ease-out)}
@@ -99,7 +111,7 @@
 }
 /* upright: posters become wide rows */
 @container (max-aspect-ratio:1/1){
- .posters{grid-template-columns:1fr;grid-auto-rows:minmax(96px,1fr);gap:10px}
+ .posters{grid-template-columns:1fr;grid-template-rows:repeat(5,minmax(96px,1fr));gap:10px}
  .posters img{inset:0 0 0 auto;width:48%;height:100%;object-fit:cover;object-position:50% 42%}
  .posters b,.posters button[data-on] b{top:0;right:auto;width:52%;padding:0 20px;display:flex;align-items:center;font-size:clamp(20px,4.6cqw,44px);background:none}
  .posters button[data-on] b{background:#fff}
@@ -109,12 +121,13 @@
 .home>.disc{height:max(120px,calc(12*var(--u)));margin-bottom:max(8px,calc(.9*var(--u)))}
 .disc>.btn{position:absolute;right:calc(2.6*var(--u));bottom:calc(2.4*var(--u))}
 .disc h3{width:55%}
-.home>.console{margin-inline:auto;flex:none;grid-template-columns:repeat(6,1fr);grid-auto-rows:max(110px,calc(13*var(--u)));gap:max(8px,calc(.9*var(--u)))}
+.home>.console{margin-inline:auto;flex:none}
+.console>ul{flex:none;grid-template-columns:repeat(5,1fr);grid-auto-rows:max(110px,calc(13*var(--u)));gap:max(8px,calc(.9*var(--u)))}
 .console img{height:82%}
 .console b{padding:40px calc(1.3*var(--u)) calc(1.2*var(--u));font-size:max(15px,calc(1.7*var(--u)))}
 @media (hover:hover){.console button:hover{background:var(--g4)}}
 @container (min-width:901px){.console+section>ul{grid-template-columns:repeat(5,1fr)}}
-@container (max-width:700px){.home>.console{grid-template-columns:1fr 1fr}}
+@container (max-width:700px){.console>ul{grid-template-columns:1fr 1fr}}
 
 /* the library: every quiz the same size */
 .find{flex:0 1 380px;padding-left:16px}.find input{flex:1;width:100%;min-width:0;padding-left:4px;font-weight:600}.find svg{flex:none;color:var(--g5)}

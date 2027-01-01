@@ -1,4 +1,4 @@
-Status: CLAIMED 2027-01-01T20:20Z
+Status: DONE
 Needs: P20
 Touches: packages/core/src/quiz/**, packages/core/src/modes/classic/**, packages/core/src/modes/host.ts, packages/core/src/protocol.ts, packages/core/src/media.ts, worker/src/**, worker/test/**, apps/web/src/editor/**, apps/web/src/host/**, apps/web/src/play/**, apps/web/src/text/vi.json, apps/web/texts.ts, docs/spec/**, apps/web/e2e/editor.spec.ts, apps/web/e2e/m2-types.spec.ts
 Model: Opus 5.6 · medium — a new kind of media through all layers and a tool for cutting that must feel exact
@@ -27,12 +27,22 @@ No subagents, at most 3 sheets. Push after each part (format and storage, editor
 - words in `vi.json`: plain, short
 
 ## Done when
-- [ ] core tests: timeline (T, 2T + 2.5, everybody early, paused in the silence, ended by hand), points, left out in the other modes, import with `start`
-- [ ] the cut starts within 30 ms of the chosen place (test with a made-up file of clicks); size of a 30 s cut in the Log
-- [ ] one browser test: file → cut → save → play with `warp` → reveal → "Nghe lại"; `npm run smoke`; `scripts/check.sh`
-- [ ] quiz-format.md, ai-guide.md, protocol.md true
+- [x] core tests: timeline (T, 2T + 2.5, everybody early, paused in the silence, ended by hand), points, left out in the other modes, import with `start`
+- [x] the cut starts within 30 ms of the chosen place (test with a made-up file of clicks); size of a 30 s cut in the Log
+- [x] one browser test: file → cut → save → play with `warp` → reveal → "Nghe lại"; `npm run smoke`; `scripts/check.sh`
+- [x] quiz-format.md, ai-guide.md, protocol.md true
 
 ## Not now
 - typing the name, other modes, sound on phones, video links
 
 ## Log
+2027-01-02. Format and times in `core/quiz/song.ts`; cut in `editor/song/`; sound in `host/music/song.ts`, bar in `host/SongBar.tsx`. Parts 1 to 3 went up in one push, not three.
+- **Encoder**: `@breezystack/lamejs` 1.2.7 (LGPL), its own chunk, fetched at the first cut. A 30 s cut: **480,653 bytes** in stereo (128 kbit/s), 360 KB in mono (96), a few seconds of work. Files carry no LAME tag, so browsers play 1105 samples of delay: `CUT_SKIP`. Made-up clicks land within 30 ms of their place (test in `editor.spec.ts`).
+- **Storage**: one row per cut in the table of the pictures, own request per song. The path is a hash of the cut, never the name of the file.
+- Measured in the real page: two plays with 2 s between; pause comes back at its place; a reload too, but the browser wants one click first and the screen says so; everybody answered → fade 0.4 s, gong 0.9 s later; Space during "Nghe lại" stops it and goes on.
+- Mine: the song sounds on when the tab is hidden (the room's clock runs on as well). A song file is at most 20 minutes (memory), a zip stays ≤ 40 MB. Songs of one quiz ≤ 24 MB (about 50 cuts of 30 s). Level never above full scale, even with the slider at the top.
+- `import.test.ts` zipped only the pictures of the examples; it zips the sounds too now.
+- Tests: core 537, worker 75, `check.sh`, smoke 7/7 (51 s), `editor`, `m2-types`, `music`, `library` 15/15; zip with songs and dropping a file by a throw-away script. Browser about 5 minutes. Sheets: 1.
+- Not tried: Safari and Edge themselves, a real loudspeaker, an m4a/ogg/flac file, a file near 50 MB; the line "Bỏ qua … câu đoán nhạc" was seen in team only with nothing else left, the lobbies of tug, race, cup and tea were not looked at.
+
+Đã làm: dạng câu Đoán nhạc, phần cắt nhạc trong trình soạn, phát hai lần, cồng, Nghe lại. · Đã kiểm tra: `check.sh`, smoke 7/7, 15 test trình duyệt. · Chưa thử: Safari, Edge, loa thật, file m4a/ogg/flac. · Cậu cần làm: nghe thử trên máy chiếu.

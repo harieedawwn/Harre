@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2027-01-01T06:45Z
 Needs: none
 Touches: apps/web/src/three/tea/**, apps/web/src/play/station/**, apps/web/public/3d/tea/**, tools/3d/tea/**, apps/web/e2e/station.spec.ts
 Model: Opus 5.6 · high — objects people hold in front of their face for two minutes; the user threw away the first cup

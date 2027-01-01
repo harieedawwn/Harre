@@ -33,3 +33,5 @@ Quota is short: no subagents, no critic, at most 3 sheets, only the e2e files na
 - Part 7: a wrong answer does not count as an action; the helper became a little quicker so that 70 % holds. Part 6 fails with the kept time at 0 (3 pupils dry), passes with 4 s.
 - Outside Touches: `ui/tokens.css` (`--c3` deeper), `shell.module.css` ("Chơi lại" cut), `play/cup/Cup.tsx` and css (button in the row of emotes), `hall/pace.ts`, `protocol.ts`, `hall/bus.ts`, `hall/Flat.tsx`, `live/hall.ts`, `RoomDO.ts` (the gesture), `cup/tree-motion.ts` (`restAt`).
 - Sheets opened: 1 of 3. Left in INBOX: small white text on amber. `wrangler dev` dies now and then when `dist` is rebuilt under it (SQLite locked): stop it before a build.
+- `scripts/check.sh`: the worker tests run after the build (they read `dist`, which the build empties first); core tests have 30 s each, two old simulations ran out of 5 s beside a build. Same tests as before.
+- Checked: core 489, worker 73, `tea.spec.ts` 4/4, `tug.spec.ts` 8/8, `music-plan.spec.ts` 3/3, `check.sh` ok. Not tested: real phones, the sound of the gong by ear, `seams.spec.ts`.

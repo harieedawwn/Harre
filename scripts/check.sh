@@ -6,8 +6,9 @@ cd "$(git rev-parse --show-toplevel)" || exit 2
 
 # name|command   (install.py fills these in; keep the whole run under about 2 minutes, leave slower suites to CI)
 STEPS=(
-  "test|npm run -s test"
-  "build|npm run -s build && npm run -s size"
+  "core|npm run -s test -w @harre/core"
+  # the worker tests read apps/web/dist, which a build empties first: after it, as in deploy.yml
+  "build|npm run -s build && npm run -s size && npm run -s test -w @harre/worker"
 )
 
 fingerprint() {  # content hash of code files, the same before and after a commit

@@ -33,3 +33,5 @@ May run beside P10, P11 and P12 (other files). Seven parts, a commit each.
 **Đã kiểm tra:** `npm test`; e2e full + network + roster 14/14; play-again, one-lesson, hall 3D, film Space 4/4; contrast 848 cặp, 0 lỗi; 3 tấm ảnh.
 **Chưa thử / giả định:** hai e2e đỏ cả khi không có P09 trên máy này (`film.spec` "no graphics card", `hall.spec` "without 3D"); số request mới là tính, chưa đo bằng `class.mjs`; phim kéo co không chặn lần bấm đầu; "Cho vào trận" giữ ô chọn bộ (mặc định là đĩa), không vẽ đĩa; sửa thêm 1 dòng `ui/plain.css` (ngoài Touches) để "Vẫn bật hiệu ứng" có tác dụng với CSS.
 **Gotcha:** e2e dùng cổng 8787; bản clone khác đang chạy `wrangler dev` ở đó thì test đánh nhầm server, đổi cổng tạm. Playwright thiếu chromium-1260, đặt `CHROME_PATH` là Chrome của máy.
+
+Đã push lên `main` kèm [deploy]; `phase.py next`: nothing ready (P11 đang được phiên khác giữ).

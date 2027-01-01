@@ -30,9 +30,17 @@ Prices like a real shop in Vietnam, all in 5.000đ: truyền thống 25.000, mat
 Most cups sold. Equal: more tips. Equal again: one decider of 30 s. Money is shown only at the end, each phone shows only its own shop (cups, then money), never who won: that is on the TV. After the last match: the cups of the own shop in all matches together; a customer sees how many drinks they had.
 
 ## Flow
-draw teams (3 each, 2–8 teams) → each team takes its stations and names its shop, 30 s, all at once; host may skip: unnamed shops get a name from a safe list → tree → host starts a match → dark stage, the two teams walk in, their sign lights up → 2:02 → gong, signs turn to "Đóng cửa", people leave, 2 s of quiet → counts → tree. The host starts every match by hand. Byes as in `cup`.
-The day runs from 8:00 to 22:00 on a clock with hands that shakes in the last 16 s; the light goes from morning to neon.
+draw teams (3 each, 2–8 teams) → each team takes its stations and names its shop, 30 s, all at once; host may skip: unnamed shops get a name from a safe list → tree (every team a squad of three, see DESIGN.md) → host starts a match → dark stage, the two teams walk in, their sign lights up → 2:02 → gong, signs turn to "Đóng cửa", people leave, 2 s of quiet → counts → tree. The host starts every match by hand. Byes as in `cup`.
+The day runs from 8:00 to 22:00 on a clock with hands that shakes in the last 16 s; the light goes from morning to neon. While the shops are open they stand on a Vietnamese pavement; in the last 24 s it sinks (7 s) into the dark stage.
 Music: `public/music/tea.mp3`, 125 s, **gong at 122.2 s = closing**, rest fades out. Nothing is cut; the speed is always 1 (`host/music/bed.ts`, rule in `keep.ts`): it starts at the right place and jumps only when more than 0.3 s off, never twice in 10 s. What is left of the difference the picture takes: shutters and people wait for the gong that is heard. After a match the tree strikes out the loser, 1.5 s later the winner moves up, as in `cup`.
+
+## Over a player's shoulder (TV)
+Setting "Góc nhìn người chơi", on. An upright phone picture on black, "POV · Tên", comes up between the two shops, which move apart and get smaller: no count covered, nobody hidden. 7–9 s. Hands and things only: nothing of a question, not even that one is being asked. It is a replay from what the room already tells the TV (`host/tea/replay.ts`, the hand of `play/station/ghost.ts`); phones send nothing for it.
+- Comes (`host/tea/pov.ts`): no pupil at a counter for 3 s and something begins (a tank plugged, a cup, a bag); not in the first 15 s nor the last 30 s, 20 s apart, at most 3 a match, none in a decider. Nobody twice before the others, the shops take turns, never a helper or somebody offline. A class that keeps the counters full never sees it.
+- Goes early when a pupil walks in. A pause freezes it. Weak machines and low motion do without.
+- `node --experimental-transform-types tools/3d/tea/pov.mjs rules|look [OUT]` proves all of this over recorded matches.
+
+`/thu`: "Tự chơi" lets the same hand play the own station, questions included; the station can be chosen, "Tôi chơi" takes over at any moment. `/thu?auto=kho|pha|giao` begins with it.
 
 ## Questions
 Types a phone can answer with one tap (as `tug`, without text and pinpoint). Each player has an own run from `tug/deck.ts`. Quiet rule against rote: answered right in under about 1.2 s twice = known by heart, comes much later. They pop up at once (≤ 100 ms), no decoration. Nothing that tells the right answer is on the wire before the answer.

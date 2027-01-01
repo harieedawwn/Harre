@@ -39,10 +39,11 @@ void main(){ gl_FragColor = seen(mix(uSkyC*1.12, uSkyC*.86, smoothstep(3., 7., v
 export class Street {
   readonly group = new THREE.Group();
   private u = { uSun: { value: new THREE.Color() }, uAir: { value: new THREE.Color() }, uSkyC: { value: new THREE.Color() }, uDay: { value: 0 }, uOut: { value: 0 }, uT0: LIGHT.uT0, uT1: LIGHT.uT1, uKey: { value: new THREE.Vector3(-0.45, 0.72, 0.62).normalize() } };
-  constructor() { this.group.visible = false; }
+  /** drawn once, unseen, while the tree still covers the stage: the first light of a match has nothing to set up */
+  private warm = 0;
   async load(base = "/3d/tea") {
     const mat = (f: string) => new THREE.ShaderMaterial({ transparent: true, uniforms: this.u, vertexShader: VERT, fragmentShader: f }), flat = (g: THREE.PlaneGeometry) => { g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(16), 4)); return g; };
-    const put = (g: THREE.BufferGeometry, m: THREE.Material, order: number) => { const o = new THREE.Mesh(g, m); o.renderOrder = order; o.frustumCulled = false; this.group.add(o); return o; };
+    const put = (g: THREE.BufferGeometry, m: THREE.Material, order: number) => { const o = new THREE.Mesh(g, m); o.renderOrder = order; o.onAfterRender = () => { this.warm++; }; o.frustumCulled = false; this.group.add(o); return o; };
     put(flat(new THREE.PlaneGeometry(44, 24)), mat(SKY), -12).position.set(0, 4, -9);
     put(flat(new THREE.PlaneGeometry(40, 20).rotateX(-Math.PI / 2)), mat(GROUND), -11).position.set(0, -0.004, 1);
     const glb = await loadIfPresent(`${base}/street.glb`);
@@ -50,7 +51,7 @@ export class Street {
   }
   /** `day` 1 = morning to evening, 0 = the dark stage; `night` = the hour, `out` = how far the shops have moved out */
   set(day: number, sky: THREE.Color, night: number, out: number) {
-    this.group.visible = day > 0.001; this.u.uDay.value = day; this.u.uOut.value = out; if (!this.group.visible) return;
+    this.group.visible = day > 0.001 || this.warm < 4; this.u.uDay.value = day; this.u.uOut.value = out; if (!this.group.visible) return;
     // the morning is golden, noon is white, the evening goes from orange to violet: on the street more than in the shops, whose lamps are on
     const late = Math.max(0, (night - 0.5) / 0.35), eve = Math.min(1, late) ** 2, early = Math.max(0, 1 - night / 0.28);
     this.u.uSun.value.copy(LIGHT.uKeyC.value).multiply(TINT.setRGB(1.2 + 0.1 * eve, 1.16 - 0.34 * eve - 0.1 * early, 1.12 - 0.62 * eve - 0.34 * early)); this.u.uAir.value.copy(LIGHT.uSky.value).multiplyScalar(0.84).lerp(sky, 0.16 + 0.2 * eve);

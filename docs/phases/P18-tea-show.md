@@ -1,4 +1,4 @@
-Status: CLAIMED 2027-01-01T20:49Z
+Status: DONE
 Needs: P20
 Touches: apps/web/src/host/tea/**, apps/web/src/host/live/tea.ts, apps/web/src/host/cup/Tree.tsx, apps/web/src/host/cup/cup.module.css, apps/web/src/play/station/**, apps/web/src/three/**, apps/web/src/lab/**, tools/3d/**, apps/web/public/3d/**, apps/web/e2e/tea.spec.ts
 Model: Opus 5.6 · medium — looks and a small piece of directing, all from parts that exist
@@ -21,11 +21,18 @@ No subagents; one look by yourself and one round of fixes; at most 6 sheets. Pus
 5. **Poses on the trees** (tea and duels). Nobody stands in the default pose: duels one person, one pose by character; tea three people as a squad: eight arrangements of three (front one, two at an angle behind; different heights, arms that leave room for the others), drawn by chance for each team and kept for the tournament. From the poses of `habits.ts` and the kit, photographed as the busts are now. Upper body as today, no one inside anyone with any outfit or hat (script over all outfits), heads free.
 
 ## Done when
-- [ ] script over recorded matches: when the POV comes and goes, by the rules above; nothing of a question in it; both counts readable
-- [ ] 16:9 and 4:3; draw calls and time per picture before / after; `slow.mjs --only tea`
-- [ ] one browser test: auto-play sells a cup at one station (the clock moved on with `warp`, P20); tea.md, DESIGN.md true; `scripts/check.sh`
+- [x] script over recorded matches: when the POV comes and goes, by the rules above; nothing of a question in it; both counts readable
+- [x] 16:9 and 4:3; draw calls and time per picture before / after; `slow.mjs --only tea`
+- [x] one browser test: auto-play sells a cup at one station (the clock moved on with `warp`, P20); tea.md, DESIGN.md true; `scripts/check.sh`
 
 ## Not now
 - POV in other modes, a landscape POV
 
 ## Log
+
+2027-01-02 · 6 sheets opened (POV, street 1, street 2, poses 1, poses 2 + trees, poses 3 + trees).
+- **Đã làm**: tay tự chơi một trạm, nút "Tự chơi" trên `/thu` (`?auto=`); góc nhìn người chơi trên TV, có công tắc; vỉa hè Việt Nam ban ngày, 24 giây cuối chìm về sân khấu tối như cũ; dáng đứng trên sơ đồ nhánh (đấu đôi: một dáng theo tính cách; trà sữa: tám kiểu đứng ba người).
+- **Đã kiểm tra**: `pov.mjs rules|look` all good, 16:9 and 4:3; `photos.mjs check` 8 squads over every outfit, hat, hairstyle, face and back: nobody inside anybody, no face covered over 5 %; `stage.mjs check` all good (5 matches × 2 sizes). Stage 57–86 calls / 92–132k triangles before, 72–95 / 137–165k after; POV +28 calls, 29k triangles, 1 ms of CPU every other picture. Browser: lab.spec (auto-play sells a cup, with `warp`), tea.spec 4 tests. Two of them failed once beside another heavy script and passed alone. `slow.mjs --only tea`: the same three places over 200 ms as before this phase (first 3D of the lobby, tree, entrance; same script on the commit before P18), nothing new.
+- 3D files were over 10 MB with the street: 8-bit normals in `props/yard.glb`, shorter tables in all GLBs; now 9.99 MB, so the next 3D file needs room first.
+- **Đã giả định**: lớp giữ quầy luôn có học sinh thì góc nhìn không bao giờ hiện (đúng luật 3 giây).
+- **Chưa thử được**: máy chiếu và điện thoại thật.

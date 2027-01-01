@@ -76,7 +76,8 @@ export class PovLook {
       if (box) { box.firstElementChild!.textContent = s.label(p.name); box.style.visibility = "visible"; }
     }
     const next = this.plan.next;
-    if (next && !this.to && this.k === 0 && !this.building && (r?.who.id !== next.id || r.who.k !== next.k)) void this.build(next, s);
+    // the first seconds of a match belong to the shutters and the guests
+    if (next && s.ms > 6000 && !this.to && this.k === 0 && !this.building && (r?.who.id !== next.id || r.who.k !== next.k)) void this.build(next, s);
   }
   private clear() { const r = this.room; this.room = null; if (r) { r.ghost.stop(); r.replay.desk.dispose(); r.world.dispose(); } }
   /** the room of who comes next, made and drawn once while nobody sees it */
@@ -84,12 +85,17 @@ export class PovLook {
     this.building = who.id; this.clear();
     try {
       const [{ room3d }, { Ghost }, { Replay }] = await Promise.all([import("../../play/station/room3d"), import("../../play/station/ghost"), import("../tea/replay")]), code = s.people[who.side]![who.k]!.code, b = this.size(this.frame());
-      const replay = new Replay({ station: TEA_STATIONS[who.k], clear: s.clear, avatar: code, ...this.tint, ms: () => this.ms }, s.shops[who.side]);
+      // the stage draws its next picture between any two steps
+      const turn = () => new Promise<void>((ok) => requestAnimationFrame(() => setTimeout(ok, 0)));
+      await turn(); const replay = new Replay({ station: TEA_STATIONS[who.k], clear: s.clear, avatar: code, ...this.tint, ms: () => this.ms }, s.shops[who.side]);
       const world = await room3d(this.el, replay.desk, { lost: () => undefined, guest: { re: this.re, people: this.people, w: b.w, h: b.h } });
-      await world.open();
+      await turn(); await world.open();
+      // what a program wants to know is asked one program at a time: all at once in the first picture is a long stop
+      for (const p of [...(this.re.info.programs ?? [])]) { if (this.dead) break; const t = performance.now(); p.getUniforms(); p.getAttributes(); if (performance.now() - t > 2) await turn(); }
+      await turn();
       if (this.dead) return world.dispose();
-      this.room = { who, world, replay, code, ghost: new Ghost(replay.desk, world, replay.brain) };
-      const t = performance.now(); this.small(0.016); this.cost.ms = performance.now() - t;
+      this.room = { who, world, replay, code, ghost: new Ghost(replay.desk, world, replay.brain) }; await turn(); if (this.dead) return;
+      if (this.room) { const t = performance.now(); this.small(0.016); this.cost.ms = performance.now() - t; }
     } catch (e) { console.warn("no look over the shoulder", e); this.plan.next = null; this.building = "never"; return; }
     this.building = "";
   }

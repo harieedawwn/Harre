@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2027-01-01T02:19Z
 Needs: none
 Touches: apps/web/src/ui/tokens.css, apps/web/src/host/App.tsx, apps/web/src/host/home/**, apps/web/src/host/settings.ts, apps/web/src/host/sets.ts, apps/web/src/host/shell/**, apps/web/src/host/film/Table.tsx, apps/web/src/host/film/table.module.css, apps/web/src/host/roster/**, packages/core/src/modes/classic/**, apps/web/e2e/full.spec.ts, apps/web/e2e/network.spec.ts, apps/web/src/net/socket.ts, tools/contrast.mjs
 Model: Sonnet 5.6 · medium — seven small changes with a clear target each

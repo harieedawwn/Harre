@@ -18,7 +18,7 @@ JSON messages over one WebSocket per client, shape `{ t: "<type>", ... }`. Unkno
 
 ## Clock and fairness
 - Clock sync: 3 `{t:"sync", c}` → `{t:"sync", c, s}` at join, 1 before each question. offset = s − (c + rtt/2), keep the sample with the smallest rtt of the last 5. Store per-player rtt on the server too.
-- Question flow: `intro` (question visible on projector; phones show the letter pads only (no prompt or choice text), disabled) → `open` with `openAt`, `closesAt`. Phones enable pads at `openAt` in their corrected clock.
+- Question flow: `intro` (question visible on projector; phones show the letter pads only (no prompt or choice text), disabled) → `open` with `openAt`, `closesAt`. Phones enable pads at `openAt` in their corrected clock and stop them at `closesAt`, whatever the line does (not while the projector is away: no clock runs then). A new question is a new screen on the phone (`Game` is keyed by game and `qi`): number, picks, typed text and rings of the last one are gone in its first picture, also under a ×N card.
 - Answer: `{t:"answer", qid, value, elapsed}` where `elapsed` = phone-measured ms from pads enabled to tap (performance.now). Server: `serverElapsed = recvAt − openAt`; accepted elapsed = clamp(elapsed, max(0, serverElapsed − rtt − 300), serverElapsed). Late if recvAt > closesAt + min(1500, 500 + rtt/2). One answer per question, final. Server acks `{t:"locked", qid, elapsed, sig}` (a receipt, see "Saving"); the phone shows its locked screen immediately on tap (optimistic) and only reverts if the server rejects.
 - Question closes when everyone connected has answered or at `closesAt` (alarm), or on host `endQuestion`.
 
@@ -50,7 +50,7 @@ Host commands: `switch{mode, quizId?, settings?, roster?, teams?}` (between game
 - Waking up, `presence` and alarms are not activity: a room expires 2 h after somebody last did something.
 - Socket identity via `serializeAttachment({role, playerId, soft?})`; recover sockets with `getWebSockets()` after wake.
 - One storage alarm for real deadlines; an earlier alarm that is already set is left alone. No setTimeout/setInterval.
-- `setWebSocketAutoResponse(new WebSocketRequestResponsePair("p","q"))` for keepalive; clients ping every 20 s (not when a frame came within the last 5 s) and when the page becomes visible or online.
+- `setWebSocketAutoResponse(new WebSocketRequestResponsePair("p","q"))` for keepalive; clients ping every 20 s (not when a frame came within the last 5 s) and in the moments listed under "Lost connections".
 - Per-socket rate limit 10 msgs/s (host 40/s); text fields capped (answers 80 chars, wall posts 140).
 
 ### Saving (every key put and every setAlarm is one billed row)
@@ -68,11 +68,17 @@ Host commands: `switch{mode, quizId?, settings?, roster?, teams?}` (between game
 
 ### Sending
 - `{to:"views"}` = phase change: host view at once, each phone its view unless identical to the last one. Joins, leaves and avatar changes only touch the host view, at most 5/s.
+- `welcome` and `view` carry `dueIn`: ms until the room moves on by itself, from the real deadline of the mode; left out when the host decides. The shell adds it outside the view, so an unchanged view is still not sent again.
+- Host frames carry `slow`, the connected phones whose best round trip is over 400 ms (left out at 0). The projector's menu shows it with its own round trip and the phones that are gone.
+- Frames of a phase change wait at the output gate until the row is durable. Measured live from Vietnam (2027-01-01, 56 steps): 101 ms from the press to the phone against 74 ms for a bare round trip, so about 27 ms. Kept: too little to risk a phase that phones have seen and a restart takes back. Order: phones first, then the projector.
 - A host update that was held back is announced with `{t:"more", ms}`; the host replies `{t:"flush"}` after `ms`. That replaces a timer or an alarm row in the object.
 
 ### Lost connections and limits (apps/web/src/net/socket.ts)
 - Reconnect after a random delay: up to 2, 2, 4, 8 s, so that a deploy doesn't bring everyone back in the same second; at once when the page becomes visible or online. Close code 4001 (another tab took over) waits for visibility.
-- A dead line often sends no close (a laptop that slept, a phone that changed networks). No sign of life within 6 s of a ping, 3.5 s of an answer, vote or hiding spot, or 10 s of opening = the client drops the socket and opens a new one.
+- A dead line often sends no close (a laptop that slept, a phone that changed networks). No sign of life within 2.5 s of a ping, join, answer, vote or hiding spot (4 × the best round trip if that is longer), or 10 s of opening = the client drops the socket and opens a new one; the state comes with `welcome`. Asking again never moves a limit that is running.
+- A phone asks ("p", answered without waking the room) only when it has a reason: nothing came 500 ms after `dueIn`; the page became visible or online, or the kind of network changed; a tap in a game on a screen where nothing has come for 3 s. When a step brings no frame although the line is alive (somebody else's duel), it stops asking until a frame comes in time again. A line that dies while the host decides (reveal, board) is found by a tap or by the 20 s ping.
+- A line that closes within 5 s after the page became visible died in the dark: the next one opens at once, without the random delay.
+- `node tools/lines.mjs` measures how far painted phones are behind the projector on five bad lines (70 s). 2027-01-01: median about 50 ms; dead line at the end of a question 3.4 s; 400 ms round trip p95 264 ms.
 - After `welcome` the client also resends a vote or hiding spot that no view has confirmed, if the round is the same. An unacked answer is resent only when the question has the same `openAt`: ids start over with the next game.
 - When a socket is refused, the client asks `GET /api/rooms/<code>` once: 404 = no room, 503 = overloaded screen.
 - New rooms are refused first (`UsageDO`, 400 a day; 503 `overloaded`). One address (daily hash; IPv6 by /64) makes at most 40 rooms, 120 quizzes and 120 selections an hour, then 429 `slow`. Rooms are counted in the row that is written anyway, the others in memory with one row in ten. When storage refuses writes, a running game goes on from memory.

@@ -39,6 +39,7 @@
 @keyframes fade{from{opacity:0}}
 @keyframes grow{from{opacity:0;transform:scale(.96)}}
 .sect{display:flex;flex-direction:column;gap:14px;padding:14px 0}
+.line{margin:14px 0;font-size:15px;line-height:1.4;font-variant-numeric:tabular-nums;color:var(--ink-2)}
 .sect h2{margin:6px 0 0;font:600 17px/1.4 var(--font-body)}
 .rows{display:flex;flex-direction:column;gap:2px;margin:0 -10px}
 .rows button{display:flex;align-items:center;gap:12px;min-height:46px;padding:8px 10px;border:0;border-radius:10px;background:none;text-align:left}

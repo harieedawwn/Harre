@@ -277,6 +277,27 @@ describe("load and lost connections", () => {
     expect(answers).toEqual({});
   });
 
+  it("phones hear when the room moves on by itself, the projector how many lines are slow", async () => {
+    const { code, hostKey } = await createRoom({ quiz: quizOf(1, false), settings: { introMs: 2000, closedMs: 0 } });
+    const host = await Client.connect("host", code, "host", hostKey);
+    const p = await joinPlayer(code, "An"), last = () => p.msgs.filter((m) => m.t === "view" || m.t === "welcome").at(-1) as { dueIn?: number };
+    expect(last().dueIn, "the lobby waits for the host").toBeUndefined();
+    p.send({ t: "sync", c: 1, rtt: 900 });
+    host.send({ t: "start" });
+    await p.waitPhase("intro", 0);
+    expect(last().dueIn).toBeGreaterThan(1500);
+    expect(last().dueIn).toBeLessThanOrEqual(2000);
+    expect((await host.waitPhase("intro", 0)) as { slow?: number }).toMatchObject({ slow: 1 });
+    await next(host, "open", 0);
+    await p.waitPhase("open", 0);
+    expect(last().dueIn).toBeGreaterThan(20_000); // the time and the grace
+    const back = await joinPlayer(code, "x", p.token!);
+    expect((back.msgs.find((m) => m.t === "welcome") as { dueIn?: number }).dueIn).toBeGreaterThan(19_000);
+    host.send({ t: "endQuestion" });
+    await back.waitPhase("closed", 0);
+    expect((back.msgs.filter((m) => m.t === "view").at(-1) as { dueIn?: number }).dueIn, "from here on the host decides").toBeUndefined();
+  });
+
   it("over the daily budget new rooms are refused and running ones go on", async () => {
     const { code } = await createRoom({ quiz: quizOf(1) });
     await runInDurableObject(usageStub(E), (i) => void ((i as unknown as { u: unknown }).u = { day: new Date().toISOString().slice(0, 10), rooms: ROOMS_PER_DAY_BUDGET }));

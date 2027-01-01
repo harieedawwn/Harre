@@ -24,13 +24,20 @@ interface Sent {
   /** which opening of the question: ids start over when the same room plays another game */
   openAt?: number;
 }
-/** no sign of life this long after a ping: the connection is dead, whatever the browser says (a laptop that slept, a phone that changed networks) */
-const DEAD_MS = 6000;
-/** … and after an answer, whose ack normally takes one round trip: the sooner the line is replaced, the likelier it still counts */
-const ACK_MS = 3500;
-/** … and for the projector, where a class is waiting */
-const PROBE_MS = 2500;
+/** No sign of life this long after something that is always answered (ping, answer, vote, join): the line is dead, whatever the browser says (a laptop that slept, a phone that changed networks). */
+const SILENT_MS = 2500;
 const CONNECT_MS = 10000;
+/** a step of the room may come this late before the line is suspected */
+const LATE_MS = 500;
+/** a tap on a screen where nothing has come for so long: does it still show what is going on? */
+const STILL_MS = 3000;
+/** a line that breaks this soon after the page is looked at again died in the dark: no waiting before the next one */
+const WOKE_MS = 5000;
+/** always answered, so silence means something */
+const ANSWERED = new Set(["answer", "vote", "hide", "join"]);
+
+/** Android tells the kind of network; others don't */
+const net = (navigator as { connection?: EventTarget & { type?: string } }).connection;
 
 /** WebSocket with backoff reconnect, keepalive "p"/"q", clock sync and visibility rejoin. */
 export class Conn {
@@ -46,9 +53,18 @@ export class Conn {
   /** a vote or a hiding spot no view has confirmed yet */
   private choice: { m: { t?: string; spot?: number | null }; round: number } | null = null;
   private deadTimer = 0;
+  /** until when the line has to show a sign of life; 0 = nothing is awaited */
+  private limit = 0;
   private flushTimer = 0;
-  /** a probe is out until then: asking again must not move its limit */
-  private probing = 0;
+  /** the room's next step by itself: when a frame should have come at the latest */
+  private dueTimer = 0;
+  private dueAt = 0;
+  /** asked because a step brought no frame … */
+  private missed = false;
+  /** … and the line is alive: this phone is not told of such steps (somebody else's duel), so it stops asking until a frame comes in time again */
+  private untold = false;
+  private phase = "";
+  private woke = 0;
   /** when the last frame came */
   private heard = 0;
   private samples: { rtt: number; off: number }[] = [];
@@ -56,9 +72,15 @@ export class Conn {
   constructor(private o: ConnOpts) {
     document.addEventListener("visibilitychange", this.onVis);
     addEventListener("online", this.onVis);
+    addEventListener("pointerdown", this.onTap);
+    net?.addEventListener?.("change", this.onNet);
     this.open();
   }
 
+  /** the round trip measured last (ms) */
+  get lag(): number | null {
+    return this.samples.at(-1)?.rtt ?? null;
+  }
   /** best measured round trip (ms), 200 until measured */
   get rtt(): number {
     return this.samples.length ? Math.min(...this.samples.map((s) => s.rtt)) : 200;
@@ -76,7 +98,7 @@ export class Conn {
     if (x.t === "join" && this.sent?.sig) m = { ...m, last: { qid: this.sent.qid, value: this.sent.value, elapsed: this.sent.elapsed, sig: this.sent.sig } };
     if (this.ws?.readyState !== 1) return;
     this.ws.send(JSON.stringify(m));
-    if (x.t === "answer" || x.t === "vote" || x.t === "hide") this.watch(ACK_MS);
+    if (ANSWERED.has(x.t!)) this.watch(this.patience());
   }
 
   /** Answer bookkeeping: receipts, resend after a lost connection, and the host's `more` → `flush`. */
@@ -88,7 +110,9 @@ export class Conn {
     else if (m.t === "locked" && this.sent?.qid === m.qid && typeof m.sig === "string") this.sent = { ...this.sent!, elapsed: Number(m.elapsed), sig: m.sig };
     else if (m.t === "rejected" && m.reason !== "dup" && this.sent?.qid === m.qid) this.sent = null;
     if (m.t === "welcome" || m.t === "view") {
+      this.expect(m.dueIn);
       const v = m.view as { phase?: string; round?: number; mine?: unknown; openAt?: number; answered?: boolean; question?: { qid: string } | null };
+      this.phase = v.phase ?? "";
       this.openAt = v.openAt ?? 0;
       this.round = v.round ?? 0;
       const c = this.choice;
@@ -102,6 +126,20 @@ export class Conn {
     }
   }
 
+  /** `dueIn` = ms until the room moves on by itself. Nothing by then: ask whether the line is alive. */
+  private expect(dueIn: unknown): void {
+    if (Date.now() < this.dueAt) this.untold = false; // the frame came in time
+    clearTimeout(this.dueTimer);
+    this.dueAt = 0;
+    this.missed = false;
+    if (typeof dueIn !== "number") return;
+    this.dueAt = Date.now() + dueIn + LATE_MS;
+    this.dueTimer = window.setTimeout(() => {
+      this.dueAt = 0;
+      if (!this.untold) this.missed = this.probe();
+    }, dueIn + LATE_MS);
+  }
+
   /** 3 quick samples (join) or 1 (before each question) */
   sync(n = 1): void {
     for (let i = 0; i < n; i++) setTimeout(() => this.send({ t: "sync", c: Date.now(), rtt: this.samples.length ? this.rtt : undefined }), i * 150);
@@ -111,40 +149,66 @@ export class Conn {
     this.dead = true;
     document.removeEventListener("visibilitychange", this.onVis);
     removeEventListener("online", this.onVis);
+    removeEventListener("pointerdown", this.onTap);
+    net?.removeEventListener?.("change", this.onNet);
     clearInterval(this.pingTimer);
     clearTimeout(this.retryTimer);
-    clearTimeout(this.deadTimer);
+    clearTimeout(this.dueTimer);
+    this.alive();
     this.ws?.close();
   }
 
   private onVis = () => {
     if (this.dead || document.visibilityState === "hidden") return;
-    if (this.ws?.readyState === 1) this.ping();
+    this.woke = Date.now();
+    if (this.ws?.readyState === 1) this.probe();
     else {
       clearTimeout(this.retryTimer);
       this.open();
     }
   };
 
-  /** Is the line alive? Answered without waking the room; no answer in `PROBE_MS` = a new line. */
-  probe(): void {
-    if (this.ws?.readyState !== 1 || Date.now() < this.probing) return;
-    this.probing = Date.now() + PROBE_MS;
+  /** `change` also comes when only the speed changed: look at the kind (wifi, 4G), which phones tell */
+  private onNet = () => {
+    if (net!.type === this.net) return;
+    this.net = net!.type;
+    this.onVis();
+  };
+  private net = net?.type;
+
+  /** Someone taps a screen that stands still. What the tap itself sends is answered anyway, so look a moment later. In the lobby people tap all the time. */
+  private onTap = () => {
+    if (!this.phase || this.phase === "lobby" || Date.now() - this.heard < STILL_MS) return;
+    const heard = this.heard;
+    setTimeout(() => { if (this.heard === heard && !this.dead) this.probe(); }, 300);
+  };
+
+  /** Is the line alive? Answered without waking the room; silence = a new line. */
+  probe(): boolean {
+    if (this.ws?.readyState !== 1 || this.limit) return false;
     this.ws.send("p");
-    this.watch(PROBE_MS);
+    this.watch(this.patience());
+    return true;
   }
 
-  private ping(): void {
-    this.ws?.send("p");
-    this.watch(DEAD_MS);
+  /** a line that is slow by nature gets longer, or it would be replaced again and again */
+  private patience(): number {
+    return Math.max(SILENT_MS, 4 * this.rtt);
   }
 
-  /** Gives up on the current socket unless it shows a sign of life in time. */
-  private watch(ms: number): void {
-    const ws = this.ws;
+  private alive(): void {
     clearTimeout(this.deadTimer);
-    const due = Date.now() + ms;
+    this.limit = 0;
+  }
+
+  /** Gives up on the current socket unless it shows a sign of life in time. An earlier limit stays: asking again must not move it. */
+  private watch(ms: number): void {
+    const ws = this.ws, due = Date.now() + ms;
+    if (this.limit && this.limit <= due) return;
+    this.alive();
+    this.limit = due;
     this.deadTimer = window.setTimeout(() => {
+      this.limit = 0;
       if (this.ws !== ws || this.dead) return;
       // the page itself stood still (a heavy scene, a slow computer): the answer may be waiting in the queue
       if (Date.now() - due > 250) return this.watch(1000);
@@ -161,26 +225,25 @@ export class Conn {
     this.o.onStatus?.("connecting");
     const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${this.o.url()}`);
     this.ws = ws;
-    this.probing = 0;
+    this.alive();
     this.watch(CONNECT_MS);
     ws.onopen = () => {
-      clearTimeout(this.deadTimer);
+      this.alive();
       this.tries = 0;
       this.everOpen = true;
       clearInterval(this.pingTimer);
       // a line that has just brought a frame is alive: no message needed (the rope sends one every second)
-      this.pingTimer = window.setInterval(() => { if (Date.now() - this.heard > 5000) this.ping(); }, PING_MS);
+      this.pingTimer = window.setInterval(() => { if (Date.now() - this.heard > 5000) this.probe(); }, PING_MS);
       this.o.onStatus?.("open");
       this.o.onOpen();
       this.sync(3);
     };
     ws.onmessage = (ev) => {
       if (this.ws !== ws) return;
-      clearTimeout(this.deadTimer);
+      this.alive();
       this.heard = Date.now();
-      this.probing = 0;
       const d = String(ev.data);
-      if (d === "q") return;
+      if (d === "q") { this.untold ||= this.missed; this.missed = false; return; }
       let m: (Record<string, unknown> & { t: string }) | null = null;
       try {
         m = JSON.parse(d);
@@ -200,7 +263,7 @@ export class Conn {
     ws.onclose = (ev) => {
       if (this.ws !== ws) return;
       clearInterval(this.pingTimer);
-      clearTimeout(this.deadTimer);
+      this.alive();
       if (this.dead) return;
       const first = !this.everOpen && this.tries === 0 && !!this.o.onFirstFail;
       if (!first) this.o.onStatus?.("down");
@@ -208,7 +271,9 @@ export class Conn {
       if (ev.code === REPLACED) return;
       const again = () => {
         clearTimeout(this.retryTimer);
-        this.retryTimer = window.setTimeout(() => this.open(), retryDelay(this.tries++));
+        const now = !this.tries && Date.now() - this.woke < WOKE_MS;
+        this.retryTimer = window.setTimeout(() => this.open(), now ? 0 : retryDelay(this.tries));
+        this.tries++;
       };
       if (!first && this.tries !== 2) return again();
       // a refused WebSocket gives no reason, so ask once

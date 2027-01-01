@@ -39,8 +39,9 @@ function Fight({ view, now, rej, send }: { view: CupPlayerView; now: () => numbe
     if (!q || view.paused) return;
     const wait = view.openAt - now();
     const id = setTimeout(() => { t0.current = performance.now() + Math.min(0, wait); setOn(true); }, Math.max(0, wait));
-    return () => clearTimeout(id);
-  }, [q?.qid, view.openAt, view.paused]); // eslint-disable-line react-hooks/exhaustive-deps
+    const end = setTimeout(() => setOn(false), Math.max(0, wait, view.closesAt - now())); // the time is up here too, whatever the line does
+    return () => { clearTimeout(id); clearTimeout(end); };
+  }, [q?.qid, view.openAt, view.closesAt, view.paused]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (rej && rej.qid === q?.qid) setMine(null); }, [rej]); // eslint-disable-line react-hooks/exhaustive-deps
   if (q) {
     const chosen = mine?.qid === q.qid ? mine.id : typeof view.myAnswer === "string" ? view.myAnswer : null, done = view.answered || chosen !== null;

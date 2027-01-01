@@ -30,14 +30,16 @@ textarea.input{resize:none}
 /* in the room */
 .top{flex:none;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:34px;font-weight:700;font-size:17px;font-variant-numeric:tabular-nums}
 .cnt{white-space:nowrap}
-.cnt b{font-weight:700}
+/* made anew with every question (App.tsx): the number and the pads come in, so nobody takes them for the last ones */
+.cnt b{display:inline-block;font-weight:700;animation:num .4s var(--ease-out)}
+@keyframes num{from{transform:scale(1.9)}}
 .times{height:38px;width:auto;margin:-4px 0;margin-left:auto}
 .top .sec{font:800 30px/1 var(--font-display);letter-spacing:-.025em;min-width:2ch;text-align:right}
 .top .sec[data-low]{color:var(--low)}
 .rank{white-space:nowrap}
 .note{color:var(--ink-2);margin:0;font-size:15px;line-height:1.4}
 .err{margin:0;color:var(--low);font-weight:700;line-height:1.4}
-.pads{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);gap:8px}
+.pads{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);gap:8px;animation:in .25s var(--ease-out) both}
 .mid{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;padding:0 6px;overflow-wrap:anywhere}
 .waitn{font:800 64px/1 var(--font-display);letter-spacing:-.025em}
 .wait{margin:0;font:700 17px/1.35 var(--font-body);text-wrap:balance}

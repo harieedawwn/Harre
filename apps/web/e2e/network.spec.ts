@@ -92,3 +92,49 @@ test("a phone that was away while the next game began does not hand in its old a
   other.close();
   host.close();
 });
+
+test("a phone whose line dies without a word at the end of a question is on the next one within seconds, and its pads stop on time", async ({ page }) => {
+  const q = quiz(2);
+  q.questions[0]!.timeSec = 5;
+  const room = await createRoom({ quiz: q, settings: { introMs: 1, closedMs: 1 } });
+  const host = await rawHost(room);
+  const l = await line(page);
+  await join(page, room.code, "Tắt tiếng");
+  await host.until((v) => v.players.length === 1);
+  host.send({ t: "start" });
+  const pads = page.locator("[data-pad]:enabled");
+  await expect(pads).toHaveCount(2);
+  await page.waitForTimeout(host.view.closesAt - Date.now() - 400);
+  l.frozen = true;
+  await expect(pads).toHaveCount(2);
+  await page.waitForTimeout(host.view.closesAt - Date.now() + 200);
+  await expect(pads, "the time is up, whatever the line does").toHaveCount(0, { timeout: 100 });
+  await host.until((v) => v.phase === "reveal");
+  const over = Date.now();
+  for (const ph of ["board", "open"]) { host.send({ t: "next" }); await host.until((v) => v.phase === ph); }
+  await expect(page.locator("main")).toHaveAttribute("data-at", "open:1", { timeout: 20_000 });
+  const ms = Date.now() - over;
+  console.log(`next question ${ms} ms after the last one was over`);
+  expect(ms).toBeLessThan(4000);
+  await expect(pads).toHaveCount(2);
+  host.close();
+});
+
+test("a tap on a screen that stands still finds a dead line", async ({ page }) => {
+  const room = await createRoom({ quiz: quiz(2), settings: { introMs: 1, closedMs: 1 } });
+  const host = await rawHost(room);
+  const l = await line(page);
+  await join(page, room.code, "Chạm thử");
+  await host.until((v) => v.players.length === 1);
+  host.send({ t: "start" });
+  await page.locator("[data-pad]:enabled").first().click();
+  await host.until((v) => v.phase === "reveal");
+  await expect(page.locator("main")).toHaveAttribute("data-at", "reveal:0");
+  l.frozen = true;
+  for (const ph of ["board", "open"]) { host.send({ t: "next" }); await host.until((v) => v.phase === ph); }
+  await page.waitForTimeout(3100);
+  await expect(page.locator("main"), "nobody has told the phone").toHaveAttribute("data-at", "reveal:0");
+  await page.mouse.click(180, 300);
+  await expect(page.locator("main")).toHaveAttribute("data-at", "open:1", { timeout: 4000 });
+  host.close();
+});

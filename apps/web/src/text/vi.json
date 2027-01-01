@@ -223,6 +223,7 @@
   "net.tooMany": "Nơi này vừa tạo quá nhiều, hãy thử lại sau ít phút",
   "net.hostLeft": "Đang chờ màn chiếu",
   "net.connected": "Đã kết nối",
+  "net.line": "Mạng máy này: {ms} ms. Điện thoại mạng chậm: {slow}, mất kết nối: {lost}",
   "settings.title": "Cài đặt",
   "settings.textScale": "Cỡ chữ màn chiếu",
   "settings.motion": "Hiệu ứng chuyển động",

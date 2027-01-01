@@ -26,7 +26,8 @@ const CupPlay = lazy(() => cupPlay().then((m) => ({ default: m.CupPlay })));
 const racePlay = () => import("./race/Race");
 const RacePlay = lazy(() => racePlay().then((m) => ({ default: m.RacePlay })));
 /** the question is announced seconds before the first tap counts: time enough to fetch it */
-const PinPad = lazy(() => import("./pin/Pin").then((m) => ({ default: m.PinPad })));
+const pinPad = () => import("./pin/Pin");
+const PinPad = lazy(() => pinPad().then((m) => ({ default: m.PinPad })));
 const HallPlay = lazy(() => import("./hall/HallPlay"));
 const tugMatch = () => import("./tug/Match");
 const TugMatch = lazy(tugMatch);
@@ -37,11 +38,14 @@ const PollPlay = lazy(() => TOOLS.poll().then((m) => ({ default: m.PollPlay })))
 const WallPlay = lazy(() => TOOLS.wall().then((m) => ({ default: m.WallPlay })));
 const SplitPlay = lazy(() => TOOLS.split().then((m) => ({ default: m.SplitPlay })));
 const PickerPlay = lazy(() => TOOLS.picker().then((m) => ({ default: m.PickerPlay })));
-const Watch = lazy(() => import("./watch/Watch").then((m) => ({ default: m.Watch })));
+const watchers = () => import("./watch/Watch");
+const Watch = lazy(() => watchers().then((m) => ({ default: m.Watch })));
 const OVER = new Set(["podium", "awards", "ended"]);
 type Stage = "code" | "connecting" | "name" | "game" | "error" | "over";
 /** a projector that only reloads is back before anybody should hear of it */
 const AWAY_MS = 2500;
+/** the first screen has settled by then */
+const AHEAD_MS = 2000;
 type Msg = Record<string, unknown> & { t: string };
 const inApp = /Zalo|FBAN|FBAV/i.test(navigator.userAgent);
 const FATAL: Record<string, TextKey> = { locked: "join.errLocked", full: "join.errFull", kicked: "join.errKicked", ended: "join.errEnded", started: "join.errStarted", overloaded: "net.overloaded", noRoom: "join.errNoRoom" };
@@ -136,6 +140,8 @@ export function App() {
             save(c, { token: ident.current.token, name: ident.current.name });
             keepName(ident.current.name);
             joined.current = true;
+            const y = (m.view as { you?: You | null }).you;
+            if (y) setYou(y); // the result of a question that ended while the line was dead
             show(m.view as AnyPlayerView);
             setStage("game");
           } else if (m.t === "view") {
@@ -188,11 +194,19 @@ export function App() {
   }, [gone]);
   useTheme(stage === "game" && view && "theme" in view ? view.theme : null);
   usePadKeys();
-  // the screen before stays under the card
-  const before = useRef<AnyPlayerView | null>(null);
-  useEffect(() => { if (view && view.phase !== "boost") before.current = view; }, [view]);
   const boosts = view && "boosts" in view ? view.boosts.join("") : "";
   useEffect(() => { for (const x of boosts) for (const side of ["", "-b"]) new Image().src = `/3d/cut/x${x}${side}.webp`; }, [boosts]);
+
+  // what later screens need comes, and both faces are painted, while nothing happens: not at the moment the screen changes
+  const look = view?.me.avatar, watching = !!view && "watch" in view && !!view.watch;
+  useEffect(() => {
+    if (!look) return;
+    const id = setTimeout(() => {
+      void import("../ui/look").then(async (m) => { await m.figure(look); await m.figure(look, "laugh"); }).catch(() => {});
+      void (watching ? watchers() : pinPad()).catch(() => {});
+    }, AHEAD_MS);
+    return () => clearTimeout(id);
+  }, [look, watching]);
 
   // the match opens at once: its code comes while people join
   const tug = !!view && "mode" in view && view.mode === "tug";
@@ -260,11 +274,10 @@ export function App() {
     );
   if (!view) return null;
   const now = () => conn.current?.now() ?? Date.now();
-  const under = view.phase === "boost" ? (before.current ?? view) : view;
   return (
     <>
     <Suspense fallback={null}><PhoneSound view={view} you={you} /></Suspense>
-    <Shell down={down ? t(down) : away ? t("net.hostLeft") : null} onQuit={quit} me={view.me} score={view.phase === "lobby" || !("you" in view) || view.watch ? undefined : (you ?? view.you)?.total}>
+    <Shell down={down ? t(down) : away ? t("net.hostLeft") : null} onQuit={quit} me={view.me} at={`${view.phase}:${"qi" in view ? view.qi : -1}`} score={view.phase === "lobby" || !("you" in view) || view.watch ? undefined : (you ?? view.you)?.total}>
       {"mode" in view && view.phase === "lobby" && (view.mode === "picker" || view.mode === "split") ? (
         <Dress me={view.me} send={(m) => conn.current?.send(m)} />
       ) : "mode" in view && (view.mode === "hall" || (view.phase === "lobby" && (view.mode === "poll" || view.mode === "wall"))) ? (
@@ -284,7 +297,8 @@ export function App() {
       ) : "mode" in view && view.mode === "tug" && view.run?.ask ? (
         <Suspense fallback={<Center>{t("tug.ready")}</Center>}><TugMatch key={game} view={view} send={(m) => conn.current?.send(m)} now={now} /></Suspense>
       ) : (
-        <Game key={game} view={under as PlayerView} taken={taken} team={"mode" in view && view.mode === "team" ? (view as TeamPlayerView).team : undefined} you={you} conn={conn} rej={rej} />
+        // a new question is a new screen: nothing of the last one is left in its first picture
+        <Game key={`${game}.${"qi" in view ? view.qi : ""}`} view={view as PlayerView} taken={taken} team={"mode" in view && view.mode === "team" ? (view as TeamPlayerView).team : undefined} you={you} conn={conn} rej={rej} />
       )}
       {"boost" in view && <div className={s.over}><BoostLayer view={view} now={now} card={(x, at) => <PlayBoost x={x} at={at} quiet={quiet()} />} /></div>}
     </Shell>
@@ -325,12 +339,15 @@ function ModePlay({ view, send, now }: { view: Extract<AnyPlayerView, { mode: "p
   return <PickerPlay view={view} send={send} />;
 }
 
-/** Every phone screen: content, then one line with who you are and the state of the connection. `front` = before joining, with a model to look at. */
-function Shell({ children, down, onQuit, me, score, inApp: showHint, front, mine, room }: { children: React.ReactNode; down?: string | null; onQuit?: () => void; me?: { id: string; name: string }; score?: number; inApp?: boolean; front?: Look; mine?: string; room?: string }) {
+/** 12 345. By hand: the browser's own formatter takes 80 ms to wake up on a cheap phone, in the very moment the first result comes. */
+const spaced = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, " ");
+
+/** Every phone screen: content, then one line with who you are and the state of the connection. `at` = the step of the room it shows (read by tools/lines.mjs and the tests). `front` = before joining, with a model to look at. */
+function Shell({ children, down, onQuit, me, score, at, inApp: showHint, front, mine, room }: { children: React.ReactNode; down?: string | null; onQuit?: () => void; me?: { id: string; name: string }; score?: number; at?: string; inApp?: boolean; front?: Look; mine?: string; room?: string }) {
   const page = useRef<HTMLElement>(null);
   useHare(page, !!front);
   return (
-    <main ref={page} className={`${s.shell} gr`} data-front={front}>
+    <main ref={page} className={`${s.shell} gr`} data-front={front} data-at={at}>
       <div className={`${s.dim} dim`} />
       {front && (room ? <p className={s.room}>{t("join.room", { code: room })}</p> : <header className={s.brand}><img src="/icon.svg" alt="" width="36" height="36" /><h1>{t("app.name")}</h1></header>)}
       {front && (mine ? <Avatar code={mine} className={s.model} /> : <Model look={front} className={s.model} />)}
@@ -340,7 +357,7 @@ function Shell({ children, down, onQuit, me, score, inApp: showHint, front, mine
         <footer className={s.me} data-down={down || undefined}>
           {onQuit && <Quit onQuit={onQuit} />}
           <span>{me.name}</span>
-          {score !== undefined && !down && <b data-testid="score">{score.toLocaleString("vi-VN").replace(/\./g, " ")}</b>}
+          {score !== undefined && !down && <b data-testid="score">{spaced(score)}</b>}
           <span className={s.net} role="status" aria-label={down ? undefined : t("net.connected")}>{down}<Icon n={down ? "offline" : "signal"} size={18} /></span>
         </footer>
       )}
@@ -401,8 +418,10 @@ function Game({ view, team, taken, you, conn, rej }: { view: PlayerView; team?: 
       t0.current = performance.now() - Math.max(0, (conn.current?.now() ?? Date.now()) - view.openAt);
       setEnabled(true);
     }, wait);
-    return () => clearTimeout(id);
-  }, [q?.qid, view.phase, view.openAt, view.eligible, view.answered, conn]);
+    // when the time is up the pads stop here too, whatever the line does; without the projector no clock runs
+    const end = view.away ? 0 : window.setTimeout(() => setEnabled(false), Math.max(wait, view.closesAt - (conn.current?.now() ?? Date.now())));
+    return () => { clearTimeout(id); clearTimeout(end); };
+  }, [q?.qid, view.phase, view.openAt, view.closesAt, view.away, view.eligible, view.answered, conn]);
 
   // seconds counter while the question is open
   useEffect(() => {
@@ -532,7 +551,7 @@ function Game({ view, team, taken, you, conn, rej }: { view: PlayerView; team?: 
       {bar}
       <Center>
         <Avatar code={view.me.avatar} className={s.me3d} />
-        {y?.rank != null && <p className={s.pts}>{t("you.rank", { rank: y.rank })}</p>}
+        {y?.rank != null && view.phase !== "boost" && <p className={s.pts}>{t("you.rank", { rank: y.rank })}</p>}
         <ModeLine view={view} />
         {view.phase === "ended" && <p className={s.sub}>{t("podium.phoneEnded")}</p>}
       </Center>

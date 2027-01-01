@@ -3,7 +3,8 @@ import type { AnyHostView, HostView, Settings as RoomSettings } from "@harre/cor
 import { t, type TextKey } from "../../text/t";
 import { Avatar } from "../../ui/Avatar";
 import { Icon } from "../../ui/Icon";
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import type { Conn } from "../../net/socket";
 import { useSound } from "../../sound";
 import { musicPrefs, onMusic, setMusic } from "../music/prefs";
 import { forgetSlow } from "../motion";
@@ -58,6 +59,18 @@ export function Prefs({ prefs, set }: { prefs: HostPrefs; set: (p: Partial<HostP
       </label>
     </section>
   );
+}
+
+/** One quiet line for whoever wonders why phones lag: this machine's round trip, and the phones the room knows to be slow or gone. */
+export function LineNote({ v, slow, conn }: { v: AnyHostView; slow: number; conn: Conn | null }) {
+  const [ms, setMs] = useState(conn?.lag ?? null);
+  useEffect(() => {
+    conn?.sync();
+    const read = setInterval(() => setMs(conn?.lag ?? null), 500), ask = setInterval(() => conn?.sync(), 5000);
+    return () => { clearInterval(read); clearInterval(ask); };
+  }, [conn]);
+  const lost = [...v.players, ...("watchers" in v ? v.watchers : [])].filter((p) => !p.connected).length;
+  return <p className={s.line} data-testid="line">{t("net.line", { ms: ms === null ? "…" : Math.round(ms), slow, lost })}</p>;
 }
 
 export function RoomMenu({ v, cmd, onClose }: { v: AnyHostView; cmd: (c: object) => void; onClose: () => void }) {

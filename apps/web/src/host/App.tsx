@@ -28,7 +28,7 @@ import { Board, Explain, Invite, Lobby } from "./Screens";
 import { keepSets, setsOf } from "./sets";
 import { usePrefs } from "./settings";
 import type { PickGame } from "./roster/Sheet";
-import { Prefs, RoomMenu } from "./shell/Menu";
+import { LineNote, Prefs, RoomMenu } from "./shell/Menu";
 import { go, tidy, useSearch } from "./shell/nav";
 import { Ctl, Need, Sec, Shell } from "./shell/Shell";
 import { vt } from "./shell/vt";
@@ -91,6 +91,8 @@ export function App() {
   const [note, setNote] = useState<TextKey | null>(null);
   const [prog, setProg] = useState<{ answered: number; connected: number } | null>(null);
   const [menu, setMenu] = useState(false);
+  /** phones on a slow line, as the room counts them */
+  const [slow, setSlow] = useState(0);
   /** a room of this browser that is still running, while this page shows home */
   const [open, setOpen] = useState<Room | null>(null);
   const conn = useRef<Conn | null>(null);
@@ -141,6 +143,7 @@ export function App() {
           if (again) conn.current?.send(p.c);
           strideBus.view();
           show(m.view as AnyHostView);
+          setSlow(Number(m.slow ?? 0));
           setProg(null);
         } else if (m.t === "error") lost.current?.(); // the quiz of the next game is gone
         else if (m.t === "go" || m.t === "emote") hallBus.push(m as unknown as HallMsg);
@@ -303,7 +306,7 @@ export function App() {
     <Shell waits={!!view && view.phase !== "lobby" && !movesOn(view)} strip={strip} menuOpen={menu} onMenu={setMenu} menuLabel={view ? t("settings.menu") : t("settings.title")}
       leave={view && <Leave ask={view.players.length > 0} onLeave={leave} />}
       music={view && <Suspense fallback={null}><Music view={view} now={now} live={!down} /></Suspense>}
-      menu={<>{view && <RoomMenu v={view} cmd={cmd} onClose={() => setMenu(false)} />}<Prefs prefs={prefs} set={setPrefs} /></>}>
+      menu={<>{view && <RoomMenu v={view} cmd={cmd} onClose={() => setMenu(false)} />}<Prefs prefs={prefs} set={setPrefs} />{view && <LineNote v={view} slow={slow} conn={conn.current} />}</>}>
       {(down && view) || note ? <div className={s.banner} role="status">{down && view ? <><Icon n="offline" />{t(down)}</> : t(note!)}</div> : null}
       {body}
       {title && <QuizTitle {...title} />}

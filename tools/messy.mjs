@@ -5,7 +5,7 @@
  * It starts in the hall and goes on to a team battle of 25 against 13 while four watch. The host's laptop sleeps for 60 s in the middle of a question. Scores are worked out here from the acks.
  *   npm run dev   then   node --experimental-transform-types tools/messy.mjs     (about 2 minutes)
  */
-const HOST = "127.0.0.1:8787", N = 42, SLOW = 13, SLEEP = 60_000, QUESTIONS = 6, SEC = 8;
+const HOST = "127.0.0.1:8787", N = 42, SLOW = 13, SLEEP = 60_000, QUESTIONS = 6, SEC = 10; // one of the times a quiz may have: others are rounded
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let seed = 7;
 const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);

@@ -875,9 +875,11 @@ const PlayerViewAny = z.union([TeamPlayerView, TugPlayerView, RacePlayerView, Cu
 const HostViewAny = z.union([TeamHostView, TugHostView, RaceHostView, CupHostView, PickerHostView, PollHostView, WallHostView, SplitHostView, HallHostView, HostView]);
 
 export const ServerMsg = z.discriminatedUnion("t", [
-  z.object({ t: z.literal("welcome"), playerId: z.string(), token: z.string(), view: PlayerViewAny }),
-  z.object({ t: z.literal("view"), view: PlayerViewAny }),
-  z.object({ t: z.literal("host"), view: HostViewAny }),
+  /** dueIn = ms until the room moves on by itself (added by the shell): a phone that hears nothing by then asks whether its line is alive */
+  z.object({ t: z.literal("welcome"), playerId: z.string(), token: z.string(), view: PlayerViewAny, dueIn: z.number().optional() }),
+  z.object({ t: z.literal("view"), view: PlayerViewAny, dueIn: z.number().optional() }),
+  /** slow = phones on a slow line (added by the shell); left out when there are none */
+  z.object({ t: z.literal("host"), view: HostViewAny, slow: z.number().optional() }),
   z.object({ t: z.literal("sync"), c: z.number(), s: z.number() }),
   z.object({ t: z.literal("locked"), qid: z.string(), elapsed: z.number().optional(), sig: z.string().optional() }),
   z.object({ t: z.literal("rejected"), qid: z.string(), reason: RejectReason }),

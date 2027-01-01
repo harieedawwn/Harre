@@ -73,6 +73,8 @@ const ANSWER_SAVE_MS = 2500;
 const ANSWER_SAVES = 1;
 /** after a restart, phones get this long before the missing ones count as offline */
 const PRESENCE_MS = 8000;
+/** a phone whose best round trip is longer than this has a slow line (the projector's menu counts them) */
+const SLOW_MS = 400;
 /** close codes of a page that said goodbye; a client that gives up on a dead line closes with 4000 (net/socket.ts) */
 const CLEAN: ReadonlySet<number> = new Set([1000, 1001, 1005]);
 const CROWD: ReadonlySet<string> = new Set(["join", "leave", "avatar", "presence", "hand"]);
@@ -83,6 +85,8 @@ export class RoomDO extends DurableObject<Env> {
   private quiz: Quiz | null = null;
   private meta: Meta | null = null;
   private alarmAt: number | null = null;
+  /** when the room moves on by itself; phones are told, so that they notice a dead line */
+  private due: number | null = null;
   private presenceAt: number | null = null;
   /** soft data not in storage yet */
   private unsaved = false;
@@ -131,7 +135,8 @@ export class RoomDO extends DurableObject<Env> {
     this.s = step.state;
     this.unsaved = soft.length > 0;
     if (restarted) this.presenceAt = Date.now() + PRESENCE_MS;
-    this.syncAlarm(step.hardAlarmAt !== undefined ? step.hardAlarmAt : step.alarmAt);
+    this.due = step.hardAlarmAt !== undefined ? step.hardAlarmAt : step.alarmAt;
+    this.syncAlarm(this.due);
     // a restart takes the projector's socket without a word
     if (!this.s.away && !this.s.shut && !this.ctx.getWebSockets("host").length) this.run({ e: "hostGone", clean: false }, null);
   }
@@ -170,7 +175,8 @@ export class RoomDO extends DurableObject<Env> {
     this.s = state;
     this.quiz = (state.quiz as Quiz | undefined) ?? quiz; // the mode may have shuffled it
     this.save({ quiz: this.quiz, meta: this.meta });
-    this.syncAlarm(this.mode().alarmAt(this.s));
+    this.due = this.mode().alarmAt(this.s);
+    this.syncAlarm(this.due);
   }
 
   private async switchGame(cmd: Extract<HostCmd, { t: "switch" }>, ws: WebSocket) {
@@ -206,7 +212,7 @@ export class RoomDO extends DurableObject<Env> {
     server.serializeAttachment({ role, playerId: null } satisfies Attachment);
     if (role === "host") {
       if (this.s.away) this.run({ e: "hostBack" }, null);
-      this.send(server, { t: "host", view: this.mode().hostView(this.s) });
+      this.send(server, this.hostMsg());
       this.sendPlaces(server);
       this.moreAt = 0; // a hint sent before this socket existed will not be answered by it
     }
@@ -448,6 +454,11 @@ export class RoomDO extends DurableObject<Env> {
     if (this.hostDirty) this.pushHost(false);
   }
 
+  private hostMsg(): ServerMsg {
+    const slow = this.s.players.filter((p: { connected: boolean; rtt?: number }) => p.connected && (p.rtt ?? 0) > SLOW_MS).length;
+    return { t: "host", view: this.mode().hostView(this.s), ...(slow ? { slow } : {}) };
+  }
+
   /** Host sockets get the view now, or a hint to ask again when the last one was sent less than HOST_VIEW_MS ago. */
   private pushHost(now: boolean) {
     const hosts = this.ctx.getWebSockets("host");
@@ -459,7 +470,7 @@ export class RoomDO extends DurableObject<Env> {
     this.hostSentAt = t;
     this.hostDirty = false;
     if (!hosts.length) return;
-    const json = JSON.stringify({ t: "host", view: this.mode().hostView(this.s) } satisfies ServerMsg);
+    const json = JSON.stringify(this.hostMsg());
     for (const w of hosts) this.raw(w, json);
   }
   private askLater(hosts: WebSocket[], at = this.hostSentAt + HOST_VIEW_MS) {
@@ -475,6 +486,7 @@ export class RoomDO extends DurableObject<Env> {
     const deadline = step.hardAlarmAt !== undefined ? step.hardAlarmAt : step.alarmAt;
     if (step.persist === "soft") this.softSave();
     else if (step.persist !== false) this.save();
+    this.due = deadline;
     this.syncAlarm(deadline);
     this.deliver(step.out, self, CROWD.has(ev.e));
     if (step.persist === "soft" && self) this.keepSoft(self);
@@ -494,6 +506,7 @@ export class RoomDO extends DurableObject<Env> {
   /** `crowd`: the event came from people coming and going, so the host view may be throttled. */
   private deliver(out: readonly Out[], self: WebSocket | null, crowd: boolean) {
     const mode = this.mode();
+    const due: { dueIn?: number } = this.due === null ? {} : { dueIn: Math.max(0, this.due - Date.now()) };
     const views = out.some((o) => o.to === "views");
     // one player's answer touches one socket; don't read 200 attachments for it
     const wide = views || out.some((o) => o.to !== "self" && o.to !== "host" && o.to !== "hostView") || out.some((o) => "msg" in o && o.msg.t === "welcome");
@@ -540,10 +553,11 @@ export class RoomDO extends DurableObject<Env> {
       }
       for (const w of targets) {
         if (o.msg.t === "view") this.last.set(w, JSON.stringify(o.msg.view));
-        this.send(w, o.msg);
+        this.send(w, o.msg.t === "view" || o.msg.t === "welcome" ? { ...o.msg, ...due } : o.msg);
         if (o.close) drop(w);
       }
     }
+    const tail = due.dueIn === undefined ? "" : `,"dueIn":${due.dueIn}`;
     if (views)
       for (const w of sockets) {
         const id = atts.get(w)?.playerId;
@@ -552,7 +566,7 @@ export class RoomDO extends DurableObject<Env> {
         const json = JSON.stringify(view);
         if (this.last.get(w) === json) continue;
         this.last.set(w, json);
-        this.raw(w, `{"t":"view","view":${json}}`);
+        this.raw(w, `{"t":"view","view":${json}${tail}}`);
       }
     if (views || out.some((o) => o.to === "hostView")) this.pushHost(!crowd);
     for (const w of toClose) {

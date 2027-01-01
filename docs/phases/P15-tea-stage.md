@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2027-01-01T08:31Z
 Needs: P13, P14
 Touches: apps/web/src/host/tea/**, apps/web/src/host/modes.ts, apps/web/src/host/home/**, apps/web/src/host/live/tea.ts, apps/web/src/host/live/scenes.ts, apps/web/src/host/live/Live.tsx, apps/web/src/host/music/**, tools/3d/tea/**, apps/web/public/sfx/**, apps/web/e2e/tea.spec.ts
 Model: Opus 5.6 · high — the whole class looks at it for two minutes, two shops at once

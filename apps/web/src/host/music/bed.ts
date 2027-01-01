@@ -65,13 +65,13 @@ function off() {
 
 /** Called on every view and several times a second while it runs. `other` = a song of the host is heard instead. */
 export function bed(view: AnyHostView | null, now: () => number, live: boolean, other: boolean): void {
-  const p = musicPrefs(), b = view ? MODES[viewMode(view)] : undefined, v = view as { phase: string; openAt: number; closesAt: number; minutes?: number; paused?: number | null; pausedAt?: number | null; duel?: { endsAt: number | null } | null } | null;
+  const p = musicPrefs(), b = view ? MODES[viewMode(view)] : undefined, v = view as { phase: string; openAt: number; closesAt: number; minutes?: number; pausedAt?: number | null; duel?: { endsAt: number | null } | null } | null;
   // a duel has a clock of its own, over many questions; silent again when it is at zero
   const zero = v?.duel?.endsAt ?? null, runs = !!v && (v.duel === undefined ? v.phase === "open" : (v.phase === "open" || v.phase === "result") && zero !== null && zero > now());
   // the gong of the tea shops rings on after they have closed
-  const rings = b === BEDS.tea && on && v?.phase === "closing", from = !b || !v ? 0 : b === BEDS.tea ? v.closesAt - TEA_LEN_MS : v.minutes ? v.closesAt - v.minutes * 60_000 : v.openAt; // a pause moves the end, not `openAt`
+  const rings = b === BEDS.tea && on && v?.phase === "closing", from = !b || !v ? 0 : b === BEDS.tea ? v.closesAt - TEA_LEN_MS : v.minutes ? v.closesAt - v.minutes * 60_000 : v.openAt;
   const src = b && p.q && p.qVolume > 0 && soundPrefs().on ? fetched(b.id) : undefined;
-  if (!b || !v || !(runs || rings) || (v.paused ?? v.pausedAt ?? null) !== null || other || !live || !p.q || p.qVolume <= 0 || !soundPrefs().on || document.hidden) return off();
+  if (!b || !v || !(runs || rings) || (v.pausedAt ?? null) !== null || other || !live || !p.q || p.qVolume <= 0 || !soundPrefs().on || document.hidden) return off();
   const bus = musicBus();
   if (!src || !bus || bus.ctx.state !== "running") return;
   if (!el) {

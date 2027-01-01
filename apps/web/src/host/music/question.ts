@@ -96,6 +96,7 @@ export function question(view: AnyHostView | null, now: () => number, live: bool
 
   const k = `${v.code}:${seed}:${v.qi}`;
   if (v.phase === "intro") seen = k;
+  if (v.phase === "open" && v.pausedAt !== null) return drop(0.3); // it comes back in at the same place: the gong stays on the deadline
   if (v.phase !== "open" || !track) {
     if (!run) return;
     const t = musicBus()!.ctx.currentTime;

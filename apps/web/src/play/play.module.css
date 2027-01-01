@@ -14,7 +14,7 @@
 .model{flex:1 1 120px;min-height:0;width:100%;object-fit:contain;object-position:50% 100%;margin-bottom:-14px}
 .shell[data-front] .screen{flex:none;width:100%;max-width:420px;margin:0 auto}
 .form{display:flex;flex-direction:column;gap:10px;width:100%;max-width:560px;margin-inline:auto}
-.screen>.form:only-child,.screen>.top+.form{margin-block:auto}
+.screen>.form:only-child,:is(.screen,.live)>.top+.form{margin-block:auto}
 .form label{font:700 20px/1.3 var(--font-body)}
 .input{width:100%;min-height:56px;padding:12px 16px;font:700 19px/1.4 var(--font-body);border:0;border-radius:var(--r-ctl);background:#fff;color:oklch(.2 .01 262)}
 .input::placeholder{color:oklch(.47 .01 262);font-weight:500;opacity:1}
@@ -53,6 +53,8 @@ textarea.input{resize:none}
 .streak{margin:0;font-weight:700;font-size:18px}
 .streak[data-flame-line]{--flare:.5s;font-size:30px;line-height:1.7}
 /* the ×2 ×3 ×4 moment and its light: over the whole window, never in the way of a tap */
+/* the screen of the mode; gone, not unmounted, while the host has stopped the clock */
+.live{display:contents}.live[hidden]{display:none}
 .over{position:absolute;inset:0;z-index:2;pointer-events:none}
 /* right end: the speaker button of sound/PhoneSound */
 /* above the green of a right answer, which is painted with the screen before it */

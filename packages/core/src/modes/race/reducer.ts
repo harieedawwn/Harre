@@ -49,7 +49,6 @@ export interface RaceState extends Omit<ClassicState, "mode"> {
   ran: Record<string, number>;
   /** number of this heat: every one has its own order of questions */
   heat: number;
-  pausedAt: number | null;
   /** the race was over at this time; whoever was not home is ranked by where they were then */
   overAt: number | null;
 }
@@ -156,7 +155,7 @@ function command(s: S, cmd: HostCmd, now: number, out: Out[]): boolean {
       start(s, now, out);
       return true;
     case "pause":
-      if (s.phase !== "open" || cmd.on === (s.pausedAt !== null)) return true;
+      if (!live(s) || cmd.on === (s.pausedAt !== null)) return true;
       if (cmd.on) s.pausedAt = now;
       else {
         const ms = now - s.pausedAt!;
@@ -189,8 +188,9 @@ function awards(s: S): NonNullable<HostView["awards"]> {
 
 function alarmAt(s: S): number | null {
   if (!s.men) return null;
+  if (live(s) && s.pausedAt !== null) return null;
   if (s.phase === "intro") return s.openAt;
-  if (s.phase === "open") return s.pausedAt !== null ? null : Math.min(endsAt(s), ...Object.values(s.men).flatMap((m) => (m.done === null ? [crossing(m.k, metres(s))] : [])));
+  if (s.phase === "open") return Math.min(endsAt(s), ...Object.values(s.men).flatMap((m) => (m.done === null ? [crossing(m.k, metres(s))] : [])));
   return classic.alarmAt(asClassic(s));
 }
 
@@ -215,7 +215,7 @@ function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
     persist = answer(s, ev, now, out) && "soft";
     s.lastActivity = now;
   } else if (ev.e === "tick" && live(s)) {
-    if (s.phase === "intro" && now >= s.openAt) {
+    if (s.phase === "intro" && s.pausedAt === null && now >= s.openAt) {
       s.phase = "open";
       s.phaseAt = now;
       out.push(views);
@@ -255,7 +255,6 @@ function soft(s: S, id: string): Soft | null {
 /** every clock moves on by `ms` */
 function shift(s: S, ms: number): S {
   classic.shift!(asClassic(s), ms);
-  if (s.pausedAt) s.pausedAt += ms;
   if (s.overAt) s.overAt += ms;
   for (const m of Object.values(s.men ?? {})) {
     m.k.at += ms;

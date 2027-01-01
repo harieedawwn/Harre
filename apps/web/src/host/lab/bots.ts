@@ -102,7 +102,7 @@ class Bot {
     // tug and race: question after question at one's own pace
     if (v.run?.ask && (mode === "tug" || mode === "race")) {
       const a = v.run.ask;
-      if (v.phase !== "open" || (v.paused ?? null) !== null || (v.pausedAt ?? null) !== null) return this.stop();
+      if (v.phase !== "open" || (v.pausedAt ?? null) !== null) return this.stop();
       const ms = Math.max(0, (v.openAt ?? 0) - now) + span(2200, 5200) * this.tempo;
       return this.soon(`ask${a.n}`, ms, () => { this.send({ t: "answer", qid: String(a.n), value: valueOf(find(a), a.type, a.choices, this.knows()), elapsed: Math.round(ms) }); });
     }

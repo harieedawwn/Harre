@@ -126,6 +126,8 @@ export interface ClassicState {
   finish: boolean;
   progressSentAt: number;
   progressDirty: boolean;
+  /** the host stopped the clock at this moment: every deadline moves on by the length of the pause when it goes on */
+  pausedAt: number | null;
   lastActivity: number;
 }
 
@@ -142,6 +144,8 @@ const boardHidden = (s: S) => {
 };
 /** ×2, ×3 or ×4 of a scored question, else null */
 const boostOf = (qq: Question | null | undefined): BoostX | null => (qq && scored(qq) && MULT[qq.points] > 1 ? (MULT[qq.points] as BoostX) : null);
+/** a step that ends by itself; in all others the class waits for the host anyway */
+const clocked = (s: S) => s.phase !== "podium" && deadline(s) !== null;
 /** before the first pad: nobody has answered yet, whoever joins now plays this question */
 const starting = (s: S) => s.phase === "boost" || s.phase === "intro";
 
@@ -383,6 +387,7 @@ function tell(s: S, out: Out[]) {
 }
 
 function enterEnded(s: S, now: number, out: Out[]) {
+  s.pausedAt = null;
   tell(s, out);
   s.phase = "ended";
   s.phaseAt = now;
@@ -390,6 +395,19 @@ function enterEnded(s: S, now: number, out: Out[]) {
 }
 
 // ---------- commands ----------
+function pause(s: S, on: boolean, now: number, out: Out[]) {
+  if (on === (s.pausedAt !== null) || (on && !clocked(s))) return;
+  if (on) {
+    s.pausedAt = now;
+    s.progressDirty = false; // the view says the same
+  } else {
+    const ms = now - s.pausedAt!;
+    s.pausedAt = null;
+    shift(s, ms);
+  }
+  out.push({ to: "views" });
+  if (!on) maybeAllAnswered(s, now, out); // somebody may have left meanwhile
+}
 function advance(s: S, now: number, out: Out[]) {
   const qq = q(s);
   switch (s.phase) {
@@ -432,14 +450,20 @@ function hostCmd(s: S, cmd: HostCmd, now: number, out: Out[]) {
     case "start":
       if (s.phase === "lobby") enterQuestion(s, 0, now, out);
       return;
+    case "pause":
+      return pause(s, cmd.on, now, out);
     case "next":
-      return advance(s, now, out);
+      return s.pausedAt === null ? advance(s, now, out) : undefined;
     case "told":
       return tell(s, out);
     case "endQuestion":
-      if (s.phase === "open") enterClosed(s, now, out);
+      if (s.phase === "open") {
+        pause(s, false, now, []);
+        if (s.phase === "open") enterClosed(s, now, out);
+      }
       return;
     case "skip":
+      pause(s, false, now, []);
       if (starting(s) || s.phase === "open" || s.phase === "closed") {
         // closed already scored: keep scores, just move on; intro/open: discard answers
         s.answers = {};
@@ -472,7 +496,7 @@ function hostCmd(s: S, cmd: HostCmd, now: number, out: Out[]) {
 }
 
 function maybeAllAnswered(s: S, now: number, out: Out[]) {
-  if (s.phase !== "open" || connectedEligible(s) === 0 || waiting(s).length > 0) return;
+  if (s.phase !== "open" || s.pausedAt !== null || connectedEligible(s) === 0 || waiting(s).length > 0) return;
   // without the projector (modes/host.ts) nothing closes: it does when it is back
   if ((s as { away?: unknown }).away) s.closeAt = Math.min(s.closeAt, now);
   else enterClosed(s, now, out);
@@ -541,6 +565,7 @@ function wake(s: S, ev: Extract<RoomEvent, { e: "wake" }>, now: number) {
   s.roster ??= false;
   s.typed ??= [];
   s.told ??= true;
+  s.pausedAt ??= null;
   s.players = s.players.map((p) => ({ ...FRESH, ...p }));
   for (const x of ev.soft) {
     const late = x.w as Player | undefined; // joined a game that others play
@@ -557,7 +582,7 @@ function wake(s: S, ev: Extract<RoomEvent, { e: "wake" }>, now: number) {
     if (g && g.qid === q(s)?.qid && (s.phase === "open" || s.phase === "closed")) s.guesses[p.id] ??= g.band;
   }
   if (!ev.restarted) presence(s, ev.online);
-  else if (s.phase === "open") s.closeAt = Math.max(s.closeAt, now + RECOVER_MS);
+  else if (s.phase === "open") s.closeAt = Math.max(s.closeAt, (s.pausedAt ?? now) + RECOVER_MS);
 }
 function presence(s: S, online: readonly string[]) {
   const on = new Set(online);
@@ -577,7 +602,7 @@ function soft(s: S, playerId: string): Soft | null {
 }
 
 function guess(s: S, ev: Extract<RoomEvent, { e: "guess" }>): boolean {
-  if (!guessOn(s) || q(s)?.qid !== ev.qid || !s.answers[ev.playerId]) return false;
+  if (s.pausedAt !== null || !guessOn(s) || q(s)?.qid !== ev.qid || !s.answers[ev.playerId]) return false;
   s.guesses[ev.playerId] = ev.band;
   return true;
 }
@@ -592,7 +617,7 @@ function answer(s: S, ev: Extract<RoomEvent, { e: "answer" }>, now: number, out:
   const qq = q(s);
   if (!p || !qq) return false;
   if (qq.qid !== ev.qid) return reject("stale");
-  if (s.phase !== "open") return reject("closed");
+  if (s.phase !== "open" || s.pausedAt !== null) return reject("closed");
   if (!eligible(s, p)) return reject("lateJoin");
   if (s.answers[p.id]) return reject("dup");
   if (now > s.closesAt + lateGrace(p.rtt)) return reject("late");
@@ -614,6 +639,7 @@ function flushProgress(s: S, now: number, out: Out[]) {
 }
 
 function tick(s: S, now: number, out: Out[]) {
+  if (s.pausedAt !== null) return;
   if (s.phase === "boost" && now >= s.phaseAt + BOOST_MS) enterIntro(s, now, out);
   else if (s.phase === "intro" && s.settings.introMs > 0 && q(s)?.type !== "info" && now >= s.phaseAt + s.settings.introMs) enterOpen(s, now, out);
   else if (s.phase === "open" && now >= s.closeAt) enterClosed(s, now, out);
@@ -654,6 +680,7 @@ function hostView(s: S): HostView {
     total: s.quiz.questions.length,
     question: showQ ? publicQuestion(qq) : null,
     boost: boost(s),
+    pausedAt: s.pausedAt,
     nextBoost: OVER.has(s.phase) || isLast(s) ? null : boostOf(s.quiz.questions[s.qi + 1]),
     openAt: s.openAt,
     closesAt: s.closesAt,
@@ -718,6 +745,7 @@ function playerView(s: S, playerId: string): PlayerView | null {
     me: { id: p.id, name: p.name, avatar: p.avatar },
     you: showYou ? p.you : null,
     // left out when they say nothing: a phone frame stays under 1 KB
+    ...(s.pausedAt !== null ? { pausedAt: s.pausedAt } : {}),
     ...(held(s) ? { held: true } : {}),
     ...(watch ? { watch: { top: topShown(s) ? ranking(s.players).slice(0, WATCH_TOP).map(({ p: x }) => ({ name: x.name, score: x.score })) : [] } } : {}),
   };
@@ -735,6 +763,7 @@ function deadline(s: S): number | null {
   return t.length ? Math.min(...t) : null;
 }
 function alarmAt(s: S): number | null {
+  if ((s.pausedAt ?? null) !== null) return null;
   const d = deadline(s);
   return s.phase === "open" && s.progressDirty ? Math.min(d!, s.progressSentAt + PROGRESS_EVERY_MS) : d;
 }
@@ -801,7 +830,7 @@ function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
   }
   if (s.phase !== state.phase || s.qi !== state.qi) persist = true; // every transition is saved
   if (!["tick", "rtt", "wake", "presence"].includes(ev.e)) s.lastActivity = now;
-  return { state: s, out, alarmAt: alarmAt(s), hardAlarmAt: deadline(s), persist };
+  return { state: s, out, alarmAt: alarmAt(s), hardAlarmAt: s.pausedAt === null ? deadline(s) : null, persist };
 }
 
 function init(p: InitParams): S {
@@ -839,13 +868,14 @@ function init(p: InitParams): S {
     finish: false,
     progressSentAt: 0,
     progressDirty: false,
+    pausedAt: null,
     lastActivity: p.now,
   };
 }
 
 /** the projector was away: every clock goes on where it stopped */
 function shift(s: S, ms: number): S {
-  for (const k of ["phaseAt", "openAt", "closesAt", "closeAt", "progressSentAt"] as const) if (s[k]) s[k] += ms;
+  for (const k of ["phaseAt", "openAt", "closesAt", "closeAt", "progressSentAt", "pausedAt"] as const) if (s[k]) s[k] += ms;
   return s;
 }
 

@@ -279,10 +279,14 @@ export function App() {
     );
   if (!view) return null;
   const now = () => conn.current?.now() ?? Date.now();
+  // these screens know nothing of a pause: they stay mounted behind the word, so that nothing typed or picked is lost
+  const halt = "pausedAt" in view && view.pausedAt != null && (!("mode" in view) || view.mode === "team" || view.mode === "picker" || (view.mode === "tug" && !view.run?.ask));
   return (
     <>
     <Suspense fallback={null}><PhoneSound view={view} you={you} /></Suspense>
     <Shell down={down ? t(down) : away ? t("net.hostLeft") : null} onQuit={quit} me={view.me} at={`${view.phase}:${"qi" in view ? view.qi : -1}`} score={view.phase === "lobby" || !("you" in view) || view.watch ? undefined : (you ?? view.you)?.total}>
+      {halt && <div data-testid="paused" role="status" className={s.mid}><Avatar code={view.me.avatar} className={s.me3d} /><p className={s.big}>{t("tug.paused")}</p></div>}
+      <div className={s.live} hidden={halt}>
       {"mode" in view && view.phase === "lobby" && (view.mode === "picker" || view.mode === "split") ? (
         <Dress me={view.me} send={(m) => conn.current?.send(m)} />
       ) : "mode" in view && (view.mode === "hall" || (view.phase === "lobby" && (view.mode === "poll" || view.mode === "wall"))) ? (
@@ -307,7 +311,8 @@ export function App() {
         // a new question is a new screen: nothing of the last one is left in its first picture
         <Game key={`${game}.${"qi" in view ? view.qi : ""}`} view={view as PlayerView} taken={taken} team={"mode" in view && view.mode === "team" ? (view as TeamPlayerView).team : undefined} you={you} conn={conn} rej={rej} />
       )}
-      {"boost" in view && <div className={s.over}><BoostLayer view={view} now={now} card={(x, at) => <PlayBoost x={x} at={at} quiet={quiet()} />} /></div>}
+      </div>
+      {"boost" in view && !halt && <div className={s.over}><BoostLayer view={view} now={now} card={(x, at) => <PlayBoost x={x} at={at} quiet={quiet()} />} /></div>}
     </Shell>
     </>
   );
@@ -424,7 +429,7 @@ function Game({ view, team, taken, you, conn, rej }: { view: PlayerView; team?: 
   // apart from that: `openAt` also moves when the projector was away, and a half-written answer must stay
   useEffect(() => {
     setEnabled(false);
-    if (!q || view.phase !== "open" || !view.eligible || view.answered) return;
+    if (!q || view.pausedAt !== undefined || view.phase !== "open" || !view.eligible || view.answered) return;
     const wait = Math.max(0, view.openAt - (conn.current?.now() ?? Date.now()));
     const id = window.setTimeout(() => {
       t0.current = performance.now() - Math.max(0, (conn.current?.now() ?? Date.now()) - view.openAt);
@@ -433,7 +438,7 @@ function Game({ view, team, taken, you, conn, rej }: { view: PlayerView; team?: 
     // when the time is up the pads stop here too, whatever the line does; without the projector no clock runs
     const end = view.away ? 0 : window.setTimeout(() => setEnabled(false), Math.max(wait, view.closesAt - (conn.current?.now() ?? Date.now())));
     return () => { clearTimeout(id); clearTimeout(end); };
-  }, [q?.qid, view.phase, view.openAt, view.closesAt, view.away, view.eligible, view.answered, conn]);
+  }, [q?.qid, view.phase, view.openAt, view.closesAt, view.pausedAt, view.away, view.eligible, view.answered, conn]);
 
   // seconds counter while the question is open
   useEffect(() => {
@@ -447,8 +452,9 @@ function Game({ view, team, taken, you, conn, rej }: { view: PlayerView; team?: 
     if (!rej || rej.qid !== q?.qid || rej.reason === "dup") return;
     setLockedQid(null);
     setMine(null);
-    setRejected("q.phoneTooLate");
-  }, [rej, q?.qid]);
+    // caught by a pause: it can be given again afterwards
+    if (view.pausedAt === undefined) setRejected("q.phoneTooLate");
+  }, [rej, q?.qid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const locked = view.answered || lockedQid === q?.qid;
   const submit = (value: string | string[]) => {

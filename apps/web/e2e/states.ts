@@ -20,7 +20,7 @@ const CH = ["Tinh thần yêu nước, đoàn kết chiến đấu của toàn d
 const q = (type: string, n = 4) => ({ qid: "q3", type, prompt: PROMPT, media: null, choices: ["choice", "multi", "order"].includes(type) ? Array.from({ length: n }, (_, i) => ({ id: "abcdef"[i]!, text: CH[i % 4]!, image: null })) : [], timeMs: 20000, points: "standard" });
 
 function hostBase(phase: string, n = 45, x: object = {}) {
-  return { role: "host", phase, code: "482951", title: TITLE, theme: theme(), boost: null, nextBoost: null, pack: null, locked: false, settings, players: people(n), watchers: [], qi: 2, total: 12, question: null, openAt: Date.now(), closesAt: Date.now() + 14000, answered: 31, connected: n, reveal: null, explain: null, board: null, podium: null, awards: null, ...x };
+  return { role: "host", phase, code: "482951", title: TITLE, theme: theme(), boost: null, nextBoost: null, pausedAt: null, pack: null, locked: false, settings, players: people(n), watchers: [], qi: 2, total: 12, question: null, openAt: Date.now(), closesAt: Date.now() + 14000, answered: 31, connected: n, reveal: null, explain: null, board: null, podium: null, awards: null, ...x };
 }
 const rows = (n: number) => people(n).map((p, i) => ({ id: p.id, name: p.name, score: p.score, rank: i + 1, delta: [980, 0, 1240, 0, 870, 1900, 640, 0][i % 8]! }));
 const reveal = (correct: string[], extra: object = {}) => ({ correct, accept: [], regions: [], taps: [], distribution: { a: 24, b: 9, c: 3, d: 6 }, correctCount: 24, answered: 42, ...extra });
@@ -33,7 +33,7 @@ const AW = ["fastest", "streak", "comeback", "accurate", "allAnswered", "hardest
 const awards = AW.map((id, i) => ({ id, playerId: people(6)[i]!.id, name: people(6)[i]!.name, value: 1 }));
 const teams = (n: number, m = 45) => Array.from({ length: n }, (_, i) => ({ index: i, score: 9200 - i * 1130, delta: 700 - i * 60, rank: i + 1, members: people(m).filter((_, k) => k % n === i).map(({ id, name, avatar, connected }) => ({ id, name, avatar, connected })) }));
 const team = (phase: string, n: number, x: object = {}) => hostBase(phase, 45, { mode: "team", cfg: { count: n, device: "person", allowSecond: false, self: false }, teams: teams(n), ...x });
-const tug = (phase: string, x: object = {}) => hostBase(phase, 45, { mode: "tug", cfg: { count: 2, device: "person", allowSecond: false, self: false }, teams: teams(2), minutes: 3, shuffle: true, pos: -34, right: [148, 121], paused: null, winner: null, qi: -1, openAt: Date.now() - 60000, closesAt: Date.now() + 118000, ...x });
+const tug = (phase: string, x: object = {}) => hostBase(phase, 45, { mode: "tug", cfg: { count: 2, device: "person", allowSecond: false, self: false }, teams: teams(2), minutes: 3, shuffle: true, pos: -34, right: [148, 121], winner: null, qi: -1, openAt: Date.now() - 60000, closesAt: Date.now() + 118000, ...x });
 const pace = (i: number, x: number, at: number) => ({ at, x, v: 3.9 - i * 0.28, p: 0.8 - i * 0.1, idle: at + 600_000, trip: false, cold: false });
 /** eight in the lanes, the first one `x` metres from the start at `at` */
 const racers = (x: number, at: number, n = 8) => people(45).slice(0, n).map((p, i) => ({ id: p.id, name: p.name, k: pace(i, Math.max(0, x - i * 4 - (i % 3)), at), done: null, place: 0, x: 0, low: 0, right: 0, n: 0 }));
@@ -90,6 +90,7 @@ export const HOST: Record<string, () => object> = {
   lobbyFew: () => hostBase("lobby", 7),
   lobby: () => hostBase("lobby"),
   open: () => hostBase("open", 45, { question: q("choice") }),
+  openPaused: () => hostBase("open", 45, { question: q("choice"), pausedAt: Date.now() }),
   openX: () => hostBase("open", 45, { question: { ...q("choice"), points: "quadruple" } }),
   open6: () => hostBase("open", 45, { question: q("multi", 6) }),
   reveal: () => hostBase("reveal", 45, { question: q("choice"), reveal: reveal(["a"]) }),
@@ -114,7 +115,7 @@ export const HOST: Record<string, () => object> = {
   tugLobby: () => tug("lobby"),
   tugReady: () => tug("intro", { pos: 0, right: [0, 0], openAt: Date.now() + 3000, closesAt: Date.now() + 183000 }),
   tugMatch: () => tug("open"),
-  tugPaused: () => tug("open", { paused: 73000, pos: 88 }),
+  tugPaused: () => tug("open", { pausedAt: Date.now(), closesAt: Date.now() + 73000, pos: 88 }),
   tugEnd: () => tug("podium", { podium, winner: 0, pos: -100, tally: people(45).map((p, i) => ({ id: p.id, right: (i * 7) % 23, answered: i === 44 ? 0 : ((i * 7) % 23) + (i % 9) })) }),
   raceLobby: () => race("lobby", { runners: [] }),
   raceReady: () => race("intro", { openAt: Date.now() + 4000, runners: racers(0, Date.now() + 4000) }),
@@ -174,7 +175,7 @@ const me = { id: people(1)[0]!.id, name: people(1)[0]!.name, avatar: look(0) };
 const you = (x: object = {}) => ({ qid: "q3", correct: true, points: 1240, total: 8430, rank: 12, streak: 4, ...x });
 const pq = (type: string, n = 4) => ({ ...q(type, n), prompt: "", choices: q(type, n).choices.map((c) => ({ ...c, text: "" })) });
 const playBase = (phase: string, x: object = {}) => ({ role: "play", phase, title: TITLE, theme: theme(), boost: null, boosts: [], pack: null, qi: 2, total: 12, question: null, openAt: Date.now() - 500, closesAt: Date.now() + 14000, answered: false, eligible: true, me, you: null, ...x });
-const tugP = { mode: "tug", cfg: { count: 2, device: "person", allowSecond: false, self: false }, taken: [], pos: 24, paused: null, winner: null, qi: -1, total: 0, closesAt: Date.now() + 118000 };
+const tugP = { mode: "tug", cfg: { count: 2, device: "person", allowSecond: false, self: false }, taken: [], pos: 24, winner: null, qi: -1, total: 0, closesAt: Date.now() + 118000 };
 const SVG = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="800" height="520" viewBox="0 0 800 520"><rect width="800" height="520" fill="#dfe9d8"/><path d="M80 420 300 90 470 300 560 190 730 430z" fill="#5b8a72"/><circle cx="620" cy="110" r="50" fill="#e9a23b"/></svg>')}`;
 let asked = 0;
 /** a question on the phone in tug; every call is a new one */
@@ -204,6 +205,7 @@ export const PLAY: Record<string, () => object> = {
   lobby: () => playBase("lobby"),
   pads: () => playBase("open", { question: pq("choice") }),
   boost: () => playBase("boost", { boost: { x: 3, at: Date.now() } }),
+  padsPaused: () => playBase("open", { question: pq("choice"), pausedAt: Date.now() }),
   padsX: () => playBase("open", { question: { ...pq("choice"), points: "double" } }),
   pads6: () => playBase("open", { question: pq("multi", 6) }),
   order: () => playBase("open", { question: pq("order") }),
@@ -231,7 +233,7 @@ export const PLAY: Record<string, () => object> = {
   tugLobby: () => playBase("lobby", { ...tugP, team: 1 }),
   tugPick: () => playBase("lobby", { ...tugP, cfg: { count: 2, device: "team", allowSecond: false, self: false }, team: null }),
   tugReady: () => playBase("intro", { ...tugP, team: 1, openAt: Date.now() + 3000, run: { n: 0, right: 0, ask: { n: 0, type: "text", prompt: "?", media: null, choices: [] } } }),
-  tugPaused: () => ({ ...ASKS.usual!.view(), paused: 73000 }),
+  tugPaused: () => ({ ...ASKS.usual!.view(), pausedAt: Date.now(), closesAt: Date.now() + 73000 }),
   tugEnd: () => playBase("awards", { ...tugP, team: 1, winner: 1, pos: 100, run: { n: 31, right: 23 } }),
   tugAsk: () => ASKS.usual!.view(),
   raceDrawn: () => raceP("lobby", { drawn: true, runners: [] }),
@@ -273,7 +275,7 @@ export const PLAY: Record<string, () => object> = {
   shut: () => playBase("ended", { shut: true }), // last: the phone hangs up
 };
 /** Parts that open on a press: panels, dialogs, notes. `act` brings the page there. */
-const pickerV = (phase: string, x: object = {}) => tool("picker", phase, { settings: { spots: 0, catches: 1, pace: "fast", durationMs: 0, map: "yard", seeker: "bot" }, spots: 12, hidden: 38, sitOut: 2, seed: null, seekAt: 0, endsAt: 0, path: null, caught: null, manual: null, hides: null, bag: people(45).slice(4, 20).map((p) => p.id), ...x });
+const pickerV = (phase: string, x: object = {}) => tool("picker", phase, { settings: { spots: 0, catches: 1, pace: "fast", durationMs: 0, map: "yard", seeker: "bot" }, spots: 12, hidden: 38, sitOut: 2, seed: null, seekAt: 0, endsAt: 0, pausedAt: null, path: null, caught: null, manual: null, hides: null, bag: people(45).slice(4, 20).map((p) => p.id), ...x });
 const caught = () => pickerV("caught", { caught: [people(6)[4]!].map(({ id, name }) => ({ id, name, spot: 2 })) });
 const btn = (p: Page, key: keyof typeof vi) => p.getByRole("button", { name: vi[key], exact: true });
 export const PANELS: Record<string, { kind: "host" | "play"; view: () => object; act?: (p: Page) => Promise<unknown> }> = {

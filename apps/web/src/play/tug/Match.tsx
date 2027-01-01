@@ -46,7 +46,7 @@ export default function Match({ view, send, now }: { view: TugPlayerView; send: 
     // a view comes after the line was lost: what has no result yet is sent again (a second one counts for nothing)
     const c = cur.current, ask = view.run?.ask;
     act({ a: "view", view });
-    if (view.phase === "open" && view.paused === null && c?.sent && !c.result && ask && same(ask, c.ask)) send({ t: "answer", qid: String(c.ask.n), ...c.sent });
+    if (view.phase === "open" && view.pausedAt === undefined && c?.sent && !c.result && ask && same(ask, c.ask)) send({ t: "answer", qid: String(c.ask.n), ...c.sent });
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => tugBus.on((m) => {
     if (m.t === "judged") {
@@ -57,11 +57,11 @@ export default function Match({ view, send, now }: { view: TugPlayerView; send: 
   const next = x?.next ?? x?.ask;
   useEffect(() => { if (next) ready(view.pack, [next.prompt, ...next.choices.map((c) => c.text)], [next.media, ...next.choices.map((c) => c.image), ...(next.ahead ?? [])]); }, [next, view.pack]);
   if (!x) return null;
-  const stop = view.paused !== null;
+  const stop = view.pausedAt !== undefined;
   const top = (
     <header className={s.top}>
       <TugChip view={view} />
-      <Clock end={view.closesAt} left={view.phase === "intro" ? view.closesAt - view.openAt : view.paused} now={now} />
+      <Clock end={view.closesAt} left={view.phase === "intro" ? view.closesAt - view.openAt : stop ? view.closesAt - view.pausedAt! : null} now={now} />
       <span className={s.count} data-testid="tug-right">{t("tug.count", { n: x.right })}</span>
     </header>
   );

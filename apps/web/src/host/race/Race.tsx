@@ -110,7 +110,7 @@ export function RaceStage({ v, now }: { v: RaceHostView; now: () => number }) {
     const on = new Set(v.runners.map((r) => r.id));
     return { key, field, now, code: (id: string) => v.players.find((p) => p.id === id)?.avatar ?? "", others: v.players.filter((p) => !on.has(p.id) && p.connected) };
   }, [field]); // eslint-disable-line react-hooks/exhaustive-deps
-  const title = v.phase === "intro" ? t("race.ready") : v.pausedAt !== null ? t("race.paused") : "";
+  const title = v.pausedAt !== null ? t("race.paused") : v.phase === "intro" ? t("race.ready") : "";
   if (three)
     return (
       <>

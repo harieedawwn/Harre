@@ -407,12 +407,12 @@ describe("when something goes wrong", () => {
       g.host({ t: "start" });
       g.leave(2);
       g.to("wait");
-      g.host({ t: "cupPause", on: true });
+      g.host({ t: "pause", on: true });
       if (how === "back") g.again(2);
       else g.host({ t: "cupSwap", out: "p2", in: "p3" });
       expect(g.s.phase).toBe("wait");
       g.now += 5000;
-      g.host({ t: "cupPause", on: false });
+      g.host({ t: "pause", on: false });
       expect([how, g.s.phase, g.match.winner]).toEqual([how, "enter", null]);
     }
   });
@@ -488,7 +488,7 @@ describe("when something goes wrong", () => {
       else g.to(phase);
       const left = g.alarm! - g.now, before = g.v;
       g.now += 300;
-      g.host({ t: "cupPause", on: true });
+      g.host({ t: "pause", on: true });
       expect([g.alarm, g.v.pausedAt]).toEqual([null, g.now]);
       if (phase === "open") {
         expect(g.me("p1").paused).toBe(true);
@@ -501,7 +501,7 @@ describe("when something goes wrong", () => {
       g.ev({ e: "tick" });
       g.host({ t: "next" });
       expect(g.s.phase).toBe(phase);
-      g.host({ t: "cupPause", on: false });
+      g.host({ t: "pause", on: false });
       expect(g.alarm! - g.now).toBe(left - 300);
       expect(g.v.at).toBe(before.at + 60_000);
       if (before.duel?.endsAt) expect(g.v.duel!.endsAt).toBe(before.duel.endsAt + 60_000);
@@ -517,11 +517,11 @@ describe("when something goes wrong", () => {
     g.ev({ e: "tick" });
     g.ev({ e: "hostBack" });
     expect([g.s.phase, g.v.ask!.closesAt, g.alarm! > g.now]).toEqual(["open", a.closesAt + 30_000, true]);
-    g.host({ t: "cupPause", on: true });
+    g.host({ t: "pause", on: true });
     g.ev({ e: "hostGone", clean: false });
     g.now += 5000;
     g.ev({ e: "hostBack" });
-    g.host({ t: "cupPause", on: false });
+    g.host({ t: "pause", on: false });
     expect(g.v.ask!.closesAt).toBe(a.closesAt + 35_000);
   });
   it("no projector: the second answer is taken, the result waits until somebody can see it", () => {

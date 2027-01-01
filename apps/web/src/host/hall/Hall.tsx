@@ -11,7 +11,7 @@ export default function Hall({ v, cmd, onNew, onNext }: { v: HallHostView; cmd: 
   return (
     <>
       <Lobby v={{ ...v, players: v.players.map((p) => ({ ...p, score: 0 })) }} title={t("mode.hall.name")} cmd={cmd} />
-      <Ctl primary={{ label: t("hall.next"), onClick: onNext }}><Invite code={v.code} /></Ctl>
+      <Ctl primary={{ label: t("hall.next"), onClick: onNext, folds: true }}><Invite code={v.code} /></Ctl>
     </>
   );
 }

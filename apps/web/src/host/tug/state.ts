@@ -38,7 +38,7 @@ export function forceOf(seen: readonly Seen[], heads: readonly [number, number],
 export function useRope(v: TugHostView): RopeState {
   const seen = useRef<Seen[]>([{ pos: v.pos, right: v.right, at: Date.now() }]);
   const [, redraw] = useState(0);
-  const running = v.phase === "open" && v.paused === null;
+  const running = v.phase === "open" && v.pausedAt === null;
   useEffect(() => {
     const put = (m: RopeMsg) => {
       const now = Date.now(), list = seen.current;

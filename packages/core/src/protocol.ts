@@ -171,6 +171,8 @@ export const HostView = z.object({
   boost: Boost.nullable(),
   /** projector only: the card to have ready for the next question; says nothing else about it */
   nextBoost: BoostX.nullable(),
+  /** the clock stands still at this moment; every time in this view is moved on when it goes on */
+  pausedAt: z.number().nullable(),
   openAt: z.number(),
   closesAt: z.number(),
   answered: z.number(),
@@ -235,6 +237,8 @@ export const PlayerView = z.object({
   eligible: z.boolean(),
   me: z.object({ id: z.string(), name: z.string(), avatar: z.string() }),
   you: You.nullable(),
+  /** the host stopped the clock at this moment; left out while it runs */
+  pausedAt: z.number().optional(),
   /** podium, until the projector has shown who won (`told`): the phone says nothing about places */
   held: z.boolean().optional(),
   /** this phone only watches this game; `top` = the three leaders once the projector has shown them (`team` instead of a name) */
@@ -291,6 +295,8 @@ export const PickerHostView = z.object({
   seed: z.number().nullable(),
   seekAt: z.number(),
   endsAt: z.number(),
+  /** as in HostView */
+  pausedAt: z.number().nullable(),
   path: z.array(SeekStep).nullable(),
   /** only in `caught` / `ended` */
   caught: z.array(z.object({ id: z.string(), name: z.string(), spot: z.number() })).nullable(),
@@ -321,6 +327,8 @@ export const PickerPlayerView = z.object({
   /** false = joined mid-round, plays next round */
   inRound: z.boolean(),
   endsAt: z.number(),
+  /** as in PlayerView */
+  pausedAt: z.number().optional(),
   result: z.enum(["caught", "safe", "out"]).nullable(),
 });
 export type PickerPlayerView = z.infer<typeof PickerPlayerView>;
@@ -472,8 +480,6 @@ export function tugLate(minutes: TugMinutes, left: number): number {
 const Rope = {
   /** −100 … 100: negative = the left team (index 0) is pulling ahead */
   pos: z.number(),
-  /** the host stopped the clock with this many ms left; null = it runs. The match lasts from `openAt` to `closesAt` */
-  paused: z.number().nullable(),
   winner: z.union([z.literal(0), z.literal(1), z.literal("draw")]).nullable(),
 };
 export const TugHostView = TeamHostView.extend({ mode: z.literal("tug"), minutes: TugMinutes, shuffle: z.boolean(), right: z.tuple([z.number(), z.number()]), ...Rope,
@@ -536,8 +542,6 @@ export const RaceHostView = HostView.extend({
   ran: z.record(z.string(), z.number()),
   /** metres */
   track: z.number(),
-  /** everything stands still at this moment; every time in this view is moved on when it goes on */
-  pausedAt: z.number().nullable(),
   /** in the order of the lanes, at the end by place; empty in the lobby. They run from `openAt` */
   runners: z.array(Racer),
 });
@@ -994,7 +998,7 @@ export const HostCmd = z.discriminatedUnion("t", [
   z.object({ t: z.literal("bagClear") }),
   /** tug, in the lobby: length of the match, questions in an order of one's own */
   z.object({ t: z.literal("tugSettings"), minutes: TugMinutes.optional(), shuffle: z.boolean().optional() }),
-  /** tug, race and tea: stop and go on; `endQuestion` ends it */
+  /** every mode with a clock: stop and go on */
   z.object({ t: z.literal("pause"), on: z.boolean() }),
   z.object({ t: z.literal("raceSettings"), settings: RaceConfig.partial() }),
   /** race lobby: everybody in the lanes (the host's browser draws) */
@@ -1008,7 +1012,6 @@ export const HostCmd = z.discriminatedUnion("t", [
   z.object({ t: z.literal("cupKeep"), levels: z.array(CupLevel).max(100) }),
   /** cup: somebody else fights instead, before their duel has begun */
   z.object({ t: z.literal("cupSwap"), out: z.string().max(40), in: z.string().max(40) }),
-  z.object({ t: z.literal("cupPause"), on: z.boolean() }),
   /** cup: the projector still builds its stage, the first duel waits a little */
   z.object({ t: z.literal("cupHold") }),
   /** cup: stop, back to the lobby with the same line */

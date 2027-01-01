@@ -8,7 +8,7 @@
 import { TUG_MINUTES, tugLate, type HostView, type ServerMsg, type TugHostView, type TugMinutes, type TugPlayerView } from "../../protocol.js";
 import { judge } from "../../scoring.js";
 import { patchOut } from "../classic/extend.js";
-import { enterPodium, type ClassicState } from "../classic/reducer.js";
+import { classic, enterPodium, type ClassicState } from "../classic/reducer.js";
 import { team, type TeamState } from "../team/reducer.js";
 import { cloneState, type InitParams, type Mode, type Out, type RoomEvent, type Soft, type Step } from "../types.js";
 import { advance, askOf, keyOf, newRun, playable, toOwn, type Run } from "./deck.js";
@@ -43,8 +43,6 @@ export interface TugState extends Omit<TeamState, "mode"> {
   runs: Record<string, TugRun>;
   /** pull and right answers of people who were kicked */
   gone: { pull: number; right: [number, number] };
-  /** ms left on the clock while the host has stopped it */
-  paused: number | null;
   winner: 0 | 1 | "draw" | null;
   hostAt: number;
   phoneAt: number;
@@ -60,7 +58,7 @@ const seedOf = (s: S, id: string) => `${s.seed}:${id}`;
 /** phones of a team that can answer now */
 const pullers = (s: S, side: number) => s.players.filter((p) => p.connected && s.teamOf[p.id] === side).length;
 /** ms of the match so far; pauses do not count */
-const played = (s: S, now: number) => s.minutes * 60_000 - (s.paused ?? s.closesAt - now);
+const played = (s: S, now: number) => s.minutes * 60_000 - (s.closesAt - (s.pausedAt ?? now));
 /** how much of a member a phone that is there is, `t` ms into the match; `seen` = when it last answered */
 export const tugHead = (seen: number | undefined, t: number) => (seen === undefined ? (t < TUG_NEVER_MS ? 1 : 0) : t - seen < TUG_SILENT_MS ? 1 : TUG_SILENT);
 /** members of a team at the moment one of them answers; that one is there in full */
@@ -94,7 +92,7 @@ function start(s: S, now: number, out: Out[]) {
 function finish(s: S, now: number, out: Out[]) {
   const pos = posOf(s);
   s.winner = pos < 0 ? 0 : pos > 0 ? 1 : "draw";
-  s.paused = null;
+  s.pausedAt = null;
   s.dirty = false;
   enterPodium(asClassic(s), now, out);
 }
@@ -104,7 +102,7 @@ function answer(s: S, ev: Extract<RoomEvent, { e: "answer" }>, now: number, out:
   const r = s.runs[ev.playerId], p = s.players.find((x) => x.id === ev.playerId);
   if (!r || !p) return false;
   const no = (reason: "closed" | "stale" | "early" | "invalid") => (out.push({ to: "self", msg: { t: "rejected", qid: ev.qid, reason } }), false);
-  if (s.phase !== "open" || s.paused !== null || now >= s.closesAt) return no("closed");
+  if (s.phase !== "open" || s.pausedAt !== null || now >= s.closesAt) return no("closed");
   if (ev.qid !== String(r.n)) return no("stale");
   if (ev.elapsed < TOO_FAST_MS || now - Math.max(r.at, s.openAt) < TOO_FAST_MS) return no("early");
   const seed = seedOf(s, p.id), n = r.n, q = s.quiz.questions[r.deck[r.i]!]!;
@@ -150,9 +148,14 @@ function command(s: S, cmd: Extract<RoomEvent, { e: "host" }>["cmd"], now: numbe
       start(s, now, out);
       return true;
     case "pause":
-      if (s.phase !== "open" || cmd.on === (s.paused !== null)) return true;
-      if (cmd.on) s.paused = Math.max(0, s.closesAt - now);
-      else (s.closesAt = now + s.paused!), (s.paused = null);
+      if (!live(s) || cmd.on === (s.pausedAt !== null)) return true;
+      if (cmd.on) s.pausedAt = now;
+      else {
+        const ms = now - s.pausedAt!;
+        s.pausedAt = null;
+        classic.shift!(asClassic(s), ms);
+        for (const r of Object.values(s.runs)) r.at += ms;
+      }
       out.push(views);
       return true;
     case "endQuestion":
@@ -187,11 +190,12 @@ function awards(s: S): NonNullable<HostView["awards"]> {
 }
 
 function deadline(s: S): number | null {
+  if (live(s) && s.pausedAt !== null) return null;
   if (s.phase === "intro") return s.openAt;
-  if (s.phase === "open") return s.paused === null ? s.closesAt : null;
+  if (s.phase === "open") return s.closesAt;
   return team.alarmAt(asTeam(s));
 }
-const alarmAt = (s: S) => (s.phase === "open" && s.dirty ? Math.min(deadline(s) ?? Infinity, s.hostAt + ROPE_LULL_MS) : deadline(s));
+const alarmAt = (s: S) => (s.phase === "open" && s.pausedAt === null && s.dirty ? Math.min(deadline(s) ?? Infinity, s.hostAt + ROPE_LULL_MS) : deadline(s));
 
 /** A room saved while the rope still followed the class's questions: back to its lobby. */
 const fromOld = (s: S): S => ({ ...s, ...FRESH(), minutes: 3, shuffle: true, ...(["podium", "awards", "ended"].includes(s.phase) ? {} : { phase: "lobby" as const, qi: -1 }) });
@@ -209,11 +213,12 @@ function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
     persist = answer(s, ev, now, out) && "soft";
     s.lastActivity = now;
   } else if (ev.e === "tick" && live(s)) {
-    if (s.phase === "intro" && now >= s.openAt) {
+    if (s.pausedAt !== null) persist = false;
+    else if (s.phase === "intro" && now >= s.openAt) {
       s.phase = "open";
       s.phaseAt = now;
       out.push(views);
-    } else if (s.phase === "open" && s.paused === null && now >= s.closesAt) finish(s, now, out);
+    } else if (s.phase === "open" && now >= s.closesAt) finish(s, now, out);
     else tellRope(s, now, out);
     persist = false;
   } else if (ev.e === "guess" || (ev.e === "host" && command(s, ev.cmd, now, out))) {
@@ -249,17 +254,17 @@ function hostView(s: S): TugHostView {
   // what a single player did is nobody's business while the match runs
   const people = live(s) ? { players: v.players.map((p) => ({ ...p, score: 0 })) } : {};
   const tally = s.phase === "podium" || s.phase === "awards" || s.phase === "ended" ? { tally: s.players.flatMap((p) => { const r = s.runs[p.id]; return r ? [{ id: p.id, right: r.right, answered: r.n }] : []; }) } : {};
-  return { ...v, ...people, ...tally, mode: "tug", total: playable(s.quiz).length, nextBoost: null, boost: null, connected: on[0]! + on[1]!, minutes: s.minutes, shuffle: s.shuffle ?? true, pos: posOf(s), right: rights(s), paused: s.paused, winner: s.winner };
+  return { ...v, ...people, ...tally, mode: "tug", total: playable(s.quiz).length, nextBoost: null, boost: null, connected: on[0]! + on[1]!, minutes: s.minutes, shuffle: s.shuffle ?? true, pos: posOf(s), right: rights(s), winner: s.winner };
 }
 function playerView(s: S, id: string): TugPlayerView | null {
   const v = team.playerView(asTeam(s), id);
   if (!v) return null;
   const r = s.runs[id], seed = seedOf(s, id);
-  const base = { ...v, mode: "tug" as const, total: 0, boosts: [], you: null, canGuess: false, eligible: !v.watch && v.team !== null, pos: posOf(s), paused: s.paused, winner: v.held ? null : s.winner };
+  const base = { ...v, mode: "tug" as const, total: 0, boosts: [], you: null, canGuess: false, eligible: !v.watch && v.team !== null, pos: posOf(s), winner: v.held ? null : s.winner };
   // the first question comes along with "ready", so that its picture is there when the clock starts
   return r && !v.watch ? { ...base, run: { n: r.n, right: r.right, ...(live(s) ? { ask: askOf(s.quiz, r, seed) } : {}), ...(live(s) && r.was ? { was: { n: r.n - 1, ok: r.was.ok, ...(r.was.ok ? {} : { key: keyOf(s.quiz.questions[r.was.q]!, seed, r.n - 1) }) } } : {}) } } : base;
 }
-const FRESH = () => ({ runs: {}, gone: { pull: 0, right: [0, 0] as [number, number] }, paused: null, winner: null, hostAt: 0, phoneAt: 0, dirty: false });
+const FRESH = () => ({ runs: {}, gone: { pull: 0, right: [0, 0] as [number, number] }, pausedAt: null, winner: null, hostAt: 0, phoneAt: 0, dirty: false });
 function init(p: InitParams): S {
   const { minutes: want, shuffle } = (p.settings ?? {}) as { minutes?: unknown; shuffle?: unknown };
   return {

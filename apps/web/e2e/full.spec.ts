@@ -1,32 +1,36 @@
 /** Full screen on the projector and the bar that folds away. */
 import { expect, test } from "@playwright/test";
 import { atEnd, Bot, clickNextUntil, createRoom, hostPage, table, vi, watch } from "./m1.helpers";
+import { Pupil } from "./pupil";
+import { under } from "./row";
+import { HOST, context, open } from "./states";
 
-test("the bar folds away to one button; full screen folds it by itself", async ({ browser }) => {
+test("the bar folds away, in the hall to one button; full screen folds it by itself", async ({ browser }) => {
   const errors: string[] = [], room = await createRoom({ mode: "hall" }), page = await hostPage(browser, room);
   watch(page, "host", errors);
-  const bar = page.locator("footer"), show = page.getByRole("button", { name: vi["host.barShow"] });
+  const hide = page.getByRole("button", { name: vi["host.barHide"] }), show = page.getByRole("button", { name: vi["host.barShow"] });
   const whole = () => page.evaluate(() => (document.querySelector("footer")!.previousElementSibling as HTMLElement).clientHeight === innerHeight);
-  await expect(bar).toBeVisible();
+  await expect(hide).toBeVisible();
   await page.getByRole("button", { name: vi["host.barHide"] }).click();
-  await expect(bar).toBeHidden();
+  await expect(hide).toBeHidden();
+  await expect(page.locator("footer button:visible")).toHaveCount(0);
   expect(await whole()).toBe(true);
   await show.click();
-  await expect(bar).toBeVisible();
+  await expect(hide).toBeVisible();
   await page.getByRole("button", { name: vi["host.full"] }).click();
-  await expect(bar).toBeHidden();
+  await expect(hide).toBeHidden();
   await page.mouse.move(500, 300);
   await page.mouse.move(300, 400);
   await page.waitForTimeout(400);
-  await expect(bar).toBeHidden();
+  await expect(hide).toBeHidden();
   expect(await whole()).toBe(true);
   await show.click(); // under the picture, never over it
-  await expect(bar).toBeVisible();
+  await expect(hide).toBeVisible();
   expect(await whole()).toBe(false);
   await page.keyboard.press("b");
-  await expect(bar).toBeHidden();
+  await expect(hide).toBeHidden();
   await page.keyboard.press("f");
-  await expect(bar).toBeVisible();
+  await expect(hide).toBeVisible();
   // game and music have a volume each
   await page.getByRole("button", { name: vi["settings.menu"] }).click();
   await expect(page.getByLabel(new RegExp(vi["settings.gameVolume"]))).toBeVisible();
@@ -161,4 +165,93 @@ test("between two games: another quiz only changes the disc; modes and tools are
   expect(bots.every((b) => b.ws.readyState === 1)).toBe(true);
   bots.forEach((b) => b.close());
   expect(errors).toEqual([]);
+});
+
+const QUIZ = { harre: 1, title: "T", questions: Array.from({ length: 6 }, (_, i) => ({ type: "choice", prompt: `Câu số ${i + 1}`, choices: [{ text: "Đúng", correct: true }, { text: "Sai" }], time: 10 })) };
+/** the steps in which the clock can be stopped */
+const CLOCKED: Record<string, string[]> = { classic: ["open"], team: ["open"], tug: ["intro", "open"], race: ["intro", "open"], cup: ["enter", "open"], tea: ["enter", "open"], picker: ["hiding", "seeking"] };
+for (const mode of Object.keys(CLOCKED))
+  test(`folded: a whole match of ${mode} with the mouse only, paused on the way; nothing stands under the buttons`, async ({ browser }) => {
+    test.setTimeout(150_000);
+    const quiz = mode === "classic" || mode === "team" ? { ...QUIZ, questions: QUIZ.questions.slice(0, 2) } : QUIZ;
+    const errors: string[] = [], room = await createRoom({ mode, ...(mode === "picker" ? { settings: { durationMs: 6000 } } : { quiz }), ...(mode === "cup" ? { settings: { clock: 15, answer: 3, pace: "fast" } } : {}) });
+    const page = await hostPage(browser, room, { motion: "low" }, { width: 1600, height: 900 }), bots: (Bot | Pupil)[] = [];
+    watch(page, "host", errors);
+    for (const [i, n] of ["An", "Bình", "Chi", "Dũng", "Giang", "Hà"].entries()) {
+      const b = mode === "tea" && i < 3 ? new Pupil(room.code, n) : new Bot(room.code, n, "silent", i);
+      await (b instanceof Pupil ? b.open() : b.connect());
+      bots.push(b);
+    }
+    const eye = new WebSocket(`ws://127.0.0.1:8787/ws/${room.code}?role=host&key=${room.hostKey}`);
+    let v: any = null;
+    eye.onmessage = (e) => { const m = JSON.parse(String(e.data)); if (m.t === "host") v = m.view; if (m.t === "shop" && v?.shops) v.shops[m.side] = m.shop; };
+    await expect.poll(() => v?.players.length).toBe(6);
+    const ids = v.players.map((p: any) => p.id);
+    // who plays is chosen in the lobby, before the bar is folded
+    if (mode === "cup") eye.send(JSON.stringify({ t: "cupLine", ids: ids.slice(0, 2) }));
+    if (mode === "race") eye.send(JSON.stringify({ t: "raceLine", ids }));
+    if (mode === "tea") eye.send(JSON.stringify({ t: "teaTeams", teams: [ids.slice(0, 3), ids.slice(3)] }));
+    await page.getByRole("button", { name: vi["host.barHide"] }).click();
+    const main = page.locator("footer button[data-primary]:not([data-pause]):visible"), stop = page.locator("footer button[data-pause]:visible"), close = page.locator("footer button[data-play]:not([data-pause]):visible");
+    const bad: string[] = [], seen = new Set<string>(), paused = new Set<string>(), sold = () => (v.shops ?? []).some((s: any) => s?.sold > 0);
+    const look = async (what: string) => {
+      for (const size of [{ width: 1024, height: 768 }, { width: 1600, height: 900 }]) {
+        await page.setViewportSize(size);
+        await page.waitForTimeout(150);
+        bad.push(...(await page.evaluate(under)).map((x) => `${what} ${size.width}: ${x}`));
+        expect(await page.locator("footer button:visible").count(), what).toBeLessThanOrEqual(3);
+      }
+    };
+    const end = Date.now() + 120_000, over = () => v.phase === "podium" || v.phase === "over" || v.phase === "ended" || (mode === "picker" && v.phase === "caught");
+    while (!over()) {
+      if (Date.now() > end) throw new Error(`${mode} stays in ${v.phase}`);
+      const phase: string = v.phase;
+      if (CLOCKED[mode]!.includes(phase) && !paused.has(phase) && (await stop.isVisible())) {
+        await stop.click();
+        await expect.poll(() => v.pausedAt !== null).toBe(true);
+        paused.add(v.phase);
+        await expect(page.getByTestId("paused").or(page.getByText(vi["tug.paused"])).first()).toBeVisible();
+        for (const b of mode === "cup" ? bots.slice(0, 2) : bots) expect(b.view.pausedAt ?? (b.view.paused || null), `${mode} ${phase}: the phones know`).not.toBeNull();
+        await look(`${phase} paused`);
+        const closes = v.closesAt, at = v.pausedAt;
+        await page.waitForTimeout(700);
+        expect([v.phase, v.pausedAt]).toEqual([phase, at]);
+        await stop.click();
+        await expect.poll(() => v.pausedAt).toBeNull();
+        if (closes && (phase === "open" || mode === "tug")) expect(v.closesAt - closes).toBeGreaterThan(700);
+        continue;
+      }
+      if (!seen.has(phase)) { seen.add(phase); await look(phase); continue; }
+      if (phase === "hiding") bots.forEach((b, i) => b.view.mine === null && b.ws.send(JSON.stringify({ t: "hide", spot: i })));
+      const press = phase === "open" && ["tug", "race", "tea"].includes(mode) ? (mode !== "tea" || sold() ? close.first() : null) : main.first();
+      if (press && (await press.isVisible()) && (await press.isEnabled().catch(() => false))) await press.click({ timeout: 800 }).catch(() => {});
+      await page.waitForTimeout(150);
+    }
+    expect([...paused].sort()).toEqual(CLOCKED[mode]);
+    expect(bad).toEqual([]);
+    expect(errors).toEqual([]);
+    bots.forEach((b) => b.close());
+    eye.close();
+    await page.context().close();
+  });
+
+test("Space goes on and never stops the clock; P does, and both bring it back", async ({ browser }) => {
+  const ctx = await context(browser, { width: 1280, height: 720 }, true);
+  for (const name of ["open", "tugMatch", "race"]) {
+    const shut = { phase: "closed" }, base = HOST[name]!() as { phase: string };
+    const view = name === "open" ? { ...base, ...shut } : base;
+    const { page, push, sent } = await open(ctx, "host", () => view), sends = (t: string) => sent.filter((m) => JSON.parse(m).t === t).map((m) => JSON.parse(m).on ?? true);
+    await page.locator("footer [data-pause]").waitFor();
+    await page.keyboard.press(" ");
+    await page.waitForTimeout(450);
+    expect([...sends("pause"), ...sends("endQuestion")], name).toEqual([]);
+    await page.keyboard.press("p");
+    await expect.poll(() => sends("pause"), name).toEqual([true]);
+    push({ ...view, pausedAt: Date.now() });
+    await expect(page.locator("footer [data-pause]")).toHaveText(vi["tug.resume"]);
+    await page.keyboard.press(" ");
+    await expect.poll(() => sends("pause"), name).toEqual([true, false]);
+    await page.close();
+  }
+  await ctx.close();
 });

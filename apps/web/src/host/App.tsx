@@ -22,6 +22,7 @@ import { current, end, enter, forget, leftOpen, type Room } from "./room";
 import { Leave } from "./shell/Leave";
 import { Hushed } from "./music/stage";
 import { MODES, modeOf, viewMode, type ModeId } from "./modes";
+import { useHalt } from "./halt";
 import { level, loadGsap } from "./motion";
 import { Question } from "./Question";
 import { Rare } from "./rare/Rare";
@@ -72,12 +73,12 @@ const SWAP_S = 2.1;
 function useUnder(v: QuizView | null, now: () => number): QuizView | null {
   const before = useRef<QuizView | null>(null);
   const [swapped, setSwapped] = useState(0);
-  const at = v?.boost?.at ?? 0;
+  const at = v?.boost?.at ?? 0, halted = !!v && v.pausedAt !== null;
   useEffect(() => {
-    if (!at) return;
+    if (!at || halted) return;
     const id = setTimeout(() => setSwapped(at), Math.max(0, SWAP_S * 1000 - (now() - at)));
     return () => clearTimeout(id);
-  }, [at, now]);
+  }, [at, now, halted]);
   useEffect(() => { if (v?.nextBoost) warmBoost(v.nextBoost); }, [v?.nextBoost]);
   useEffect(() => { if (v && v.phase !== "boost") before.current = v; }, [v]);
   const b = before.current;
@@ -106,7 +107,9 @@ export function App() {
   const lost = useRef<(() => void) | null>(null);
   useViewSounds(view, () => conn.current?.now() ?? Date.now());
   const latest = useRef<AnyHostView | null>(null);
-  const now = useCallback(() => conn.current?.now() ?? Date.now(), []);
+  /** the room's clock; in a pause it stands still, and with it everything that is drawn from it */
+  const now = useCallback(() => (latest.current && pausedAt(latest.current)) ?? conn.current?.now() ?? Date.now(), []);
+  useHalt(!!view && pausedAt(view) !== null && HALTS.has(viewMode(view)));
 
   const show = useCallback((v: AnyHostView | null) => {
     const prev = latest.current;
@@ -321,6 +324,7 @@ export function App() {
       menu={<>{view && <RoomMenu v={view} cmd={cmd} onClose={() => setMenu(false)} />}<Prefs prefs={prefs} set={setPrefs} />{view && <LineNote v={view} slow={slow} conn={conn.current} />}</>}>
       {(down && view) || note ? <div className={s.banner} role="status">{down && view ? <><Icon n="offline" />{t(down)}</> : t(note!)}</div> : null}
       {body}
+      {inRoom && pausedAt(view) !== null && HALTS.has(viewMode(view)) && <div className={s.halt} data-testid="paused" role="status"><span>{t("tug.paused")}</span></div>}
       {title && <QuizTitle {...title} />}
       {keep && <Suspense fallback={null}><KeepSheet item={keep} onClose={(done) => { setKeep(null); if (done) { setKept((n) => n + 1); setNote("editor.saved"); } }} /></Suspense>}
     </Shell>
@@ -331,16 +335,21 @@ export function App() {
 /** Phases that end by themselves. In all others the class waits for the host. */
 const MOVES = new Set(["intro", "ready", "open", "closed", "hiding", "seeking", "wait", "enter", "turn", "result", "tie", "advance", "setup", "closing"]);
 const movesOn = (v: AnyHostView) => {
+  if (pausedAt(v) !== null) return false;
   if (!MOVES.has(v.phase) || ["poll", "wall"].includes(viewMode(v))) return false;
   const st = (v as { settings?: { introMs?: number; closedMs?: number } }).settings;
   return !(v.phase === "intro" && st?.introMs === 0) && !(v.phase === "closed" && st?.closedMs === 0);
 };
+/** the moment the host stopped the clock (modes with a clock), or null */
+const pausedAt = (v: AnyHostView): number | null => (v as { pausedAt?: number | null }).pausedAt ?? null;
+/** modes whose picture is stopped from here; the others stop their own */
+const HALTS = new Set<string>(["classic", "team", "picker"]);
 /** ms without a word from the room in such a phase after which the projector asks it to look at its clock */
 const NUDGE_MS = 4000;
 /** a press the room may not have heard is sent again over the new line, if the game still stands where it was (its clock may have moved: the room holds it while the projector is away) */
 const AGAIN_MS = 20_000;
-const AGAIN = new Set(["start", "next", "endQuestion"]);
-const spot = (v: AnyHostView) => { const x = v as { qi?: number; cur?: unknown }; return JSON.stringify([v.code, v.phase, x.qi, x.cur]); };
+const AGAIN = new Set(["start", "next", "endQuestion", "pause"]);
+const spot = (v: AnyHostView) => { const x = v as { qi?: number; cur?: unknown }; return JSON.stringify([v.code, v.phase, x.qi, x.cur, pausedAt(v) !== null]); };
 
 /** the name of the quiz before its first question */
 const TITLE_MS = 2600;
@@ -438,7 +447,10 @@ function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz, o
   const need = (tug || race) && !v.total ? <Need text={t("tug.noQuestions")} /> : missing > 0 ? (v.players.length > 0 ? <Need n={missing} /> : null) : race && !race.line.length ? <Need text={t("race.none")} /> : teams ? <Need teams /> : null;
   const screen = <LiveSeen.Provider value={setSeen}><Suspense fallback={null}><ModeScreen v={v} cmd={cmd} now={now} rope={ropeEnd} /></Suspense></LiveSeen.Provider>;
   const msLeft = Math.max(0, v.closesAt - now());
-  const next = <Ctl primary={{ label: t("q.hostNext"), onClick: () => cmd({ t: "next" }) }} />;
+  const clock = { at: v.pausedAt, set: (on: boolean) => cmd({ t: "pause", on }) };
+  // a step that ends by itself can be stopped
+  const clocked = v.pausedAt !== null || v.phase === "boost" || (q?.type !== "info" && movesOn(v));
+  const next = <Ctl pause={clocked && clock} primary={{ label: t("q.hostNext"), onClick: () => cmd({ t: "next" }) }} />;
   if (v.phase === "lobby")
     return (
       <>
@@ -447,14 +459,14 @@ function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz, o
       </>
     );
   if (tug && (v.phase === "intro" || v.phase === "open"))
-    return <>{screen}<Ctl primary={{ label: tug.paused === null ? t("tug.pause") : t("tug.resume"), onClick: () => cmd({ t: "pause", on: tug.paused === null }), disabled: v.phase === "intro" }}><Suspense fallback={null}><TugCamera /></Suspense><Sec onClick={() => cmd({ t: "endQuestion" })}>{t("tug.stop")}</Sec></Ctl></>;
+    return <>{screen}<Ctl pause={clock}><Suspense fallback={null}><TugCamera /></Suspense><Sec play onClick={() => cmd({ t: "endQuestion" })}>{t("tug.stop")}</Sec></Ctl></>;
   if (race && (v.phase === "intro" || v.phase === "open"))
-    return <>{screen}<Ctl primary={{ label: race.pausedAt === null ? t("race.pause") : t("race.resume"), onClick: () => cmd({ t: "pause", on: race.pausedAt === null }), disabled: v.phase === "intro" }}>{/* its own boundary: a bar that waits for a chunk would take the whole page with it */}<Suspense fallback={null}><RaceCamera /></Suspense><Sec onClick={() => cmd({ t: "endQuestion" })}>{t("race.stop")}</Sec></Ctl></>;
+    return <>{screen}<Ctl pause={clock}>{/* its own boundary: a bar that waits for a chunk would take the whole page with it */}<Suspense fallback={null}><RaceCamera /></Suspense><Sec play onClick={() => cmd({ t: "endQuestion" })}>{t("race.stop")}</Sec></Ctl></>;
   if (q && (v.phase === "intro" || v.phase === "open" || v.phase === "closed" || v.phase === "reveal"))
     return (
       <>
         <Question key={q.qid} v={v} left={Math.ceil(msLeft / 1000)} answered={prog?.answered ?? v.answered} connected={prog?.connected ?? v.connected} scale={scale} />
-        {v.phase === "open" && q.type !== "info" ? <Ctl primary={{ label: t("q.hostEndQuestion"), onClick: () => cmd({ t: "endQuestion" }) }} /> : v.phase !== "closed" || v.settings.closedMs === 0 ? next : null}
+        {v.phase === "open" && q.type !== "info" ? <Ctl pause={clock} primary={{ label: t("q.hostEndQuestion"), onClick: () => cmd({ t: "endQuestion" }) }} /> : v.phase !== "closed" || v.settings.closedMs === 0 ? next : <Ctl pause={clock} />}
       </>
     );
   if (v.phase === "boost") return <><Stage fluid>{null}</Stage>{next}</>;

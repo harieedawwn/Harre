@@ -9,6 +9,7 @@
 .lobby{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(360px,31vw,620px);background:var(--g0)}
 .hall{position:relative;overflow:hidden}
 .side{position:relative;z-index:2;display:flex;flex-direction:column;gap:.7em;min-height:0;padding:1.1em 1.3em .8em;background:var(--g1);color:#fff;font:700 clamp(14px,min(1.1vw,2vh),24px)/1.3 var(--font-body)}
+[data-folded] .side{padding-bottom:64px}
 .side header{display:flex;align-items:baseline;gap:.6em}
 .side h2{margin:0;font:800 1.5em/1.2 var(--font-display);letter-spacing:-.025em}
 .side header b{font:800 1.5em/1.2 var(--font-display);font-variant-numeric:tabular-nums}

@@ -50,6 +50,8 @@ const LEVELS = [
 
 /** so long below 25 fps, and the machine counts as weak */
 const SLOW_S = 5;
+/** seconds a new scene runs before a pause stops it */
+const HALT_S = 1.5;
 
 export class Stage3D {
   /** speed of every stage's clock: slow motion and pause on /cine.html */
@@ -158,6 +160,8 @@ export class Stage3D {
     // the first frame's timestamp can be older than the moment the loop was started
     const raw = Math.max(0, now - this.last);
     this.last = now;
+    // a pause: the picture stands. A scene built in the middle of one first finds its places
+    if (this.time > HALT_S && document.documentElement.dataset.halt !== undefined) return this.render();
     this.step(Math.min(raw / 1000, 0.1) * Stage3D.rate);
     this.frameMs += (Math.min(raw, 400) - this.frameMs) * 0.06;
     this.slow = this.frameMs > 40 ? this.slow + raw / 1000 : 0;

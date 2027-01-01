@@ -62,6 +62,8 @@ export interface PickerState {
   gone: number[];
   cur: number | null;
   from: number | null;
+  /** the host stopped the clock at this moment (`hiding`, `seeking`) */
+  pausedAt: number | null;
   /** ids of everybody caught since the room opened or the list was cleared; goes along through every switch */
   bag: string[];
   lastActivity: number;
@@ -160,17 +162,34 @@ function enterCaught(s: S, now: number, out: Out[]) {
   out.push(views);
 }
 
+/** a round that runs; a manual seeker who stands and waits for a pick has no clock */
+const clocked = (s: S) => s.phase === "hiding" || (s.phase === "seeking" && !!s.endsAt);
+function pause(s: S, on: boolean, now: number): boolean {
+  if (on === (s.pausedAt !== null) || (on && !clocked(s))) return false;
+  if (on) s.pausedAt = now;
+  else {
+    const ms = now - s.pausedAt!;
+    s.pausedAt = null;
+    s.phaseAt += ms;
+    if (s.endsAt) (s.seekAt += ms), (s.endsAt += ms);
+  }
+  return true;
+}
+
 function hostCmd(s: S, cmd: HostCmd, now: number, out: Out[]) {
   switch (cmd.t) {
     case "start":
       if (s.phase === "lobby" && s.players.length) enterHiding(s, now, out);
       return;
+    case "pause":
+      if (pause(s, cmd.on, now)) out.push(views);
+      return;
     case "seek":
-      if (s.phase === "hiding") enterSeeking(s, cmd, now, out);
+      if (s.phase === "hiding" && s.pausedAt === null) enterSeeking(s, cmd, now, out);
       return;
     case "next":
       if (s.phase === "caught") enterHiding(s, now, out);
-      else if (s.phase === "seeking" && s.endsAt && now >= s.endsAt) enterCaught(s, now, out);
+      else if (s.phase === "seeking" && s.pausedAt === null && s.endsAt && now >= s.endsAt) enterCaught(s, now, out);
       return;
     case "seekPick":
       return seekPick(s, cmd.slot, now, out);
@@ -200,6 +219,7 @@ function hostCmd(s: S, cmd: HostCmd, now: number, out: Out[]) {
       if (s.phase !== "ended") {
         // a running seek still finishes on screen: keep caught as planned
         bagUp(s);
+        s.pausedAt = null;
         s.phase = "ended";
         s.phaseAt = now;
         out.push(views);
@@ -268,7 +288,7 @@ function join(s: S, ev: Extract<RoomEvent, { e: "join" }>, out: Out[]) {
 
 function hide(s: S, ev: Extract<RoomEvent, { e: "hide" }>, out: Out[]) {
   const p = s.players.find((x) => x.id === ev.playerId);
-  if (!p || s.phase !== "hiding" || !p.inRound) return;
+  if (!p || s.phase !== "hiding" || s.pausedAt !== null || !p.inRound) return;
   if (ev.spot !== null && (ev.spot < 0 || ev.spot >= s.spots)) return;
   p.spot = ev.spot ?? "out";
   // no broadcast: only this phone and the host counter change
@@ -276,7 +296,7 @@ function hide(s: S, ev: Extract<RoomEvent, { e: "hide" }>, out: Out[]) {
 }
 
 function tick(s: S, now: number, out: Out[]) {
-  if (s.phase === "seeking" && s.endsAt && now >= s.endsAt) enterCaught(s, now, out);
+  if (s.pausedAt === null && s.phase === "seeking" && s.endsAt && now >= s.endsAt) enterCaught(s, now, out);
 }
 
 // ---------- views ----------
@@ -299,6 +319,7 @@ function hostView(s: S): PickerHostView {
     seed: showPath ? s.seed : null,
     seekAt: s.seekAt,
     endsAt: s.endsAt,
+    pausedAt: s.pausedAt,
     path: showPath ? s.path : null,
     caught: s.phase === "caught" || (s.phase === "ended" && s.caught) ? s.caught : null,
     manual: showPath && s.slots ? { count: s.slots.length, gone: s.gone, cur: s.cur, from: s.from } : null,
@@ -324,16 +345,18 @@ function playerView(s: S, playerId: string): PickerPlayerView | null {
     mine: p.spot,
     inRound: p.inRound,
     endsAt: s.phase === "seeking" ? s.endsAt : 0,
+    ...(s.pausedAt !== null ? { pausedAt: s.pausedAt } : {}),
     result,
   };
 }
 
 function alarmAt(s: S): number | null {
-  return s.phase === "seeking" && s.endsAt ? s.endsAt : null;
+  return s.pausedAt == null && s.phase === "seeking" && s.endsAt ? s.endsAt : null;
 }
 
 function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
   const s: S = structuredClone(state);
+  s.pausedAt ??= null; // rooms saved by an older version
   const out: Out[] = [];
   let persist = true;
   switch (ev.e) {
@@ -393,6 +416,7 @@ function init(p: InitParams): S {
     gone: [],
     cur: null,
     from: null,
+    pausedAt: null,
     bag: [],
     lastActivity: p.now,
   };

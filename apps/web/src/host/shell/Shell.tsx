@@ -13,24 +13,34 @@ export function Strip({ children }: { children: ReactNode }) {
   return slot && createPortal(children, slot);
 }
 
-export interface Primary { label: string; onClick?: () => void; disabled?: boolean; /** submits this form instead of calling onClick */ form?: string; /** false where Space and → are for reading, not for starting something */ keys?: boolean }
+export interface Primary { label: string; onClick?: () => void; disabled?: boolean; /** submits this form instead of calling onClick */ form?: string; /** false where Space and → are for reading, not for starting something */ keys?: boolean; /** no part of playing: folds away with the bar */ folds?: boolean }
 
-/** Actions of the current screen, rendered into the bar. `children` = secondary buttons (class `s.sec` via <Sec>). */
-export function Ctl({ primary, children }: { primary?: Primary | null; children?: ReactNode }) {
+/** The clock of the mode: `at` = since when it stands still */
+export interface Clock { at: number | null; set: (on: boolean) => void }
+
+/**
+ * Actions of the current screen, rendered into the bar. `children` = secondary buttons (class `s.sec` via <Sec>).
+ * A button plays the game or manages it: with the bar folded the primary one, the pause and every `<Sec play>` stay (three at most), the rest goes.
+ * `pause`: beside the primary button, or in its place when there is none; while the clock stands, going on is the primary one.
+ */
+export function Ctl({ primary: main, pause, children }: { primary?: Primary | null; pause?: Clock | false; children?: ReactNode }) {
   const slot = useContext(Slot);
   if (!slot) return null;
+  const flip = pause && { label: t(pause.at === null ? "tug.pause" : "tug.resume"), onClick: () => pause.set(pause.at === null), /* Space and → go on, they never stop the clock */ keys: pause.at !== null };
+  const own = !!flip && (!main || pause.at !== null), primary: Primary | null | undefined = own ? flip || null : main;
   return createPortal(
     <>
       {primary && (
-        <button className={s.pri} data-primary={primary.keys === false ? undefined : true} type={primary.form ? "submit" : "button"} form={primary.form} disabled={primary.disabled} onClick={primary.onClick}>{primary.label}</button>
+        <button className={s.pri} data-pause={own || undefined} data-folds={primary.folds} data-primary={primary.keys === false ? undefined : true} type={primary.form ? "submit" : "button"} form={primary.form} disabled={primary.disabled} onClick={primary.onClick}>{primary.label}</button>
       )}
+      {flip && !own && <button type="button" className={s.sec} data-play data-pause onClick={flip.onClick}>{flip.label}</button>}
       {children}
     </>,
     slot,
   );
 }
-export function Sec({ onClick, children, disabled }: { onClick: () => void; children: ReactNode; disabled?: boolean }) {
-  return <button type="button" className={s.sec} onClick={onClick} disabled={disabled}>{children}</button>;
+export function Sec({ onClick, children, disabled, play }: { onClick: () => void; children: ReactNode; disabled?: boolean; /** part of playing: stays when the bar is folded */ play?: boolean }) {
+  return <button type="button" className={s.sec} data-play={play || undefined} onClick={onClick} disabled={disabled}>{children}</button>;
 }
 
 /** beside a primary button that does not work yet: how many phones are missing, or another reason */
@@ -47,6 +57,7 @@ function useBar() {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e.target as HTMLElement)) return;
       if (e.key.toLowerCase() === "f") toggleFull();
       if (e.key.toLowerCase() === "b") setFolded((x) => !x);
+      if (e.key.toLowerCase() === "p" && !document.querySelector("dialog[open]")) document.querySelector<HTMLButtonElement>("[data-pause]:not(:disabled)")?.click();
     };
     document.addEventListener("fullscreenchange", look);
     m.addEventListener("change", look);
@@ -58,6 +69,8 @@ function useBar() {
   return { full, folded, setFolded };
 }
 
+/** ms the folded row stays bright after the mouse has moved */
+const AWAKE_MS = 3000;
 const typing = (e: HTMLElement) => e.matches("input:not([type=checkbox]):not([type=radio]),textarea,select,[contenteditable]");
 let last = -1000;
 function onKey(e: KeyboardEvent) {
@@ -65,7 +78,7 @@ function onKey(e: KeyboardEvent) {
   const el = e.target as HTMLElement;
   if (typing(el) || el.closest("[data-panel]")) return;
   if (e.key === " " ? el.matches("button,a,summary,input,label") : el.matches("input")) return; // Space presses the focused control itself
-  const b = document.querySelector<HTMLButtonElement>("[data-primary]:not(:disabled)") ?? document.querySelector<HTMLButtonElement>("[data-ctl] button:not(:disabled)");
+  const b = document.querySelector<HTMLButtonElement>("[data-primary]:not(:disabled)") ?? (document.querySelector("[data-pause]") ? null : document.querySelector<HTMLButtonElement>("[data-ctl] button:not(:disabled)")); // a game that runs by itself is neither stopped nor ended by a slip
   if (!b) return;
   e.preventDefault();
   if (performance.now() - last < 350) return; // presentation remotes bounce
@@ -73,7 +86,7 @@ function onKey(e: KeyboardEvent) {
   b.click();
 }
 
-export function Shell({ waits, children, strip, leave, music, menu, menuOpen, onMenu, menuLabel, keys = true }: { /** nothing goes on until the host presses the main button: it stays in sight when the bar is folded */ waits?: boolean; children: ReactNode; strip?: ReactNode; /** the way out of a room, beside the menu */ leave?: ReactNode; /** the music button, beside the strip */ music?: ReactNode; menu?: ReactNode; menuOpen: boolean; onMenu: (open: boolean) => void; menuLabel: string; /** false where Space and → belong to the content (editor) */ keys?: boolean }) {
+export function Shell({ waits, children, strip, leave, music, menu, menuOpen, onMenu, menuLabel, keys = true }: { /** nothing goes on until the host presses the main button: with the bar folded the row of buttons is there in full */ waits?: boolean; children: ReactNode; strip?: ReactNode; /** the way out of a room, beside the menu */ leave?: ReactNode; /** the music button, beside the strip */ music?: ReactNode; menu?: ReactNode; menuOpen: boolean; onMenu: (open: boolean) => void; menuLabel: string; /** false where Space and → belong to the content (editor) */ keys?: boolean }) {
   const { full, folded, setFolded } = useBar();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [side, setSide] = useState<HTMLElement | null>(null);
@@ -82,6 +95,16 @@ export function Shell({ waits, children, strip, leave, music, menu, menuOpen, on
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [keys]);
+  // folded, the row of buttons rests until the mouse moves or a finger comes down
+  const app = useRef<HTMLDivElement>(null), rests = folded && !!leave;
+  useEffect(() => {
+    if (!rests) return;
+    let id = 0;
+    const el = app.current!, wake = () => { el.dataset.awake = ""; clearTimeout(id); id = window.setTimeout(() => delete el.dataset.awake, AWAKE_MS); };
+    addEventListener("pointermove", wake, { passive: true });
+    addEventListener("pointerdown", wake, { passive: true });
+    return () => { clearTimeout(id); delete el.dataset.awake; removeEventListener("pointermove", wake); removeEventListener("pointerdown", wake); };
+  }, [rests]);
   useEffect(() => {
     if (!menuOpen) return;
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onMenu(false);
@@ -90,8 +113,8 @@ export function Shell({ waits, children, strip, leave, music, menu, menuOpen, on
   }, [menuOpen, onMenu]);
   return (
     <Slot.Provider value={slot}><StripSlot.Provider value={side}>
-      <div className={s.app} data-folded={(folded && !!leave) || undefined} data-waits={waits || undefined}>
-        <div className={s.view}>{children}</div>
+      <div ref={app} className={s.app} data-folded={rests || undefined} data-waits={waits || undefined}>
+        <div className={s.view} data-view>{children}</div>
         <footer className={s.bar}>
           {menu && <button type="button" className={s.menuBtn} aria-expanded={menuOpen} aria-label={menuLabel} onClick={() => onMenu(!menuOpen)}><Icon n={menuOpen ? "close" : "menu"} size={24} /></button>}
           {leave}

@@ -56,7 +56,7 @@ function Runner({ view, send, now, field }: P & { field: Field }) {
   return (
     <>
       <Way view={view} now={now} field={field} right={x.right} />
-      {wait && <div className={ps.mid} data-testid="race-wait"><Avatar code={view.me.avatar} className={ps.me3d} /><p className={ps.big}>{t(view.phase === "intro" ? "race.ready" : "race.paused")}</p></div>}
+      {wait && <div className={ps.mid} data-testid="race-wait"><Avatar code={view.me.avatar} className={ps.me3d} /><p className={ps.big}>{t(view.phase === "intro" && view.pausedAt === null ? "race.ready" : "race.paused")}</p></div>}
       {/* stays mounted while everything stands still, so that nothing typed is lost */}
       <div className={s.hold} hidden={wait}>
         {view.phase !== "intro" && <Ask key={x.ask.n} ask={x.ask} pack={view.pack} off={stop} sent={!!x.sent} result={x.result} onNext={flow.next} onSend={flow.answer} />}

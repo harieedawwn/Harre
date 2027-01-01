@@ -1,9 +1,12 @@
 .app{position:fixed;inset:0;height:100dvh;display:flex;flex-direction:column;background:var(--g0)}
 .view{position:relative;flex:1;min-height:0}
 .bar{position:relative;z-index:31;flex:none;display:flex;align-items:center;gap:16px;min-height:64px;padding:8px max(16px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:var(--g0)}
-.app[data-folded] .bar{display:none}
-.app[data-folded][data-waits] .bar{display:block;position:absolute;z-index:31;left:auto;right:calc(max(10px,env(safe-area-inset-right)) + 54px);bottom:max(10px,env(safe-area-inset-bottom));width:auto;height:auto;min-height:0;padding:0;background:none;border:0}
-.app[data-folded][data-waits] .bar>:not(.acts),.app[data-folded][data-waits] .acts>:not(.pri){display:none}
+/* folded: the buttons that play the game stay, beside the arrow; they rest while the game runs by itself */
+.app[data-folded] .bar{display:block;transition:opacity .2s;position:absolute;z-index:31;left:auto;right:calc(max(10px,env(safe-area-inset-right)) + 54px);bottom:max(10px,env(safe-area-inset-bottom));width:auto;height:auto;min-height:0;padding:0;background:none;border:0}
+.app[data-folded] .bar>:not(.acts),.app[data-folded] .acts>:not(.pri:not([data-folds]),[data-play]){display:none}
+.app[data-folded] .acts{min-height:44px;gap:8px}
+.app[data-folded] .acts :is(.pri,.sec){min-width:0;min-height:44px;padding:6px 18px;font-size:17px;white-space:nowrap}
+.app[data-folded]:not([data-waits],[data-awake]) .bar:not(:hover,:focus-within){opacity:.45}
 .unfold{position:absolute;z-index:31;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:var(--r-ctl);background:oklch(.17 .01 262/.72);color:#fff;opacity:.45;transition:opacity .15s}
 .unfold:focus-visible{opacity:1}
 @media (hover:hover){.unfold:hover{opacity:1}}
@@ -74,6 +77,8 @@
 .people button{flex:none;min-height:36px;padding:4px 12px;border:0;border-radius:10px;background:var(--soft);font-size:15px}
 .toast{position:absolute;z-index:32;left:50%;top:14px;transform:translateX(-50%);max-width:calc(100% - 24px);padding:10px 18px;border-radius:var(--r-ctl);background:var(--ink);color:var(--bg);font-weight:600;text-align:center}
 
+/* the reason beside a button that does not work yet wraps before the buttons are pushed out */
+@media (min-width:721px) and (max-width:1100px){.bar:has(.need){gap:10px}.acts:has(.need){flex:0 1 auto;min-width:0}.acts:has(.need)>:not(.need){flex:none;white-space:nowrap}.acts:has(.need) :is(.pri,.sec){min-width:0;padding-inline:14px;font-size:16px}.acts .need{flex:0 1 auto;min-width:0}}
 /* four buttons at the end of a game beside menu, way out and music */
 @media (min-width:721px) and (max-width:1100px){.acts:has(>:nth-child(4)) :is(.pri,.sec){min-width:0;padding-inline:14px;font-size:16px}.bar:has(.acts>:nth-child(4)){gap:10px}}
 @media (max-width:720px){
@@ -93,11 +98,13 @@
  .bar:has(.sec):not(:has(.sec+.sec)) :is(.sec,.pri){padding-inline:11px;font-size:15px}
  .acts:has(.sec+.sec){width:100%;flex-wrap:wrap}
  .acts:has(.sec+.sec) .pri{flex:1 0 100%}
- .acts:has(.sec+.sec) .sec{flex:1}
+ .acts:has(.sec+.sec) .sec{flex:1 0 auto;max-width:100%;white-space:nowrap}
  /* short labels that fit side by side */
  .app .bar:has([data-onerow]) .acts{flex-wrap:nowrap;gap:6px}
  .app .bar:has([data-onerow]) .acts :is(.pri,.sec){flex:1 1 auto;padding-inline:8px;font-size:15px;white-space:nowrap}
  .panel{bottom:calc(66px + env(safe-area-inset-bottom));max-height:calc(100% - 78px)}
 }
+/* two long labels side by side get a row of their own */
+@media (max-width:430px){.app .bar:has(.sec):not(:has(.sec+.sec)) .acts{width:100%;flex-wrap:wrap}.app .bar:has(.sec):not(:has(.sec+.sec)) .acts :is(.pri,.sec){flex:1 0 auto;white-space:nowrap}}
 @media (max-width:380px){.bar{gap:6px !important}.menuBtn{width:40px}.leave{width:36px}}
 @media (max-height:480px){.leave{min-height:44px}.bar{min-height:52px;padding-block:4px}.menuBtn{width:44px;height:44px}.pri,.sec,.acts{min-height:44px}.panel{bottom:58px;max-height:calc(100% - 66px)}}

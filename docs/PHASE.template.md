@@ -14,6 +14,8 @@ What a person can do or see when this is done, and why it matters. Attach the re
 ## Fixed
 Numbers, contracts and behaviour that must hold or stay as they are. Everything else is the builder's choice.
 
+New work keeps to the budgets of `docs/spec/architecture.md`, by the same paths as the modes before it: one alarm, no timers in the room, batched messages, soft state, lazy chunks, a fallback for weak machines and phones without 3D, 3D cleaned up on leaving.
+
 ## Done when
 - [ ] a command, test or named reference image that passes or fails
 

@@ -116,7 +116,7 @@ class Kid {
     setTimeout(() => {
       const v = this.view;
       if (v.away || v.phase !== "open") return void (this.did = "");
-      if (kind === "tug" && v.mode === "tug" && v.paused === null && this.ask) this.send({ t: "answer", qid: String(this.ask.n), value: this.ask.choices.find((c) => (c.text === "Đúng") === (this.i % 4 > 0))!.id, elapsed: 600 });
+      if (kind === "tug" && v.mode === "tug" && v.pausedAt == null && this.ask) this.send({ t: "answer", qid: String(this.ask.n), value: this.ask.choices.find((c) => (c.text === "Đúng") === (this.i % 4 > 0))!.id, elapsed: 600 });
       if (kind === "pad" && v.question?.qid === qid && !v.answered) this.send({ t: "answer", qid, value: "a", elapsed: 300 });
     }, ms);
   }

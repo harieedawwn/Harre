@@ -341,13 +341,13 @@ describe("tug: the match", () => {
     const g = new G([0, 1]).play();
     const left = g.s.closesAt - g.now;
     g.host({ t: "pause", on: true });
-    expect(g.h.paused).toBe(left);
+    expect(g.h.pausedAt).toBe(g.now);
     expect(g.last.hardAlarmAt).toBeNull();
     g.now += 500_000;
     g.ev({ e: "tick" });
     expect(g.send(0, "a")).toMatchObject({ reason: "closed" });
     g.host({ t: "pause", on: true }).host({ t: "pause", on: false });
-    expect(g.s).toMatchObject({ phase: "open", paused: null, closesAt: g.now + left });
+    expect(g.s).toMatchObject({ phase: "open", pausedAt: null, closesAt: g.now + left });
     expect(g.go(0, true).ok).toBe(true);
   });
   it("latecomers play at once with their own deck, and who comes back goes on where they were", () => {

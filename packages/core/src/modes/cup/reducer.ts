@@ -358,7 +358,7 @@ function hostCmd(s: S, cmd: HostCmd, now: number, out: Out[]): boolean {
     case "start":
       start(s, now, out);
       return true;
-    case "cupPause":
+    case "pause":
       if (!pause(s, cmd.on, now)) return false;
       out.push(views);
       come(s, now, out);

@@ -34,9 +34,9 @@ export default function Tea(p: P) {
 
 function Running({ v, cmd, now, onAgain, onMode, onQuiz, onKeep }: P) {
   const [names, setNames] = useState(false);
-  const early = v.phase === "setup" || v.phase === "tree", over = v.phase === "podium" || v.phase === "ended", paused = v.pausedAt !== null;
+  const early = v.phase === "setup" || v.phase === "tree", over = v.phase === "podium" || v.phase === "ended";
   useEffect(() => { if (!early) setNames(false); }, [early]);
-  const next = () => cmd({ t: "next" }), pause = (on: boolean) => cmd({ t: "pause", on });
+  const next = () => cmd({ t: "next" });
   const stop = <Stop cmd={cmd} />, see = <Sec onClick={() => setNames(!names)}>{t(names ? "tea.hideNames" : "tea.seeNames")}</Sec>;
   // what this page has seen before: only then is a change shown, a reload finds things as they stand
   const key = `${v.phase}@${v.at}`, was = useRef({ key: "", fresh: false });
@@ -61,22 +61,20 @@ function Running({ v, cmd, now, onAgain, onMode, onQuiz, onKeep }: P) {
   } else if (v.phase === "count") {
     ctl = <Ctl primary={{ label: t(v.winner === null ? "tea.more" : "q.hostNext"), onClick: next }}>{stop}</Ctl>;
   } else {
-    ctl = paused ? <Ctl primary={{ label: t("tea.resume"), onClick: () => pause(false) }}>{stop}</Ctl>
-      : v.phase === "enter" ? <Ctl primary={{ label: t("tea.opening"), onClick: next }}><Sec onClick={() => pause(true)}>{t("tea.pause")}</Sec>{stop}</Ctl>
-      : <Ctl primary={v.phase === "closing" ? { label: t("q.hostNext"), onClick: next } : { label: t("tea.pause"), onClick: () => pause(true) }}>{v.phase === "open" && <Twice label={t("tea.closeNow")} sure={t("tea.stopSure")} go={() => cmd({ t: "endQuestion" })} />}{stop}</Ctl>;
+    ctl = <Ctl pause={{ at: v.pausedAt, set: (on) => cmd({ t: "pause", on }) }} primary={v.phase === "enter" ? { label: t("tea.opening"), onClick: next } : v.phase === "closing" ? { label: t("q.hostNext"), onClick: next } : null}>{v.phase === "open" && <Twice play label={t("tea.closeNow")} sure={t("tea.stopSure")} go={() => cmd({ t: "endQuestion" })} />}{stop}</Ctl>;
   }
   return <>{v.phase === "tree" && body}{stage && <TeaStage key="stage" v={v} now={now} over={v.phase === "tree"} />}{over && film === "on" && <Ending v={v} done={() => setFilm("done")} />}{v.phase !== "tree" && body}{names && <Names v={v} cmd={cmd} />}{ctl}</>;
 }
 
 /** asks once more in the same place */
-function Twice({ label, sure, go }: { label: string; sure: string; go: () => void }) {
+function Twice({ label, sure, go, play }: { label: string; sure: string; go: () => void; play?: boolean }) {
   const [ask, setAsk] = useState(false);
   useEffect(() => {
     if (!ask) return;
     const id = setTimeout(() => setAsk(false), 3000);
     return () => clearTimeout(id);
   }, [ask]);
-  return <Sec onClick={() => (ask ? go() : setAsk(true))}>{ask ? sure : label}</Sec>;
+  return <Sec play={play} onClick={() => (ask ? go() : setAsk(true))}>{ask ? sure : label}</Sec>;
 }
 const Stop = ({ cmd }: { cmd: (c: object) => void }) => <Twice label={t("tea.stop")} sure={t("tea.stopSure")} go={() => cmd({ t: "teaStop" })} />;
 

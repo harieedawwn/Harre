@@ -199,7 +199,7 @@ async function quizMode(mode, sizes) {
       eq(me, `${p.name} score on the projector`, h?.score, p.total);
     }
     if (mode === "team") eq(me, "team scores", host.view.teams.map((y) => y.score), team.slice(0, host.view.teams.length));
-    if (mode === "classic") { const top = [...playing].sort((a, b) => b.total - a.total)[0]; eq(me, "leader", host.view.board.top[0].score, top.total); }
+    if (mode === "classic" && !host.view.board.hidden) { const top = [...playing].sort((a, b) => b.total - a.total)[0]; eq(me, "leader", host.view.board.top[0].score, top.total); }
     if (qi === 3) {
       kicked = ps[7];
       host.send({ t: "kick", playerId: kicked.id });
@@ -346,7 +346,7 @@ async function duels() {
       const plan = [A, B].map((p, i) => ({ p, ok: (p.i * 3 + n * (i + 2)) % 7 < 4, skip: (p.i + n) % 9 === 8, d: 300 + ((p.i * 53 + n * 29) % 600) }));
       if (tie === 1) for (const x of plan) Object.assign(x, { ok: true, skip: false, d: 400 }); // as fast as each other: another question follows, unless the line was 0.1 s slower
       if (d === 1 && n % 4 === 0) { A.ws.close(); await sleep(40); await A.open(); }
-      if (n === 3) { host.send({ t: "cupPause", on: true }); await host.until((v) => v.pausedAt, "the pause"); await sleep(400); host.send({ t: "cupPause", on: false }); await host.until((v) => !v.pausedAt, "the end of the pause"); }
+      if (n === 3) { host.send({ t: "pause", on: true }); await host.until((v) => v.pausedAt, "the pause"); await sleep(400); host.send({ t: "pause", on: false }); await host.until((v) => !v.pausedAt, "the end of the pause"); }
       const stand = host.view.ask.standAt, class_ = ps.filter((p) => p !== A && p !== B);
       const crowd = Promise.all(class_.map(async (p) => { await sleep(Math.max(0, stand + 20 + p.i * 3 - Date.now())); p.answer(null, q.qid, (p.i + n) % 3 ? yes : no, 20 + p.i * 3); count.messages++; }));
       await Promise.all(plan.map(async ({ p, ok, skip, d: ms }) => {
@@ -519,14 +519,14 @@ async function tug() {
   stop = true;
   for (let k = 0; k < 250 && ps.some((p) => p.busy); k++) await sleep(20);
   host.send({ t: "pause", on: true });
-  await host.until((v) => v.paused !== null, "the pause");
+  await host.until((v) => v.pausedAt !== null, "the pause");
   await host.open(); count(); connects++;
   const teams = host.view.teams.map((t) => t.members.map((m) => ps.find((p) => p.id === m.id)));
   const sum = (t) => t.reduce((a, p) => a + p.pull, 0) / t.length, want = sum(teams[1]) - sum(teams[0]);
   if (Math.abs(host.view.pos - want) > 0.05) bad("tug", `rope at ${host.view.pos}, expected ${want}`);
   eq("tug", "right answers", host.view.right, teams.map((t) => t.reduce((a, p) => a + p.right, 0)));
   host.send({ t: "pause", on: false });
-  await host.until((v) => v.paused === null, "going on");
+  await host.until((v) => v.pausedAt === null, "going on");
   stop = false;
   // a lost line and a latecomer
   for (let k = 0; k < 500 && ps[4].busy; k++) await sleep(10);

@@ -101,7 +101,7 @@ export default function PickerHost({ v, cmd, now, onNew, quizId = "", onGame = (
         {(v.phase === "lobby" || ((v.phase === "caught" || v.phase === "ended") && !(hero && v.manual))) && <Pile v={v} cmd={cmd} quizId={quizId} onGame={onGame} />}
         {showBand && <Band key={`${v.round}:${big[0]?.id}`} names={big} />}
       </div>
-      <Ctl primary={main && { label: main.text, onClick: main.go, disabled: main.off }}>
+      <Ctl pause={(v.phase === "hiding" || (v.phase === "seeking" && v.endsAt > 0)) && { at: v.pausedAt, set: (on) => cmd({ t: "pause", on }) }} primary={main && { label: main.text, onClick: main.go, disabled: main.off }}>
         {v.phase !== "ended" && v.phase !== "lobby" && <Sec onClick={() => setList(true)}>{t("picker.names")}</Sec>}
       </Ctl>
       {list && <Names v={v} cmd={cmd} close={() => setList(false)} />}

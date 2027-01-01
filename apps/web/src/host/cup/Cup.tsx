@@ -39,20 +39,19 @@ function Running({ drawn, v, cmd, now, onAgain, onMode, onQuiz, onKeep }: ModeSc
   const paused = v.pausedAt !== null, onTree = v.phase === "bracket" || v.phase === "advance", can = !onTree && (paused || (over && v.cfg.champion));
   useEffect(() => { if (!can) setLook(false); }, [can]);
   const see = can && <Sec onClick={() => setLook(!look)}>{t(look ? "cup.hideTree" : "cup.showTree")}</Sec>;
-  const pause = (on: boolean) => cmd({ t: "cupPause", on });
+  const pause = { at: v.pausedAt, set: (on: boolean) => cmd({ t: "pause", on }) };
   let ctl;
   if (over) ctl = <Ctl primary={{ label: t("end.again"), onClick: onAgain }}><span className={s.wide}>{see}</span><Sec onClick={onMode}>{t("end.otherMode")}</Sec><Sec onClick={onQuiz}>{t("end.otherQuiz")}</Sec>{onKeep && <Sec onClick={onKeep}>{t("lib.save")}</Sec>}</Ctl>;
-  else if (paused) ctl = <Ctl primary={{ label: t("cup.resume"), onClick: () => pause(false) }}>{see}{early && <Sec onClick={() => setSwap(true)}>{t("cup.swap")}</Sec>}<Stop cmd={cmd} /></Ctl>;
+  else if (paused) ctl = <Ctl pause={pause}>{see}{early && <Sec onClick={() => setSwap(true)}>{t("cup.swap")}</Sec>}<Stop cmd={cmd} /></Ctl>;
   else if (v.phase === "bracket" || v.phase === "wait" || v.phase === "enter" || v.phase === "advance")
     ctl = (
-      <Ctl primary={{ label: t(v.phase === "bracket" ? "cup.go" : v.phase === "wait" ? "cup.giveWin" : v.phase === "enter" ? "cup.skipEnter" : "q.hostNext"), onClick: next, keys: v.phase !== "wait" }}>
-        <Sec onClick={() => pause(true)}>{t("cup.pause")}</Sec>
+      <Ctl pause={pause} primary={{ label: t(v.phase === "bracket" ? "cup.go" : v.phase === "wait" ? "cup.giveWin" : v.phase === "enter" ? "cup.skipEnter" : "q.hostNext"), onClick: next, keys: v.phase !== "wait" }}>
         {early && <Sec onClick={() => setSwap(true)}>{t("cup.swap")}</Sec>}
         <Stop cmd={cmd} />
         {v.phase === "bracket" && v.until !== null && <Starts v={v} now={now} />}
       </Ctl>
     );
-  else ctl = <Ctl primary={{ label: t("cup.pause"), onClick: () => pause(true) }}>{(v.phase === "open" || v.phase === "result") && <Sec disabled={v.phase !== "open"} onClick={() => cmd({ t: "skip" })}>{t("cup.skip")}</Sec>}<Stop cmd={cmd} /></Ctl>;
+  else ctl = <Ctl pause={pause}>{(v.phase === "open" || v.phase === "result") && <Sec play disabled={v.phase !== "open"} onClick={() => cmd({ t: "skip" })}>{t("cup.skip")}</Sec>}<Stop cmd={cmd} /></Ctl>;
   return (
     <>
       <DuelStage v={v} now={now} cmd={cmd} look={look && can} drawn={drawn} />

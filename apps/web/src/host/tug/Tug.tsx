@@ -37,7 +37,7 @@ export function TugStage({ v, now, end }: { v: TugHostView; now: () => number; e
   looks.current = useMemo(() => new Map(v.players.map((p) => [p.id, p.avatar])), [v.players]);
   const clock = useRef({ v, now });
   clock.current = { v, now };
-  const tense = useCallback(() => { const { v, now } = clock.current; return v.phase === "open" ? tugLate(v.minutes, v.paused ?? v.closesAt - now()) - 1 : 0; }, []);
+  const tense = useCallback(() => { const { v, now } = clock.current; return v.phase === "open" ? tugLate(v.minutes, v.closesAt - (v.pausedAt ?? now())) - 1 : 0; }, []);
   const scene = useMemo(() => ({ ...r, people, tense, code: (id: string) => looks.current.get(id) ?? "", ready: v.phase === "intro", ...end }), [r.pos, r.force[0], r.force[1], r.winner, people, end]); // eslint-disable-line react-hooks/exhaustive-deps
   useRefit(root, () => {
     root.current?.querySelectorAll<HTMLElement>("[data-list]").forEach((el) => { el.style.visibility = fitText(el, LIST_PX, 28, 22) && el.scrollHeight > LIST_PX + 1 ? "hidden" : ""; });
@@ -49,7 +49,7 @@ export function TugStage({ v, now, end }: { v: TugHostView; now: () => number; e
   const long = three && many.current;
   useSyncExternalStore((f) => cam.on(f), () => cam.version);
   const over = v.phase !== "intro" && v.phase !== "open";
-  const title = !over ? (v.phase === "intro" ? t("tug.ready") : v.paused !== null ? t("tug.paused") : "") : r.winner === null ? t("mode.tug.name") : r.winner === "draw" ? t("tug.draw") : t("tug.win", { team: r.sides[r.winner].name });
+  const title = !over ? (v.pausedAt !== null ? t("tug.paused") : v.phase === "intro" ? t("tug.ready") : "") : r.winner === null ? t("mode.tug.name") : r.winner === "draw" ? t("tug.draw") : t("tug.win", { team: r.sides[r.winner].name });
   return (
     <>
     {/* the quiz's ground stands until the scene covers it */}
@@ -83,7 +83,7 @@ function Line({ pos }: { pos: number }) {
 
 function Clock({ v, now }: { v: TugHostView; now: () => number }) {
   const [, tick] = useState(0);
-  const left = v.phase === "intro" ? v.closesAt - v.openAt : v.paused;
+  const left = v.phase === "intro" ? v.closesAt - v.openAt : v.pausedAt === null ? null : v.closesAt - v.pausedAt;
   useEffect(() => {
     if (left !== null) return;
     const id = setInterval(() => tick((n) => n + 1), 250);

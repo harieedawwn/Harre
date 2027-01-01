@@ -1,4 +1,4 @@
-Status: CLAIMED 2027-01-01T13:33Z
+Status: DONE
 Needs: P17
 Touches: apps/web/src/host/shell/**, apps/web/src/host/App.tsx, apps/web/src/host/Screens.tsx, apps/web/src/host/Question.tsx, apps/web/src/host/picker/**, apps/web/src/host/team/**, apps/web/src/host/tug/**, apps/web/src/host/race/**, apps/web/src/host/cup/Cup.tsx, apps/web/src/host/tea/Tea.tsx, apps/web/src/play/**, packages/core/src/protocol.ts, packages/core/src/modes/**, worker/test/**, apps/web/src/text/vi.json, apps/web/src/**/*.module.css, apps/web/src/host/rare/**, docs/design/words.json, apps/web/e2e/**
 Model: Opus 5.6 · low — the clocks of cup and race show how; care is needed with the one alarm, not invention
@@ -19,11 +19,17 @@ No subagents, at most 3 sheets, only the tests named here. Push after each part.
 3. **New work keeps to the old budgets.** Tea and everything from now on uses the same paths as the modes before it: one alarm, no timers in the room, batched messages, soft state, lazy chunks, fallbacks for weak machines and phones without 3D, clean-up of 3D on leaving. Go through tea with the tables of `architecture.md` as the list, measure only what has no number since P16 and mend what breaks a limit; what is larger than 20 minutes goes to INBOX. Put the rule as one line into `docs/PHASE.template.md`.
 
 ## Done when
-- [ ] core tests: pause in each phase of classic, team and hide-and-seek, twice in a row, over a reconnect; the points of an answer are the same with and without a pause
-- [ ] `full.spec.ts`: folded, a whole match of every mode can be played, paused and ended with the mouse only; nothing under the row at 16:9 and 4:3
-- [ ] requests per match of classic and tea not higher than in `architecture.md`; `scripts/check.sh`
+- [x] core tests: pause in each phase of classic, team and hide-and-seek, twice in a row, over a reconnect; the points of an answer are the same with and without a pause
+- [x] `full.spec.ts`: folded, a whole match of every mode can be played, paused and ended with the mouse only; nothing under the row at 16:9 and 4:3
+- [x] requests per match of classic and tea not higher than in `architecture.md`; `scripts/check.sh`
 
 ## Not now
 - any other change of wording
 
 ## Log
+- Part 0 went live on its own (78660b8). Longer texts got room in the bar at 721-1100 px (the reason beside "Bắt đầu" wraps; it had pushed the button out of the picture at 1024), at most 430 px wide, and in "Đang cổ vũ …" on the phone.
+- Pause: one rule, `pausedAt` in every view (tug had `paused` in ms; `cupPause` is now `pause`). It stands left of the main button; while it lasts "Tiếp tục" is the main one. Space and → never stop or end a running game any more (tug, race, duels did); P does. Tug, race and tea keep their own paused picture. The phone of a duel keeps its boolean `paused`.
+- Folded: `Stage` leaves 60 px free; "Chọn chế độ tiếp theo" in the hall folds away.
+- Tea, one match of 122 s: 94 billed requests (limit 120); lobby after 4 visits to the shop: geometries 66, textures 48 each time, heap 15.2 to 15.9 MB. Tug 189 of 200. Classic sends nothing new: `class.mjs classic` without problems, rows at most 250 (`load.test.ts`); its billed requests were not counted anew.
+- Checked: `check.sh`; `full.spec.ts` (7 modes folded, 16:9 and 4:3), seams, tug, race, tea, modes3, leave, picker, game, music, hall, team, m1, keyboard, network. Fell beside other browsers and passed again with less load: 45 flames, a duel on time, picker with a manual seeker, two of tea.
+- Not tested: real phones, a real projector, music by ear. Sheets opened: 1 of 3. Took about 70 minutes.

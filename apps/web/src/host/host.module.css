@@ -1,5 +1,7 @@
 /* Host screens. Sizes inside a Stage are canvas px (1600x900 and up, 760 wide in portrait); --W / --H = canvas size. */
 /* the name of the quiz: opens like a curtain over the lobby, the words follow */
+.halt{position:absolute;inset:0;z-index:20;display:grid;place-items:center;background:color-mix(in oklch,var(--g0) 80%,transparent)}
+.halt span{font:800 clamp(48px,8.2vw,130px)/1.1 var(--font-display);letter-spacing:-.025em}
 .quizTitle{position:absolute;inset:0;z-index:20;display:grid;place-content:center;justify-items:center;gap:18px;padding:6%;text-align:center;animation:titleIn .55s cubic-bezier(.77,0,.175,1) both}
 .quizTitle h1{margin:0;max-width:18em;font-size:clamp(34px,min(calc(130vw / var(--len) + 1.6vw),13vh),104px);text-wrap:balance;overflow-wrap:anywhere;animation:titleUp .7s cubic-bezier(.16,1,.3,1) .34s both}
 .quizTitle p{margin:0;font-weight:600;font-size:clamp(18px,2.4vw,34px);animation:titleUp .7s cubic-bezier(.16,1,.3,1) .5s both}

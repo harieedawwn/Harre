@@ -50,7 +50,7 @@ export function useViewSounds(view: AnyHostView | null, now: () => number): void
   }, []);
 
   // the last five seconds: one sound that ends exactly at the bell, cut short when the question closes early. Music counts down by itself
-  const q = view && "closesAt" in view && "question" in view && view.phase === "open" && view.question && view.question.type !== "info" && view.question.timeMs > (LAST + 2) * 1000 ? view : null;
+  const q = view && "closesAt" in view && "question" in view && view.phase === "open" && view.pausedAt === null && view.question && view.question.type !== "info" && view.question.timeMs > (LAST + 2) * 1000 ? view : null;
   const closesAt = q?.closesAt ?? 0;
   useEffect(() => {
     if (!closesAt) return;

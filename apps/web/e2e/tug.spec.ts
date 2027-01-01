@@ -135,7 +135,7 @@ test("tug: questions in the order of the quiz, and how everybody did only at the
   await host.getByRole("button", { name: vi["tug.pause"] }).click();
   await expect(host.getByRole("button", { name: vi["tug.resume"] })).toBeVisible();
   const before = seen.filter((x) => x !== "q").map((x) => JSON.parse(x)).filter((m) => m.view);
-  expect(before.some((m) => m.view.paused !== null)).toBe(true);
+  expect(before.some((m) => m.view.pausedAt !== null)).toBe(true);
   for (const m of before) { expect(m.view.tally).toBeUndefined(); expect(m.view.players.every((p: { score: number }) => p.score === 0)).toBe(true); }
   await host.getByRole("button", { name: vi["tug.stop"] }).click();
   await atEnd(host, "board.title");
@@ -262,14 +262,14 @@ test("tug: the music goes along with the clock of the match", async ({ browser }
   next(at(300_000));
   await near(() => (Date.now() - closes + 300_000) / 1000);
   expect(files.filter((u) => u.endsWith("/music/rope.mp3"))).toHaveLength(1);
-  // a pause of a minute, one minute into the match: `openAt` stays, the end moves
-  next(at(240_000, { paused: 240_000 }));
+  // a pause of a minute, one minute into the match: the end moves
+  next(at(240_000, { pausedAt: Date.now() }));
   await expect.poll(async () => (await el())!.on, { timeout: 5000 }).toBe(false);
   let from = Date.now();
   next(at(240_000, { openAt: Date.now() - 120_000 }));
   await near(() => 60 + (Date.now() - from) / 1000);
   // 2:51 into the match: the track goes out and starts anew
-  next(at(129_000, { paused: 129_000 }));
+  next(at(129_000, { pausedAt: Date.now() }));
   await expect.poll(async () => (await el())!.on, { timeout: 5000 }).toBe(false);
   next(at(129_000));
   await near(() => 171);

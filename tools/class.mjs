@@ -11,7 +11,7 @@
  * Every frame is read for answers, names behind shadows and authors that must not be on the wire yet. Exit code 1 on any problem.
  */
 import { EMOTES, Pace } from "../packages/core/src/modes/hall/pace.ts";
-const BASE = "http://127.0.0.1:8787", N = 42;
+const BASE = process.env.BASE_URL ?? "http://127.0.0.1:8787", N = 42;
 const QUIZZES = ["classic", "team"], OWN = ["tug", "cup"], TOOLS = ["picker", "poll", "wall", "split"], PLACES = ["hall"];
 const only = process.argv.slice(2).filter((a) => !/^\d+$/.test(a)), SECS = process.argv.slice(2).filter((a) => /^\d+$/.test(a)).map(Number)[0], HALL_S = SECS ?? 20;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -448,7 +448,7 @@ async function hall() {
 
 /** Kéo co: everybody at their own pace */
 async function tug() {
-  const secs = SECS ?? 45, TEXT = "BÍMẬT", STEP = 18;
+  const secs = SECS ?? 45, TEXT = "BÍMẬT", STEP = 14, WRONG = [0.6, 0.8, 1];
   const pick = (n) => ({ type: "choice", prompt: `Câu ${n}`, points: n % 3 ? "standard" : "quadruple", explain: TEXT, choices: Array.from({ length: n }, (_, i) => ({ text: i ? `Sai ${i}` : "Đúng", correct: !i })) });
   const quiz = { harre: 1, title: "Kéo co", questions: [pick(4), pick(3), pick(2), pick(6), pick(4), pick(4), { type: "text", prompt: "Gõ", accept: [TEXT] }, { type: "info", prompt: "nghỉ", body: "nghỉ" }, { type: "multi", prompt: "Nhiều", choices: [{ text: "Đúng 1", correct: true }, { text: "Đúng 2", correct: true }, { text: "Sai" }] }] };
   const r = await fetch(`${BASE}/api/rooms`, { method: "POST", body: JSON.stringify({ quiz, mode: "tug", settings: { minutes: 5 } }) });
@@ -462,7 +462,7 @@ async function tug() {
   });
   host.plain = true;
   count();
-  const ps = Array.from({ length: N }, (_, i) => ({ i, token: "", got: 0, pull: 0, right: 0, last: 0 }));
+  const ps = Array.from({ length: N }, (_, i) => ({ i, token: "", got: 0, pull: 0, right: 0, miss: 0, last: 0 }));
   const open = (p) => new Promise((ok) => {
     connects++;
     const ws = (p.ws = new WebSocket(`${BASE.replace("http", "ws")}/ws/${host.room.code}?role=play`));
@@ -483,12 +483,12 @@ async function tug() {
   const answer = (p, ok) => new Promise((res) => {
     const a = p.ask, id = (x) => a.choices.find((c) => c.text === x)?.id;
     const value = a.type === "text" ? (ok ? "bímật" : "?") : a.type === "multi" ? (ok ? [id("Đúng 1"), id("Đúng 2")] : [id("Sai")]) : ok ? id("Đúng") : id("Sai 1");
-    const slip = a.type === "choice" ? a.choices.length - 1 : 3, t = performance.now();
+    const t = performance.now();
     p.done = (m) => {
       p.done = null;
       if (m.ok !== ok || m.n !== a.n) bad("tug", `Bạn ${p.i + 1}: judged ${m.ok}, expected ${ok}`);
       if (ok === !!m.key) bad("tug", "the right answer belongs to a wrong one, and only there");
-      p.right += ok; p.pull += ok ? STEP : -STEP / slip;
+      p.right += ok; p.pull += ok ? STEP : -STEP * WRONG[Math.min(p.miss, 2)]; p.miss = ok ? 0 : p.miss + 1;
       lag.push(performance.now() - t);
       p.ask = m.next;
       res();
@@ -530,7 +530,7 @@ async function tug() {
   const n = ps[4].ask.n;
   ps[4].ws.close(); await open(ps[4]); connects++;
   if (ps[4].view.run.n < n) bad("tug", "progress forgotten after a reconnect");
-  const late = { i: 99, token: "", pull: 0, right: 0 };
+  const late = { i: 99, token: "", pull: 0, right: 0, miss: 0 };
   await open(late);
   await sleep(450);
   await answer(late, true);

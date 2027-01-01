@@ -1,6 +1,6 @@
 /** Kéo co with two real phones on a slow line: question after question, the next one without waiting, then the winner. */
 import { expect, test, type Page } from "@playwright/test";
-import { createRoom, hostPage, vi, watch, atEnd } from "./m1.helpers";
+import { BASE, createRoom, hostPage, vi, watch, atEnd } from "./m1.helpers";
 import { HOST, context, open } from "./states";
 import { assertNoOverflowOrClip } from "../../../tools/qa-fixture";
 
@@ -94,10 +94,11 @@ class Phone {
   asks: { n: number; prompt: string; choices: { id: string; text: string }[] }[] = [];
   private ws: WebSocket;
   constructor(code: string, name: string) {
-    this.ws = new WebSocket(`ws://127.0.0.1:8787/ws/${code}?role=play`);
+    this.ws = new WebSocket(`${BASE.replace("http", "ws")}/ws/${code}?role=play`);
     this.ws.onopen = () => this.ws.send(JSON.stringify({ t: "join", name }));
     this.ws.onmessage = (e) => {
       this.frames.push(String(e.data));
+      if (e.data === "q") return; // the keepalive
       const m = JSON.parse(String(e.data)), ask = m.next ?? m.view?.run?.ask;
       if (ask && ask.n === this.asks.length) this.asks.push(ask);
     };
@@ -194,6 +195,50 @@ for (const [name, width, height] of [["16x9", 1280, 720], ["4x3", 1024, 768], ["
     for (const b of balls) { expect(b.inside).toBe(true); expect(Math.abs(b.w / b.h - 1)).toBeLessThanOrEqual(0.02); }
     await ctx.close();
   });
+
+test("tug: a class on one rope: camera by keys and panel, one joins, one leaves, a reload, the end", async ({ browser }) => {
+  test.setTimeout(110_000);
+  const ctx = await context(browser, { width: 1280, height: 720, motion: "high" }, true), m = HOST.tugMatch!() as any, left = new Set<string>(["late"]);
+  const at = (x: object = {}) => {
+    const on = (p: any) => ({ ...p, connected: p.connected && !left.has(p.id) }), more = left.has("late") ? [] : [{ ...m.players[0], id: "late", name: "Tô Lâm Oanh", connected: true }];
+    return { ...m, pos: 0, players: [...m.players.map(on), ...more], teams: m.teams.map((t: any, i: number) => ({ ...t, members: [...t.members.map(on), ...(i ? [] : more)] })), openAt: Date.now() - 20_000, closesAt: Date.now() + 160_000, ...x };
+  };
+  let v: object = at();
+  const { page, push } = await open(ctx, "host", () => v, "?gl"), next = (x: object) => push((v = x)), errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  const live = page.locator("[data-live=tug][data-on]"), shot = (x: string) => expect(live).toHaveAttribute("data-shot", x), who = async () => (await live.getAttribute("data-who"))!;
+  const crew = () => page.evaluate(() => (window as any).live.scene.men.map((x: any) => x.id) as string[]);
+  await expect(live).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId("tug-line-host")).toBeVisible();
+  for (const [i, x] of ["whole", "flag", "row", "low", "anchor", "face"].entries()) { await page.keyboard.press(String(i + 1)); await shot(x); }
+  const first = await who();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(who).not.toBe(first);
+  await page.keyboard.press("0");
+  await page.getByTestId("race-camera").click();
+  await page.getByRole("button", { name: vi["tug.shot.flag"] }).click();
+  await shot("flag");
+  await page.keyboard.press("Escape");
+  const n = (await crew()).length, gone = (await crew())[4]!;
+  left.delete("late");
+  next(at());
+  await expect.poll(crew).toContain("late");
+  left.add(gone);
+  next(at());
+  await expect.poll(crew, { timeout: 25_000 }).not.toContain(gone);
+  expect((await crew()).length).toBe(n);
+  await page.reload();
+  const back = page.getByTestId("open-room").getByRole("button", { name: vi["room.back"] });
+  if (await back.isVisible().catch(() => false)) await back.click();
+  await expect(live).toBeVisible({ timeout: 60_000 });
+  await expect.poll(crew).toContain("late");
+  expect(await crew()).not.toContain(gone);
+  next({ ...(HOST.tugEnd!() as object), players: (v as any).players, teams: (v as any).teams });
+  await page.getByRole("button", { name: vi["film.skip"] }).click();
+  await expect(page.locator("[data-testid=prints][data-still]")).toBeVisible({ timeout: 40_000 });
+  expect(errors).toEqual([]);
+  await ctx.close();
+});
 
 test("tug: the music goes along with the clock of the match", async ({ browser }) => {
   test.setTimeout(80_000);

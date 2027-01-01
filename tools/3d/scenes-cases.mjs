@@ -18,7 +18,7 @@ export const CASES = ({ HOST, people, pupils, crowd, W, N, P }) => {
   { name: "hall-speak3", kind: "hall", view: hall(30, [2, 7, 9]), at: [2], size: N, lim: { out: 45, face: 3 } },
   // the match: right answers since the first view = how hard each team pulls; then the end
   ...[["ready", 0, [0, 0], null, "intro"], ["even", 4, [18, 20], null, "open"], ["hard", -78, [26, 9], null, "open"], ["edge", 99, [6, 26], null, "open"], ["won", -100, [26, 9], 0, "podium"], ["draw", 0, [9, 9], "draw", "podium"]].map(([k, pos, right, winner, phase]) => ({
-    name: `tug-${k}`, kind: "tug", at: phase === "podium" ? [1.2, 2.8, 5] : [0.3, 6], lim: { gap: -0.1, out: phase === "intro" ? 44 : winner === 0 ? 24 : 0, /* the entrance is seen from close by */ face: phase === "podium" ? 8 : 0 },
+    name: `tug-${k}`, kind: "tug", at: phase === "podium" ? [1.2, 2.8, 5] : [0.3, 3], lim: { gap: -0.1, out: phase === "intro" || phase === "podium" ? 44 : 0, /* the entrance and the end are seen from close by, and so is the row from 5 s on: tug.mjs judges those */ face: phase === "podium" ? 8 : 0 },
     from: () => split({ ...HOST.tugMatch(), pos: 0, right: [0, 0] }),
     view: () => split({ ...HOST.tugMatch(), phase, pos, right, winner }),
   })),

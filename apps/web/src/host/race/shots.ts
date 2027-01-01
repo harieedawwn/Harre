@@ -135,28 +135,34 @@ export class Director {
 }
 
 // ---------- by hand ----------
-/** What the host has chosen; the keys and the panel write it, the scene reads it and says which shot is on. */
+/** the shots of a mode with a director: their names in order of the keys, which one to take for somebody out of a picture of everybody */
+export interface Shots { id: "race" | "tug"; list: readonly string[]; /** these show everybody */ wide: readonly string[]; near: string }
+export const RACE: Shots = { id: "race", list: SHOTS, wide: ["high", "line"], near: "side" };
+/** What the host has chosen; the keys and the panel write it, the scene reads it and says which shot is on. Race and tug. */
 const ears = new Set<() => void>();
 export const cam = {
-  hand: null as Shot | null,
+  of: RACE,
+  hand: null as string | null,
   focus: null as string | null,
   /** on the screen now */
-  shot: "high" as Shot,
-  /** in the order of the race, from the scene */
+  shot: "high",
+  /** whom ← and → start from when nobody is followed; "" = the first */
+  who: "",
+  /** in the order of the race, or along the rope from left to right; from the scene */
   order: [] as string[],
   version: 0,
   /** a scene with a camera runs */
   on3D: false,
   on(f: () => void) { ears.add(f); return () => void ears.delete(f); },
-  set(hand: Shot | null, focus: string | null) { this.hand = hand; this.focus = focus; this.tell(); },
+  set(hand: string | null, focus: string | null) { this.hand = hand; this.focus = focus; this.tell(); },
   auto() { this.set(null, null); },
-  /** the next one (behind = +1) */
+  /** the next one (+1 = behind, to the right) */
   step(by: 1 | -1) {
     if (!this.order.length) return;
-    const at = this.focus ? this.order.indexOf(this.focus) : -1, i = at < 0 ? (by > 0 ? Math.min(1, this.order.length - 1) : 0) : Math.max(0, Math.min(this.order.length - 1, at + by));
-    this.set(this.hand ?? (this.shot === "high" || this.shot === "line" ? "side" : this.shot), this.order[i]!);
+    const at = this.order.indexOf(this.focus ?? this.who), i = at < 0 ? (by > 0 ? Math.min(1, this.order.length - 1) : 0) : Math.max(0, Math.min(this.order.length - 1, at + by));
+    this.set(this.hand ?? (this.of.wide.includes(this.shot) ? this.of.near : this.shot), this.order[i]!);
   },
-  seen(shot: Shot) { if (shot !== this.shot) (this.shot = shot), this.tell(); },
-  live(on: boolean) { this.on3D = on; this.tell(); },
+  seen(shot: string) { if (shot !== this.shot) (this.shot = shot), this.tell(); },
+  live(on: boolean, of = RACE) { this.on3D = on; this.of = of; this.who = ""; this.tell(); },
   tell() { this.version++; ears.forEach((f) => f()); },
 };

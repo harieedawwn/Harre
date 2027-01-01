@@ -9,7 +9,7 @@ import { modes, switchRoom } from "../index.js";
 import type { RoomEvent, Soft, Step } from "../types.js";
 import { advance, askOf, keyOf, newRun } from "./deck.js";
 import { tugLate } from "../../protocol.js";
-import { TUG_STEP, tugPull, type TugState } from "./reducer.js";
+import { TUG_STEP, tugHead, tugPull, type TugState } from "./reducer.js";
 
 const pick = (n: number, x = {}) => ({ type: "choice", prompt: `chọn ${n}`, choices: Array.from({ length: n }, (_, i) => ({ text: `c${i}`, correct: i === 0 })), ...x });
 const MULTI = { type: "multi", prompt: "nhiều", choices: [{ text: "m0", correct: true }, { text: "m1", correct: true }, { text: "m2" }, { text: "m3" }] };
@@ -234,6 +234,26 @@ describe("tug: the rope", () => {
     g.go(0, true);
     expect(g.h.pos).toBeCloseTo(-TUG_STEP, 2);
   });
+  it("who never answered is no member after 30 s, who falls silent for 45 s counts less, until the next answer; a pause is no silence", () => {
+    const g = new G([0, 0, 0, 1]).play(), t0 = g.s.openAt;
+    /** members as the pull of p0 shows them, `s` seconds into the match */
+    const members = (s: number, i = 0) => { g.now = t0 + s * 1000; const was = g.s.runs[`p${i}`]!.pull; g.send(i, g.value(i, true)); return -TUG_STEP / (g.s.runs[`p${i}`]!.pull - was); };
+    g.now = t0 + 5000;
+    g.send(1, g.value(1, false));
+    expect(members(29)).toBeCloseTo(3, 5);
+    expect(members(31)).toBeCloseTo(2, 5); // p2 is there but has not begun
+    expect(members(49)).toBeCloseTo(2, 5);
+    expect(members(51)).toBeCloseTo(1.8, 5); // p1 silent since 0:05
+    expect(members(52, 1)).toBeCloseTo(2, 5); // … and back
+    expect(members(53, 2)).toBeCloseTo(3, 5);
+    g.host({ t: "pause", on: true });
+    g.now += 300_000;
+    g.host({ t: "pause", on: false });
+    g.now += 1000;
+    const was = g.s.runs.p0!.pull;
+    g.send(0, g.value(0, true));
+    expect(-TUG_STEP / (g.s.runs.p0!.pull - was)).toBeCloseTo(3, 5);
+  });
   it("3 against 9 is fair: everybody right equally often leaves the rope in the middle", () => {
     const g = new G([0, 0, 0, ...Array(9).fill(1)], [pick(4), pick(4), pick(4)]).play();
     for (let k = 0; k < 6; k++) for (let i = 0; i < 12; i++) g.go(i, k % 3 !== 0);
@@ -407,17 +427,20 @@ describe("tug: the match", () => {
 });
 
 describe("tug: simulated matches (tune TUG_STEP)", () => {
-  interface Pupil { side: number; skill: number; at: number; miss: number; gap: () => number; rnd: () => number }
+  interface Pupil { /** from this second on they say nothing */ stop?: number; /** last answer */ seen?: number; side: number; skill: number; at: number; miss: number; gap: () => number; rnd: () => number }
   /** 3 minutes with the real pull */
   const match = (p: Pupil[]) => {
-    const per = p.length / 2;
+    const teams = [0, 1].map((side) => p.filter((x) => x.side === side));
     let pos = 0;
     for (let t = 0; t < 180; t += 0.25)
       for (const x of p) {
-        if (t < x.at) continue;
+        if (t < x.at || t >= (x.stop ?? Infinity)) continue;
         x.at += x.gap();
         const ok = x.rnd() < x.skill;
-        pos += (x.side ? 1 : -1) * tugPull(ok, per, x.miss, tugLate(3, (180 - t) * 1000));
+        x.seen = t * 1000;
+        let heads = 0;
+        for (const o of teams[x.side]!) heads += tugHead(o.seen, t * 1000);
+        pos += (x.side ? 1 : -1) * tugPull(ok, heads, x.miss, tugLate(3, (180 - t) * 1000));
         x.miss = ok ? 0 : x.miss + 1;
         if (Math.abs(pos) >= 100) return { t, pos };
       }
@@ -441,6 +464,30 @@ describe("tug: simulated matches (tune TUG_STEP)", () => {
     const all = play((i) => klass(a, b, 15, i));
     return { quick: all[N / 10]!.t, mid: all[N / 2]!.t, right: all.filter((x) => x.pos * (b - a) > 0).length / N };
   };
+  /** teams of any size; `same` = everybody equally good and quick, else spread as in `klass`. `hush` = the weaker half of the left team stops after so many seconds */
+  const mixed = (sizes: [number, number], skill: number, seed: number, same: boolean, hush?: number) => {
+    const rnd = seededRng(seed * 7919), all: Pupil[] = [0, 1].flatMap((side) => Array.from({ length: sizes[side]! }, () => {
+      const every = 3 + rnd() * 5;
+      return { side, skill: same ? skill : Math.min(0.98, Math.max(0.2, skill + (rnd() + rnd() - 1) * 0.35)), gap: same ? () => 3 + rnd() * 5 : () => every * (0.6 + rnd() * 0.8), at: rnd() * 5, miss: 0, rnd };
+    }));
+    if (hush !== undefined) for (const x of all.filter((x) => !x.side).sort((a, b) => a.skill - b.skill).slice(0, sizes[0] >> 1)) x.stop = hush;
+    // neither side answers first
+    return match(seed % 2 ? all : all.reverse());
+  };
+  const share = (n: number, f: (seed: number) => { pos: number }) => Array.from({ length: n }, (_, i) => f(i + 1)).reduce((a, x) => a + (x.pos < 0 ? 1 : x.pos ? 0 : 0.5), 0) / n;
+  it.each([[1, 10], [3, 9], [5, 20], [15, 27]] as [number, number][])("fair with any numbers: %i against %i of the same skill win 46 to 54 %% of 2,000 matches each", (...sizes) => {
+    for (const same of [true, false]) {
+      const left = share(2000, (i) => mixed(sizes, 0.7, i, same));
+      expect(left, same ? "all alike" : "a class").toBeGreaterThanOrEqual(0.46);
+      expect(left, same ? "all alike" : "a class").toBeLessThanOrEqual(0.54);
+    }
+  }, 30_000);
+  it("a team gains nothing by telling its weaker half to stop", () => {
+    for (const skill of [0.6, 0.7, 0.8]) for (const hush of [10, 60]) {
+      const left = share(1000, (i) => mixed([15, 15], skill, i, false, hush));
+      expect(left, `${skill} from ${hush} s`).toBeLessThanOrEqual(0.5);
+    }
+  }, 30_000);
   it("equal teams play to the end or nearly, a clearly better team wins earlier", () => {
     const even = many(0.7, 0.7), better = many(0.6, 0.8), far = many(0.5, 0.85);
     expect(even.quick).toBeGreaterThan(150);

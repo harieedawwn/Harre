@@ -8,14 +8,14 @@ import * as THREE from "three";
 import { runAt, STUMBLE_S, TOP } from "@harre/core/modes/race/pace.js";
 import type { Field } from "../../net/strides";
 import type { Avatar } from "../../three/avatars";
-import type { Shot as Lens } from "../../three/camera";
 import { Figure } from "../../three/cine/figure";
 import { Take } from "../../three/cine/take";
 import { ContactShadows } from "../../three/fx";
 import type { Pace } from "../../three/pace";
 import { hallBus, isDance, type HallMsg } from "../hall/bus";
 import { shortNames } from "../names";
-import { cam, Director, type Mark, type Shot } from "../race/shots";
+import { frame, Lens } from "../race/lens";
+import { cam, Director, RACE, type Mark, type Shot } from "../race/shots";
 import { LANE, World } from "../race/world";
 import { cssColor } from "./field";
 import type { Ctx, Scene } from "./scenes";
@@ -55,19 +55,6 @@ interface Man {
 }
 interface Fan { id: string; av: Avatar; x: number; row: number; next: number; emote: string | null; until: number }
 
-/** critically damped: from where it is to where it should be, without a jolt */
-class Ease {
-  v = 0;
-  constructor(public x = 0) {}
-  go(to: number, time: number, dt: number) {
-    if (dt <= 0) return this.x;
-    const w = 2 / time, q = w * dt, e = 1 / (1 + q + 0.48 * q * q + 0.235 * q * q * q), d = this.x - to, k = (this.v + w * d) * dt;
-    this.v = (this.v - w * k) * e;
-    return (this.x = to + (d + k) * e);
-  }
-  put(x: number) { this.x = x; this.v = 0; }
-}
-
 export class Race implements Scene<RaceScene> {
   private men: Man[] = [];
   private fans: Fan[] = [];
@@ -82,7 +69,7 @@ export class Race implements Scene<RaceScene> {
   free = false;
   readonly direct = new Director();
   private heard = -1;
-  private lens = { x: new Ease(), y: new Ease(), z: new Ease(), az: new Ease(), el: new Ease(), d: new Ease(), fov: new Ease() };
+  private lens = new Lens();
   private turn = 0;
   private turnAt = 0;
   private lastStep = 0;
@@ -97,7 +84,7 @@ export class Race implements Scene<RaceScene> {
     c.stage.sun.castShadow = false;
     c.stage.director.drift = 0;
     this.off = hallBus.on(this.hear);
-    cam.live(true);
+    cam.live(true, RACE);
   }
 
   async ahead(_: RaceScene, pace: Pace) {
@@ -318,7 +305,7 @@ export class Race implements Scene<RaceScene> {
   private shoot(dt: number, now = false) {
     const D = this.direct, order = this.order(), L = this.track;
     if (this.heard !== cam.version) {
-      if (cam.hand !== D.hand || cam.focus !== D.focus) D.choose(cam.hand, cam.focus);
+      if (cam.hand !== D.hand || cam.focus !== D.focus) D.choose(cam.hand as Shot | null, cam.focus);
       this.heard = cam.version;
     }
     cam.order = order.map((m) => m.id);
@@ -354,40 +341,21 @@ export class Race implements Scene<RaceScene> {
       else pts.push([L - 1.1, 0, 0]);
       pts.push([L - 0.6, 1.3, -h + 1], [L + OVER + 1.4, 1.2, 0]);
     }
-    const want = this.frame(pts, az, el, marks ? 24 : look.fov, marks ? 1.15 : look.air), e = this.lens;
+    const want = frame(this.c.region(), pts, az, el, marks ? 24 : look.fov, marks ? 1.15 : look.air), e = this.lens;
     // whoever the picture is about takes it along; what is left of the difference is made up softly
     const flow = !cut && !line && who.length && dt > 0 ? who.reduce((a, m) => a + (was.has(m.id) || marks ? m.v * (m.act === "run" ? 1 : 0) : 0), 0) / who.length * dt : 0;
-    e.x.x += flow;
+    e.shift(flow);
     if (cut) {
-      e.x.put(want.at.x), e.y.put(want.at.y), e.z.put(want.at.z), e.az.put(want.az), e.el.put(want.el), e.d.put(want.d), e.fov.put(want.fov!);
-      this.c.stage.director.cut(want);
+      e.put(want);
+      this.c.stage.director.cut({ ...want, at: this.c.vec(...want.at) });
       return;
     }
-    const T = 1.1;
-    this.c.stage.director.put({ at: this.c.vec(e.x.go(want.at.x, T, dt), e.y.go(want.at.y, T, dt), e.z.go(want.at.z, T, dt)), az: e.az.go(want.az, 1.8, dt), el: e.el.go(want.el, 1.8, dt), d: e.d.go(want.d, T, dt), fov: e.fov.go(want.fov!, T, dt) });
+    const f = e.go(want, 1.1, 1.8, dt);
+    this.c.stage.director.put({ ...f, at: this.c.vec(...f.at) });
   }
   private marks = false;
   private points(who: readonly Man[], ahead: number): [number, number, number][] {
     return who.flatMap((m) => [-0.4, 0.4].flatMap((w) => [0, 1.72].map((y) => [m.x + (m.act === "home" ? 0.8 : 0) + w + (w > 0 ? ahead : 0), y, m.z] as [number, number, number])));
-  }
-  /** from this side every point is in the free part of the picture; the middle of them in its middle */
-  private frame(pts: readonly (readonly [number, number, number])[], az: number, el: number, fov: number, air: number): Lens {
-    const r = this.c.region(), v = Math.tan((fov * Math.PI) / 360) / air, h = v * (r.w / r.h), a = (az * Math.PI) / 180, e = (el * Math.PI) / 180;
-    const R = [Math.cos(a), 0, -Math.sin(a)], F = [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)], U = [-Math.sin(a) * Math.sin(e), Math.cos(e), -Math.cos(a) * Math.sin(e)];
-    const at = [0, 1, 2].map((i) => (Math.min(...pts.map((p) => p[i]!)) + Math.max(...pts.map((p) => p[i]!))) / 2);
-    const dot = (p: readonly number[], q: readonly number[]) => (p[0]! - at[0]!) * q[0]! + (p[1]! - at[1]!) * q[1]! + (p[2]! - at[2]!) * q[2]!;
-    let d = 5;
-    for (let k = 0; k < 5; k++) {
-      let need = 3.6, l = Infinity, g = -Infinity, b = Infinity, t = -Infinity;
-      for (const p of pts) {
-        const x = dot(p, R), y = dot(p, U), w = dot(p, F);
-        need = Math.max(need, w + Math.abs(x) / h, w + Math.abs(y) / v);
-      }
-      d = need;
-      for (const p of pts) { const q = d - dot(p, F), x = dot(p, R) / q, y = dot(p, U) / q; (l = Math.min(l, x)), (g = Math.max(g, x)), (b = Math.min(b, y)), (t = Math.max(t, y)); }
-      for (let i = 0; i < 3; i++) at[i]! += (((l + g) / 2) * R[i]! + ((b + t) / 2) * U[i]!) * d * 0.9;
-    }
-    return { at: this.c.vec(at[0]!, at[1]!, at[2]!), az, el, d, fov };
   }
   /** a few degrees to the side when somebody stands before a face the picture is about */
   private clear(who: readonly Man[], az: number, el: number): number {

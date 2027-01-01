@@ -7,10 +7,11 @@ import { join } from "node:path";
 import { ROOT } from "./lib.mjs";
 
 const { chromium } = createRequire(join(ROOT, "apps/web/package.json"))("@playwright/test");
-const PORT = 5199;
+/** VITE_PORT: a port of its own, when another clone of the repo has one on 5199 */
+const PORT = Number(process.env.VITE_PORT ?? 5199);
 const URL3D = `http://127.0.0.1:${PORT}/src/three/dev/index.html`;
 /** Vite allows one dev server per folder: tools running side by side share it, and the last one to end stops it. */
-const USERS = join(tmpdir(), "harre-3d-vite");
+const USERS = join(tmpdir(), `harre-3d-vite${process.env.VITE_PORT ?? ""}`);
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 let server;
 export const serve = () => (server ??= (async () => {

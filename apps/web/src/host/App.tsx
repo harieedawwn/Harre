@@ -50,7 +50,7 @@ const SCREENS = Object.fromEntries(MODES.filter((m) => m.load).map((m) => [m.id,
 const TEAM = chunk(() => import("./team/Team")), TUG = chunk(() => import("./tug/Tug")), RACE = chunk(() => import("./race/Race"));
 const EXTRA: Record<string, { load: () => Promise<unknown> }> = { team: TEAM, tug: TUG, race: RACE };
 const TeamLobby = TEAM.pick((m) => m.TeamLobby), TeamBoard = TEAM.pick((m) => m.TeamBoard);
-const TugStage = TUG.pick((m) => m.TugStage), RaceLobby = RACE.pick((m) => m.RaceLobby), RaceStage = RACE.pick((m) => m.RaceStage), RaceCamera = RACE.pick((m) => m.Camera);
+const TugStage = TUG.pick((m) => m.TugStage), TugCamera = TUG.pick((m) => m.Camera), RaceLobby = RACE.pick((m) => m.RaceLobby), RaceStage = RACE.pick((m) => m.RaceStage), RaceCamera = RACE.pick((m) => m.Camera);
 type QuizView = HostView | TeamHostView | TugHostView | RaceHostView;
 type Msg = Record<string, unknown> & { t: string };
 /** a switch may have to fetch a quiz, over a slow line */
@@ -444,7 +444,7 @@ function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz, o
       </>
     );
   if (tug && (v.phase === "intro" || v.phase === "open"))
-    return <>{screen}<Ctl primary={{ label: tug.paused === null ? t("tug.pause") : t("tug.resume"), onClick: () => cmd({ t: "pause", on: tug.paused === null }), disabled: v.phase === "intro" }}><Sec onClick={() => cmd({ t: "endQuestion" })}>{t("tug.stop")}</Sec></Ctl></>;
+    return <>{screen}<Ctl primary={{ label: tug.paused === null ? t("tug.pause") : t("tug.resume"), onClick: () => cmd({ t: "pause", on: tug.paused === null }), disabled: v.phase === "intro" }}><Suspense fallback={null}><TugCamera /></Suspense><Sec onClick={() => cmd({ t: "endQuestion" })}>{t("tug.stop")}</Sec></Ctl></>;
   if (race && (v.phase === "intro" || v.phase === "open"))
     return <>{screen}<Ctl primary={{ label: race.pausedAt === null ? t("race.pause") : t("race.resume"), onClick: () => cmd({ t: "pause", on: race.pausedAt === null }), disabled: v.phase === "intro" }}>{/* its own boundary: a bar that waits for a chunk would take the whole page with it */}<Suspense fallback={null}><RaceCamera /></Suspense><Sec onClick={() => cmd({ t: "endQuestion" })}>{t("race.stop")}</Sec></Ctl></>;
   if (q && (v.phase === "intro" || v.phase === "open" || v.phase === "closed" || v.phase === "reveal"))

@@ -18,6 +18,10 @@ export const TUG_STEP = 14;
 /** share of a step the rope goes the other way: first wrong answer, second in a row, third and later */
 const WRONG = [0.6, 0.8, 1] as const;
 export const TUG_END = 100;
+/** ms of the match after which a phone that has never answered is no member (until it answers), and ms without an answer after which a member counts less */
+export const TUG_NEVER_MS = 30_000, TUG_SILENT_MS = 45_000;
+/** what a silent member still counts. At a half a team would pull harder once its weaker half stops (tug.test.ts) */
+export const TUG_SILENT = 0.8;
 export const READY_MS = 3000;
 /** an answer sooner than this after its question is a double tap */
 export const TOO_FAST_MS = 350;
@@ -29,12 +33,14 @@ const ROPE_LULL_MS = 500;
 export const TUG_SAVE_MS = 2000;
 const MIN_ANSWERS = 5;
 
+/** `seen` = ms of the match at the last answer; the clock of the match, so a pause is no silence */
+export type TugRun = Run & { seen?: number };
 export interface TugState extends Omit<TeamState, "mode"> {
   mode: "tug";
   minutes: TugMinutes;
   /** every player in an order of their own; off = the order of the quiz */
   shuffle: boolean;
-  runs: Record<string, Run>;
+  runs: Record<string, TugRun>;
   /** pull and right answers of people who were kicked */
   gone: { pull: number; right: [number, number] };
   /** ms left on the clock while the host has stopped it */
@@ -53,6 +59,14 @@ const live = (s: S) => s.phase === "intro" || s.phase === "open";
 const seedOf = (s: S, id: string) => `${s.seed}:${id}`;
 /** phones of a team that can answer now */
 const pullers = (s: S, side: number) => s.players.filter((p) => p.connected && s.teamOf[p.id] === side).length;
+/** ms of the match so far; pauses do not count */
+const played = (s: S, now: number) => s.minutes * 60_000 - (s.paused ?? s.closesAt - now);
+/** how much of a member a phone that is there is, `t` ms into the match; `seen` = when it last answered */
+export const tugHead = (seen: number | undefined, t: number) => (seen === undefined ? (t < TUG_NEVER_MS ? 1 : 0) : t - seen < TUG_SILENT_MS ? 1 : TUG_SILENT);
+/** members of a team at the moment one of them answers; that one is there in full */
+function heads(s: S, side: number, me: string, t: number): number {
+  return s.players.reduce((n, p) => (p.connected && s.teamOf[p.id] === side ? n + (p.id === me ? 1 : tugHead(s.runs[p.id]?.seen, t)) : n), 0);
+}
 
 export function posOf(s: Pick<S, "gone" | "runs">): number {
   const sum = Object.values(s.runs).reduce((a, r) => a + r.pull, s.gone.pull);
@@ -96,8 +110,9 @@ function answer(s: S, ev: Extract<RoomEvent, { e: "answer" }>, now: number, out:
   const seed = seedOf(s, p.id), n = r.n, q = s.quiz.questions[r.deck[r.i]!]!;
   const j = judge(q, toOwn(q, seed, n, ev.value), 0, { ignoreDiacritics: s.settings.ignoreDiacritics });
   if (!j) return no("invalid");
-  const side = s.teamOf[p.id]!;
-  r.pull += (side ? 1 : -1) * tugPull(j.correct, pullers(s, side), r.miss ?? 0, tugLate(s.minutes, s.closesAt - now));
+  const side = s.teamOf[p.id]!, t = played(s, now);
+  r.pull += (side ? 1 : -1) * tugPull(j.correct, heads(s, side, p.id, t), r.miss ?? 0, tugLate(s.minutes, s.closesAt - now));
+  r.seen = t;
   advance(r, j.correct, seed, now, s.shuffle);
   p.score = r.right;
   out.push({ to: "self", msg: { t: "judged", n, ok: j.correct, ...(j.correct ? {} : { key: keyOf(q, seed, n) }), right: r.right, next: askOf(s.quiz, r, seed) } });
@@ -212,7 +227,7 @@ function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
     persist = step.persist;
     if (ev.e === "wake")
       for (const x of ev.soft) {
-        const kept = x.run as Run | undefined;
+        const kept = x.run as TugRun | undefined;
         if (kept && live(s) && s.teamOf[x.id] !== undefined && kept.n >= (s.runs[x.id]?.n ?? 0)) s.runs[x.id] = kept;
       }
     out.push(...step.out.filter((o) => !("msg" in o && o.msg.t === "you"))); // places and points are not part of this game

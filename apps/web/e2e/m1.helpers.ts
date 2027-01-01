@@ -2,7 +2,7 @@ import { expect, type Browser, type Page } from "@playwright/test";
 import sample from "../../../packages/core/src/quiz/samples/sample-vi.json" with { type: "json" };
 import vi from "../src/text/vi.json" with { type: "json" };
 
-export const BASE = "http://127.0.0.1:8787";
+export const BASE = process.env.BASE_URL ?? "http://127.0.0.1:8787";
 export const SAMPLE = sample as unknown as { questions: { type: string; prompt: string; choices?: { text: string; correct?: boolean }[]; accept?: string[] }[] };
 export { vi };
 

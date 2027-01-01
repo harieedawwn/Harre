@@ -4,7 +4,7 @@ import type { TugHostView } from "@harre/core";
 import { t } from "../../text/t";
 import { ropeBus, type RopeMsg } from "./bus";
 
-export interface RopeSide { index: 0 | 1; name: string; members: { id: string; name: string; avatar?: string }[] }
+export interface RopeSide { index: 0 | 1; name: string; members: { id: string; name: string; avatar?: string; connected?: boolean; typed?: boolean }[] }
 export interface RopeState {
   /** −100 (left has won) … 100 (right has won) */
   pos: number;
@@ -14,6 +14,11 @@ export interface RopeState {
   /** null while the match runs */
   winner: 0 | 1 | "draw" | null;
 }
+/** holds the rope: has a phone that is there, or needs none */
+export const isHere = (m: RopeSide["members"][number]) => m.connected !== false || !!m.typed;
+/** the most of a team on the rope; the picture with one fixed camera is for so many, above that a director takes over */
+export const ON_ROPE = 25, CALM = 6;
+export const isLong = (sides: readonly RopeSide[]) => sides.some((x) => x.members.filter(isHere).length > CALM);
 export const sideName = (i: number) => t(i === 0 ? "tug.left" : "tug.right");
 
 const WINDOW_MS = 5000;

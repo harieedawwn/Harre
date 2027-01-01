@@ -1,16 +1,18 @@
 /** Kéo co on the projector: one picture from "ready" to the winner. The lobby is the team lobby with two sides. */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { tugLate, type TugHostView } from "@harre/core";
 import { t } from "../../text/t";
 import { Stage } from "../../ui/base";
 import { fitText, useRefit } from "../fit";
 import { Live, use3D } from "../live/Live";
 import { shortNames } from "../names";
+import { cam } from "../race/shots";
 import { Scene } from "../Screens";
 import type { TugScene } from "../live/tug";
 import { Rope } from "./Rope";
-import { useRope } from "./state";
+import { isHere, isLong, useRope } from "./state";
 import s from "./tug.module.css";
+export { Camera } from "../race/Camera";
 
 const LIST_PX = 112;
 /** ms from the first picture until the light opens (live/tug.ts, `tight`) */
@@ -30,7 +32,7 @@ export function TugStage({ v, now, end }: { v: TugHostView; now: () => number; e
   }, [dark, seen, three, v.phase]);
   const ready = useCallback((ok: boolean) => { onReady(ok); setSeen(ok); }, [onReady]);
   const r = useRope(v);
-  const people = r.sides.map((x) => x.members.map((m) => m.id + m.name).join("|")).join("#");
+  const people = r.sides.map((x) => x.members.map((m) => m.id + m.name + (isHere(m) ? "" : "-")).join("|")).join("#");
   const looks = useRef(new Map<string, string>());
   looks.current = useMemo(() => new Map(v.players.map((p) => [p.id, p.avatar])), [v.players]);
   const clock = useRef({ v, now });
@@ -41,6 +43,11 @@ export function TugStage({ v, now, end }: { v: TugHostView; now: () => number; e
     root.current?.querySelectorAll<HTMLElement>("[data-list]").forEach((el) => { el.style.visibility = fitText(el, LIST_PX, 28, 22) && el.scrollHeight > LIST_PX + 1 ? "hidden" : ""; });
   }, [people]);
   const called = useMemo(() => shortNames(r.sides.flatMap((x) => x.members)), [people]); // eslint-disable-line react-hooks/exhaustive-deps
+  // more than six on a side: the director's pictures. As in the scene, a match that has become one stays one
+  const many = useRef(false);
+  many.current ||= isLong(r.sides);
+  const long = three && many.current;
+  useSyncExternalStore((f) => cam.on(f), () => cam.version);
   const over = v.phase !== "intro" && v.phase !== "open";
   const title = !over ? (v.phase === "intro" ? t("tug.ready") : v.paused !== null ? t("tug.paused") : "") : r.winner === null ? t("mode.tug.name") : r.winner === "draw" ? t("tug.draw") : t("tug.win", { team: r.sides[r.winner].name });
   return (
@@ -48,7 +55,7 @@ export function TugStage({ v, now, end }: { v: TugHostView; now: () => number; e
     {/* the quiz's ground stands until the scene covers it */}
     {three && <><Scene /><Live kind="tug" state={scene} area="[data-pitch]" flat={null} onReady={ready} /></>}
     <Stage fluid bg={!three}>
-      <div ref={root} className={s.root} data-3d={three || undefined} data-dark={dark || undefined} data-no-clip>
+      <div ref={root} className={s.root} data-3d={three || undefined} data-dark={dark || undefined} data-long={long || undefined} data-fold={(long && !dark && cam.on3D && (over || cam.shot !== "whole")) || undefined} data-no-clip>
         <div className={s.top}>
           {title && <h1 className={s.title} data-team={r.winner ?? undefined}>{title}</h1>}
           {!over && <Clock v={v} now={now} />}
@@ -58,9 +65,19 @@ export function TugStage({ v, now, end }: { v: TugHostView; now: () => number; e
         {r.sides.map((x, i) => (
           <p key={i} className={s.members} data-team={i} data-list data-fit>{x.members.length ? x.members.map((m) => called.get(m.id)).join(", ") : t("team.empty")}</p>
         ))}
+        {long && <Line pos={r.pos} />}
       </div>
     </Stage>
     </>
+  );
+}
+
+/** where the flag is between the two teams, whatever the camera shows */
+function Line({ pos }: { pos: number }) {
+  return (
+    <div className={s.line} role="img" aria-label={t("tug.flag")} data-testid="tug-line-host" data-lead={pos < 0 ? 0 : pos > 0 ? 1 : undefined} style={{ "--pos": pos / 100 } as CSSProperties}>
+      <i className={s.won} /><i className={s.half} /><b className={s.mark} />
+    </div>
   );
 }
 

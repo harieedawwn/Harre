@@ -54,7 +54,7 @@ export function Rare({ v, m, onDone }: { v: Pick<HostView, "players">; m: Moment
         <div ref={root} className={s.root} data-no-clip>
           {m.name && big(m.name, kind === "close" ? "a" : undefined)}
           {m.rival && big(m.rival, "b")}
-          <h1 className={s.line}>{line}{kind === "noneRight" && <small>{t("rare.noneRightSub")}</small>}</h1>
+          <h1 className={s.line}>{line}</h1>
           <div className={s.fig} data-rare-fig>
             {!three && (kind === "allRight" ? <Crowd players={v.players} className={s.all} /> : who.map((p) => <Avatar key={p.id} code={p.code} mood={kind === "noneRight" ? "smile" : "laugh"} />))}
           </div>

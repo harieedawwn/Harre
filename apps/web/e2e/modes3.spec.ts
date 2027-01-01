@@ -285,7 +285,7 @@ test("cup: questions are kept in the lobby, dealt by the app, changed with one p
   const sw = host.getByRole("switch", { name: v["cup.keep"]! }), sheet = host.getByTestId("keep"), at = (i: number, k: string) => sheet.locator("li").nth(i).getByRole("radio", { name: v[`cup.level.${k}`]! });
   await expect(sw).not.toBeChecked();
   await sw.click();
-  await expect(host.getByTestId("cup-fit").first()).toContainText(/chung kết để dành [1-9]/);
+  await expect(host.getByTestId("cup-fit").first()).toContainText(/dành riêng [1-9] câu cho chung kết/);
   await host.getByTestId("keep-open").click();
   await expect(sheet.locator("li")).toHaveCount(24);
   // the class looks on: the words come only when asked for

@@ -5,7 +5,7 @@
 .score b{font:800 32px/1 var(--font-display);letter-spacing:-.025em;font-variant-numeric:tabular-nums}
 .score [data-me]{background:#fff;color:oklch(.2 .01 262)}
 .own{flex:none;display:flex;align-items:center;gap:14px;min-height:60px}
-.own span{flex:1;min-width:0;font-weight:700;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.own span{flex:1;min-width:0;font-weight:700;font-size:18px;line-height:1.25;overflow-wrap:anywhere}
 .own>b{font:800 44px/1 var(--font-display);letter-spacing:-.025em;font-variant-numeric:tabular-nums}
 .ring{position:relative;flex:none;display:grid;place-items:center;width:60px;height:60px;border-radius:50%;opacity:.35;--rc:#fff;transition:opacity .15s}
 .ring[data-on]{opacity:1}

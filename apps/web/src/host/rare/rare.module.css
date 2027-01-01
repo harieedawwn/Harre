@@ -29,7 +29,6 @@
 .rare[data-kind=noneRight] .fig{left:0;right:0;width:auto;top:30%}
 .rare[data-kind=noneRight] .fig>canvas{height:88%;width:19%}
 .rare[data-kind=noneRight] .line{left:0;right:0;top:56px;bottom:auto;max-width:none;text-align:center;font-size:132px}
-.rare[data-kind=noneRight] .line small{font-size:.36em;color:#fff}
 .rare[data-kind=allRight] .line{left:0;right:0;top:64px;bottom:auto;max-width:none;text-align:center;font-size:104px}
 .rare[data-kind=allRight] .fig{left:56px;right:56px;width:auto;top:216px;bottom:56px}
 .all{align-self:stretch;width:100%}

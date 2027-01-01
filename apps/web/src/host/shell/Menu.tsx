@@ -8,7 +8,8 @@ import type { Conn } from "../../net/socket";
 import { useSound } from "../../sound";
 import { musicPrefs, onMusic, setMusic } from "../music/prefs";
 import { forgetSlow } from "../motion";
-import type { HostPrefs } from "../settings";
+import { reducedMotion, type HostPrefs } from "../settings";
+import { hasGl } from "../live/Live";
 import s from "./shell.module.css";
 
 function Seg<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
@@ -37,6 +38,18 @@ function Steps({ label, value, options, onChange }: { label: string; value: numb
   );
 }
 
+/** Why the last game had no film (or the next one will have none), in one line; said, not changed. */
+function NoFilm({ prefs, set }: { prefs: HostPrefs; set: (p: Partial<HostPrefs>) => void }) {
+  const os = reducedMotion() && prefs.motion === "high";
+  const why = os && !prefs.force ? "settings.noFilmOs" : prefs.motion === "low" || prefs.motion === "off" ? "settings.noFilmLow" : !hasGl() ? "settings.noFilm3d" : null;
+  return (
+    <>
+      {why && <p className={s.line} data-testid="no-film">{t(why)}</p>}
+      {os && <Switch label={t("settings.force")} on={prefs.force} onChange={(force) => set({ force })} />}
+    </>
+  );
+}
+
 export function Prefs({ prefs, set }: { prefs: HostPrefs; set: (p: Partial<HostPrefs>) => void }) {
   const pct = Math.round(prefs.textScale * 100);
   const [sound, setSound] = useSound(), music = useSyncExternalStore(onMusic, musicPrefs);
@@ -47,6 +60,7 @@ export function Prefs({ prefs, set }: { prefs: HostPrefs; set: (p: Partial<HostP
         <input type="range" min="0.8" max="1.5" step="0.1" value={prefs.textScale} onChange={(e) => set({ textScale: Number(e.target.value) })} />
       </label>
       <Seg label={t("settings.motion")} value={prefs.motion} onChange={(motion) => set({ motion })} options={[["high", t("settings.motionHigh")], ["medium", t("settings.motionMedium")], ["low", t("settings.motionLow")], ["off", t("settings.motionOff")]]} />
+      <NoFilm prefs={prefs} set={set} />
       {/* "Tự động" starts over: what was learned before is forgotten */}
       <Seg label={t("settings.slow")} value={prefs.slow} onChange={(slow) => { forgetSlow(); set({ slow }); }} options={[["auto", t("settings.slowAuto")], ["on", t("settings.slowOn")], ["off", t("settings.slowOff")]]} />
       <Seg label={t("settings.theme")} value={prefs.look} onChange={(look) => set({ look })} options={[["light", t("settings.themeLight")], ["dark", t("settings.themeDark")]]} />

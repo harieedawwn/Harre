@@ -18,7 +18,7 @@
 /* answer tile: a solid block of its colour with the letter on a darker field. Idle and wrong = drained, only the letter keeps the colour */
 .tile{position:relative;z-index:0;display:flex;align-items:center;gap:28px;padding:0 28px 0 0;border-radius:var(--r-tile);overflow:hidden;color:var(--ink);background:var(--g1);font:700 34px/1.3 var(--font-body);
  transition:opacity calc(.5s*var(--k)) var(--ease-out),filter calc(.5s*var(--k)) var(--ease-out)}
-.tile[data-i="0"]{--cc:var(--c1);--o:0% 50%}.tile[data-i="1"]{--cc:var(--c2);--o:0% 50%}.tile[data-i="2"]{--cc:var(--c3);--o:0% 50%;--tc:var(--on3)}.tile[data-i="3"]{--cc:var(--c4);--o:0% 50%}
+.tile[data-i="0"]{--cc:var(--c1);--o:0% 50%}.tile[data-i="1"]{--cc:var(--c2);--o:0% 50%}.tile[data-i="2"]{--cc:var(--c3);--o:0% 50%;--tc:var(--on3);text-shadow:var(--ts3)}.tile[data-i="3"]{--cc:var(--c4);--o:0% 50%}
 .tile[data-i="4"]{--cc:var(--c5);--o:0% 50%}.tile[data-i="5"]{--cc:var(--c6);--o:0% 50%}
 .fill{position:absolute;inset:0;background:var(--cc);clip-path:circle(0% at var(--o));pointer-events:none}
 .tile[data-lit] .fill{clip-path:circle(160% at var(--o))}
@@ -40,7 +40,7 @@
 /* phone-side pad (letters only) */
 .pad{position:relative;overflow:hidden;border:0;border-radius:var(--r-tile);background:var(--cc);color:#fff;display:grid;place-items:center;font:800 clamp(36px,min(17vw,15vh),170px)/1 var(--font-display);touch-action:manipulation;
  transition:transform 120ms ease,opacity 200ms ease,filter 200ms ease}
-.pad[data-i="0"]{--cc:var(--c1)}.pad[data-i="1"]{--cc:var(--c2)}.pad[data-i="2"]{--cc:var(--c3);color:var(--on3)}.pad[data-i="3"]{--cc:var(--c4)}.pad[data-i="4"]{--cc:var(--c5)}.pad[data-i="5"]{--cc:var(--c6)}
+.pad[data-i="0"]{--cc:var(--c1)}.pad[data-i="1"]{--cc:var(--c2)}.pad[data-i="2"]{--cc:var(--c3);color:var(--on3);text-shadow:var(--ts3)}.pad[data-i="3"]{--cc:var(--c4)}.pad[data-i="4"]{--cc:var(--c5)}.pad[data-i="5"]{--cc:var(--c6)}
 .pad:active:not(:disabled){transform:scale(.97)}
 .pad:disabled{opacity:1}
 .pad[data-off]{opacity:.55}

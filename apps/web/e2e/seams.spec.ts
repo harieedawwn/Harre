@@ -79,6 +79,7 @@ test("another quiz that is gone: the room stays and says so, and playing again s
   await toEnd(host);
   await atEnd(host, "end.otherQuiz");
   await host.getByRole("button", { name: /Bộ đã mất/ }).first().click();
+  await host.getByRole("button", { name: vi["mode.classic.name"] }).click(); // the disc is in, the mode is pressed by hand
   await expect(host.getByText(vi["roster.failed"])).toBeVisible({ timeout: 4000 });
   expect((await fetch(`http://127.0.0.1:8787/api/rooms/${room.code}`)).status).toBe(200);
   await btn(host, "editor.back").click();
@@ -159,7 +160,6 @@ test("one lesson in one room: hall, tug, duels, a quiz with a streak, hide-and-s
   const mode = async (m: "tug" | "cup" | "classic") => host.getByRole("button", { name: vi[`mode.${m}.name`] }).click();
   await host.reload();
   await btn(host, "hall.next").click();
-  await host.getByRole("button", { name: `${vi["home.play"]} ${vi["home.sample"]}` }).click();
 
   await mode("tug");
   await expect(btn(host, "lobby.hostStart")).toBeEnabled();

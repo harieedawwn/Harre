@@ -74,8 +74,8 @@ After locking an answer, a phone may tap one of five ranges (0–20 … 80–100
 
 ## Moments and awards
 `HostView.moment` at `board`: one at most, rarest first, never the kind of the previous board (`pickMoment` in `classic/fun.ts`).
-- Rare (`rare: true`), never on two questions in a row: `close` (the last scored question, first place decided by 1–49 points), `lastUp` (last place climbs ≥ 10), `jump` (from outside the top 10 into the top 3), `solo` (exactly one right, ≥ 8 answered), `noneRight`, `allRight` (≥ 8 answered), `streak` at 5, 8, 12, 16 …
-- Common: `leadChange`, `streak` of 3 or 4, `fastest`.
+- Rare (`rare: true`), never on two questions in a row: `close` (the last scored question, first place decided by 1–49 points), `lastUp` (last place climbs ≥ 10), `jump` (from outside the top 10 into the top 3), `solo` (exactly one right, ≥ 8 answered), `noneRight`, `allRight` (≥ 8 answered), `streak` at 5, 10, 15, 20 …, only when a pupil reaches a mark nobody has reached in this game. Of several possible rare kinds the one shown least in this game goes first (rarest first among equals).
+- Common: `leadChange`, `streak` of 3 or more, `fastest`.
 - `close`, `lastUp` and `jump` exist only in the plain quiz; they and `leadChange` never while the board is hidden.
 Data `{id, rare?, playerId?, name?, rivalId?, rival?, n?}`; texts `rare.<id>` and `moment.<id>` in vi.json.
 On the projector a rare one fills the screen before the board (`host/rare/Rare.tsx`; 2.5 s from the first 3D frame, at most 1.2 s of waiting for it; the primary button or Space goes to the board, not past it). A common one is a line on the board.
@@ -85,6 +85,7 @@ Awards in addition to fastest, streak, comeback, accurate: `allAnswered` (no mis
 `settings.speed: false` gives full points to every correct answer regardless of time.
 
 ## Same room, next game
+Between any two games there is one screen, "Chơi gì tiếp?" (`NextUp`): on top the quiz that is in (cover, name, number of questions) with "Đổi bộ", below it the five modes, below them the class tools. Choosing another quiz only changes that disc and comes back here; nothing starts until a mode or a tool is pressed, which opens its lobby with everybody in the room, watchers of the last game included. A class tool in between keeps the disc. The end of a game ("Đổi chế độ", "Đổi bộ câu hỏi", which goes through the quiz list first), the end of the duels and the hall all lead here; the "Cho vào trận" sheet starts with the disc selected. "Chơi lại" stays one press. The first press (button or Space) within 3 s of the final film does nothing.
 Host command `{t:"switch", mode, quizId?, settings?}` from lobby, podium, awards or ended: the room keeps code, host key, players, tokens, avatars and bans, and opens the new mode's lobby. Phones follow without rejoining. Scores start fresh. Without an answer within 8 s, or when the quiz is gone, the room stays as it is and the projector says so; it never opens another room by itself.
 - The projector remembers the settings of each mode in the browser (`harre.sets`, the duels `harre.cup`) and sends them with `switch` and with a new room. Teams the host brings count more than the remembered device.
 - `roster` (ids) says who plays a quiz mode, `teams` their team in the same order. Everybody else, and whoever joins later, **watches**: a watcher is not in `players` at all, so no count, ranking, moment, award, film or wait can include one. Their phone says so and follows the question number; the three leaders appear once the projector has shown them. The next switch has everybody again unless it brings a roster. Tools always have everybody.

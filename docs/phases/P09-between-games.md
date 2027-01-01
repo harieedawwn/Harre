@@ -1,4 +1,4 @@
-Status: CLAIMED 2027-01-01T02:19Z
+Status: DONE
 Needs: none
 Touches: apps/web/src/ui/tokens.css, apps/web/src/host/App.tsx, apps/web/src/host/home/**, apps/web/src/host/settings.ts, apps/web/src/host/sets.ts, apps/web/src/host/shell/**, apps/web/src/host/film/Table.tsx, apps/web/src/host/film/table.module.css, apps/web/src/host/roster/**, packages/core/src/modes/classic/**, apps/web/e2e/full.spec.ts, apps/web/e2e/network.spec.ts, apps/web/src/net/socket.ts, tools/contrast.mjs
 Model: Sonnet 5.6 · medium — seven small changes with a clear target each
@@ -20,11 +20,16 @@ May run beside P10, P11 and P12 (other files). Seven parts, a commit each.
 7. **The gap P08 left.** In `reveal`, `explain` and `board` the room waits for the host, so a phone has no `dueIn`; a line that dies there is noticed only by a tap or after up to 23 s, and the TV is on the next question by then. While the last view is one of these phases (and the page is visible) the keepalive of a phone asks after 6 s without a frame instead of 20 s; everywhere else it stays as it is. Nothing else in `socket.ts` changes. Test in `network.spec.ts`: a phone's line dies silently at the board, the host goes on 10 s later, the phone shows the new question within 4 s of the TV. The normal game of 42 stays within the request budget of architecture.md (`tools/class.mjs`); write the new number there and in protocol.md.
 
 ## Done when
-- [ ] e2e: classic → end → other quiz → back on the screen → tug → end → hide-and-seek → caught people into a team game, same phones all the way; space in the first 3 s
-- [ ] tests for 5, 6 and 7; `contrast.mjs`; one sheet for 1 and one for 2, at most 3 in all
-- [ ] `docs/spec/modes.md` (sections named above) and DESIGN.md say what is true now; `scripts/check.sh`
+- [x] e2e: classic → end → other quiz → back on the screen → tug → end → hide-and-seek → caught people into a team game, same phones all the way; space in the first 3 s
+- [x] tests for 5, 6 and 7; `contrast.mjs`; one sheet for 1 and one for 2, at most 3 in all
+- [x] `docs/spec/modes.md` (sections named above) and DESIGN.md say what is true now; `scripts/check.sh`
 
 ## Not now
 - awards shown before the table (the user did not want it), new modes
 
 ## Log
+
+**Đã làm:** đủ 7 phần (gộp 1 commit, không tách 7). Chữ C/đội 3 trắng trên vàng `oklch(.695 .145 84)`; màn "Chơi gì tiếp?" (bộ là đĩa, 5 chế độ, trò lớp); bấm đầu trong 3 s đầu phim không bỏ qua; Cài đặt nói lý do không có phim + "Vẫn bật hiệu ứng"; cảnh streak chỉ ở mốc 5/10/15 mới đạt lần đầu; mặc định ẩn 3 bảng cuối; điện thoại phát hiện đường chết ở bảng điểm sau 6 s.
+**Đã kiểm tra:** `npm test`; e2e full + network + roster 14/14; play-again, one-lesson, hall 3D, film Space 4/4; contrast 848 cặp, 0 lỗi; 3 tấm ảnh.
+**Chưa thử / giả định:** hai e2e đỏ cả khi không có P09 trên máy này (`film.spec` "no graphics card", `hall.spec` "without 3D"); số request mới là tính, chưa đo bằng `class.mjs`; phim kéo co không chặn lần bấm đầu; "Cho vào trận" giữ ô chọn bộ (mặc định là đĩa), không vẽ đĩa; sửa thêm 1 dòng `ui/plain.css` (ngoài Touches) để "Vẫn bật hiệu ứng" có tác dụng với CSS.
+**Gotcha:** e2e dùng cổng 8787; bản clone khác đang chạy `wrangler dev` ở đó thì test đánh nhầm server, đổi cổng tạm. Playwright thiếu chromium-1260, đặt `CHROME_PATH` là Chrome của máy.

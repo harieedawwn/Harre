@@ -61,6 +61,7 @@ test("the film fits the game, and Space leaves it at any moment without touching
     await expect(film(page)).toHaveAttribute("data-story", id);
     await expect(page.locator(LIVE)).toBeVisible({ timeout: 20_000 });
     expect(await page.evaluate(() => (window as unknown as { live: { scene: { reel: { segs: { id: string }[] } } } }).live.scene.reel.segs.map((s) => s.id).join(" "))).toBe(scenes);
+    await page.waitForTimeout(3000); // a first press sooner than this is taken for a slip
     // any moment of the film: its clock is put there by hand, the rest is real
     const at = await page.evaluate((k) => { const s = (window as unknown as { live: { scene: { t: number; secs: number } } }).live.scene; return (s.t = s.secs * 0.9 * k); }, Math.random());
     await page.waitForTimeout(120);

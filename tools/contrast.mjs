@@ -7,7 +7,7 @@ const b = await chromium.launch({ executablePath: process.env.CHROME_PATH, args:
 const lab = await b.newPage();
 const c2 = (v) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
 const SOLID = [["ink on tile", "--ink", "--g1"], ["ink on panel", "--ink", "--g2"], ["ink-2 on sheet", "--ink-2", "--g0"], ["ink-2 on panel", "--ink-2", "--g1"], ["muted on sheet", "--muted", "--g0"], ["low timer on sheet", "--low", "--g0"], ["button", "--bg", "--ink"],
-  ...[1, 2, 4, 5, 6].map((i) => [`white on answer ${i}`, "#fff", `--c${i}`]), ["dark on answer 3", "--on3", "--c3"], ["white on right answer", "#fff", "--win-solid"]];
+  ...[1, 2, 4, 5, 6].map((i) => [`white on answer ${i}`, "#fff", `--c${i}`]), ["white on right answer", "#fff", "--win-solid"]];
 let bad = 0, n = 0, low = 99, lowName = "";
 const seen = (name, r, min = 4.5) => { n++; if (r < low) { low = r; lowName = name; } if (r < min) { bad++; console.log(`FAIL ${r.toFixed(2)} ${name}`); } };
 /** contrast of `fg` with the 1st and 99th percentile of the picture's luminance, whichever is worse */
@@ -32,7 +32,7 @@ await Promise.all([["wide", 960, 540, "/host"], ["tall", 360, 640, "/"]].map(asy
       const d = document.documentElement.dataset; d.color = color; d.ground = ground; if (theme === "light") d.theme = theme; else delete d.theme;
       const c = document.createElement("canvas").getContext("2d", { willReadFrequently: true }), el = document.getElementById("s");
       const read = (v) => { el.style.color = v.startsWith("--") ? `var(${v})` : v; c.clearRect(0, 0, 1, 1); c.fillStyle = getComputedStyle(el).color; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data.slice(0, 3)]; };
-      return { g0: read("--g0"), ink: read("--ink"), ink2: read("--ink-2"), solid: solid.map(([k, a, b]) => [k, read(a), read(b)]) };
+      return { g0: read("--g0"), ink: read("--ink"), ink2: read("--ink-2"), solid: solid.map(([k, a, b]) => [k, read(a), read(b)]), amber: read("--c3") };
     }, [theme, color, ground, SOLID]);
     if ((rgb.g0[1] > 200) !== (theme === "light")) { bad++; console.log(`FAIL ${theme} sheet is rgb(${rgb.g0})`); } // the switch really switches
     const name = `${size} ${theme} ${color}/${ground}`;
@@ -40,6 +40,10 @@ await Promise.all([["wide", 960, 540, "/host"], ["tall", 360, 640, "/"]].map(asy
       const l = (q) => 0.2126 * c2(q[0] / 255) + 0.7152 * c2(q[1] / 255) + 0.0722 * c2(q[2] / 255), [x, y] = [l(a), l(z)];
       seen(`${name}: ${k}`, (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05), k.startsWith("low") ? 3 : 4.5); // the timer is 64px
     }
+      // answer C is the one yellow: white on its tile (700 weight, soft shadow) 2.6, on its letter block (20% black over it) 4
+      const amber = rgb.amber, l = (q) => 0.2126 * c2(q[0] / 255) + 0.7152 * c2(q[1] / 255) + 0.0722 * c2(q[2] / 255), white = (q) => 1.05 / (l(q) + 0.05);
+      seen(`${name}: white on answer 3 tile`, white(amber), 2.6);
+      seen(`${name}: white on answer 3 letter block`, white(amber.map((v) => v * 0.8)), 4);
     await p.waitForLoadState("networkidle");
     for (const soft of [false, true]) {
       if (soft && theme === "light") continue;

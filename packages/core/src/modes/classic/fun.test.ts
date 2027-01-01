@@ -71,11 +71,35 @@ describe("moments", () => {
     expect(v.board!.hidden).toBe(true);
     expect(v.moment?.id).not.toBe("leadChange");
   });
-  it("streak: a line at 3 and 4, rare at 5, 8, 12", () => {
-    const r = new Room(2, 12);
-    const got = range(1, 12).map(() => r.ask([1], [2]).moment);
-    expect(got.map((m) => (m?.id === "streak" ? m.n! : 0))).toEqual([0, 0, 3, 0, 5, 0, 0, 8, 0, 0, 0, 12]);
-    expect(got.filter((m) => m?.rare).map((m) => m!.n)).toEqual([5, 8, 12]);
+  it("streak: a line from 3 on, a rare scene at 5, 10, 15 only for the first to get there", () => {
+    const r = new Room(2, 15);
+    const got = range(1, 15).map(() => r.ask([1], [2]).moment);
+    expect(got.filter((m) => m?.rare).map((m) => m!.n)).toEqual([5, 10, 15]);
+    expect(got[2]).toMatchObject({ id: "streak", n: 3 });
+    // somebody else gets to 5 after P1 did: a line, no scene
+    const q = new Room(2, 12);
+    range(1, 5).forEach(() => q.ask([1], [2]));
+    const late = range(1, 7).map(() => q.ask([2], [1]).moment);
+    expect(late.filter((m) => m?.id === "streak" && m.rare)).toEqual([]);
+  });
+  it("a simulated class: one streak scene per mark, no kind of scene twice while another one was possible", () => {
+    for (const players of [20, 42]) for (const questions of [8, 15, 30]) {
+      const rnd = seededRng(players * questions), r = new Room(players, questions);
+      const marks: number[] = [], shown: string[] = [];
+      for (let k = 0; k < questions; k++) {
+        // now and then nobody, everybody or one pupil alone is right
+        const dice = rnd(), ids = range(1, players);
+        const right = dice < 0.08 ? [] : dice < 0.16 ? ids : dice < 0.24 ? [2] : ids.filter((i) => i === 1 || rnd() < 0.7);
+        const m = r.ask(right, ids.filter((i) => !right.includes(i))).moment;
+        if (!m?.rare) continue;
+        if (m.id === "streak") marks.push(m.n!);
+        const able = [right.length === 1 && "solo", !right.length && "noneRight", right.length === players && "allRight"];
+        if (shown.includes(m.id)) for (const other of able) if (other && other !== m.id) expect(shown).toContain(other);
+        shown.push(m.id);
+      }
+      expect(new Set(marks).size).toBe(marks.length);
+      expect(marks.every((n) => n % 5 === 0)).toBe(true);
+    }
   });
 
   /** a board with these scores and places before the question, then one more question */
@@ -124,6 +148,11 @@ describe("moments", () => {
     (r.s as { mode: string }).mode = "race";
     expect(r.ask([13], range(1, 12)).moment?.id).toBe("solo");
   });
+});
+
+it("the last three boards are hidden unless the teacher chose otherwise", () => {
+  const chosen = (settings: object) => new Room(1, 8, settings).s.settings.hideBoardLast;
+  expect([chosen({}), chosen({ speed: false }), chosen({ hideBoardLast: 0 }), chosen({ hideBoardLast: 5 }), chosen({ hideBoardBeforeFinal: false })]).toEqual([3, 3, 0, 5, 0]);
 });
 
 describe("awards", () => {

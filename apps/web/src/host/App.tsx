@@ -57,6 +57,8 @@ type Msg = Record<string, unknown> & { t: string };
 const SWITCH_MS = 8000;
 /** What is on screen without a room, or over a finished game. */
 type Page = { p: "home" } | { p: "mode"; quiz: LibraryItem; back?: Page } | { p: "quiz" } | { p: "next" } | { p: "library"; back: Page };
+/** the first press on the film within this long is a slip: it does nothing */
+const GUARD_MS = 3000;
 
 /** Screens that differ by this key are joined by a shared-element transition; inside one key the screen animates itself. */
 const sceneOf = (v: AnyHostView | null) => (!v ? "" : viewMode(v) === "tug" && (v.phase === "intro" || v.phase === "open" || v.phase === "podium") ? "tug:pull" : OVER.has(v.phase) ? `${viewMode(v)}:over` : v.phase === "intro" || v.phase === "open" || v.phase === "closed" || v.phase === "reveal" ? `${viewMode(v)}:play` : `${viewMode(v)}:${v.phase}`);
@@ -96,6 +98,8 @@ export function App() {
   /** a room of this browser that is still running, while this page shows home */
   const [open, setOpen] = useState<Room | null>(null);
   const conn = useRef<Conn | null>(null);
+  /** the quiz chosen for the next game, if it is not the room's own; a class tool in between keeps it */
+  const [other, setOther] = useState<LibraryItem | null>(null);
   const pressed = useRef<{ c: object; at: string; t: number } | null>(null), fresh = useRef(false);
   /** the room refused what `next` asked for */
   const lost = useRef<(() => void) | null>(null);
@@ -227,6 +231,7 @@ export function App() {
     const r = current();
     if (r) end(r);
     setPage({ p: "home" });
+    setOther(null);
     setMenu(false);
     setDown(null);
     show(null);
@@ -241,6 +246,7 @@ export function App() {
     setBusy(true);
     cmd({ t: "switch", mode, ...(same ? {} : { quizId: quizId || "sample" }), ...pick, settings });
     markPlayed(quizId ?? r?.quizId ?? "", mode);
+    if (quizId !== undefined) setOther((d) => (d && d.id === quizId ? d : null));
     if (r && quizId !== undefined) enter({ ...r, quizId: quizId || undefined });
     const check = () => {
       clearTimeout(timer);
@@ -258,39 +264,42 @@ export function App() {
   const chosen = useMemo(() => picked(current()?.quizId), [view?.code, view?.phase, kept]); // eslint-disable-line react-hooks/exhaustive-deps
   const query = useSearch();
   const shelf = !view && page.p === "home" && new URLSearchParams(query).has("questions"), sets = !view && page.p === "home" && new URLSearchParams(query).has("library");
-  const playing = itemOf(current()?.quizId ?? "");
+  const disc = other ?? itemOf(current()?.quizId ?? "");
+  const toNextUp = () => vt(() => setPage({ p: "next" })), toDiscs = () => vt(() => setPage({ p: "quiz" }));
   const over = view && OVER.has(view.phase);
   const under = useUnder(view && "boost" in view ? (view as QuizView) : null, now);
   const inRoom = view && !((over || viewMode(view) === "hall") && page.p !== "home");
-  useTheme(inRoom ? ("theme" in view ? view.theme : null) : page.p === "mode" ? page.quiz.theme : null);
+  useTheme(inRoom ? ("theme" in view ? view.theme : null) : page.p === "mode" ? page.quiz.theme : page.p === "next" ? disc.theme : null);
 
   let body: ReactNode, strip: ReactNode = null;
   if (inRoom) {
     const Screen = SCREENS[viewMode(view)];
     body = Screen ? (
-      <Suspense fallback={null}><Screen v={view} cmd={cmd} now={now} onNew={leave} quizId={current()?.quizId ?? ""} onGame={next} onNext={() => vt(() => setPage({ p: "next" }))}
-        onAgain={() => next(viewMode(view))} onMode={() => vt(() => setPage({ p: "mode", quiz: playing }))} onQuiz={() => vt(() => setPage({ p: "quiz" }))} onKeep={chosen && (() => setKeep(chosen))} /></Suspense>
+      <Suspense fallback={null}><Screen v={view} cmd={cmd} now={now} onNew={leave} quizId={modeOf(viewMode(view))?.group === "tool" ? disc.id : current()?.quizId ?? ""} onGame={next} onNext={toNextUp}
+        onAgain={() => next(viewMode(view))} onMode={toNextUp} onQuiz={toDiscs} onKeep={chosen && (() => setKeep(chosen))} /></Suspense>
     ) : (
       <>
         <Game view={under!} prog={prog} cmd={cmd} now={now} busy={busy} scale={prefs.textScale} onAgain={() => next(viewMode(view))}
-          onMode={() => vt(() => setPage({ p: "mode", quiz: playing }))} onQuiz={() => vt(() => setPage({ p: "quiz" }))} onHome={leave} onKeep={chosen && (() => setKeep(chosen))} />
+          onMode={toNextUp} onQuiz={toDiscs} onHome={leave} onKeep={chosen && (() => setKeep(chosen))} />
         <BoostLayer view={view as QuizView} now={now} card={(x, at) => <Boost x={x} at={at} />} />
       </>
     );
     if (view.phase !== "lobby") strip = <><b style={{ viewTransitionName: "code" }} aria-label={`${t("join.codeLabel")} ${view.code}`}>{view.code}</b>{view.locked && <Icon n="lock" />}<span data-wide>{location.host}</span></>;
   } else if (page.p === "mode") {
     const quiz = page.quiz;
-    body = <Chooser quiz={quiz} busy={busy} err={err} onBack={() => vt(() => setPage(page.back ?? { p: "home" }))} onMode={(m) => (view ? next(m, quiz.id) : void create(m, quiz.id || undefined))} onHide={view ? () => next("picker") : undefined} />;
+    body = <Chooser quiz={quiz} busy={busy} err={err} onBack={() => vt(() => setPage(page.back ?? { p: "home" }))} onMode={(m) => void create(m, quiz.id || undefined)} />;
   } else if (page.p === "next" && view) {
-    body = <NextUp busy={busy} onBack={() => vt(() => setPage({ p: "home" }))} onQuiz={(quiz) => vt(() => setPage({ p: "mode", quiz }))} onTool={(m) => next(m)} />;
+    body = <NextUp quiz={disc} busy={busy} onBack={() => vt(() => setPage({ p: "home" }))} onChange={toDiscs}
+      // a tool plays no quiz: the disc stays in. The hall from the hall is just going back to it
+      onMode={(m) => (m === "hall" && viewMode(view) === "hall" ? vt(() => setPage({ p: "home" })) : next(m, modeOf(m)?.needsQuiz ? disc.id : undefined))} />;
   } else if (page.p === "quiz" && view) {
-    body = <QuizPicker busy={busy} onBack={() => vt(() => setPage({ p: "home" }))} onPick={(x) => next(viewMode(view), x.id)} />;
+    body = <QuizPicker busy={busy} onBack={toNextUp} onPick={(x) => { setOther(x); toNextUp(); }} />;
   } else if (sets) {
     body = <Suspense fallback={null}><Sets busy={busy} onOpen={(quiz) => { setErr(null); vt(() => setPage({ p: "mode", quiz, back: page })); }} /></Suspense>;
   } else if (shelf || (page.p === "library" && view)) {
     const back = page.p === "library" ? page.back : null;
     body = <Suspense fallback={null}><QuestionLibrary busy={busy} onBack={() => (back ? vt(() => setPage(back)) : go("/host"))}
-      onPlay={(quiz) => { setErr(null); if (view && back?.p === "quiz") next(viewMode(view), quiz.id); else vt(() => setPage({ p: "mode", quiz, back: page })); }} /></Suspense>;
+      onPlay={(quiz) => { setErr(null); if (view) { setOther(quiz); toNextUp(); } else vt(() => setPage({ p: "mode", quiz, back: page })); }} /></Suspense>;
   } else {
     body = <Home busy={busy} err={err} onQuiz={(quiz) => { setErr(null); vt(() => setPage({ p: "mode", quiz })); }} onTool={(m) => void create(m)}
       top={open && <OpenRoom code={open.code} busy={busy} onBack={() => { setBusy(true); enter(open); connect(open.code, open.hostKey); }} onEnd={() => { end(open); setOpen(null); }} />} />;
@@ -410,6 +419,13 @@ function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz, o
     const id = setTimeout(() => settle(false), canFilm() ? (stands ? ROPE_MS : ROPE_MS + LATE_MS) : ROPE_STILL_MS);
     return () => clearTimeout(id);
   }, [rope, settle, stands]);
+  const guard = useRef({ at: 0, slipped: false }), rolling = !!story && ending;
+  useEffect(() => { if (rolling) guard.current = { at: performance.now(), slipped: false }; }, [rolling]);
+  const skip = () => {
+    const g = guard.current;
+    if (!g.slipped && performance.now() - g.at < GUARD_MS) g.slipped = true;
+    else settle(false);
+  };
   // phones say their place once the prints lie still
   const still = useCallback(() => cmd({ t: "told" }), [cmd]);
   const missing = missingPlayers(viewMode(v), v.players.length);
@@ -445,7 +461,7 @@ function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz, o
   if (v.phase === "board") return <>{screen}{next}</>;
   // a second press never waits: the scene hands over what it has
   if (rope) return <>{screen}<Ctl primary={{ label: t("film.skip"), onClick: () => (canFilm() && seen && !stop ? setStop(true) : settle(false)) }} /></>;
-  if (story && ending) return <><Hushed by="film" /><Film story={story} all={v.players} onPrints={take} onDone={settle} /><Ctl primary={{ label: t("film.skip"), onClick: () => settle(false) }} /></>;
+  if (story && ending) return <><Hushed by="film" /><Film story={story} all={v.players} onPrints={take} onDone={settle} /><Ctl primary={{ label: t("film.skip"), onClick: skip }} /></>;
   if (!story) return null;
   return <Table key={v.code + v.qi} v={v} story={story} prints={prints.current} frozen={film === "froze"} onStill={still} onAwards={() => v.phase === "podium" && cmd({ t: "next" })}
     ways={race && [[t("race.next"), () => cmd({ t: "raceAgain", ids: draw(race, race.line.length < 8 ? Math.max(race.line.length, Math.min(8, v.players.length)) : 8) })], [t("race.again"), () => cmd({ t: "raceAgain", ids: race.line })]]}

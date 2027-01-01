@@ -24,6 +24,7 @@ Whole class against a local server: `node tools/class.mjs` (42 bots in every mod
 
 ## Request budget per game (42 phones, 20 questions)
 Worker: ~3 per phone (ws upgrade, media pack, join) + host ≈ 130. DO: 42 connects + ~1,100 incoming msgs/20 ≈ 100. → several hundred games/day fit. The real risks are chatty clients and image requests, so:
+- While the room waits for the host (reveal, explain, board) a phone pings after 6 s without a frame. Calculated, not measured: at 20 s of such waiting per question that is at most ~2,500 messages ≈ 130 billed requests more (DO ≈ 230 a game), fewer if auto-answered pings are free.
 - Images reach the projector as ONE media pack per game (`GET /m/<quizId>/<hash>`). Phones get single pictures (`…/<file>`, immutable) only for pinpoint and in tug, where the next question's are fetched ahead. Phones may hide images (host setting).
 - Clients rate-limit themselves; the DO drops >10 msgs/s per socket.
 - The hall (42 phones tapping wildly for 10 minutes; `node tools/class.mjs hall`, `worker/test/hall.test.ts`): at most 507 messages a phone, 1,171 billed requests with keepalive and connects (limit 1,300), 0 rows for walking and emotes.

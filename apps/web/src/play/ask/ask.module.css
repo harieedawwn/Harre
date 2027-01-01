@@ -15,9 +15,10 @@
 .answers{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .list{display:grid;gap:7px}
 .choice{position:relative;min-height:50px;display:flex;align-items:stretch;padding:0;border:0;border-radius:var(--r-tile);overflow:hidden;background:var(--cc);color:#fff;text-align:left;font:700 18px/1.3 var(--font-body);touch-action:manipulation;transition:transform .1s var(--ease-out)}
-.choice[data-i="0"]{--cc:var(--c1)}.choice[data-i="1"]{--cc:var(--c2)}.choice[data-i="2"]{--cc:var(--c3);color:var(--on3)}.choice[data-i="3"]{--cc:var(--c4)}.choice[data-i="4"]{--cc:var(--c5)}.choice[data-i="5"]{--cc:var(--c6)}
+.choice[data-i="0"]{--cc:var(--c1)}.choice[data-i="1"]{--cc:var(--c2)}.choice[data-i="2"]{--cc:var(--c3);color:var(--on3);text-shadow:var(--ts3)}.choice[data-i="3"]{--cc:var(--c4)}.choice[data-i="4"]{--cc:var(--c5)}.choice[data-i="5"]{--cc:var(--c6)}
 .choice:active:not(:disabled){transform:scale(.98)}
 .letter{flex:none;width:44px;display:grid;place-items:center;font:800 22px/1 var(--font-display);background:oklch(0 0 0/.16)}
+.choice[data-i="2"] .letter{background:oklch(0 0 0/.2)}
 .words{flex:1;min-width:0;align-self:center;padding:7px 12px;overflow-wrap:anywhere}
 .words img{display:block;max-width:100%;height:clamp(52px,11vh,130px);object-fit:contain;margin:0 auto 2px}
 .list[data-size="l"] .choice{min-height:clamp(50px,9vh,78px);font-size:19px}

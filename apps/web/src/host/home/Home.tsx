@@ -59,10 +59,10 @@ export function JoinField() {
   );
 }
 
-const Tools = ({ busy, onTool, but }: { busy: boolean; onTool: (id: ModeId) => void; but?: ModeId }) => (
+const Tools = ({ busy, onTool }: { busy: boolean; onTool: (id: ModeId) => void }) => (
     <ul className={s.tools}>
-      {MODES.filter((m) => m.group === "tool" && m.id !== but).map((m) => (
-        <li key={m.id}><button type="button" disabled={busy} onClick={() => onTool(m.id)}><ModePic id={m.id} /><span className="x">{t(`mode.${m.id}.name`)}</span><small>{t(`mode.${m.id}.desc`)}</small></button></li>
+      {MODES.filter((m) => m.group === "tool").map((m) => (
+        <li key={m.id}><button type="button" disabled={busy} aria-label={t(`mode.${m.id}.name`)} onClick={() => onTool(m.id)}><ModePic id={m.id} /><span className="x">{t(`mode.${m.id}.name`)}</span><small>{t(`mode.${m.id}.desc`)}</small></button></li>
       ))}
     </ul>
 );
@@ -101,8 +101,8 @@ export function Home({ busy, err, onQuiz, onTool, top }: { /** a line above ever
   );
 }
 
-/** Mode chooser; also opened from the end of a game ("another mode"). A poster opens the lobby at once; the bar's button takes the marked one. */
-export function Chooser({ quiz, busy, err, onBack, onMode, onHide }: { /** between two games: hide-and-seek with the same people */ onHide?: () => void; quiz: LibraryItem; busy: boolean; err: string | null; onBack: () => void; onMode: (id: ModeId) => void }) {
+/** Mode chooser of a new room. A poster opens the lobby at once; the bar's button takes the marked one. */
+export function Chooser({ quiz, busy, err, onBack, onMode }: { quiz: LibraryItem; busy: boolean; err: string | null; onBack: () => void; onMode: (id: ModeId) => void }) {
   const list = MODES.filter((m) => m.group === "quiz");
   const [on, setOn] = useState<ModeId>(list.some((m) => m.id === quiz.mode) ? quiz.mode! : "classic");
   const mark = useRef<HTMLButtonElement>(null);
@@ -118,7 +118,7 @@ export function Chooser({ quiz, busy, err, onBack, onMode, onHide }: { /** betwe
           </button></li>
         ))}
       </ul>
-      <Ctl primary={{ label: busy ? t("host.creating") : t("host.create"), onClick: () => onMode(on), disabled: busy }}><Sec onClick={onBack}>{t("editor.back")}</Sec>{onHide && <Sec onClick={onHide} disabled={busy}>{t("mode.picker.name")}</Sec>}</Ctl>
+      <Ctl primary={{ label: busy ? t("host.creating") : t("host.create"), onClick: () => onMode(on), disabled: busy }}><Sec onClick={onBack}>{t("editor.back")}</Sec></Ctl>
     </main>
   );
 }
@@ -134,13 +134,24 @@ export function QuizPicker({ busy, onBack, onPick }: { busy: boolean; onBack: ()
   );
 }
 
-/** The hall goes on: a quiz (then its mode) or another class tool, with the same people. */
-export function NextUp({ busy, onBack, onQuiz, onTool }: { busy: boolean; onBack: () => void; onQuiz: (x: LibraryItem) => void; onTool: (id: ModeId) => void }) {
+/** "Chơi gì tiếp?", between any two games: the quiz is the disc that is in, the modes and the class tools play it. Nothing starts by itself. */
+export function NextUp({ quiz, busy, onBack, onChange, onMode }: { quiz: LibraryItem; busy: boolean; onBack: () => void; onChange: () => void; onMode: (id: ModeId) => void }) {
   return (
     <main className={s.home}>
       <header className={s.top}><h1 className="x">{t("hall.next")}</h1></header>
-      <section aria-label={t("home.quizzes")}><Library onOpen={onQuiz} busy={busy} edit={false} /></section>
-      <section aria-label={t("home.tools")}><Tools busy={busy} onTool={onTool} but="hall" /></section>
+      <section className={`${s.card} ${s.disc}`} data-testid="disc" aria-label={t("home.quizzes")}>
+        <Cover id={quiz.id || "sample"} theme={quiz.theme} two>
+          <h3 className="x">{quiz.title}</h3>
+          <p>{quiz.n !== undefined && t("home.questionCount", { n: quiz.n })}</p>
+        </Cover>
+        <button type="button" className={s.btn} disabled={busy} onClick={onChange}>{t("next.change")}</button>
+      </section>
+      <ul className={`${s.posters} ${s.console}`}>
+        {MODES.filter((m) => m.group === "quiz").map((m) => (
+          <li key={m.id}><button type="button" disabled={busy} onClick={() => onMode(m.id)}><ModePic id={m.id} /><b className="x">{t(`mode.${m.id}.name`)}</b></button></li>
+        ))}
+      </ul>
+      <section aria-label={t("home.tools")}><Tools busy={busy} onTool={onMode} /></section>
       <Ctl><Sec onClick={onBack}>{t("editor.back")}</Sec></Ctl>
     </main>
   );

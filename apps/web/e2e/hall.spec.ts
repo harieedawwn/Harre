@@ -63,7 +63,6 @@ test("hall in 3D: a tap walks the figure, sit, raise a hand, speak, back, reload
 
   // on to a quiz with the same people
   await button(host, "hall.next").click();
-  await host.getByRole("button", { name: `${vi["home.play"]} ${vi["home.sample"]}` }).click();
   await host.getByRole("button", { name: vi["mode.classic.name"] }).click();
   await expect(p.getByText(vi["hall.listen"])).toBeVisible(); // still seated
   await button(host, "lobby.hostStart").click();

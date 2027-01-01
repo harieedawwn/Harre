@@ -44,7 +44,7 @@ export type Settings = z.infer<typeof Settings>;
 
 export const DEFAULT_SETTINGS: Settings = {
   phoneResult: "atBoard",
-  hideBoardLast: 0,
+  hideBoardLast: 3,
   speed: true,
   guess: true,
   partial: false,

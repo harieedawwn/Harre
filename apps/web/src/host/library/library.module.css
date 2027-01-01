@@ -77,6 +77,7 @@
 .choices li[data-i="1"]{--cc:var(--c2)}.choices li[data-i="2"]{--cc:var(--c3);--ton:var(--on3)}.choices li[data-i="3"]{--cc:var(--c4)}.choices li[data-i="4"]{--cc:var(--c5)}.choices li[data-i="5"]{--cc:var(--c6)}
 .choices li[data-i=n]{--cc:var(--g3)}
 .choices b{align-self:stretch;flex:none;display:grid;place-items:center;width:44px;min-height:44px;border-radius:var(--r-ctl) 0 0 var(--r-ctl);background:var(--cc);color:var(--ton);font:800 18px/1 var(--font-display)}
+.choices li[data-i="2"] b{background:var(--lt3),var(--cc)}
 .choices li>span{flex:1;min-width:0;padding:8px 0;line-height:1.4}
 .choices .pic{margin-top:6px}.choices .pic img{max-height:110px}
 .choices li[data-ok]{box-shadow:inset 0 0 0 3px var(--ink);font-weight:700}

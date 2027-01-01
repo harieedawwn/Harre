@@ -9,7 +9,7 @@ button,input,select,textarea { font:inherit; color:inherit; }
 button { cursor:pointer; -webkit-tap-highlight-color:transparent; }
 button:disabled { opacity:.5; cursor:default; }
 :focus-visible { outline:3px solid var(--ring); outline-offset:2px; }
-@media (prefers-reduced-motion: reduce) { * { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
+@media (prefers-reduced-motion: reduce) { :root:not([data-force]) * { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
 :root[data-motion=off] * { animation:none !important; transition:none !important; }
 /* words of the projector prompt (intro masks) */
 .w{display:inline-block;overflow:hidden;vertical-align:bottom;padding:.16em .04em .08em;margin:-.16em -.04em -.08em}

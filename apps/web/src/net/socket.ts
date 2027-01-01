@@ -5,6 +5,9 @@ const retryDelay = (tries: number) => 200 + Math.random() * BACKOFF[Math.min(tri
 /** close code of a socket that another tab of the same player replaced */
 const REPLACED = 4001;
 const PING_MS = 20000;
+/** a phone on a screen where the room waits for the host (no `dueIn`) asks this soon after the last frame */
+const IDLE_MS = 6000;
+const HOSTS_TURN = new Set(["reveal", "explain", "board"]);
 
 export interface ConnOpts {
   url: () => string;
@@ -46,6 +49,7 @@ export class Conn {
   private everOpen = false;
   private dead = false;
   private pingTimer = 0;
+  private idleTimer = 0;
   private retryTimer = 0;
   private sent: Sent | null = null;
   private openAt = 0;
@@ -152,6 +156,7 @@ export class Conn {
     removeEventListener("pointerdown", this.onTap);
     net?.removeEventListener?.("change", this.onNet);
     clearInterval(this.pingTimer);
+    clearInterval(this.idleTimer);
     clearTimeout(this.retryTimer);
     clearTimeout(this.dueTimer);
     this.alive();
@@ -234,6 +239,8 @@ export class Conn {
       clearInterval(this.pingTimer);
       // a line that has just brought a frame is alive: no message needed (the rope sends one every second)
       this.pingTimer = window.setInterval(() => { if (Date.now() - this.heard > 5000) this.probe(); }, PING_MS);
+      clearInterval(this.idleTimer);
+      if (!this.o.url().includes("role=host")) this.idleTimer = window.setInterval(() => { if (HOSTS_TURN.has(this.phase) && document.visibilityState === "visible" && Date.now() - this.heard >= IDLE_MS) this.probe(); }, 500);
       this.o.onStatus?.("open");
       this.o.onOpen();
       this.sync(3);
@@ -263,6 +270,7 @@ export class Conn {
     ws.onclose = (ev) => {
       if (this.ws !== ws) return;
       clearInterval(this.pingTimer);
+      clearInterval(this.idleTimer);
       this.alive();
       if (this.dead) return;
       const first = !this.everOpen && this.tries === 0 && !!this.o.onFirstFail;

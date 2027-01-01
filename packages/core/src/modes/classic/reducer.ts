@@ -25,7 +25,7 @@ import { acceptedElapsed, judge, lateGrace, MULT, parsePoint, streakBonus, type 
 import { cleanName, normalizeAnswer, uniqueName } from "../../text-normalize.js";
 import { resolveTheme } from "../../theme.js";
 import { cloneState, type InitParams, type Mode, type Out, type RestoredAnswer, type RoomEvent, type Soft, type Step, type Typed } from "../types.js";
-import { computeAwards, pickMoment } from "./fun.js";
+import { computeAwards, pickMoment, streakMark } from "./fun.js";
 
 /** from this many right answers in a row a name carries a flame */
 export const FLAME_FROM = 3;
@@ -115,6 +115,9 @@ export interface ClassicState {
   lastMoment: string | null;
   /** the previous board had a rare one: the next question gets none */
   lastRare: boolean;
+  /** kinds of rare scene this game has shown, and the highest streak mark anybody has reached */
+  rareShown: string[];
+  topMark: number;
   /** sole leader at the previous board */
   leader: string | null;
   /** question the fewest got right: how many, and the quickest of them */
@@ -347,6 +350,8 @@ function enterBoard(s: S, now: number, out: Out[]) {
   s.moment = pickMoment(s, { ranks: !hidden && (s.mode as string) === "classic", lead: showLead && lead && s.leader && lead.id !== s.leader ? lead : null });
   s.lastMoment = s.moment?.id ?? null;
   s.lastRare = !!s.moment?.rare;
+  if (s.moment?.rare) s.rareShown.push(s.moment.id);
+  for (const p of s.players) s.topMark = Math.max(s.topMark, streakMark(p.streak));
   if (lead) s.leader = lead.id;
   for (const { p, rank } of ranked) {
     p.boardRank = rank;
@@ -527,6 +532,8 @@ function wake(s: S, ev: Extract<RoomEvent, { e: "wake" }>, now: number) {
   s.moment ??= null;
   s.lastMoment ??= null;
   s.lastRare ??= false;
+  s.rareShown ??= [];
+  s.topMark ??= 0;
   s.leader ??= null;
   s.hardest ??= null;
   s.finish ??= false;
@@ -825,6 +832,8 @@ function init(p: InitParams): S {
     moment: null,
     lastMoment: null,
     lastRare: false,
+    rareShown: [],
+    topMark: 0,
     leader: null,
     hardest: null,
     finish: false,

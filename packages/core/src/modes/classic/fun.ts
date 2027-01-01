@@ -3,8 +3,8 @@ import type { AwardId, HostView, Moment } from "../../protocol.js";
 import { ranking, scored, type ClassicState, type Player } from "./reducer.js";
 
 type S = ClassicState;
-/** a streak is a rare moment at 5, 8, 12, 16 … */
-const mark = (n: number) => n === 5 || (n >= 8 && n % 4 === 0);
+/** a streak fills the screen at 5, 10, 15 …, and only for the first one to get that far in this game */
+export const streakMark = (n: number) => n - (n % 5);
 export const MAX_AWARDS = 6;
 
 /** What the scores did on this question; `ranks` = the mode is won by these scores and the board is open, so places may be told. */
@@ -40,14 +40,16 @@ export function pickMoment(s: S, turn: Turn): Moment | null {
   if (got.length > 0 && right.length === 0) rare.push({ id: "noneRight" });
   if (got.length >= 8 && right.length === got.length) rare.push({ id: "allRight" });
   const hot = right.flatMap(([id]) => who(id) ?? []).sort((a, b) => b.streak - a.streak);
-  const long = hot.find((p) => mark(p.streak));
+  const long = hot.find((p) => p.streak % 5 === 0 && p.streak > s.topMark);
   if (long) rare.push({ id: "streak", playerId: long.id, name: long.name, n: long.streak });
   if (turn.lead) common.push({ id: "leadChange", playerId: turn.lead.id, name: turn.lead.name });
-  const warm = hot.find((p) => p.streak === 3 || p.streak === 4);
+  const warm = hot.find((p) => p.streak >= 3);
   if (warm) common.push({ id: "streak", playerId: warm.id, name: warm.name, n: warm.streak });
   if (right.length >= 2 && first) common.push({ id: "fastest", playerId: first.id, name: first.name, n: Math.round(right[0]![1].elapsed) });
   const fresh = (m: Moment) => m.id !== s.lastMoment;
-  const big = s.lastRare ? undefined : rare.find(fresh);
+  // the kind seen least this game goes first (the sort keeps "rarest first" among equals)
+  const times = (m: Moment) => s.rareShown.filter((id) => id === m.id).length;
+  const big = s.lastRare ? undefined : [...rare].sort((a, b) => times(a) - times(b))[0];
   return big ? { ...big, rare: true } : (common.find(fresh) ?? null);
 }
 

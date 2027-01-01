@@ -26,8 +26,10 @@
  --ring:light-dark(oklch(.2 0 0),#fff)}
 :root{
  /* answers: red, blue, amber, green; c5 and c6 only for teams five and six */
- --c1:oklch(.54 .2 25);--c2:oklch(.52 .19 262);--c3:oklch(.8 .155 78);--c4:oklch(.52 .125 156);--c5:oklch(.5 .09 205);--c6:oklch(.53 .115 50);
- --on3:oklch(.2 .04 70);
+ --c1:oklch(.54 .2 25);--c2:oklch(.52 .19 262);--c3:oklch(.695 .145 84);--c4:oklch(.52 .125 156);--c5:oklch(.5 .09 205);--c6:oklch(.53 .115 50);
+ --on3:#fff;
+ --ts3:0 1px 3px oklch(0 0 0/.35); /* white on amber: a soft shadow */
+ --lt3:linear-gradient(oklch(0 0 0/.2),oklch(0 0 0/.2)); /* a solid letter block of amber is a shade deeper */
  --win-solid:oklch(.52 .125 156);
  --lift:0 12px 32px oklch(0 0 0/.3);
  --font-display:"Archivo Wide","Archivo Wide Fallback",Archivo,system-ui,sans-serif;

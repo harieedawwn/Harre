@@ -138,3 +138,22 @@ test("a tap on a screen that stands still finds a dead line", async ({ page }) =
   await expect(page.locator("main")).toHaveAttribute("data-at", "open:1", { timeout: 4000 });
   host.close();
 });
+
+test("a phone whose line dies without a word at the board shows the next question with the projector", async ({ page }) => {
+  const room = await createRoom({ quiz: quiz(2), settings: { introMs: 1, closedMs: 1 } });
+  const host = await rawHost(room);
+  const l = await line(page);
+  await join(page, room.code, "Chờ bảng điểm");
+  await host.until((v) => v.players.length === 1);
+  host.send({ t: "start" });
+  await page.locator("[data-pad]:enabled").first().click();
+  await host.until((v) => v.phase === "reveal");
+  host.send({ t: "next" });
+  await expect(page.locator("main")).toHaveAttribute("data-at", "board:0");
+  l.frozen = true;
+  await page.waitForTimeout(10_000);
+  host.send({ t: "next" });
+  await host.until((v) => v.phase === "open");
+  await expect(page.locator("main")).toHaveAttribute("data-at", "open:1", { timeout: 4000 });
+  host.close();
+});

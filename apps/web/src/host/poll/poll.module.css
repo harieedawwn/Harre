@@ -9,6 +9,7 @@
 .track i{display:block;height:100%;background:color-mix(in oklab,var(--cc) 42%,var(--bg));transform-origin:0 50%;transform:scaleX(var(--p,0));transition:transform .7s var(--ease-out)}
 :global(:root[data-motion=low]) .track i{transition:none}
 .letter{flex:none;width:68px;height:68px;border-radius:var(--r-badge);background:var(--cc);color:var(--ton,white);display:grid;place-items:center;font:800 34px/1 var(--font-display)}
+.row2[data-i="2"] .letter{background:var(--lt3),var(--cc)}
 .otext{flex:1;min-width:0;font:600 calc(34px*min(var(--scale),1.25))/1.25 var(--font-body);overflow-wrap:anywhere;max-height:2.5em;overflow:hidden}
 .otext[data-long]{font-size:28px}
 .n{font:800 52px/1 var(--font-display);font-variant-numeric:tabular-nums;text-align:right}

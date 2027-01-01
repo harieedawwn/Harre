@@ -61,6 +61,7 @@ export function TeaStage({ v, now, over }: { v: TeaHostView; now: Now; /** the t
                 : <><b data-testid="tea-clock" data-low={(v.phase === "open" && len - time <= 16_000) || undefined}>{mmss(closed ? 0 : Math.min(Math.floor(len / 1000) * 1000, soon ? len : len - time)) /* 2:02, the gong is at 122.2 s */}</b>{title && <small>{title}</small>}</>}
             </div>
           </header>
+          {three && <div className={s.pov} data-pov aria-hidden><b /></div>}
           {([0, 1] as const).map((i) => <ShopBox key={i} v={v} side={i} shop={shops[i]} time={time} team={pair[i]} does={does} flat={!three} />)}
         </>
       )}

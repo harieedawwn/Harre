@@ -803,6 +803,8 @@
   "tea.remove": "Xóa {name}",
   "tea.bags": "Túi trong suốt",
   "tea.names": "Các đội tự đặt tên tiệm",
+  "tea.pov": "POV · {name}",
+  "tea.pov.set": "Góc nhìn người chơi",
   "tea.start": "Bắt đầu",
   "tea.needTeams": "Cần ít nhất 2 đội",
   "tea.fitLow": "Bộ câu hỏi này không có câu trắc nghiệm",

@@ -28,7 +28,8 @@ export function useStage(v: TeaHostView, shops: [TeaShop, TeaShop] | null, now: 
       phase: v.phase, at: v.at, openAt: v.openAt, closesAt: v.closesAt, clock: () => clockOf(time.current.v, time.current.now), paused: v.pausedAt !== null,
       shops, winner: v.winner, clear: v.cfg.clear, decider: v.decider, closed: t("tea.closed"),
       // where nobody is, the helper wears the clothes of somebody of the team
-      teams: (pair ?? []).map((i) => { const x = v.teams[i]!; return { name: signOf(x.name), seats: [0, 1, 2].map((k) => { const id = x.seats[k] ?? x.ids[k % Math.max(1, x.ids.length)] ?? ""; return { id, code: code.get(id) ?? "00000000", name: nameOf(v, id) }; }) }; }),
+      teams: (pair ?? []).map((i, side) => { const x = v.teams[i]!; return { name: signOf(x.name), seats: [0, 1, 2].map((k) => { const id = x.seats[k] ?? x.ids[k % Math.max(1, x.ids.length)] ?? ""; return { id, code: code.get(id) ?? "00000000", name: nameOf(v, id), on: !!x.seats[k] && !shops?.[side]?.help[k] && !!v.players.find((p) => p.id === id)?.connected }; }) }; }),
+      pov: v.cfg.pov !== false ? (name) => t("tea.pov", { name }) : null,
       codes: v.players.map((p) => p.avatar),
     };
   }, [v, shops]);

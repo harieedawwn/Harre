@@ -50,6 +50,7 @@ export function TeaLobby({ v, cmd }: { v: TeaHostView; cmd: (c: object) => void 
         </div>
         <div className={c.set}>
           <Switch label={t("tea.names")} on={v.cfg.names} onChange={(names) => cmd({ t: "teaSettings", settings: { names } })} />
+          <Switch label={t("tea.pov.set")} on={v.cfg.pov !== false} onChange={(pov) => cmd({ t: "teaSettings", settings: { pov } })} />
           <Switch label={t("tea.bags")} on={v.cfg.clear} onChange={(clear) => cmd({ t: "teaSettings", settings: { clear } })} />
         </div>
       </aside>

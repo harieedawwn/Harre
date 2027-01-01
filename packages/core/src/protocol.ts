@@ -722,9 +722,11 @@ export const TeaConfig = z.object({
   clear: z.boolean(),
   /** the teams name their shops; off = names from the safe list */
   names: z.boolean(),
+  /** now and then the projector looks over a player's shoulder; missing (a room from before) = on */
+  pov: z.boolean().optional(),
 });
 export type TeaConfig = z.infer<typeof TeaConfig>;
-export const DEFAULT_TEA_CONFIG: TeaConfig = { clear: false, names: true };
+export const DEFAULT_TEA_CONFIG: TeaConfig = { clear: false, names: true, pov: true };
 /**
  * setup = stations and names, all teams at once · tree = the host starts the next match · enter = both teams walk in · open = the match
  * closing = after the gong · count = the counts, until the host goes on · podium

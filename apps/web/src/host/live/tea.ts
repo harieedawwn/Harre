@@ -22,9 +22,10 @@ import { near, reach } from "../tea/reach";
 import { Spin } from "../tea/spin";
 import { BAG, BAGS, BELT, CUP, FLOOR, FRONT, GATE_X, HALF, HEAD, house, letters, LINE_Z, MACH, MID, neon, PUMP_AT, pumpHandle, PUMP_S, SEAT, SEAT_Z, ShopLight, SIGN, STATION, tankAt, TANK_S, TILE_S, TOP, TOWER, TRAY, WORK_Z, type House } from "../tea/shop3d";
 import { ramp } from "./hall";
+import { PovLook } from "./pov";
 import type { Ctx, Scene } from "./scenes";
 
-export interface TeaTeamState { name: string; seats: { id: string; code: string; name: string }[] }
+export interface TeaTeamState { name: string; seats: { id: string; code: string; name: string; /** a real person, and online */ on: boolean }[] }
 export interface TeaState {
   /** the match; another one = other teams */
   key: string;
@@ -39,6 +40,8 @@ export interface TeaState {
   clear: boolean;
   decider: boolean;
   closed: string;
+  /** the look over a player's shoulder: the words on it, or null = never */
+  pov: ((name: string) => string) | null;
   /** everybody who may order: dressed beforehand */
   codes: readonly string[];
 }
@@ -53,6 +56,8 @@ export const SHUT = { sign: 120, lamps: 420, shrug: 300, leave: 1050 };
 export const WON_MS = 2300;
 /** they come along the first lane behind those who stand, and go along the second one: nobody walks through anybody, and always on the own side */
 const LANE = 2.08, AWAY = 2.68, SPEED = 2.5;
+/** while somebody's own view stands between them (pov.ts), each shop is so far further out, and both are so small */
+const APART = 0.86, SMALL = 0.86;
 /** s somebody looks at the class before they turn back by themselves */
 const LOOK_S = 5;
 
@@ -236,6 +241,11 @@ export class Tea implements Scene<TeaState> {
   private later: string[] = [];
   private dressing = false;
   private fillLight: THREE.HemisphereLight;
+  /** everything of a shop hangs in here; it is only moved for the picture: whoever works or walks knows nothing of it */
+  private halves = [new THREE.Group(), new THREE.Group()] as const;
+  private look: PovLook | null = null;
+  /** how far the shops have moved out, as last drawn */
+  private out = 0;
 
   constructor(private c: Ctx) {
     const { stage } = c, r = ramp(c.el), col = (k: number) => new THREE.Color().setRGB(r[k]![0]! / 255, r[k]![1]! / 255, r[k]![2]! / 255, THREE.SRGBColorSpace);
@@ -245,7 +255,7 @@ export class Tea implements Scene<TeaState> {
     this.fillLight.intensity *= 0.42; this.fillLight.color.lerp(col(4), 0.3);
     this.back = new THREE.Mesh(new THREE.PlaneGeometry(19, 9.5), glow(col(3).clone())); this.back.position.set(0, 2.1, -6);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(24, 13).rotateX(-Math.PI / 2), glow(col(2))); floor.position.set(0, -0.02, 0.4); (floor.material as THREE.ShaderMaterial).uniforms.k!.value = 0.3;
-    stage.scene.add(this.back, floor, this.discs.mesh);
+    stage.scene.add(this.back, floor, this.discs.mesh, ...this.halves);
     for (const i of [0, 1]) {
       const l = new THREE.SpotLight(0xffe6c4, 0, 22, 0.3, 0.7, 0), x = i ? MID : -MID; l.position.set(x * 0.75, 7.5, 9.5); l.target.position.set(x, 0.9, 0.5);
       const p = new THREE.Mesh(new THREE.PlaneGeometry(6, 4).rotateX(-Math.PI / 2), glow(new THREE.Color(0xffd9a0))); p.position.set(x, 0.006, 1.3);
@@ -258,7 +268,7 @@ export class Tea implements Scene<TeaState> {
     this.kit = await loadKit();
     const css = getComputedStyle(this.c.el); paint(parseFloat(css.getPropertyValue("--h")) || 20, parseFloat(css.getPropertyValue("--c")) || 0.1); hour(0.3);
     await pace.breathe(true);
-    for (const i of [0, 1] as const) { const h = house(this.kit, i ? -1 : 1); await pace.breathe(true); const shop = new Shop(i, this.kit, h, new THREE.Color("#ffe3b0"), () => this.s?.clear ?? s.clear); this.shops.push(shop); this.c.stage.scene.add(shop.root); await pace.breathe(true); }
+    for (const i of [0, 1] as const) { const h = house(this.kit, i ? -1 : 1); await pace.breathe(true); const shop = new Shop(i, this.kit, h, new THREE.Color("#ffe3b0"), () => this.s?.clear ?? s.clear); this.shops.push(shop); this.halves[i].add(shop.root); await pace.breathe(true); }
     const font = css.getPropertyValue("--font-display") || "sans-serif";
     await document.fonts?.load(`800 100px ${font}`, s.closed).catch(() => []);
     const shut = letters(s.closed, font); for (const x of this.shops) x.closed.uniforms.map!.value = shut;
@@ -270,9 +280,11 @@ export class Tea implements Scene<TeaState> {
     await this.c.f.prepare(all, pace);
     const spare = all[0] ?? "00000000";
     for (const shop of this.shops) {
-      for (let k = 0; k < 3; k++) { const av = this.c.f.spawn(s.teams[shop.side]?.seats[k]?.code ?? spare, "", { id: `w${shop.side}${k}` }); av.onGround = (x, z) => (z < FRONT && Math.abs(Math.abs(x) - MID) < HALF + 0.4 ? FLOOR : 0); this.c.stage.scene.add(av.root); shop.team.push(av); await pace.breathe(); }
-      for (let k = 0; k < 5; k++) { const av = this.c.f.spawn(spare, "", { id: `g${shop.side}${k}` }); av.root.visible = false; this.c.stage.scene.add(av.root); shop.actors.push({ av, look: spare, guest: null, seat: 0, side: shop.side, leg: null, from: 0, state: "free", bag: null, no: 0, shrug: 0, spin: null, until: 0, then: null, glance: 0, looks: false }); await pace.breathe(); }
+      for (let k = 0; k < 3; k++) { const av = this.c.f.spawn(s.teams[shop.side]?.seats[k]?.code ?? spare, "", { id: `w${shop.side}${k}` }); av.onGround = (x, z) => (z < FRONT && Math.abs(Math.abs(x) - MID) < HALF + 0.4 ? FLOOR : 0); this.halves[shop.side].add(av.root); shop.team.push(av); await pace.breathe(); }
+      for (let k = 0; k < 5; k++) { const av = this.c.f.spawn(spare, "", { id: `g${shop.side}${k}` }); av.root.visible = false; this.halves[shop.side].add(av.root); shop.actors.push({ av, look: spare, guest: null, seat: 0, side: shop.side, leg: null, from: 0, state: "free", bag: null, no: 0, shrug: 0, spin: null, until: 0, then: null, glance: 0, looks: false }); await pace.breathe(); }
     }
+    // a weak machine has enough to do with the two shops; without motion nothing slides in
+    if (!this.c.weak && !this.c.still) this.look = new PovLook(this.c.stage.renderer, this.c.stage.scene, this.c.f, this.c.el, { h: parseFloat(css.getPropertyValue("--h")) || 20, c: parseFloat(css.getPropertyValue("--c")) || 0.1 });
     this.off = hallBus.on((m) => { if (m.t === "emote") this.emote(m.id, m.emote); else if (m.t === "turn") this.turn(m.id); });
   }
   private codesOf = (s: TeaState) => (s.shops ?? []).flatMap((x) => [...x.seats, ...x.queue].flatMap((g) => (g ? [g.avatar] : [])));
@@ -286,10 +298,11 @@ export class Tea implements Scene<TeaState> {
     if (this.s) this.shot(true);
   }
   /** both shops, always; in the last seconds a slow step nearer */
+  private drawnOut = 0;
   private shot(cut: boolean) {
     const s = this.s!, d = this.c.stage.director, late = s.phase === "open" && !s.decider && s.clock() > s.closesAt - TEA_LAST_MS, near = { ...this.wide, d: this.wide.d * 0.965 };
     if (cut) { this.pushed = late; return d.cut(late ? near : this.wide); }
-    if (late === this.pushed) return;
+    if (late === this.pushed) { if (this.out !== this.drawnOut) { this.drawnOut = this.out; d.cut({ ...this.wide, d: this.wide.d * (1 + (1 / SMALL - 1) * (this.out / APART)) }); } return; }
     this.pushed = late;
     if (this.c.still || this.c.calm) return;
     d.move(late ? near : this.wide, late ? Math.max(1, (s.closesAt - s.clock()) / 1000) : 2.5, (t) => t);
@@ -503,8 +516,10 @@ export class Tea implements Scene<TeaState> {
     if (s.paused) dt = 0;
     dt = Math.min(dt, 0.1);
     this.t += dt;
+    for (const g of this.halves) g.position.x = 0;
     const { still } = this.c, c = s.clock(), since = c - s.at, o = this.opening(), match = s.phase === "open" || s.phase === "enter", gone = c - s.closesAt - this.behind, closing = s.phase === "count" ? 1e9 : s.phase === "closing" ? Math.max(0, gone) : s.phase === "open" && gone >= 0 ? gone : -1;
     if (this.key === s.key) this.acts(s, o, closing, since);
+    this.peek(s, dt, c - s.openAt);
     this.shot(false);
     // the hour: morning to evening over the match
     const day = clamp((c - s.openAt) / (s.closesAt - s.openAt)), night = closing >= 0 ? 1 : s.phase === "enter" ? 0 : day;
@@ -525,6 +540,7 @@ export class Tea implements Scene<TeaState> {
       this.spots[i]!.intensity = 3.3 * front; this.spots[i]!.color.setRGB(1, 0.9 - 0.06 * night, 0.77 - 0.14 * night);
       (this.pools[i]!.material as THREE.ShaderMaterial).uniforms.k!.value = 0.4 * front;
       shop.machines(dt, this.t, still);
+      const x = shop.x - shop.m * this.out; this.spots[i]!.position.x = x * 0.75; this.spots[i]!.target.position.x = this.pools[i]!.position.x = x;
     });
     for (const u of [LIGHT.uKeyC, LIGHT.uSky, LIGHT.uGround]) if (u !== LIGHT.uGround) (u.value as THREE.Color).multiplyScalar(0.12 + 0.88 * most);
     // behind them the sky of that hour
@@ -535,8 +551,18 @@ export class Tea implements Scene<TeaState> {
     // those who will come next dress one a picture, once their clothes are sewn
     const bare = this.shops.flatMap((x) => x.actors).find((a) => a.state === "come" && !a.av.root.visible && a.av.code !== a.look && !this.later.includes(a.look)); if (bare) this.clothe(bare);
     this.fumes(dt);
+    this.halves.forEach((g, i) => { g.position.x = (i ? 1 : -1) * this.out; });
     this.pin();
   }
+  /** somebody's own view between the two shops, and both of them a little further out */
+  private peek(s: TeaState, dt: number, ms: number) {
+    if (!this.look) return;
+    const on = s.phase === "open" && s.pov && s.shops && this.key === s.key && ms < s.closesAt - s.openAt;
+    this.look.update(dt, on ? { ms, len: s.closesAt - s.openAt, key: s.key, match: this.matches(s.key), clear: s.clear, shops: s.shops!, people: s.teams.map((t) => t.seats), label: s.pov! } : null);
+    this.out = this.look.open * APART;
+  }
+  private keys: string[] = [];
+  private matches(key: string) { if (this.keys.at(-1) !== key) this.keys.push(key); return this.keys.length; }
   /** things that happen once at their moment of the clock */
   private acts(s: TeaState, o: number, closing: number, since: number) {
     const { still } = this.c;
@@ -567,7 +593,7 @@ export class Tea implements Scene<TeaState> {
     const jam = inside && s.phase === "open" && !!n && n.jam[k]! > this.ms(); shop.jamOn[k] = jam ? Math.min(1, shop.jamOn[k]! + dt * 9 + (still ? 1 : 0)) : Math.max(0, shop.jamOn[k]! - dt * 6);
     if (jam && dt > 0) { if (av.moving === false) av.setExpr("worried", 0.3); this.puff(shop, k, dt); }
     av.update(still ? 0 : dt);
-    if (!inside) { this.discs.put(av.x, 0, av.z, 0.8); return; }
+    if (!inside) { this.discs.put(av.x - shop.m * this.out, 0, av.z, 0.8); return; }
     if (still && closing >= 0) return;
     if (av.busy && !jam) return;
     shop.jamT[k] = jam ? shop.jamT[k]! + dt : 0;
@@ -612,7 +638,7 @@ export class Tea implements Scene<TeaState> {
     if (turning?.over) { a.spin = null; const e = a.then; a.then = null; if (e && a.until && a.guest?.who) this.emote(a.guest.who, e); }
     else if (!turning && a.until && t > a.until && a.state === "stand") this.round(a, false);
     if (a.state === "stand" && !a.leg && !a.until && !a.spin && a.guest && !a.guest.who && t > a.glance && !still) this.glance(shop, a);
-    this.discs.put(av.x, 0, av.z, 0.8);
+    this.discs.put(av.x - shop.m * this.out, 0, av.z, 0.8);
     if (a.no > 0) { a.no = Math.max(0, a.no - dt / 1.1); av.bone("head").rotateY(Math.sin(a.no * 21) * 0.42 * Math.min(1, a.no * 3)); }
     if (a.shrug && !a.leg) { const k = ease((t - a.shrug) / 0.22) * ease((0.95 - (t - a.shrug)) / 0.25); reach(av, "l", near(av, 0.34, 0.66, 0.1, V), k); reach(av, "r", near(av, -0.34, 0.66, 0.1, V2), k); av.cock = k > 0.1 ? 0.22 : 0; }
     if (a.bag) {
@@ -642,7 +668,7 @@ export class Tea implements Scene<TeaState> {
   private fumes(dt: number) {
     const m = this.puffs; if (!m) return;
     this.smoke = this.smoke.filter((p) => (p.t += dt) < p.life);
-    this.smoke.forEach((p, i) => { const k = p.t / p.life, s = p.r * Math.min(1, k * 5) * (1 + k * 0.9) * (k > 0.6 ? (1 - k) / 0.4 : 1); m.setMatrixAt(i, M4.compose(V.set(p.x + Math.sin(p.t * 3 + i) * 0.03, p.y + p.t * 0.55, p.z + 0.05), Q0, V2.setScalar(Math.max(0.001, s)))); });
+    this.smoke.forEach((p, i) => { const k = p.t / p.life, s = p.r * Math.min(1, k * 5) * (1 + k * 0.9) * (k > 0.6 ? (1 - k) / 0.4 : 1); m.setMatrixAt(i, M4.compose(V.set(p.x + Math.sign(p.x) * this.out + Math.sin(p.t * 3 + i) * 0.03, p.y + p.t * 0.55, p.z + 0.05), Q0, V2.setScalar(Math.max(0.001, s)))); });
     m.count = this.smoke.length; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true;
   }
 
@@ -652,17 +678,19 @@ export class Tea implements Scene<TeaState> {
     const { camera } = this.c.stage, { w, h } = this.c.stage.size, box = this.c.el.parentElement;
     if (!box || !w) return;
     camera.updateMatrixWorld();
-    const at = (x: number, y: number, z: number) => { V.set(x, y, z).project(camera); return [(V.x / 2 + 0.5) * w, (0.5 - V.y / 2) * h] as const; }, [, top] = at(0, HEAD + 0.72, FRONT), [x0, foot] = at(-MID, 0, SEAT_Z + 0.24), [x1] = at(-MID + SEAT[2], 0, SEAT_Z + 0.24), key = `${top.toFixed(1)} ${foot.toFixed(1)} ${x0.toFixed(1)}`;
+    const at = (x: number, y: number, z: number) => { V.set(x, y, z).project(camera); return [(V.x / 2 + 0.5) * w, (0.5 - V.y / 2) * h] as const; }, [, top] = at(0, HEAD + 0.72, FRONT), [x0, foot] = at(-MID - this.out, 0, SEAT_Z + 0.24), [x1] = at(-MID - this.out + SEAT[2], 0, SEAT_Z + 0.24), key = `${top.toFixed(1)} ${foot.toFixed(1)} ${x0.toFixed(1)}`;
     if (key === this.pinned) return;
     this.pinned = key;
-    const u = h / w > 0.01 ? 1 : 1, st = box.style; st.setProperty("--over", `${(top * u).toFixed(1)}px`); st.setProperty("--foot", `${foot.toFixed(1)}px`); st.setProperty("--seat", `${(x1 - x0).toFixed(1)}px`);
-    for (const side of [0, 1] as const) for (const k of [0, 1, 2]) { const shop = this.shops[side]!; st.setProperty(`--x${side}${k}`, `${at(shop.x + SEAT[k]! * shop.m, 0, SEAT_Z + 0.24)[0].toFixed(1)}px`); }
+    const u = h / w > 0.01 ? 1 : 1, st = box.style; if (!this.out) st.setProperty("--over", `${(top * u).toFixed(1)}px`); st.setProperty("--foot", `${foot.toFixed(1)}px`); st.setProperty("--seat", `${(x1 - x0).toFixed(1)}px`);
+    for (const side of [0, 1] as const) for (const k of [0, 1, 2]) { const shop = this.shops[side]!; st.setProperty(`--x${side}${k}`, `${at(shop.x - shop.m * this.out + SEAT[k]! * shop.m, 0, SEAT_Z + 0.24)[0].toFixed(1)}px`); }
   }
   people = () => this.shops.flatMap((s) => [...s.team, ...s.actors.map((a) => a.av)]);
   /** for the check script: who stands or walks where */
-  probe = () => this.shops.map((s) => ({ actors: s.actors.filter((a) => a.state !== "free" && a.av.root.visible).map((a) => ({ id: a.guest?.id, state: a.state, x: a.av.x, z: a.av.z, h: a.av.h, out: !!a.until, spin: !!a.spin, on: a.spin?.on ?? null, up: new THREE.Vector3(0, 1, 0).applyQuaternion(a.av.bone("chest").getWorldQuaternion(new THREE.Quaternion())).y, feet: ["foot.l", "foot.r"].map((n) => { const p = a.av.bone(n).getWorldPosition(new THREE.Vector3()); return [p.x, p.y, p.z]; }), seat: a.seat, side: s.side })), team: s.team.map((a) => [a.x, a.root.position.y, a.z]), things: s.things.filter((t) => t.used).length }));
+  probe = () => this.shops.map((s) => ({ actors: s.actors.filter((a) => a.state !== "free" && a.av.root.visible).map((a) => ({ id: a.guest?.id, state: a.state, x: a.av.x - s.m * this.out, z: a.av.z, h: a.av.h, out: !!a.until, spin: !!a.spin, on: a.spin?.on ?? null, up: new THREE.Vector3(0, 1, 0).applyQuaternion(a.av.bone("chest").getWorldQuaternion(new THREE.Quaternion())).y, feet: ["foot.l", "foot.r"].map((n) => { const p = a.av.bone(n).getWorldPosition(new THREE.Vector3()); return [p.x, p.y, p.z]; }), seat: a.seat, side: s.side })), team: s.team.map((a) => [a.x - s.m * this.out, a.root.position.y, a.z]), things: s.things.filter((t) => t.used).length }));
+  /** the same for the look over a shoulder */
+  povProbe = () => (this.look ? { ...this.look.probe(), out: this.out } : null);
   dispose() {
-    this.dead = true; this.off?.();
+    this.dead = true; this.off?.(); this.look?.dispose();
     for (const a of this.people()) a.dispose();
     for (const s of this.shops) { for (const t of s.things) t.cup.dispose(); s.light.dispose(); }
   }

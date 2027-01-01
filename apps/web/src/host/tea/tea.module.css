@@ -31,7 +31,7 @@
 .sum{display:grid;place-items:center;align-content:center;text-align:center;min-width:0;transition:opacity .4s}
 .sum[data-side="1"]{order:3}
 .middle{order:2;min-width:9em;display:grid;place-items:center;text-align:center}
-.middle>b{font:800 2.5em/1 var(--font-display);letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+.middle>b{font:800 2.5em/1 var(--font-display);text-shadow:0 .04em .14em oklch(0 0 0/.5);letter-spacing:-.025em;font-variant-numeric:tabular-nums}
 .middle>b[data-low]{color:var(--low)}
 .middle small{font:700 1em/1.2 var(--font-body)}
 .sold{margin:0;font:800 min(8.6vw,calc(var(--over)*.86),210px)/.95 var(--font-display);letter-spacing:-.03em;font-variant-numeric:tabular-nums;text-shadow:0 .04em .12em oklch(0 0 0/.45)}

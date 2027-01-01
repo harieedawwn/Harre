@@ -20,6 +20,7 @@ import { hallBus } from "../hall/bus";
 import { gong } from "../music/keep";
 import { near, reach } from "../tea/reach";
 import { Spin } from "../tea/spin";
+import { SINK_MS, Street } from "../tea/street";
 import { BAG, BAGS, BELT, CUP, FLOOR, FRONT, GATE_X, HALF, HEAD, house, letters, LINE_Z, MACH, MID, neon, PUMP_AT, pumpHandle, PUMP_S, SEAT, SEAT_Z, ShopLight, SIGN, STATION, tankAt, TANK_S, TILE_S, TOP, TOWER, TRAY, WORK_Z, type House } from "../tea/shop3d";
 import { ramp } from "./hall";
 import { PovLook } from "./pov";
@@ -244,6 +245,7 @@ export class Tea implements Scene<TeaState> {
   /** everything of a shop hangs in here; it is only moved for the picture: whoever works or walks knows nothing of it */
   private halves = [new THREE.Group(), new THREE.Group()] as const;
   private look: PovLook | null = null;
+  private street = new Street();
   /** how far the shops have moved out, as last drawn */
   private out = 0;
 
@@ -255,7 +257,7 @@ export class Tea implements Scene<TeaState> {
     this.fillLight.intensity *= 0.42; this.fillLight.color.lerp(col(4), 0.3);
     this.back = new THREE.Mesh(new THREE.PlaneGeometry(19, 9.5), glow(col(3).clone())); this.back.position.set(0, 2.1, -6);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(24, 13).rotateX(-Math.PI / 2), glow(col(2))); floor.position.set(0, -0.02, 0.4); (floor.material as THREE.ShaderMaterial).uniforms.k!.value = 0.3;
-    stage.scene.add(this.back, floor, this.discs.mesh, ...this.halves);
+    stage.scene.add(this.back, floor, this.discs.mesh, ...this.halves, this.street.group);
     for (const i of [0, 1]) {
       const l = new THREE.SpotLight(0xffe6c4, 0, 22, 0.3, 0.7, 0), x = i ? MID : -MID; l.position.set(x * 0.75, 7.5, 9.5); l.target.position.set(x, 0.9, 0.5);
       const p = new THREE.Mesh(new THREE.PlaneGeometry(6, 4).rotateX(-Math.PI / 2), glow(new THREE.Color(0xffd9a0))); p.position.set(x, 0.006, 1.3);
@@ -265,7 +267,7 @@ export class Tea implements Scene<TeaState> {
   }
 
   async ahead(s: TeaState, pace: Pace) {
-    this.kit = await loadKit();
+    [this.kit] = await Promise.all([loadKit(), this.street.load()]);
     const css = getComputedStyle(this.c.el); paint(parseFloat(css.getPropertyValue("--h")) || 20, parseFloat(css.getPropertyValue("--c")) || 0.1); hour(0.3);
     await pace.breathe(true);
     for (const i of [0, 1] as const) { const h = house(this.kit, i ? -1 : 1); await pace.breathe(true); const shop = new Shop(i, this.kit, h, new THREE.Color("#ffe3b0"), () => this.s?.clear ?? s.clear); this.shops.push(shop); this.halves[i].add(shop.root); await pace.breathe(true); }
@@ -302,7 +304,7 @@ export class Tea implements Scene<TeaState> {
   private shot(cut: boolean) {
     const s = this.s!, d = this.c.stage.director, late = s.phase === "open" && !s.decider && s.clock() > s.closesAt - TEA_LAST_MS, near = { ...this.wide, d: this.wide.d * 0.965 };
     if (cut) { this.pushed = late; return d.cut(late ? near : this.wide); }
-    if (late === this.pushed) { if (this.out !== this.drawnOut) { this.drawnOut = this.out; d.cut({ ...this.wide, d: this.wide.d * (1 + (1 / SMALL - 1) * (this.out / APART)) }); } return; }
+    if (late === this.pushed) { if (this.out !== this.drawnOut) { this.drawnOut = this.out; d.put({ ...this.wide, d: this.wide.d * (1 + (1 / SMALL - 1) * (this.out / APART)) }); } return; }
     this.pushed = late;
     if (this.c.still || this.c.calm) return;
     d.move(late ? near : this.wide, late ? Math.max(1, (s.closesAt - s.clock()) / 1000) : 2.5, (t) => t);
@@ -543,8 +545,10 @@ export class Tea implements Scene<TeaState> {
       const x = shop.x - shop.m * this.out; this.spots[i]!.position.x = x * 0.75; this.spots[i]!.target.position.x = this.pools[i]!.position.x = x;
     });
     for (const u of [LIGHT.uKeyC, LIGHT.uSky, LIGHT.uGround]) if (u !== LIGHT.uGround) (u.value as THREE.Color).multiplyScalar(0.12 + 0.88 * most);
-    // behind them the sky of that hour
-    const b = (this.back.material as THREE.ShaderMaterial).uniforms; sky(night, b.col!.value as THREE.Color); b.k!.value = s.phase === "enter" ? 0.12 + 0.38 * ease((o - OPEN.lamp) / 1800) : match ? 0.5 : closing >= 0 ? 0.3 : 0.2;
+    // behind them the sky of that hour: a street by day, and from the last customers on the dark stage
+    const left = s.closesAt - c, light = s.decider || closing >= 0 ? 0 : s.phase === "enter" ? ease((o - OPEN.lamp) / (OPEN.shutter - OPEN.lamp)) : s.phase === "open" ? ease((left - TEA_LAST_MS + SINK_MS) / SINK_MS) : 0;
+    const b = (this.back.material as THREE.ShaderMaterial).uniforms; sky(night, b.col!.value as THREE.Color); b.k!.value = (s.phase === "enter" ? 0.12 + 0.38 * ease((o - OPEN.lamp) / 1800) : match ? 0.5 : closing >= 0 ? 0.3 : 0.2) * (1 - light);
+    this.street.set(light, b.col!.value as THREE.Color, night, this.out); for (const p of this.pools) (p.material as THREE.ShaderMaterial).uniforms.k!.value *= 1 - 0.8 * light;
     this.discs.begin();
     for (const shop of this.shops) { shop.team.forEach((av, k) => this.work(shop, av, k, dt, closing, since)); for (const a of shop.actors) this.customer(shop, a, dt); }
     this.discs.end();

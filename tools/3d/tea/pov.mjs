@@ -55,7 +55,7 @@ if (cmd === "rules") {
 } else {
   if (to) mkdirSync(to, { recursive: true });
   const b = await browse();
-  const one = async ([kind, size]) => {
+  const one = async ([kind, size, first]) => {
     const x = await stage(b, kind, size.split("x").map(Number)), log = []; let shots = 0, before = null;
     await x.page.evaluate(() => { window.seeBox = () => {
       const r = (e) => e.getBoundingClientRect(), box = document.querySelector("[data-pov]"), f = r(box), { scene, stage: st } = window.live, { w } = st.size, V = st.camera.position.constructor, cut = [];
@@ -66,6 +66,8 @@ if (cmd === "rules") {
         const e = -m * (2.42 + 1.94 + scene.povProbe().out), ex = at(e, 1, 0.32); if (ex < 0 || ex > w) cut.push(`shop ${i} out by ${Math.round(ex < 0 ? -ex : ex - w)}`); });
       return { cut, text: box.textContent, ask: !!document.querySelector("[data-pad],[data-testid=ask]"), fonts: [...document.querySelectorAll("[data-testid^=tea-sold]>*")].map((e) => parseFloat(getComputedStyle(e).fontSize)) };
     }; });
+    // so that all three rooms are seen: as if the others had had their turn
+    if (first) await x.page.evaluate((k) => { const { scene } = window.live; for (const t of scene.s.teams) t.seats.forEach((p, i) => { if (i !== k) scene.look.plan.seen.set(p.id, 9); }); }, first);
     await x.go("open", 100_000, async (p, ms) => {
       if (p !== "open") return;
       await x.page.waitForFunction(() => !window.live.scene.look.building, null, { timeout: 30_000 });
@@ -74,14 +76,14 @@ if (cmd === "rules") {
       if (q.asks) fail(`${kind} ${size}: a question at ${ms}`);
       const t = q.now ? ms - q.now.at : -1;
       if (q.k === 1 && t % 1000 < 200) { await x.page.waitForTimeout(30); const s = await x.page.evaluate(() => window.seeBox()); for (const c of s.cut) fail(`${kind} ${size} at ${ms}: ${c} is covered or cut`); if (s.ask) fail(`${kind} ${size}: letters of an answer`); if (!/^POV · \S/.test(s.text)) fail(`${kind} ${size}: no name (${s.text})`); }
-      if (to && q.now && [300, 2400, 4200, 6400].some((a) => t >= a && t < a + 200) && shots < 8) { await x.draw(); await x.page.screenshot({ path: join(to, `pov-${kind}-${size}-${String(ms).padStart(6, "0")}.png`) }); shots++; }
+      if (to && q.now && [300, 2400, 4200, 6400].some((a) => t >= a && t < a + 200) && shots < 12) { await x.draw(); await x.page.screenshot({ path: join(to, `pov-${kind}-${size}-${String(ms).padStart(6, "0")}.png`) }); shots++; }
     });
     const seen = log.filter((l, i) => l.now && !log[i - 1]?.now), ends = log.filter((l, i) => !l.now && log[i - 1]?.now), open = log.filter((l) => l.k === 1).map((l) => l.cost), mid = (f) => [...open].map(f).sort((a, c) => a - c)[open.length >> 1];
     for (const e of x.errors.filter((e) => !/GPU stall|parallel_shader|GL Driver/.test(e)).slice(0, 4)) fail(e);
     console.log(`${kind} ${size}: ${seen.map((l, i) => `${l.now.id.slice(0, 6)} ${l.now.side}.${l.now.k} at ${(l.ms / 1000).toFixed(1)} for ${((ends[i]?.ms ?? NaN) - l.ms) / 1000}`).join(" · ") || "never"}; stage ${before?.calls} calls ${before?.triangles} tris; small picture ${mid((c) => c.calls)} calls ${mid((c) => c.triangles)} tris ${mid((c) => c.ms)?.toFixed(0)} ms (drawn by the processor)`);
     await x.close();
   };
-  try { await Promise.all([["busy", "1600x900"], ["busy", "1024x768"], ["bots", "1600x900"], ["jam", "1024x768"], ["pupils", "1600x900"]].map(one)); } finally { await b.close(); }
+  try { await Promise.all([["busy", "1600x900"], ["busy", "1024x768"], ["bots", "1600x900", 2], ["jam", "1024x768"], ["pupils", "1600x900"]].map(one)); } finally { await b.close(); }
 }
 console.log(bad ? `${bad} problems` : "all good");
 process.exit(bad ? 1 : 0);

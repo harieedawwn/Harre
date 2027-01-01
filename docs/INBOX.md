@@ -10,6 +10,7 @@ User writes bugs and wishes here. Executors fix small items in their own area an
 - After a final the TV stays black until the winners' film is ready, about 10 s on a machine without a graphics card (all modes with the film). To be looked at on the teacher's laptop.
 - `sweep.spec.ts` host at 820×1180, light: small white text (13–17 px) on amber is 3.7–3.8:1 in `cupAnswer`, `cupAnswer6`, `cupTieRing`, needs 4.5:1. A darker amber would turn brown; dark text on amber would mend it.
 - Tea (P19): taps at a station on a phone 6× slower have no number yet (`cpu.spec.ts` does not know tea). `tools/class.mjs tea 122` once counted 13 cups where the room had 17; probably it leaves out what the helpers sell (P17), not proven.
+- Night run of 2027-01-01 (P20), fell twice on GitHub, not looked into: `weak.spec.ts` "the film is played, not skipped, when its scene comes 5 s late"; `sweep.spec.ts` host at 320×568 and 360×640, each after about 56 s. `tools/ci-fail.sh e2e` tells more after the next night.
 
 ## Later
 - Tracks for 40, 45, 60 s, Google sign-in.

@@ -30,7 +30,9 @@ for (const mode of Object.keys(INTO))
     now += 300;
     const phase = s.phase, left = m.alarmAt(s)! - now;
     expect(left).toBeGreaterThan(1000);
-    const x = cmd({ t: "warp", ms: 700 });
+    cmd({ t: "warp", ms: 700, phase: "elsewhere" });
+    expect(m.alarmAt(s)! - now).toBe(left);
+    const x = cmd({ t: "warp", ms: 700, phase });
     expect(x.alarmAt! - now).toBe(left - 700);
     expect(x.out).toContainEqual({ to: "views" });
     cmd({ t: "pause", on: true });

@@ -211,7 +211,7 @@ for (const mode of Object.keys(CLOCKED))
         await expect.poll(() => v.pausedAt !== null).toBe(true);
         paused.add(v.phase);
         await expect(page.getByTestId("paused").or(page.getByText(vi["tug.paused"])).first()).toBeVisible();
-        for (const b of mode === "cup" ? bots.slice(0, 2) : bots) expect(b.view.pausedAt ?? (b.view.paused || null), `${mode} ${phase}: the phones know`).not.toBeNull();
+        for (const b of mode === "cup" ? bots.slice(0, 2) : bots) await expect.poll(() => b.view.pausedAt ?? (b.view.paused || null), `${mode} ${phase}: the phones know`).not.toBeNull();
         await look(`${phase} paused`);
         const closes = v.closesAt, at = v.pausedAt;
         await page.waitForTimeout(700);
@@ -223,9 +223,11 @@ for (const mode of Object.keys(CLOCKED))
       }
       if (!seen.has(phase)) { seen.add(phase); await look(phase); continue; }
       if (phase === "hiding") bots.forEach((b, i) => b.view.mine === null && b.ws.send(JSON.stringify({ t: "hide", spot: i })));
-      await warp(room, 60_000, (x) => x.phase === phase);
+      if (CLOCKED[mode]!.includes(phase) && !paused.has(phase)) { await page.waitForTimeout(50); continue; } // its pause is still to come
+      // press or warp, never both: after either one the button may belong to the next step
       const press = main.first();
       if ((await press.isVisible()) && (await press.isEnabled().catch(() => false))) await press.click({ timeout: 800 }).catch(() => {});
+      else await warp(room, 60_000, (x) => x.phase === phase);
       await page.waitForTimeout(150);
     }
     expect([...paused].sort()).toEqual(CLOCKED[mode]);
@@ -241,11 +243,11 @@ test("folded: nothing stands under the buttons of the other modes either", async
   for (const name of ["teamBoard", "tugReady", "tugMatch", "tugPaused", "raceReady", "race", "racePaused", "teaTree", "teaEnter", "teaOpen", "teaClosing", "teaCount"]) {
     const { page } = await open(ctx, "host", HOST[name]!);
     await page.getByRole("button", { name: vi["host.barHide"] }).click();
+    if (name !== "teaTree") await expect(page.locator("footer button:visible").first(), name).toBeVisible(); // the tree has its button in the picture
     for (const size of [{ width: 1024, height: 768 }, { width: 1600, height: 900 }]) {
       await page.setViewportSize(size);
       await page.waitForTimeout(150);
       bad.push(...(await page.evaluate(under)).map((x) => `${name} ${size.width}: ${x}`));
-      expect(await page.locator("footer button:visible").count(), name).toBeGreaterThan(0);
       expect(await page.locator("footer button:visible").count(), name).toBeLessThanOrEqual(3);
     }
     await page.close();

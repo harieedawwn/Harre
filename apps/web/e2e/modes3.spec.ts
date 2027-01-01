@@ -46,10 +46,11 @@ async function eye(room: { code: string; hostKey: string }, see: (v: any) => voi
   await expect.poll(() => !!e.v).toBe(true);
   return e;
 }
-/** a duel without the waiting: up to the moment the pads wake, and over every step that only shows something */
+/** a duel without the waiting: up to the moment the pads wake, and over the steps that only show something; who has won stays for the test to see */
 const hurry = (e: { v: any; send: (m: object) => void }) => {
+  if (e.v.phase === "advance") return;
   const ms = e.v.phase === "open" ? e.v.ask.standAt - Date.now() : 60_000;
-  if (ms > 200) e.send({ t: "warp", ms: Math.ceil(ms) });
+  if (ms > 200) e.send({ t: "warp", ms: Math.ceil(ms), phase: e.v.phase });
 };
 const podium = (host: Page) => async () => prints(host).isVisible();
 

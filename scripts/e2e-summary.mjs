@@ -12,4 +12,4 @@ const all = suites.flatMap(specs), of = (status) => all.filter((x) => x.tests.so
 const line = (x) => `- ${x.file}:${x.line} ${x.title}`;
 console.log(`### ${shard}: ${stats.expected} passed, ${stats.unexpected} fell twice, ${stats.flaky} fell once, ${stats.skipped} skipped or not reached, ${Math.round(stats.duration / 60000)} min`);
 for (const [name, status] of [["FELL TWICE", "unexpected"], ["fell once", "flaky"]]) if (of(status).length) console.log([`**${name}**`, ...of(status).map(line)].join("\n"));
-for (const e of errors.slice(0, 5)) console.log(`- error: ${String(e.message).split("\n")[0]}`);
+for (const e of errors.slice(0, 5)) console.log(`- error: ${String(e.message).replace(/\x1b\[[0-9;]*m/g, "").split("\n")[0]}`);

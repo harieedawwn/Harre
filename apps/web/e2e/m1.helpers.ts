@@ -33,7 +33,7 @@ function ahead(room: { code: string; hostKey: string }, ms: number, only: (view:
       if (sent) return done(true);
       if (!only(m.view)) return done(false);
       sent = true;
-      ws.send(JSON.stringify({ t: "warp", ms }));
+      ws.send(JSON.stringify({ t: "warp", ms, phase: m.view.phase }));
       setTimeout(() => done(false), 250);
     };
   });

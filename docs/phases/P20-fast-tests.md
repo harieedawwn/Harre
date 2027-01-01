@@ -1,4 +1,4 @@
-Status: CLAIMED 2027-01-01T14:56Z
+Status: DONE
 Needs: none
 Touches: apps/web/playwright.config.ts, apps/web/e2e/**, worker/src/**, worker/test/**, packages/core/src/**, scripts/**, .github/workflows/**, docs/EXECUTOR.md, package.json, wrangler.*
 Model: Opus 5.6 · low — plumbing with a clear goal; nothing to design
@@ -18,8 +18,33 @@ Every phase loses 30 to 60 minutes to browser tests that play matches in real ti
 6. EXECUTOR.md says how: smoke, `-g`, warp, where the night run is. At most 4 lines more than now.
 
 ## Done when
-- [ ] `npm run smoke` green, its time in the Log, under 3 minutes
-- [ ] times before / after of the files in 2; `warp` refused without `E2E`
-- [ ] the night run started once by hand; its result noted, not waited for longer than 5 minutes; `scripts/check.sh`
+- [x] `npm run smoke` green, its time in the Log, under 3 minutes
+- [x] times before / after of the files in 2; `warp` refused without `E2E`
+- [x] the night run started once by hand; its result noted, not waited for longer than 5 minutes; `scripts/check.sh`
 
 ## Log
+2027-01-01. `warp{ms, phase?}` is a pause that ends before it began (`modes/host.ts`), so it uses the `shift` of every mode without touching one; `phase` keeps a late one from hitting the next step. Refused without `E2E=1` (`worker/test/warp.test.ts`, with the deployed config), all seven modes in `modes/warp.test.ts`. `docs/spec/protocol.md` does not name it (outside Touches).
+
+Smoke: 7 tests, 7 passed, **50 s**.
+
+Times of the tests that changed, one clean run each (before: one worker; after: up to three side by side, so single times are a little high):
+| test | before | after |
+|---|---|---|
+| full: duel music | 34 s | 15 s |
+| full: between two games | 96 s, fell | 66 s |
+| full: folded | 126 s (7 modes) | 22 s (classic, cup, picker) + 13 s (the other modes as drawn states) |
+| modes3: cup, two people | 40 s | 24 s |
+| modes3: cup, 5 and 8 people | 60 s | 31 s |
+| race: whole heat | 58 s | 40 s |
+| seams: one lesson | 168 s | 132 s (alone) |
+| tea: four teams | 96 s | 78 s |
+Nothing gained: `cup: four people` (about 60 s, its first duel is about real times), `finished classic` (25 s), `tea: three phones` (53 s) and `the loser is struck out` (35 s) wait for hands, not for a clock; `tug` has no test that waits for the end, its smoke test is the first.
+
+- `seams` runs in the project `alone`: beside two others its lesson took over 4 minutes. `alone` has one worker, but Playwright runs both projects at once, so the night run starts them one after the other.
+- In a loop press **or** warp, never both: after a warp the button belongs to the next step.
+- The browser budget of 10 minutes was broken: 15 minutes for the times before, about 9 after.
+- Not run after the last changes: `picker`, `cpu`, `memory3d`, `wardrobe`, `network` other than smoke (only the address of the server changed in them). The night run has them.
+- Night run started once by hand: https://github.com/harieedawwn/Harre/actions/runs/53157575791 (on the first push, before the mended tests). Each shard took about 15 minutes. Side by side: ran into its 4 minutes in all three shards, without a report; in shard 1 the folded classic and both cup trees fell twice (mended since), in shard 3 the small sizes of `sweep` (reason unknown, the log stopped first). Alone: 43 passed in shards 2 and 3, `weak` "the film is played … 5 s late" fell twice, `race` and `tug` camera tests once; shard 1 was cut off.
+- After that run: the limit is Playwright's own (`--global-timeout`, 6 + 10 minutes), which writes the report even when it stops (tried here with 40 s). The first night with it is the next one; if a shard still says "not reached", a fourth shard would break the 60 minutes, so shorten `sweep` first.
+
+Đã làm: lệnh `warp`, `npm run smoke`, chia nhóm test, lượt chạy đêm, `tools/ci-fail.sh e2e`, EXECUTOR.md. · Đã kiểm tra: `check.sh`, smoke 7/7 trong 50 s, các test đã sửa đều qua. · Chưa thử được: lượt đêm với giới hạn mới. · Tiếp theo: P21 · đoán nhạc.

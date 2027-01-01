@@ -5,7 +5,7 @@ import { defineConfig, devices } from "@playwright/test";
 const base = process.env.BASE_URL ?? "http://127.0.0.1:8787";
 const webkit = process.env.E2E_WEBKIT === "1";
 /** 3D or measured times: one at a time, and a test that fails beside others moves here. The night run starts this project after the other one */
-const ALONE = /(cine|cpu|film|hall|lab|lookbook|m1|m1\.memory|memory3d|moments|picker|race|roster|station|tea|tug|wardrobe|weak)\.spec/;
+const ALONE = /(cine|cpu|film|hall|lab|lookbook|m1|m1\.memory|memory3d|moments|picker|race|roster|seams|station|tea|tug|wardrobe|weak)\.spec/;
 export default defineConfig({
   testDir: "e2e",
   timeout: 150_000,

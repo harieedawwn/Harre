@@ -96,7 +96,7 @@ export function withHost<S extends Room>(mode: Mode<any>): Mode<S> { // eslint-d
     }
     if (ev.e === "host" && ev.cmd.t === "end") return state.shut ? own(state, [], false) : shut(state, now);
     if (state.shut && ev.e === "host") return own(state, [], false);
-    if (ev.e === "host" && ev.cmd.t === "warp") return warp(state, ev.cmd.ms, now);
+    if (ev.e === "host" && ev.cmd.t === "warp") return ev.cmd.phase && ev.cmd.phase !== state.phase ? own(state, [], false) : warp(state, ev.cmd.ms, now);
     if (ev.e === "tick" && state.away && now >= state.away.endAt) return shut(state, now);
     if (ev.e === "tick" && frozen(state)) return own(state, [], false);
     const step = mode.reduce(state, ev, frozen(state) ? state.away!.at : now) as Step<S>;

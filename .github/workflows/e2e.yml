@@ -44,12 +44,12 @@ jobs:
       - run: npm run build
       - name: Tests
         working-directory: apps/web
-        # one project after the other: what measures times or draws in 3D runs with nothing beside it. INT lets Playwright write its report
+        # one project after the other: what measures times or draws in 3D runs with nothing beside it. The time limit is Playwright's own, so that the report is written
         run: |
           code=0
-          for p in "chromium 4m" "alone 10m"; do
+          for p in "chromium 6" "alone 10"; do
             set -- $p
-            PLAYWRIGHT_JSON_OUTPUT_NAME="$GITHUB_WORKSPACE/$1.json" timeout --signal=INT --kill-after=20 "$2" node ../../node_modules/@playwright/test/cli.js test --project="$1" --shard=${{ matrix.shard }}/3 --retries=1 --reporter=list,json || code=1
+            PLAYWRIGHT_JSON_OUTPUT_NAME="$GITHUB_WORKSPACE/$1.json" node ../../node_modules/@playwright/test/cli.js test --project="$1" --global-timeout=$(($2 * 60000)) --shard=${{ matrix.shard }}/3 --retries=1 --reporter=list,json || code=1
           done
           exit $code
       - name: Summary

@@ -1000,8 +1000,8 @@ export const HostCmd = z.discriminatedUnion("t", [
   z.object({ t: z.literal("tugSettings"), minutes: TugMinutes.optional(), shuffle: z.boolean().optional() }),
   /** every mode with a clock: stop and go on */
   z.object({ t: z.literal("pause"), on: z.boolean() }),
-  /** tests only, refused unless the worker runs with E2E=1: the next deadline comes nearer by `ms`, at most up to now */
-  z.object({ t: z.literal("warp"), ms: z.number().int().min(1).max(3_600_000) }),
+  /** tests only, refused unless the worker runs with E2E=1: the next deadline comes nearer by `ms`, at most up to now. `phase`: only in this step, the room may have moved on meanwhile */
+  z.object({ t: z.literal("warp"), ms: z.number().int().min(1).max(3_600_000), phase: z.string().max(20).optional() }),
   z.object({ t: z.literal("raceSettings"), settings: RaceConfig.partial() }),
   /** race lobby: everybody in the lanes (the host's browser draws) */
   z.object({ t: z.literal("raceLine"), ids: z.array(z.string().max(40)).max(RACE_LANES) }),

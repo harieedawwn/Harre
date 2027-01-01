@@ -8,7 +8,7 @@ if [ "${1:-}" = e2e ]; then
   echo "night run $ID of $SHA, $WHEN: $END"
   for job in $(gh api "repos/{owner}/{repo}/actions/runs/$ID/jobs" --jq '.jobs[] | select(.name | startswith("e2e")) | .id'); do
     # the lines the Summary step printed, without their time stamps
-    gh api "repos/{owner}/{repo}/actions/jobs/$job/logs" | sed -E 's/^[^ ]+ //' | tr -d '\r' | grep -E '^(### |\*\*|- )' || echo "job $job: no summary"
+    gh api --allow-escape-sequences "repos/{owner}/{repo}/actions/jobs/$job/logs" | sed -E 's/^[^ ]+ //' | tr -d '\r' | sed -n '/^### /,$p' | grep -E '^(### |\*\*|- )' || echo "job $job: no summary"
   done
   [ "$END" = success ]; exit
 fi

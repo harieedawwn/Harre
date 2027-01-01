@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<link rel="icon" href="data:,">
+<title>Tiệm trà sữa số một</title>
+<meta name="claude:search" content="Bản chơi thử của một trò bán trà sữa theo đội: ba màn hình điện thoại 3D góc nhìn thứ nhất cho ba vai Kho, Pha chế và Giao, chạy chung một tiệm trong hai phút. Người xem chọn một vai để chơi, máy chơi hai vai còn lại. Có tủ ly để ghép thử trà, topping và lớp phủ. Kiểu dáng đồ chơi nhựa bóng, quầy màu hồng đào.">
+<style>
+@font-face{font-family:Archivo;font-weight:400 500;src:url(archivo-400-vi.woff2);unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:Archivo;font-weight:400 500;src:url(archivo-400-latin.woff2);unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:Archivo;font-weight:600 900;src:url(archivo-700-vi.woff2);unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:Archivo;font-weight:600 900;src:url(archivo-700-latin.woff2);unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:Wide;src:url(archivo-wide-vi.woff2);unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:Wide;src:url(archivo-wide-latin.woff2);unicode-range:U+0000-00FF,U+2000-206F}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}body{margin:0;background:#1c1d22;color:#fff;font:500 15px/1.4 Archivo,Arial,sans-serif;color-scheme:dark;overflow:hidden;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none}
+button{font:700 14px Archivo,Arial,sans-serif;color:#fff;background:#34363e;border:0;border-radius:5px;min-height:40px;padding:0 13px;cursor:pointer}button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button[aria-pressed=true]{background:#fff;color:#1c1d22}
+#bar{display:flex;gap:8px;align-items:center;padding:10px 16px;flex-wrap:wrap}#bar h1{font:400 21px/1 Wide,Arial;margin:0 auto 0 0}.seg{display:flex;gap:3px}
+#stage{flex:1;min-height:0;display:flex;justify-content:center;align-items:center;gap:20px;padding:0 14px 14px}
+.ph{position:relative;height:100%;aspect-ratio:1/2;max-height:860px;border-radius:26px;overflow:hidden;background:#e7a79c;touch-action:none;flex:none;opacity:.9}.ph[data-me]{box-shadow:0 0 0 4px #fff;opacity:1}
+.ph canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.top{position:absolute;inset:0 0 auto;padding:8px 12px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:2}.sold{font:400 30px/1 Wide,Arial;padding-top:4px}
+.clk{width:44px;height:44px;transform-origin:50% 50%}.clk circle{fill:#fff;stroke:#1c1d22;stroke-width:5}.clk path{stroke:#1c1d22;stroke-width:4;stroke-linecap:round;fill:none;transform-origin:30px 30px}.clk .tk path{stroke-width:2;transform-origin:0 0}.clk .mm{stroke-width:2.6;stroke:#c8202f}.clk .pin{fill:#1c1d22;stroke:none}.clk[data-late]{animation:rg .5s infinite}.clk[data-late] circle:first-child{fill:#ffd3d3}@keyframes rg{0%,100%{transform:rotate(0)}15%,45%,75%{transform:rotate(-13deg) scale(1.12)}30%,60%,90%{transform:rotate(13deg) scale(1.12)}}
+.line{position:absolute;top:52px;inset-inline:0;height:100px;pointer-events:none;overflow:hidden}.line svg{position:absolute;inset:0 0 auto;width:100%;height:16px}.line path{fill:none;stroke:#4a2a28;stroke-width:1.2;vector-effect:non-scaling-stroke}
+.nt{position:absolute;top:1px;left:1.5%;width:18%;height:88px;background:#fff8ee;border-radius:2px;box-shadow:0 3px 7px #4a1a1840;transform-origin:50% 4px;transform:translate(calc(var(--x)*108%),var(--y,0)) rotate(var(--r));transition:transform .5s cubic-bezier(.3,1.3,.5,1)}.nt img{width:100%;height:84px;object-fit:contain;margin-top:5px;display:block}.nt::before{content:"";position:absolute;left:50%;top:-3px;width:8px;height:17px;margin-left:-4px;background:#c98a4b;border-radius:2px;box-shadow:inset 0 -6px #a86c33}.nt[data-go]{transform:translate(620%,-6px) rotate(16deg);transition:transform .6s cubic-bezier(.5,0,.9,.6)}
+.fl{position:absolute;inset:0;pointer-events:none;opacity:0;border-radius:inherit}.fl[data-k=wrong]{box-shadow:inset 0 0 70px 22px #ff1f2d;animation:fl .75s ease-out}.fl[data-k=right]{box-shadow:inset 0 0 50px 10px #35e07f;animation:fl .4s ease-out}@keyframes fl{0%{opacity:1}35%{opacity:.85}100%{opacity:0}}
+.led{position:absolute;transform:translate(-50%,0);font:700 13px/1 Archivo;color:#7dffb0;background:#15171b;border-radius:3px;padding:3px 7px;pointer-events:none}
+.lb{position:absolute;transform:translate(-50%,0);font:700 11.5px/1.1 Archivo,Arial;text-align:center;pointer-events:none;white-space:nowrap;color:#fff;background:#1c1d22b8;border-radius:4px;padding:3px 5px}.lb[data-low]{background:#c8202f}
+.bub{position:absolute;transform:translate(-50%,-100%);background:#fff;color:#1c1d22;border-radius:7px;width:19%;text-align:center;pointer-events:none;padding:2px 2px 4px;font:700 11.5px/1.1 Archivo}.bub img{width:100%;height:60px;object-fit:contain;display:block}.bub::after{content:"";position:absolute;left:50%;bottom:-6px;width:12px;height:12px;margin-left:-6px;background:#fff;transform:rotate(45deg);z-index:-1}.bub[data-no]{background:#ffd3d3}
+.q{position:absolute;inset:auto 0 0;height:46%;z-index:3;background:#1c1d22f7;will-change:transform;padding:13px 11px 13px;display:none;flex-direction:column;gap:9px}.q[data-on]{display:flex;animation:up .09s ease-out}@keyframes up{from{transform:translateY(26px);opacity:0}}.q p{margin:0;font-weight:700;font-size:17px;line-height:1.25}.q div{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:7px}.q button{font:700 16px/1.15 Archivo;display:flex;align-items:center;gap:9px;text-align:left;padding:0 10px;min-height:0}.q button b{font:400 20px Wide,Arial}.q button:nth-child(1){background:#c8202f}.q button:nth-child(2){background:#2460d2}.q button:nth-child(3){background:#c08a12}.q button:nth-child(4){background:#0a7d48}.q button:active{filter:brightness(1.25)}
+.who{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);white-space:nowrap}.ph[data-me] .who{display:none}body:not([data-run]) .who{display:none}
+.start,.end{position:absolute;inset:0;background:#1c1d22e8;display:flex;flex-direction:column;justify-content:center;gap:11px;padding:20px;text-align:center;z-index:5}.start h2,.end h2{font:400 27px/1.1 Wide,Arial;margin:0}.start p,.end p{margin:0}.start button,.end button{min-height:52px;font-size:16px}.end{display:none}body[data-over] .end{display:flex}body[data-over] .start,body[data-run] .start{display:none}.end .big{font:400 76px/1 Wide,Arial}.end .money{font:400 27px/1.1 Wide,Arial;margin:14px 0}
+#cup{display:none;position:relative;flex:1;height:100%;max-width:620px;border-radius:12px;overflow:hidden;background:#e7a79c;touch-action:none}#cup canvas{position:absolute;inset:0;width:100%;height:100%}#pick{position:absolute;inset:auto 0 0;padding:12px;display:grid;gap:6px;background:linear-gradient(#1c1d2200,#1c1d22e0 30%)}#pick div{display:flex;gap:5px}#pick button{flex:1;padding:0 4px;font-size:13px}
+body[data-tab=cup] .ph{display:none}body[data-tab=cup] #cup{display:block}
+#load{position:fixed;inset:0;background:#1c1d22;display:grid;place-items:center;z-index:9;font:400 24px Wide,Arial}
+.wideonly{display:inline}
+@media(max-width:820px){#bar{padding:6px 8px;gap:4px;flex-wrap:nowrap;overflow-x:auto}#bar h1{display:none}.seg{flex:none}#bar button{flex:none;min-height:36px;padding:0 9px;font-size:13px}#stage{padding:0}.ph{display:none;width:100%;aspect-ratio:auto;max-height:none;border-radius:0}.ph[data-me]{display:block;box-shadow:none}#cup{border-radius:0}.wideonly{display:none}}
+</style></head>
+<body data-tab="play">
+<div id="load">Đang pha trà…</div>
+<header id="bar"><h1>Tiệm trà sữa số một</h1>
+<div class="seg" id="roles"><button data-r="kho">Kho</button><button data-r="pha">Pha chế</button><button data-r="giao">Giao</button><button data-r="cup">Xem ly</button></div>
+<button id="see" aria-pressed="false">Túi trong</button><button id="skip" aria-pressed="false">Bỏ câu hỏi</button><button id="snd" aria-pressed="true">Tiếng</button><button id="again">Chơi lại</button></header>
+<main id="stage"><div id="cup"><div id="pick"></div></div></main>
+<script type="module" src="main.js"></script>
+</body></html>

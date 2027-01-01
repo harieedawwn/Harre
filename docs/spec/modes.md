@@ -70,6 +70,9 @@ Two fight on a dark stage, the class watches. Its own flow, not the classic one:
 - What somebody chose, and who was right, is on no wire before the result, also of the class; a phone never hears what the other one does.
 - A room saved by the version before goes on where it stood, with every question free.
 
+## tea · Tiệm trà sữa số một
+See [tea.md](tea.md) (planned, P13–P16).
+
 ## guess · Đoán lớp (inside classic, team; setting `guess`, default on)
 After locking an answer, a phone may tap one of five ranges (0–20 … 80–100%) for "how many of the class are right". WHEN the answer is revealed THE SYSTEM SHALL show the class's average guess next to the real share. No points. Never sent to anyone before reveal.
 

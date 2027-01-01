@@ -16,7 +16,7 @@ function Take({ act, i = 0, on, off, children, className = "", label, ...rest }:
       onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); on(); } }} onKeyUp={off}>{children}</button>
   );
 }
-const name = (i: number) => t(`station.ing.${i}` as TextKey);
+const name = (i: number) => t(`tea.item.${i}` as TextKey);
 const amount = (v: number, colour?: string) => ({ "--v": Math.max(0, Math.min(1, v / TANK_FULL)), ...(colour ? { "--c0": colour } : {}) }) as CSSProperties;
 const TANK_COLOURS = [...TEA_COLORS.map((c) => c[1]), "#3a1a0c", "#ffcf57", "#d9f2f5", "#e8505a", ...CREAM_COLORS];
 
@@ -56,7 +56,7 @@ export default function Flat({ desk }: { desk: Desk }) {
   return (
     <div className={s.flat} data-st="giao">
       <div className={s.seats}>{shop.seats.map((g, k) => <Take key={k} act="seat" i={k} label={t("station.seat", { n: k + 1 })} className={s.seat!} data-testid="seat" data-seat={k} data-drink={g ? `${g.tea}${g.top}${g.cov}` : undefined} data-no={(desk.refused?.seat === k && desk.room.now() - desk.refused.at < 700) || undefined}
-        on={() => { const c = bags.find((x) => x.id === chosen); choose(null); if (c) desk.give(c, k); }}>{g && g.sat !== null && <CupPic r={g} />}</Take>)}</div>
+        on={() => { const c = bags.find((x) => x.id === chosen); choose(null); if (c) desk.give(c, k); }}>{g && g.sat !== null && <CupPic r={g} />}{g?.name && g.sat !== null && <small>{g.name}</small>}</Take>)}</div>
       <div className={s.ledge}>{Array.from({ length: BAGS }, (_, k) => bags.find((c) => c.slot === k)).map((c, k) => (c ? <Take key={c.id} act="bag" i={c.id} label={t("station.bag")} on={() => choose(chosen === c.id ? null : c.id)} className={desk.room.clear ? s.clear! : s.bag!} data-on={chosen === c.id || undefined}>{desk.room.clear && cup(c)}</Take> : <i key={k} />))}</div>
       <div className={s.desk}>
         <div className={s.machine} data-jam={jam}>{mach && cup(mach)}<div>{[0, 1, 2, 3, 4].map((i) => <i key={i} data-on={mach && (ready || desk.room.now() > (shop.readyAt ?? 0) - 1300 + i * 260) ? (ready ? "go" : "") : undefined} />)}</div></div>

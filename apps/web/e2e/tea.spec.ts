@@ -46,8 +46,15 @@ class Pupil {
   }
   close() { clearTimeout(this.timer); this.ws.close(); }
 }
-async function phone(browser: Browser, code: string, name: string, errors: string[]) {
+/** @param flat a phone without WebGL until its next load: the stations in pictures, where the test can name what it touches (the 3D ones: station.spec.ts) */
+async function phone(browser: Browser, code: string, name: string, errors: string[], flat = false) {
   const p = await (await browser.newContext({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true })).newPage();
+  if (flat) await p.addInitScript(() => {
+    if (sessionStorage.getItem("gl")) return;
+    sessionStorage.setItem("gl", "next time");
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...a: unknown[]) { return kind.startsWith("webgl") ? null : (get as (...x: unknown[]) => unknown).call(this, kind, ...a); } as typeof get;
+  });
   watch(p, name, errors);
   await p.goto(`/#${code}`);
   await p.getByLabel(vi["join.nameLabel"]).fill(name);
@@ -76,7 +83,7 @@ test("three phones sell a cup by hand; a wrong name, a lost line, a pause", asyn
   test.setTimeout(150_000);
   const errors: string[] = [], room = await createRoom({ mode: "tea", quiz: QUIZ }), host = await hostPage(browser, room), see = await eye(room);
   watch(host, "host", errors);
-  const [kho, pha, giao] = [await phone(browser, room.code, "Kho", errors), await phone(browser, room.code, "Pha", errors), await phone(browser, room.code, "Giao", errors)];
+  const [kho, pha, giao] = [await phone(browser, room.code, "Kho", errors, true), await phone(browser, room.code, "Pha", errors, true), await phone(browser, room.code, "Giao", errors, true)];
   const guest = await phone(browser, room.code, "Khách", errors);
   const bots = await Promise.all(["Bot 1", "Bot 2", "Bot 3"].map((n) => new Pupil(room.code, n).open()));
   await expect.poll(() => see.v.players.length).toBe(7);
@@ -111,33 +118,38 @@ test("three phones sell a cup by hand; a wrong name, a lost line, a pause", asyn
   await expect(host.getByTestId("tea-street")).toHaveAttribute("data-phase", "open");
 
   // Kho: the hose, a right answer, two more portions
-  const tank = kho.locator("[data-tank='5']");
-  await expect(tank).toContainText("4");
-  await tank.click();
+  for (const p of [kho, pha, giao]) await expect(p.getByTestId("station")).toHaveAttribute("data-look", "flat");
+  const tank = kho.locator("[data-act=tank][data-i='5']");
+  await expect(tank).toHaveAttribute("data-v", "4");
+  await tank.tap();
+  await kho.locator("[data-act=pump]").tap();
   // the question leaves every tank in reach
   await expect(kho.getByTestId("ask")).toBeVisible();
   const top = (await kho.getByTestId("ask").boundingBox())!.y;
-  for (const i of [3, 7, 10]) { const b = (await kho.locator(`[data-tank='${i}']`).boundingBox())!; expect(b.y + b.height).toBeLessThanOrEqual(top); expect(b.height).toBeGreaterThanOrEqual(44); }
+  for (const i of [3, 7, 10]) { const b = (await kho.locator(`[data-act=tank][data-i='${i}']`).boundingBox())!; expect(b.y + b.height).toBeLessThanOrEqual(top); expect(b.height).toBeGreaterThanOrEqual(44); }
   await right(kho);
-  await expect(tank).toContainText("6");
+  await expect(tank).toHaveAttribute("data-v", "6");
   await shot(kho, "p2-kho");
   // Pha chế: what the first one at the counter has ordered
-  const order = (await pha.locator("[data-order]").first().getAttribute("data-order"))!.split(",");
-  for (const i of order) await pha.locator(`[data-part='${i}']`).click();
-  await expect(pha.locator("[data-cup]")).toHaveCount(1);
+  const order = (await pha.getByTestId("orders").locator("[data-cup]").first().getAttribute("data-cup"))!;
+  const hold = async (act: string, i: string, ms: number) => { const el = pha.locator(`[data-act=${act}][data-i='${i}']`); await el.dispatchEvent("pointerdown", { button: 0, pointerId: 1 }); await pha.waitForTimeout(ms); await el.dispatchEvent("pointerup", { pointerId: 1 }); };
+  await hold("tap", order[0]!, 1500);
+  await pha.locator(`[data-act=bowl][data-i='${order[1]}']`).tap();
+  await hold("bottle", order[2]!, 1100);
+  await expect(pha.locator("[data-act=lever]")).toHaveAttribute("data-on", "true");
   await shot(pha, "p3-pha");
-  await pha.getByTestId("tea-lever").click();
+  await pha.locator("[data-act=lever]").tap();
   await shot(pha, "p4-ask");
   await right(pha);
   // Giao: into the machine, the button, the question, the bag, the customer
-  await giao.locator("[data-belt]").first().click();
-  await expect(giao.getByTestId("tea-pack")).toBeEnabled();
-  await giao.getByTestId("tea-pack").click();
+  await giao.locator("[data-act=cup]").first().tap();
+  await expect(giao.locator("[data-act=button]")).toHaveAttribute("data-on", "true");
+  await giao.locator("[data-act=button]").tap();
   await right(giao);
-  await giao.locator("[data-bag]").first().click();
+  await giao.locator("[data-act=bag]").first().tap();
   await shot(giao, "p5-giao");
-  await giao.locator("[data-guest='0']").click();
-  for (const p of [kho, pha, giao]) await expect(p.getByTestId("tea-sold")).toHaveText("1 ly");
+  await giao.locator(`[data-act=seat][data-drink='${order}']`).tap();
+  for (const p of [kho, pha, giao]) await expect(p.getByTestId("sold")).toHaveText("1");
   await expect(host.getByTestId("tea-sold-0")).toHaveText("1");
 
   // the class: three right answers, a drink, the counter
@@ -149,15 +161,20 @@ test("three phones sell a cup by hand; a wrong name, a lost line, a pause", asyn
   await guest.getByRole("button", { name: vi["tea.order"] }).click();
   await expect(guest.getByTestId("tea-order")).toBeVisible();
   await expect(host.locator("[data-testid=tea-shop-0] [data-who]")).toContainText("Khách");
-  for (const p of [kho, pha, giao, guest]) expect((await noHScroll(p)).ok).toBe(true);
+  // a note that is done runs off to the side, inside a room that clips it
+  for (const p of [kho, pha]) await expect(p.getByTestId("orders").locator("[data-gone]")).toHaveCount(0);
+  for (const p of [kho, pha, giao, guest]) expect(await noHScroll(p)).toEqual({ ok: true, why: "" });
   await shot(host, "2-street"); await shot(guest, "p7-wait");
 
-  // a reload comes back to the same station; a pause holds the hand still
+  // a reload comes back to the same station, and this time the phone has WebGL; a pause holds the hand still
   await pha.reload();
-  await expect(pha.getByTestId("tea-station")).toHaveAttribute("data-station", "pha");
+  await expect(pha.getByTestId("station")).toHaveAttribute("data-room", "pha");
+  await expect(pha.getByTestId("station")).toHaveAttribute("data-look", "3d", { timeout: 20_000 });
+  await expect(pha.getByTestId("sold")).toHaveText("1");
+  await shot(pha, "p8-3d");
   await host.getByRole("button", { name: vi["tea.pause"] }).click();
   await expect(pha.getByText(vi["tea.paused"])).toBeVisible();
-  await expect(pha.locator("[data-part='0']")).toHaveCount(1);
+  await expect(pha.getByTestId("digit")).toHaveCount(4);
   const held = await host.getByTestId("tea-clock").textContent();
   await host.waitForTimeout(1300);
   await expect(host.getByTestId("tea-clock")).toHaveText(held!);

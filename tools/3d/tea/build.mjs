@@ -23,8 +23,8 @@ function webp(name, buf, w, h, n, how) {
 }
 if (all || want.includes("wall")) {
   const s = strips(), e = edges();
-  webp("wall", s.color, s.w, s.h, 4, "quality=90,alpha_quality=90");
-  webp("relief", s.relief, s.w, s.h, 3, "quality=90");
+  webp("wall", s.color, s.w, s.h, 4, "quality=74,alpha_quality=70");
+  webp("relief", s.relief, s.w, s.h, 3, "quality=78");
   webp("edge", e.edge, e.w, e.h, 4, "lossless=True");
 }
 if (all || want.includes("shop")) {
@@ -57,8 +57,8 @@ if (all || want.includes("shop")) {
       .setIndices(acc(k.p.length / 3 > 65535 ? new Uint32Array(k.i) : new Uint16Array(k.i), "SCALAR"));
     scene.addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim)));
   }
-  const q = { quantizePosition: 14, quantizeNormal: 10, quantizeColor: 8, quantizeGeneric: 8 };
-  await doc.transform(quantize({ ...q, pattern: /^(POSITION|NORMAL)$/ }), meshopt({ encoder: MeshoptEncoder, level: "medium", ...q }));
+  const q = { quantizePosition: 13, quantizeNormal: 8, quantizeColor: 8, quantizeGeneric: 8 };
+  await doc.transform(quantize({ ...q, pattern: /^(POSITION|NORMAL)$/ }), meshopt({ encoder: MeshoptEncoder, level: "high", ...q }));
   const f = join(OUT, "shop.glb");
   await (await gltfIO()).write(f, doc);
   slim(f);

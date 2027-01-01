@@ -1,0 +1,9 @@
+.pic{display:grid;place-items:center;min-width:0;min-height:0;container-type:size}
+.pic>i{grid-area:1/1;display:block}
+.cup,.stage{height:min(100cqh,160cqw);aspect-ratio:5/8}
+.cup{background:url(/3d/tea/cups.webp) 0 0/1200% 400%}
+.stage{background:url(/3d/tea/stages.webp) 0 0/500% 500%}
+.item{height:min(100cqh,100cqw);aspect-ratio:1;background:url(/3d/tea/things.webp) 0 0/1100% 100%}
+/* chosen before the tea: it lies in the empty cup, the cover on top */
+.stage~.item{height:min(38cqh,60cqw);align-self:end;margin-bottom:8cqh}
+.stage~.item[data-cover]{align-self:start;margin:6cqh 0 0}

@@ -6,20 +6,23 @@ import { t } from "../../text/t";
 import { Avatar } from "../../ui/Avatar";
 import ps from "../play.module.css";
 import { Guest } from "./Guest";
-import { Station } from "./Station";
+import Live from "../station/Live";
+import { warm } from "../station/Station";
 import { dong, mmss, signOf } from "./shop";
 import s from "./tea.module.css";
 
 interface Props { view: TeaPlayerView; now: () => number; rej: { qid: string; reason: string } | null; send: (m: object) => void }
 
 export default function TeaPlay(p: Props) {
-  const { view } = p, team = view.team;
+  const { view } = p, team = view.team, plays = !!team;
+  // the rooms are fetched while the teams name their shops
+  useEffect(() => { if (plays) void warm(); }, [plays]);
   if (view.phase === "podium" || view.phase === "ended") return <End view={view} />;
   if (view.phase === "setup") return team ? <Setup {...p} /> : <Wait view={view} text={t("tea.waitSetup")} />;
   if (view.phase === "tree") return <Wait view={view} text={team ? t(team.alive ? "tea.next" : "tea.outNow") : t("picker.phoneLookUp")} sign={team ? signOf(team.name) : undefined} />;
   if (view.side === null || !view.shop) return view.guest ? <Guest {...p} /> : null;
   if (view.phase === "count" || view.phase === "closing") return <Count view={view} />;
-  return <Station {...p} />;
+  return <Live {...p} />;
 }
 
 const Wait = ({ view, text, sign }: { view: TeaPlayerView; text: string; sign?: string }) => (

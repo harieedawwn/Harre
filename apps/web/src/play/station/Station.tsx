@@ -8,12 +8,15 @@ import s from "./station.module.css";
 import type { World } from "./world";
 
 const Flat = lazy(() => import("./Flat"));
+/** asked once: a phone without WebGL 2 does not even fetch the 3D part */
+let gl: boolean | null = null;
+const can3d = () => { if (gl === null) { const x = document.createElement("canvas").getContext("webgl2"); gl = !!x; x?.getExtension("WEBGL_lose_context")?.loseContext(); } return gl; };
 /** loads what the rooms need, while the teams still name their shops */
-export const warm = () => Promise.all([import("./room3d").then((m) => m.warm()), import("./Flat")]).then(() => undefined, () => undefined);
+export const warm = () => Promise.all([can3d() ? import("./room3d").then((m) => m.warm()) : null, import("./Flat")]).then(() => undefined, () => undefined);
 
 export interface StationProps { room: StationRoom; flat?: boolean; test?: number; /** for the test: the desk and the picture */ onDesk?: (d: Desk) => void; onWorld?: (w: World | null) => void }
 export default function Station({ room, flat: forced, test, onDesk, onWorld }: StationProps) {
-  const [desk] = useState(() => new Desk(room)), [flat, setFlat] = useState(!!forced), [world, setWorld] = useState<World | null>(null), box = useRef<HTMLDivElement>(null);
+  const [desk] = useState(() => new Desk(room)), [flat, setFlat] = useState(() => !!forced || !can3d()), [world, setWorld] = useState<World | null>(null), box = useRef<HTMLDivElement>(null);
   useEffect(() => { onDesk?.(desk); const off = sounds(desk); return () => { off(); }; }, [desk]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (flat) return;

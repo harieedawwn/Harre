@@ -33,7 +33,7 @@ const Note = ({ g, gone, i }: { g: TeaGuest; gone?: boolean; i: number }) => (
 );
 /** Giao: what the three at the counter want, each over its place */
 export function Wishes({ desk, pin }: { desk: Desk; pin: (k: number, el: HTMLElement | null) => void }) {
-  return <>{desk.shop().seats.map((g, k) => <div key={k} className={s.pin} ref={(el) => pin(k, el)} data-testid="seat" data-seat={k} data-drink={g ? `${g.tea}${g.top}${g.cov}` : undefined}>{g && g.sat !== null && <Note key={g.id} g={g} i={0} />}</div>)}</>;
+  return <>{desk.shop().seats.map((g, k) => <div key={k} className={s.pin} ref={(el) => pin(k, el)} data-testid="seat" data-seat={k} data-drink={g ? `${g.tea}${g.top}${g.cov}` : undefined}>{g && g.sat !== null && <Note key={g.id} g={g} i={0} />}{g?.name && g.sat !== null && <small className={s.who}>{g.name}</small>}</div>)}</>;
 }
 
 /** 8:00 … 22:00, shaking in the last 16 s */

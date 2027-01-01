@@ -8,6 +8,9 @@
 .fill{position:absolute;inset:0;background:var(--c0);transform:scaleY(var(--v));transform-origin:50% 100%;transition:transform .2s linear}
 .tank .ingPic,.tank>i:nth-child(2){position:relative;width:62%;margin-bottom:4px}
 .tank b{position:relative;margin:0 auto 6px;padding:1px 7px;border-radius:5px;background:#fffaf1;color:#3c2a2c;font:800 15px/1.3 var(--font-body)}
+/* the question leaves every tank in reach */
+[data-ask] .flat[data-st=kho]{padding-top:calc(env(safe-area-inset-top,0px) + 132px);padding-bottom:calc(48cqh + 6px)}
+[data-ask] .tanks{gap:6px;border-bottom-width:4px}[data-ask] .tank{min-height:44px;border-width:2px;border-top-width:5px}[data-ask] .tank .ingPic{width:34px}
 .pump{border-radius:14px;background:linear-gradient(90deg,transparent 42%,#cfd5db 42% 58%,transparent 58%) 0 22px/100% 40% no-repeat,linear-gradient(#bd8048,#9a6233) 50% 10px/86% 22px no-repeat,linear-gradient(var(--g1),var(--g1)) 50% 100%/66% 52% no-repeat}
 .pump[data-on]{transform:translateY(5px)}
 [data-jam]{animation:shake .12s linear infinite}
@@ -26,6 +29,7 @@
 .seats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;border-bottom:8px solid #fbf1e6}
 .flat[data-st=giao]{padding-top:calc(env(safe-area-inset-top,0px) + 62px)}
 .seat{height:21cqh;border-radius:14px 14px 0 0;background:#fffaf1;display:grid;place-items:center}.seat>i{height:88%}
+.seat small{position:absolute;inset:auto 4px 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;color:#3c2a2c;font:700 13px/1.3 var(--font-body)}
 .seat[data-no]{animation:shake .12s linear infinite}
 .ledge{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;height:16cqh;place-items:end center;border-bottom:8px solid #fbf1e6}
 .bag,.clear{width:min(66%,64px);height:92%;border-radius:4px;background:radial-gradient(circle at 50% 56%,var(--gl) 9px,#fffaf1 10px 14px,transparent 15px),linear-gradient(#c48e58 16%,#d9a66e 16%)}

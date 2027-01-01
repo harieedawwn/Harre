@@ -1,5 +1,5 @@
 /** The class: three right answers, then a drink at one of the two shops; waiting at the counter, drinking, and from the beginning. */
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import type { TeaPlayerView } from "@harre/core";
 import { TEA_BAR } from "@harre/core/modes/tea/rules.js";
 import { t } from "../../text/t";
@@ -14,6 +14,7 @@ import { Drink, Item } from "./Drink";
 import { signOf } from "./shop";
 import s from "./tea.module.css";
 
+const Sip = lazy(() => import("../station/Drink"));
 type Send = (m: object) => void;
 /** how many drinks this phone has drunk: also after a reload */
 const KEY = "harre.tea.drunk";
@@ -21,6 +22,8 @@ const drunk = (id: string) => { try { return sessionStorage.getItem(`${KEY}.${id
 
 export function Guest({ view, send, rej }: { view: TeaPlayerView; send: Send; rej: { qid: string; reason: string } | null }) {
   const g = view.guest!, stop = view.pausedAt !== null || !!view.away, on = view.phase === "open" && !stop;
+  // the drink is put together on the screen: its pictures are here before the first tap
+  useEffect(() => { for (const n of ["cups", "stages", "things"]) new Image().src = `/3d/tea/${n}.webp`; }, []);
   const [bar, setBar] = useState(g.bar), [free, setFree] = useState(g.free);
   useEffect(() => {
     setBar(g.bar);
@@ -41,9 +44,8 @@ export function Guest({ view, send, rej }: { view: TeaPlayerView; send: Send; re
     return (
       <div className={ps.mid} data-testid="tea-drink">
         <p className={ps.big}>{t("tea.served")}</p>
-        <Drink tea={drink.tea} top={drink.top} cov={drink.cov} className={s.big} />
+        <div className={s.big}><Suspense fallback={null}><Sip key={drink.n} drink={{ tea: drink.tea, top: drink.top, cov: drink.cov }} onDone={empty} /></Suspense></div>
         <p className={ps.sub}>{signOf(drink.shop)}</p>
-        <button type="button" className={ps.btn} onClick={empty}>{t("tea.drink")}</button>
       </div>
     );
   if (g.order)

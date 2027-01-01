@@ -9,7 +9,7 @@ import { open } from "../page.mjs";
 const OUT = join(ROOT, "apps/web/public/3d/tea"), tmp = mkdtempSync(join(tmpdir(), "tea-"));
 /** sheet: columns, rows, size of a cell on the page; twice that is drawn and made small again */
 const only = process.argv[2]; // cups | stages | things | drink
-for (const [view, file, nx, ny, w, h, q] of [["sheet", "cups", 12, 4, 120, 192, 82], ["stagesheet", "stages", 5, 5, 150, 240, 82], ["things", "things", 11, 1, 112, 112, 86]].filter((x) => !only || x[1] === only)) {
+for (const [view, file, nx, ny, w, h, q] of [["sheet", "cups", 12, 4, 120, 192, 72], ["stagesheet", "stages", 5, 5, 150, 240, 72], ["things", "things", 11, 1, 112, 112, 80]].filter((x) => !only || x[1] === only)) {
   const p = await open({ width: nx * w, height: ny * h }), png = join(tmp, `${file}.png`), out = join(OUT, `${file}.webp`);
   try {
     await p.page.goto(`http://127.0.0.1:${process.env.VITE_PORT ?? 5199}/src/three/tea/dev.html?view=${view}&clear&dpr=2`);
@@ -35,7 +35,7 @@ if (!only || only === "drink") {
       // what changes with the tea is tea; what stays is cream
       if (more) execFileSync(py, ["-c", "import sys;from PIL import Image,ImageChops,ImageFilter;a=Image.open(sys.argv[1]).convert('RGBA');b=Image.open(sys.argv[2]).convert('RGBA');d=ImageChops.difference(a.convert('RGB'),b.convert('RGB')).convert('L').point(lambda v:max(0,255-int(v*3.2)));a.putalpha(ImageChops.multiply(a.getchannel('A'),d));a.save(sys.argv[1])", png, to]);
     }
-    execFileSync(process.platform === "win32" ? "python" : "python3", ["-c", "import sys;from PIL import Image;Image.open(sys.argv[1]).convert('RGBA').resize((360,576),Image.LANCZOS).save(sys.argv[2],quality=80,alpha_quality=85,method=6)", png, out]);
+    execFileSync(process.platform === "win32" ? "python" : "python3", ["-c", "import sys;from PIL import Image;Image.open(sys.argv[1]).convert('RGBA').resize((360,576),Image.LANCZOS).save(sys.argv[2],quality=70,alpha_quality=75,method=6)", png, out]);
     sum += statSync(out).size;
   }
   console.log("drink/*.webp", jobs.length, Math.round(sum / 1024), "KB", JSON.stringify(await p.page.evaluate(() => window.marks)));

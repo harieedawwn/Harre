@@ -48,7 +48,7 @@ export function fakeRoom(o: FakeOptions): Fake {
     station: o.station, clear: !!o.clear, avatar: o.avatar ?? "02104030", h: o.h ?? 8, c: o.c ?? 0.105, pack: null, len: o.len ?? TEA_LEN_MS,
     shop: () => s, did: () => did, now, running: () => stood === null && now() < (o.len ?? TEA_LEN_MS), ask: () => ask, right: () => ok,
     send(n, d) { setTimeout(() => { if (n <= did) return; did = n; const no = apply(d); tell({ t: "shop", ...(no ? { no } : {}) }); }, lag); },
-    answer(v) { setTimeout(() => { const good = v === ok, key = good ? undefined : { ids: [ok] }; fresh(); tell({ t: "judged", ok: good, ...(key ? { key } : {}) }); if (good) opens(o.station); else { s.jam[I[o.station]] = now() + JAM_MS[o.station]; if (o.station === "giao") { at("mach").forEach((c) => (c.at = "belt")); s.readyAt = null; } } tell({ t: "shop" }); }, lag); },
+    answer(n, v) { setTimeout(() => { const good = v === ok, key = good ? undefined : { ids: [ok] }; fresh(); tell({ t: "judged", n, ok: good, ...(key ? { key } : {}) }); if (good) opens(o.station); else { s.jam[I[o.station]] = now() + JAM_MS[o.station]; if (o.station === "giao") { at("mach").forEach((c) => (c.at = "belt")); s.readyAt = null; } } tell({ t: "shop" }); }, lag); },
     on(f) { subs.add(f); return () => void subs.delete(f); },
     tick() { if (stood === null && help()) tell({ t: "shop" }); },
     set(f) { f(s); tell({ t: "shop" }); },

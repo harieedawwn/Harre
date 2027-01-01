@@ -2,10 +2,11 @@
  * What one player's hands do, without any picture: the 3D room and the flat one both play on this. Everything shows at once; the room
  * hears of it and its shop is the truth (docs/spec/protocol.md "tea"). Times are match time in ms.
  */
-import type { TeaCup, TeaDo, TeaGuest, TeaNo, TeaShop, TugAsk, TugKey } from "@harre/core";
+import type { TeaCup, TeaDo, TeaGuest, TeaNo, TeaShop, TugAsk, TugKey, TugResult } from "@harre/core";
 import { BAGS, PACK_MS, sameDrink, TANK_FULL, TEA_TOO_FAST_MS, TRAY, type Drink, type TeaStation } from "@harre/core/modes/tea/rules.js";
 
-export type RoomEvent = { t: "shop"; no?: TeaNo } | { t: "judged"; ok: boolean; key?: TugKey };
+/** `view`: everything anew, after a phase, a pause or a lost line; `was` = the last answer, if its result got lost */
+export type RoomEvent = { t: "shop"; no?: TeaNo } | { t: "judged"; n: number; ok: boolean; key?: TugKey } | { t: "rejected"; qid: string } | { t: "view"; was?: TugResult };
 /** The line to the room. `TeaPlayerView` and the frames `shop` and `judged` fill it; `fake.ts` is one that needs no server. */
 export interface StationRoom {
   station: TeaStation;
@@ -27,12 +28,12 @@ export interface StationRoom {
   /** the next question, already here */
   ask(): TugAsk | null;
   send(n: number, d: TeaDo): void;
-  answer(value: string | string[], elapsed: number): void;
+  answer(n: number, value: string | string[], elapsed: number): void;
   on(f: (e: RoomEvent) => void): () => void;
 }
 /** the cup in the hands of Pha chế */
 export interface Making { id: number; tea: number | null; level: number; top: number | null; cov: number | null; covered: number; done: boolean; bad: number | null }
-export interface Gate { ask: TugAsk; at: number; picked: string | string[] | null; result: { ok: boolean; key?: TugKey } | null }
+export interface Gate { ask: TugAsk; at: number; picked: string | string[] | null; took: number; result: { ok: boolean; key?: TugKey } | null }
 export type Fx = "right" | "wrong" | "touch" | "plug" | "pour" | "stop" | "drop" | "squirt" | "lid" | "bin" | "empty" | "shut" | "slide" | "pack" | "ready" | "no" | "sold" | "ask" | "end";
 
 /** tea up to the line, and the cream, by holding */
@@ -55,7 +56,6 @@ export class Desk {
   /** who has just said no: seat and when */
   refused: { seat: number; at: number } | null = null;
   private pending: { n: number; d: TeaDo; id: number }[] = [];
-  private n: number;
   private next = 0;
   private cupNo = -2;
   private view: TeaShop | null = null;
@@ -67,7 +67,6 @@ export class Desk {
   private changes = new Set<() => void>();
   constructor(readonly room: StationRoom) {
     this.st = room.station;
-    this.n = room.did();
     this.off = room.on((e) => this.heard(e));
   }
   dispose() { this.off(); this.fxs.clear(); this.changes.clear(); }
@@ -100,15 +99,30 @@ export class Desk {
   stock(i: number): number { const m = this.make; return this.shop().tanks[i]! - (m.done ? 0 : +(m.tea === i) + +(m.top !== null && 4 + m.top === i) + +(m.cov !== null && 8 + m.cov === i)); }
   jammed(): boolean { return (this.shop().jam[["kho", "pha", "giao"].indexOf(this.st)] ?? 0) > this.room.now(); }
   ready(): boolean { const s = this.shop(); return s.readyAt !== null && this.room.now() >= s.readyAt && this.cups("mach").length > 0; }
-  private act(d: TeaDo, id = 0) { const n = ++this.n; this.pending.push({ n, d, id }); this.room.send(n, d); this.changed(); }
-  private heard(e: RoomEvent) {
-    if (e.t === "judged") {
+  private act(d: TeaDo, id = 0) { const n = Math.max(this.room.did(), this.pending.at(-1)?.n ?? 0) + 1; this.pending.push({ n, d, id }); this.room.send(n, d); this.changed(); }
+  private heard(e: RoomEvent): void {
+    if (e.t === "view") {
+      this.pending = this.pending.filter((p) => p.n > this.room.did());
+      const g = this.gate, ask = this.room.ask();
+      // what the room has not dealt with is sent again; a second one changes nothing
+      if (this.can()) for (const p of this.pending) this.room.send(p.n, p.d);
+      if (g && !g.result && ask?.n !== g.ask.n) { if (e.was?.n === g.ask.n) return this.heard({ t: "judged", ...e.was }); this.gate = null; this.pumping = false; }
+      else if (g?.picked && !g.result && this.can()) this.room.answer(g.ask.n, g.picked, g.took);
+    } else if (e.t === "rejected") {
+      // nothing to open any more, or the clock stood still: the question waits for the next pull
+      if (this.gate && !this.gate.result && e.qid === String(this.gate.ask.n)) { this.gate = null; this.pumping = false; this.fx("shut"); }
+    } else if (e.t === "judged") {
       const g = this.gate;
+      if (g && g.ask.n !== e.n) return;
       if (g) { g.result = { ok: e.ok, ...(e.key ? { key: e.key } : {}) }; this.fx(e.ok ? "right" : "wrong"); }
       const now = this.room.now();
       if (e.ok) { this.gate = null; if (this.st === "kho" && this.pumping) this.next = now + 300; if (this.st === "pha") this.fx("slide"); }
       else { this.pumping = false; this.next = now + READ_MS; }
-    } else if (e.no) this.fx("shut");
+    } else if (e.no) {
+      // refused because the clock stood still: it was not counted, and it is given up here too
+      if (e.no === "closed") this.pending = [];
+      this.fx("shut");
+    }
     this.changed();
   }
   private can() { return this.room.running(); }
@@ -128,15 +142,15 @@ export class Desk {
   private question(): boolean {
     const ask = this.room.ask();
     if (!ask) return false;
-    this.gate = { ask, at: performance.now(), picked: null, result: null };
+    this.gate = { ask, at: performance.now(), picked: null, took: 0, result: null };
     this.fx("ask"); this.changed();
     return true;
   }
   answer(id: string | string[]): void {
     const g = this.gate, elapsed = g ? performance.now() - g.at : 0;
     if (!g || g.picked || elapsed < TEA_TOO_FAST_MS) return;
-    g.picked = id;
-    this.room.answer(id, Math.round(elapsed));
+    g.picked = id; g.took = Math.round(elapsed);
+    this.room.answer(g.ask.n, id, g.took);
     this.changed();
   }
 

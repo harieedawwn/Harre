@@ -34,7 +34,7 @@
 .card[data-big] .av2{height:calc(28*var(--u));right:calc(9.5*var(--u));top:calc(6.6*var(--u))}
 @media (hover:hover){.card:hover .av,.tools button:hover img,.posters button:hover img{transform:scale(1.04)}}
 .cv h3{position:absolute;left:calc(1.6*var(--u));top:calc(1.5*var(--u));width:60%;margin:0;font-size:max(17px,calc(1.85*var(--u)));display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere;padding-bottom:.1em}
-.cv p{position:absolute;left:calc(1.6*var(--u));bottom:calc(1.1*var(--u));margin:0;font-weight:700;font-size:max(14px,calc(1.25*var(--u)))}
+.cv p{position:absolute;z-index:1;max-width:50%;left:calc(1.6*var(--u));bottom:calc(1.1*var(--u));margin:0;font-weight:700;font-size:max(14px,calc(1.25*var(--u)))}
 .card[data-big] h3{left:calc(2.6*var(--u));top:calc(2.6*var(--u));width:52%;font-size:calc(3.7*var(--u))}
 .card[data-big] p{left:calc(2.6*var(--u));bottom:calc(2.4*var(--u) + 68px);font-size:max(15px,calc(1.5*var(--u)))}
 .card[data-big]>.btn,.card[data-big]>.btn2{position:absolute;left:calc(2.6*var(--u));bottom:calc(2.4*var(--u))}
@@ -43,8 +43,16 @@
 /* the whole small cover is the button */
 .hit{position:absolute;inset:0;width:100%;border:0;border-radius:inherit;background:none}
 .hit:focus-visible{outline-offset:-4px}
-.edit{position:absolute;right:8px;bottom:8px;display:grid;place-items:center;min-width:52px;min-height:44px;padding:0 12px;border-radius:6px;background:var(--g1);color:#fff;font-weight:700;font-size:16px;text-decoration:none}
-@media (hover:hover){.edit{opacity:0;transition:opacity .15s}.card:hover .edit,.edit:focus-visible,.card:focus-within .edit{opacity:1}}
+/* three dots, always there, over the cover */
+.dots{position:absolute;z-index:1;top:6px;right:6px;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:var(--r-ctl);background:var(--g1);color:#fff}
+.dots i,.dots i::before,.dots i::after{width:5px;height:5px;border-radius:50%;background:currentColor}
+.dots i{position:relative}.dots i::before,.dots i::after{content:"";position:absolute;top:-8px}.dots i::after{top:8px}
+@media (hover:hover){.dots:hover{background:var(--g0)}}
+.menu{position:fixed;inset:auto;width:176px;margin:0;padding:8px;border:0;border-radius:var(--r-ctl);background:#fff;color:oklch(.2 .01 262);box-shadow:0 8px 28px oklch(0 0 0/.4)}
+.menu:popover-open{display:grid}
+.menu>*{display:flex;align-items:center;min-height:44px;padding:0 12px;border:0;border-radius:6px;background:none;color:inherit;font-weight:700;font-size:17px;text-align:left;text-decoration:none}
+.menu>:focus-visible{outline:3px solid currentColor;outline-offset:-3px}
+@media (hover:hover){.menu>:hover{background:oklch(.9 .008 262)}}
 
 .tools{grid-template-columns:repeat(4,1fr);margin:max(20px,calc(2.4*var(--u))) 0 28px}
 .tools button{position:relative;display:block;width:100%;height:calc(14*var(--u));min-height:110px;padding:0;border:0;border-radius:12px;overflow:hidden;background:var(--g1);text-align:left;transition:background-color .15s}
@@ -106,7 +114,7 @@
  .av{height:190px;top:26px;right:-30px}
  .cv h3{left:12px;top:12px;width:72%;font-size:16px}.cv p{left:12px;bottom:10px}
  .card[data-big] .av2{display:none}.card[data-big] h3{width:62%}
- .edit{right:4px;bottom:4px;min-width:44px;padding:0 8px;font-size:15px}
+ .dots{top:4px;right:4px}.card .cv h3{max-width:calc(100% - 60px)}
  .tools button{height:112px;min-height:0}.tools span{left:12px;top:12px;width:60%;font-size:16px}
 }
 /* upright: posters become wide rows */
@@ -135,9 +143,6 @@
 .sets .card{height:190px}
 .sets .av{height:260px;top:18px;right:-26px}
 .sets .cv h3{left:18px;top:16px;width:64%;font-size:20px}.sets .cv p{left:18px;bottom:14px;font-size:15px}
-.acts{display:flex;gap:4px;margin-top:4px}
-.acts>*{display:grid;place-items:center;min-height:44px;padding:0 12px;border:0;border-radius:var(--r-ctl);background:none;color:var(--muted);font-weight:600;font-size:16px;text-decoration:none}
-@media (hover:hover){.acts>*:hover{background:var(--g1);color:var(--ink)}}
 .none{padding:12vh 0;text-align:center;font-weight:600;font-size:20px;color:var(--muted)}
 .home>.undo{position:sticky;bottom:16px;display:flex;align-items:center;gap:14px;width:max-content;max-width:92cqw;padding:8px 8px 8px 20px;border-radius:var(--r-ctl);background:#fff;color:oklch(.2 .01 262);font-weight:600}
 .undo span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

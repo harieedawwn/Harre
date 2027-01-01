@@ -6,8 +6,9 @@ import { CHOICE, type ModeId } from "../modes";
 import { go, link } from "../shell/nav";
 import { Ctl, Sec } from "../shell/Shell";
 import { Cover, ModePic } from "./Cover";
-import { fillCounts, lastMode, library, type LibraryItem } from "./library";
+import { lastMode, type LibraryItem } from "./library";
 import { onPage, Posters, usePage } from "./Posters";
+import { QuizMenu, useQuizzes } from "./quizzes";
 import { when } from "./when";
 import s from "./home.module.css";
 
@@ -18,10 +19,8 @@ export const facts = (x: LibraryItem) => [x.n !== undefined && t("home.questionC
 /** the first five covers make the shelf, the rest follow in rows */
 const SHELF = 5;
 
-export function Library({ onOpen, busy, edit = true }: { onOpen: (x: LibraryItem) => void; busy: boolean; edit?: boolean }) {
-  const [items, setItems] = useState(library);
+export function Library({ quizzes: { items, drop }, onOpen, busy, edit = true }: { quizzes: ReturnType<typeof useQuizzes>; onOpen: (x: LibraryItem) => void; busy: boolean; edit?: boolean }) {
   const [on, setOn] = useState("");
-  useEffect(() => { void fillCounts(items).then((ok) => ok && setItems(library())); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const all = [...items, sampleItem()];
   const open = (x: LibraryItem) => { setOn(x.id || "sample"); onOpen(x); };
   const card = (x: LibraryItem, big: boolean) => (
@@ -31,7 +30,8 @@ export function Library({ onOpen, busy, edit = true }: { onOpen: (x: LibraryItem
         <p>{facts(x)}</p>
       </Cover>
       <button type="button" data-primary={big || undefined} className={big ? s.btn : s.hit} disabled={busy} onPointerDown={() => setOn(x.id || "sample")} onClick={() => open(x)} aria-label={`${t("home.play")} ${x.title}`}>{big && t("home.play")}</button>
-      {x.id && edit && <a className={big ? s.btn2 : s.edit} {...link(`/host?edit=${x.id}`)} aria-label={`${t("editor.edit")} ${x.title}`}>{t("editor.edit")}</a>}
+      {x.id && edit && big && <a className={s.btn2} {...link(`/host?edit=${x.id}`)} aria-label={`${t("editor.edit")} ${x.title}`}>{t("editor.edit")}</a>}
+      {x.id && edit && <QuizMenu x={x} busy={busy} onPlay={() => open(x)} onDelete={() => drop(x)} />}
     </li>
   );
   return (
@@ -82,6 +82,7 @@ export function OpenRoom({ code, busy, onBack, onEnd }: { code: string; busy: bo
 export function Home({ busy, err, onQuiz, onTool, top }: { /** a line above everything else */ top?: ReactNode; busy: boolean; err: string | null; onQuiz: (x: LibraryItem) => void; onTool: (id: ModeId) => void }) {
   const file = useRef<HTMLInputElement>(null), page = useRef<HTMLElement>(null);
   useHare(page);
+  const quizzes = useQuizzes();
   return (
     <main ref={page} className={s.home} onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }} onDrop={(e) => { const f = e.dataTransfer.files[0]; if (f) e.preventDefault(), go("/host?edit", f); }}>
       {top}
@@ -93,10 +94,11 @@ export function Home({ busy, err, onQuiz, onTool, top }: { /** a line above ever
       </header>
       {err && <p role="alert" className={s.err}>{t(err as "net.overloaded")}</p>}
       <input ref={file} type="file" accept=".json,.zip,application/json,application/zip" hidden data-testid="home-file" onChange={(e) => { const f = e.target.files?.[0]; if (f) go("/host?edit", f); }} />
-      <section aria-label={t("home.quizzes")}><Library onOpen={onQuiz} busy={busy} /></section>
+      <section aria-label={t("home.quizzes")}><Library quizzes={quizzes} onOpen={onQuiz} busy={busy} /></section>
       <section aria-label={t("home.tools")}>
         <Tools busy={busy} onTool={onTool} />
       </section>
+      {quizzes.toast}
       <Ctl><Sec onClick={() => file.current?.click()}>{t("home.import")}</Sec></Ctl>
     </main>
   );
@@ -126,10 +128,11 @@ export function Chooser({ quiz, busy, err, onBack, onMode }: { quiz: LibraryItem
 
 /** "Another quiz" from the end of a game. */
 export function QuizPicker({ busy, onBack, onPick }: { busy: boolean; onBack: () => void; onPick: (x: LibraryItem) => void }) {
+  const quizzes = useQuizzes();
   return (
     <main className={s.home}>
       <header className={s.top}><h1 className="x">{t("home.pickQuiz")}</h1></header>
-      <section><Library onOpen={onPick} busy={busy} edit={false} /></section>
+      <section><Library quizzes={quizzes} onOpen={onPick} busy={busy} edit={false} /></section>
       <Ctl><Sec onClick={onBack}>{t("editor.back")}</Sec></Ctl>
     </main>
   );

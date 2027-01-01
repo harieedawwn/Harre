@@ -14,6 +14,24 @@ export function library(): LibraryItem[] {
   if (!Array.isArray(v)) return [];
   return v.filter((x) => typeof x?.id === "string").map((x) => ({ id: x.id, title: String(x.title || x.id), n: typeof x.n === "number" ? x.n : undefined, at: played[x.id], theme: resolveTheme(x.theme, x.id), mode: mode[x.id] }));
 }
+const saved = (): { id?: unknown }[] => { const v = read(KEY); return Array.isArray(v) ? v : []; };
+const store = (list: unknown[]) => { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { /* storage blocked */ } };
+/** a deleted quiz as stored, and where it was */
+export interface Removed { entry: { id?: unknown }; at: number; before?: unknown }
+export function removeQuiz(id: string): Removed | null {
+  const all = saved(), at = all.findIndex((x) => x?.id === id);
+  if (at < 0) return null;
+  store(all.filter((_, i) => i !== at));
+  return { entry: all[at]!, at, before: all[at - 1]?.id };
+}
+/** Back behind its old neighbour, into the list as it is now. */
+export function restoreQuiz({ entry, at, before }: Removed) {
+  const all = saved();
+  if (all.some((x) => x?.id === entry.id)) return;
+  const i = all.findIndex((x) => x?.id === before);
+  all.splice(before === undefined ? 0 : i < 0 ? at : i + 1, 0, entry);
+  store(all);
+}
 /** A selection from the question library that was only played: not in the home list, gone from the server after 7 days. */
 export interface Picked { id: string; editKey: string; title: string; n: number; theme: Theme; /** its library entries, in order */ keys: string[]; /** those entries as they were then */ sig: string; at: number }
 const PICKED = "harre.picked", TICKS = "harre.library.ticks";

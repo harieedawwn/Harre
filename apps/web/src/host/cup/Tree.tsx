@@ -6,6 +6,7 @@ import { Avatar } from "../../ui/Avatar";
 import { shortNames } from "../names";
 import { current, points, roundOf, sides, type Now, clockOf } from "./clock";
 import { keyOf, plan, type Measure, type Spot } from "./layout";
+import { Posed } from "./Posed";
 import { play, type Kind } from "./tree-motion";
 import s from "./cup.module.css";
 
@@ -88,7 +89,7 @@ export function Tree({ v, now, fresh }: { v: CupHostView; now: Now; fresh: boole
       <i className={s.slotFrame}>{x.key === "top" && v.cfg.champion && <b style={{ fontSize: x.f * 0.17 }}>{t("cup.champion")}</b>}</i>
       {x.who && (
         <div className={s.card} data-card key={x.who.id}>
-          <div className={s.photo}><Avatar id={x.who.id} small={x.f < 150} mood={st === "champion" ? "laugh" : "smile"} /></div>
+          <div className={s.photo}><Posed ids={[x.who.id]} room={v.code}><Avatar id={x.who.id} small={x.f < 150} mood={st === "champion" ? "laugh" : "smile"} /></Posed></div>
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path pathLength={1} d="M4 88 96 12" /></svg>
         </div>
       )}

@@ -93,9 +93,9 @@
 
 /* the tree lies over the stage while the next two teams dress */
 .cover{position:absolute;inset:0;z-index:3;color:#fff;color-scheme:dark}
-.three>*{position:absolute!important;height:auto!important;width:62%!important;top:30%!important;left:-4%!important;object-fit:contain}
-.three>:nth-child(2){left:42%!important}
-.three>:nth-child(3){left:19%!important;top:42%!important}
+.three>:not([data-posed]){position:absolute!important;height:auto!important;width:62%!important;top:30%!important;left:-4%!important;object-fit:contain}
+.three>:nth-child(2):not([data-posed]){left:42%!important}
+.three>:nth-child(3):not([data-posed]){left:19%!important;top:42%!important}
 .three[data-n="1"]>*{left:0!important;top:0!important;width:100%!important}
 .three[data-n="2"]>*{top:34%!important}
 

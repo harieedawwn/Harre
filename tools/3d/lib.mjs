@@ -39,7 +39,9 @@ export function slim(file) {
   const zero = (o) => { if (o.byteOffset === 0) delete o.byteOffset; };
   for (const a of j.accessors ?? []) { zero(a); if (!a.normalized) delete a.normalized; }
   for (const v of j.bufferViews ?? []) { zero(v); delete v.target; for (const x of Object.values(v.extensions ?? {})) zero(x); }
-  let s = JSON.stringify(j);
+  for (const m of j.meshes ?? []) for (const p of m.primitives) if (p.mode === 4) delete p.mode;
+  // nine digits hold every 32-bit number exactly
+  let s = JSON.stringify(j, (_k, v) => (typeof v === "number" && !Number.isInteger(v) ? Number(v.toPrecision(9)) : v));
   s += " ".repeat((4 - (Buffer.byteLength(s) % 4)) % 4);
   const head = Buffer.alloc(20), text = Buffer.from(s);
   b.copy(head, 0, 0, 20);

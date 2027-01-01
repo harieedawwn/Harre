@@ -6,6 +6,7 @@ import { t } from "../../text/t";
 import { Avatar } from "../../ui/Avatar";
 import { Stage } from "../../ui/base";
 import { keyOf, plan, type Measure, type Spot } from "../cup/layout";
+import { Posed } from "../cup/Posed";
 import { play, restAt } from "../cup/tree-motion";
 import cup from "../cup/cup.module.css";
 import { clockOf, matchOf, placeOf, TREE_CFG, type Now } from "./state";
@@ -53,7 +54,7 @@ function Inner({ v: live, now, fresh }: { v: TeaHostView; now: Now; fresh: boole
       <i className={cup.slotFrame}>{x.key === "top" && <b style={{ fontSize: x.f * 0.15 }}>{t("cup.champion")}</b>}</i>
       {x.who && (
         <div className={cup.card} data-card key={x.who.id}>
-          <div className={`${cup.photo} ${s.three}`} data-n={ids(x.who.id).length}>{ids(x.who.id).slice(0, 3).map((id) => <Avatar key={id} id={id} small bust />)}</div>
+          <div className={`${cup.photo} ${s.three}`} data-n={ids(x.who.id).length}><Posed ids={ids(x.who.id)} room={v.code}>{ids(x.who.id).slice(0, 3).map((id) => <Avatar key={id} id={id} small bust />)}</Posed></div>
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path pathLength={1} d="M4 88 96 12" /></svg>
         </div>
       )}

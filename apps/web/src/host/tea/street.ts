@@ -1,6 +1,6 @@
 /**
  * The pavement by day: houses, a tree, wires and a motorbike behind and between the two shops (street.glb, tools/3d/tea/street.mjs), tiles, a kerb, the road and the
- * sky. Three draw calls. All of it in the tone of the quiz, a little paler than the shops, and darker towards the top, where the counts are white. With `day` at 0 nothing is drawn: then the
+ * sky. Four draw calls. All of it in the tone of the quiz, a little paler than the shops, and darker towards the top, where the counts are white. With `day` at 0 nothing is drawn: then the
  * stage is the dark one.
  */
 import * as THREE from "three";
@@ -46,7 +46,7 @@ export class Street {
     put(flat(new THREE.PlaneGeometry(44, 24)), mat(SKY), -12).position.set(0, 4, -9);
     put(flat(new THREE.PlaneGeometry(40, 20).rotateX(-Math.PI / 2)), mat(GROUND), -11).position.set(0, -0.004, 1);
     const glb = await loadIfPresent(`${base}/street.glb`);
-    glb?.scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.updateWorldMatrix(true, false); const x = put(m.geometry, mat(THINGS), -10); x.matrixAutoUpdate = false; x.matrix.copy(m.matrixWorld); });
+    glb?.scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.updateWorldMatrix(true, false); const x = put(m.geometry, mat(THINGS), -10); x.matrixAutoUpdate = false; x.matrix.copy(m.matrixWorld); if (m.name === "twice") { const y = put(m.geometry, x.material as THREE.Material, -10); y.matrixAutoUpdate = false; y.matrix.makeScale(-1, 1, 1).multiply(m.matrixWorld); } });
   }
   /** `day` 1 = morning to evening, 0 = the dark stage; `night` = the hour, `out` = how far the shops have moved out */
   set(day: number, sky: THREE.Color, night: number, out: number) {

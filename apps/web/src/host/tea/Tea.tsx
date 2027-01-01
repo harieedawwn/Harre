@@ -9,6 +9,7 @@ import type { ModeScreenProps } from "../modes";
 import { Invite } from "../Screens";
 import { Ctl, Need, Sec } from "../shell/Shell";
 import type { Story } from "../film/story";
+import { usePhotos } from "../cup/Posed";
 import { TeaLobby } from "./Lobby";
 import { TeaStage, useClock } from "./Stage";
 import { nameOf, type Now } from "./state";
@@ -89,6 +90,7 @@ function Names({ v, cmd }: { v: TeaHostView; cmd: (c: object) => void }) {
 
 function Setup({ v, now }: { v: TeaHostView; now: Now }) {
   const c = useClock(v, now, true);
+  usePhotos(v.teams.map((x) => x.ids), v.code);
   return (
     <main className={`gr ${s.page}`} data-testid="tea-setup" tabIndex={0}>
       <header className={s.head}><h1>{t("tea.settle")}</h1><b data-testid="tea-clock">{mmss((v.until ?? c) - c)}</b></header>

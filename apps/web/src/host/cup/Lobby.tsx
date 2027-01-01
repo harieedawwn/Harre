@@ -10,6 +10,7 @@ import { kOf, level, loadGsap } from "../motion";
 import { headCount, JoinCard, Scene } from "../Screens";
 import { Switch } from "../shell/Menu";
 import { KEEP_FROM, KeepSheet, keptFor, remember, type Level } from "./Keep";
+import { usePhotos } from "./Posed";
 import { keepLine } from "./tree-motion";
 import s from "./cup.module.css";
 
@@ -28,6 +29,7 @@ function Pick<T extends string | number>({ label, value, options, onChange }: { 
 }
 
 export function CupLobby({ v, cmd, quizId }: { v: CupHostView; cmd: (c: object) => void; quizId: string }) {
+  usePhotos(v.line.map((id) => [id]), v.code);
   useEffect(() => { warm3D("cup"); void loadGsap(); void import("../../net/math"); }, []);
   // the settings of the last time come back with a new room
   useEffect(() => {

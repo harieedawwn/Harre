@@ -11,7 +11,7 @@ export const HABITS: Record<Personality, string[]> = {
   sleepy: ["Idle_Stretch", "Idle_Phone", "Idle_Look", "Idle_Stretch"],
 };
 export const MOOD: Record<Personality, Expression> = { confident: "smile", shy: "shy", silly: "laugh", cool: "smug", sweet: "smile", dramatic: "wink", sleepy: "sleepy" };
-const PRIDE: Record<Personality, string> = { confident: "Pose_Hero", shy: "Pose_Shy", silly: "Pose_Silly", cool: "Pose_Cool", sweet: "Pose_Heart", dramatic: "Pose_Selfie", sleepy: "Pose_Peace" };
+export const PRIDE: Record<Personality, string> = { confident: "Pose_Hero", shy: "Pose_Shy", silly: "Pose_Silly", cool: "Pose_Cool", sweet: "Pose_Heart", dramatic: "Pose_Selfie", sleepy: "Pose_Peace" };
 /** into a held pose that breathes */
 export const pride = (a: Avatar) => a.play(PRIDE[a.personality], { hold: true, fade: 0.25 });
 

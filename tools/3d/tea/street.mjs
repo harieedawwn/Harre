@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * The street behind and between the two shops of the projector (apps/web/src/host/tea/street.ts): houses and tree of the school yard's map,
- * two rows of plain houses behind them, a pole with its wires, a scooter, two stools. One mesh → public/3d/tea/street.glb, at most 150 KB.
+ * two rows of plain houses behind them, a pole with its wires, a scooter, two stools. Two meshes, `twice` (houses) and `once` → public/3d/tea/street.glb, at most 150 KB.
  *   node tools/3d/tea/street.mjs
  * COLOR_0: a = how much of its own colour a thing keeps; the rest is the tone of the quiz.
  */
@@ -24,9 +24,10 @@ function take(name, keep, to) {
 /** what is built in here keeps so much of its own colour */
 const keeps = (a, f) => { const b = k.bucket("static"), from = b.p.length / 3; f(); for (let i = from; i < b.p.length / 3; i++) own[i] = a; };
 reseed(12);
-// three houses of the yard, twice, the second time in a mirror
+// three houses of the yard; the page draws them a second time in a mirror
 const S = [1.32, 0.76, 1];
-keeps(0.3, () => { for (const [x, s] of [[-3.18, -1], [3.18, 1]]) console.log("houses", take("static", (v) => v[0] > 4.95 && v[0] < 9.85 && v[2] < -1.75 && v[1] > 0 && v[2] > -4, (f) => k.at(x, 0, -0.55, () => k.at(-7.4, 0, 0, f), { s: [S[0] * s, S[1], S[2]] }))); });
+keeps(0.3, () => { console.log("houses", take("static", (v) => v[0] > 4.95 && v[0] < 9.85 && v[2] < -1.75 && v[1] > 0 && v[2] > -4, (f) => k.at(3.18, 0, -0.55, () => k.at(-7.4, 0, 0, f), { s: S }))); });
+const HALF = k.bucket("static").i.length, HALF_N = k.bucket("static").p.length / 3;
 // what is behind them, flat and with nothing on it but a few windows, a tank, an aerial
 keeps(0.12, () => {
   for (const [z, lo, hi, c, wide] of [[-5.4, 3.35, 4.1, 0xcfc4bb, 1.15], [-7.6, 3.9, 4.9, 0xe2dcd6, 1.5]]) for (let x = -8.6; x < 8.6; ) {
@@ -57,9 +58,9 @@ keeps(0.75, () => { stool(-0.3, 1.36, 0xd9483b, 0.3); stool(0.16, 1.5, 0x3f7fc4,
 
 const { Document } = await load("@gltf-transform/core"), { quantize, meshopt, weld } = await load("@gltf-transform/functions"), { MeshoptEncoder } = await load("meshoptimizer");
 const b = k.bucket("static"), doc = new Document(), buf = doc.createBuffer(), acc = (a, t, n = false) => doc.createAccessor().setArray(a).setType(t).setNormalized(n).setBuffer(buf), n = b.p.length / 3;
-const prim = doc.createPrimitive().setMaterial(doc.createMaterial("m")).setAttribute("POSITION", acc(new Float32Array(b.p), "VEC3")).setAttribute("NORMAL", acc(new Float32Array(b.n), "VEC3"))
-  .setAttribute("COLOR_0", acc(Uint8Array.from({ length: n * 4 }, (_, i) => (i % 4 === 3 ? own[i >> 2] * 255 : b.c[(i >> 2) * 3 + (i % 4)])), "VEC4", true)).setIndices(acc(new Uint32Array(b.i), "SCALAR"));
-doc.createScene().addChild(doc.createNode("street").setMesh(doc.createMesh("street").addPrimitive(prim)));
+const part = (name, v0, v1, i0, i1) => { const at = (x, w) => x.slice(v0 * w, v1 * w); return doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(doc.createPrimitive().setMaterial(mat).setAttribute("POSITION", acc(new Float32Array(at(b.p, 3)), "VEC3")).setAttribute("NORMAL", acc(new Float32Array(at(b.n, 3)), "VEC3"))
+  .setAttribute("COLOR_0", acc(Uint8Array.from({ length: (v1 - v0) * 4 }, (_, i) => (i % 4 === 3 ? own[v0 + (i >> 2)] * 255 : b.c[(v0 + (i >> 2)) * 3 + (i % 4)])), "VEC4", true)).setIndices(acc(new Uint32Array(b.i.slice(i0, i1).map((i) => i - v0)), "SCALAR")))); }, mat = doc.createMaterial("m"), scene = doc.createScene();
+scene.addChild(part("twice", 0, HALF_N, 0, HALF)); scene.addChild(part("once", HALF_N, n, HALF, b.i.length));
 const q = { quantizePosition: 12, quantizeNormal: 8, quantizeColor: 8 };
 await doc.transform(weld(), quantize({ ...q, pattern: /^(POSITION|NORMAL)$/ }), meshopt({ encoder: MeshoptEncoder, level: "high", ...q }));
 const f = join(ROOT, "apps/web/public/3d/tea/street.glb"); await io.write(f, doc); slim(f);

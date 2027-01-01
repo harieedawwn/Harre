@@ -21,11 +21,11 @@ type P = Omit<ModeScreenProps, "v"> & { v: TeaHostView };
 export default function Tea(p: P) {
   const { v, cmd } = p;
   if (v.phase === "lobby") {
-    const ready = v.teams.filter((x) => x.ids.some((id) => v.players.find((q) => q.id === id)?.connected)).length, why = !v.fit ? t("tea.fitLow") : ready < 2 ? t("tea.needTeams") : null;
+    const ready = v.teams.filter((x) => x.ids.some((id) => v.players.find((q) => q.id === id)?.connected)).length, left = v.songs ? t("song.left", { n: v.songs }) : null, why = !v.fit ? [t("tea.fitLow"), left].filter(Boolean).join(". ") : ready < 2 ? t("tea.needTeams") : null;
     return (
       <>
         <TeaLobby v={v} cmd={cmd} />
-        <Ctl primary={{ label: t("tea.start"), onClick: () => cmd({ t: "start" }), disabled: !!why }}><Invite code={v.code} />{why && <Need text={why} />}</Ctl>
+        <Ctl primary={{ label: t("tea.start"), onClick: () => cmd({ t: "start" }), disabled: !!why }}><Invite code={v.code} />{(why ?? left) && <Need text={(why ?? left)!} />}</Ctl>
       </>
     );
   }

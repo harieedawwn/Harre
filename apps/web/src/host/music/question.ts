@@ -1,5 +1,6 @@
 /** Music of the questions: gets the tracks ready ahead of time and keeps the gong on the server's deadline. */
 import type { AnyHostView, HostView } from "@harre/core";
+import { audible } from "../../sound/music/ear";
 import { setCarried, setGong } from "../../sound/music/carried";
 import { TIMES, trackFor } from "../../sound/music/plan";
 import { FALL, perform, type Run } from "../../sound/music/score";
@@ -51,16 +52,6 @@ async function decode(ctx: BaseAudioContext, id: string) {
 let run: Run | null = null;
 /** question this run or this silence belongs to */
 let key = "", missed = "", seen = "", last = 20;
-/**
- * The context time that comes out of the loudspeaker right now. `currentTime` alone moves in steps of the output buffer and runs ahead
- * of the ear; and the audio clock slips against the wall clock whenever a busy machine drops a buffer, so this is read afresh each time.
- */
-function audible(ctx: AudioContext): number {
-  const rough = ctx.currentTime - (ctx.outputLatency || 0), o = ctx.getOutputTimestamp?.();
-  if (!o?.contextTime || !o.performanceTime) return rough;
-  const fine = o.contextTime + (performance.now() - o.performanceTime) / 1000;
-  return Math.abs(fine - rough) < 0.3 ? fine : rough;
-}
 /** performance.now() until which the last run is still heard */
 let busy = 0;
 
@@ -80,7 +71,7 @@ export function question(view: AnyHostView | null, now: () => number, live: bool
   if (!v) { drop(FALL, true); files.clear(); bufs.clear(); return; }
   const seed = seedOf(v.code, count(v));
   const on = p.q && p.qVolume > 0 && soundPrefs().on;
-  const q = v.question, secs = q && q.type !== "info" ? q.timeMs / 1000 : 0;
+  const q = v.question, secs = q && q.type !== "info" && q.type !== "song" ? q.timeMs / 1000 : 0; // "Đoán nhạc" has a song of its own (song.ts)
   const track = v.phase === "intro" || v.phase === "open" ? trackFor(seed, v.qi, v.total, secs) : null;
 
   // Ready ahead of time. The view does not say how long the next question is, so between questions the next track of every length is

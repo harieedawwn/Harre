@@ -14,7 +14,8 @@ export function questionToInput(q: Question): Record<string, unknown> {
     explain: q.explain ? strip({ text: q.explain.text, image: q.explain.image }) : undefined,
     keep: q.keep,
   });
-  if (q.type === "choice" || q.type === "multi")
+  if (q.type === "song") Object.assign(base, strip({ audio: q.audio, start: q.start }));
+  if (q.type === "choice" || q.type === "multi" || q.type === "song")
     base.choices = q.choices.map((c) => strip({ text: c.text || undefined, image: c.image, correct: c.correct || undefined }));
   else if (q.type === "text") Object.assign(base, strip({ accept: q.accept, ignoreDiacritics: q.ignoreDiacritics || undefined }));
   else if (q.type === "info") base.body = q.body;

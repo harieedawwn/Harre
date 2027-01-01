@@ -10,6 +10,8 @@ import { musicBus } from "./bus";
 import { current, onSounding, own, ownBusy, skip, sounding } from "./own";
 import { musicPrefs, onMusic, setMusic, WHEN, whenOf, type When } from "./prefs";
 import { question, questionBusy } from "./question";
+import { onHeard } from "./heard";
+import { onSongFile, song as playSong } from "./song";
 import { add, onSongs, remove, songs } from "./songs";
 import { hushed, onHush } from "./stage";
 import s from "./music.module.css";
@@ -67,12 +69,14 @@ function usePlayers(view: AnyHostView, now: () => number, live: boolean) {
     const want = !!when && p.when[when] && !p.paused && p.volume > 0 && soundPrefs().on && !document.hidden;
     if (!want) own(false, false, 0);
     question(v, now, live, ownBusy());
+    playSong(v, now);
     bed(v, now, live, want && !!current());
     if (want) own(true, spoken(v) || !!hushed(), questionBusy());
   }, []);
   useEffect(run, [view, live, run]);
   useEffect(() => {
-    const off = [onMusic(run), onSound(run), onSongs(run), onHush(run)];
+    const off = [onMusic(run), onSound(run), onSongs(run), onHush(run), onHeard(() => void Promise.resolve().then(run))];
+    onSongFile(run);
     const ctx = musicBus()?.ctx;
     ctx?.addEventListener("statechange", run);
     document.addEventListener("visibilitychange", run);
@@ -82,6 +86,8 @@ function usePlayers(view: AnyHostView, now: () => number, live: boolean) {
       document.removeEventListener("visibilitychange", run);
       own(false, false, 0);
       question(null, Date.now, false, 0);
+      onSongFile(null);
+      playSong(null, Date.now);
       bed(null, Date.now, false, false);
     };
   }, [run]);

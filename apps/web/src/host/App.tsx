@@ -20,6 +20,7 @@ import { Chooser, Home, NextUp, OpenRoom, QuizPicker, sampleItem } from "./home/
 import { library, markPlayed, picked, pickedItem, ticks, type LibraryItem, type Picked } from "./home/library";
 import { current, end, enter, forget, leftOpen, type Room } from "./room";
 import { Leave } from "./shell/Leave";
+import { setReplay, useReplay, useWhy } from "./music/heard";
 import { Hushed } from "./music/stage";
 import { MODES, modeOf, viewMode, type ModeId } from "./modes";
 import { useHalt } from "./halt";
@@ -338,6 +339,7 @@ const movesOn = (v: AnyHostView) => {
   if (pausedAt(v) !== null) return false;
   if (!MOVES.has(v.phase) || ["poll", "wall"].includes(viewMode(v))) return false;
   const st = (v as { settings?: { introMs?: number; closedMs?: number } }).settings;
+  if (v.phase === "closed" && "question" in v && v.question?.type === "song") return true; // the music goes out, then the answer
   return !(v.phase === "intro" && st?.introMs === 0) && !(v.phase === "closed" && st?.closedMs === 0);
 };
 /** the moment the host stopped the clock (modes with a clock), or null */
@@ -378,6 +380,17 @@ function ModeScreen({ v, cmd, now, rope }: { v: QuizView; cmd: (c: object) => vo
     return <Board v={v} />;
   }
   return null;
+}
+
+/** the song once more, at the answer; Space stays "next" */
+function Encore() {
+  const { on } = useReplay(), why = useWhy();
+  return <Sec play disabled={!!why && !on} onClick={() => { (document.activeElement as HTMLElement | null)?.blur(); setReplay(!on); }}>{t(on ? "song.stop" : "song.again")}</Sec>;
+}
+/** the question goes on without its song; the host reads why */
+function NoSound() {
+  const why = useWhy();
+  return why && <div className={s.banner} role="status" data-testid="song-why">{t(why)}</div>;
 }
 
 /** the last pull of the rope and the cheer after it */
@@ -444,7 +457,8 @@ function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz, o
   const teams = "teams" in v && missingTeams(v.teams) > 0;
   const tug = viewMode(v) === "tug" ? (v as TugHostView) : null;
   const race = viewMode(v) === "race" ? (v as RaceHostView) : null;
-  const need = (tug || race) && !v.total ? <Need text={t("tug.noQuestions")} /> : missing > 0 ? (v.players.length > 0 ? <Need n={missing} /> : null) : race && !race.line.length ? <Need text={t("race.none")} /> : teams ? <Need teams /> : null;
+  const left = v.songs ? t("song.left", { n: v.songs }) : "";
+  const need = v.songs && !v.total ? <Need text={t("song.only")} /> : (tug || race) && !v.total ? <Need text={t("tug.noQuestions")} /> : missing > 0 ? (v.players.length > 0 ? <Need n={missing} /> : null) : race && !race.line.length ? <Need text={t("race.none")} /> : teams ? <Need teams /> : null;
   const screen = <LiveSeen.Provider value={setSeen}><Suspense fallback={null}><ModeScreen v={v} cmd={cmd} now={now} rope={ropeEnd} /></Suspense></LiveSeen.Provider>;
   const msLeft = Math.max(0, v.closesAt - now());
   const clock = { at: v.pausedAt, set: (on: boolean) => cmd({ t: "pause", on }) };
@@ -455,7 +469,7 @@ function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz, o
     return (
       <>
         {screen}
-        <Ctl primary={{ label: t(race ? "race.start" : "lobby.hostStart"), onClick: () => cmd({ t: "start" }), disabled: missing > 0 || !!need }}><Invite code={v.code} />{need}</Ctl>
+        <Ctl primary={{ label: t(race ? "race.start" : "lobby.hostStart"), onClick: () => cmd({ t: "start" }), disabled: missing > 0 || !!need }}><Invite code={v.code} />{need ?? (left && <Need text={left} />)}</Ctl>
       </>
     );
   if (tug && (v.phase === "intro" || v.phase === "open"))
@@ -465,8 +479,10 @@ function Game({ view: v, prog, cmd, now, scale, busy, onAgain, onMode, onQuiz, o
   if (q && (v.phase === "intro" || v.phase === "open" || v.phase === "closed" || v.phase === "reveal"))
     return (
       <>
-        <Question key={q.qid} v={v} left={Math.ceil(msLeft / 1000)} answered={prog?.answered ?? v.answered} connected={prog?.connected ?? v.connected} scale={scale} />
-        {v.phase === "open" && q.type !== "info" ? <Ctl pause={clock} primary={{ label: t("q.hostEndQuestion"), onClick: () => cmd({ t: "endQuestion" }) }} /> : v.phase !== "closed" || v.settings.closedMs === 0 ? next : <Ctl pause={clock} />}
+        <Question key={q.qid} v={v} left={Math.ceil(msLeft / 1000)} answered={prog?.answered ?? v.answered} connected={prog?.connected ?? v.connected} scale={scale} now={now} />
+        {q.type === "song" && v.phase !== "closed" && <NoSound />}
+        {v.phase === "open" && q.type !== "info" ? <Ctl pause={clock} primary={{ label: t("q.hostEndQuestion"), onClick: () => cmd({ t: "endQuestion" }) }} /> : q.type === "song" && v.phase === "reveal" ? <Ctl pause={clocked && clock} primary={{ label: t("q.hostNext"), onClick: () => cmd({ t: "next" }) }}><Encore /></Ctl>
+          : v.phase !== "closed" || (v.settings.closedMs === 0 && q.type !== "song") ? next : <Ctl pause={clock} />}
       </>
     );
   if (v.phase === "boost") return <><Stage fluid>{null}</Stage>{next}</>;

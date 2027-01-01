@@ -25,6 +25,7 @@ Whole class against a local server: `node tools/class.mjs` (42 bots in every mod
 ## Request budget per game (42 phones, 20 questions)
 Worker: ~3 per phone (ws upgrade, media pack, join) + host ≈ 130. DO: 42 connects + ~1,100 incoming msgs/20 ≈ 100. → several hundred games/day fit. The real risks are chatty clients and image requests, so:
 - While the room waits for the host (reveal, explain, board) a phone pings after 6 s without a frame. Calculated, not measured: at 20 s of such waiting per question that is at most ~2,500 messages ≈ 130 billed requests more (DO ≈ 230 a game), fewer if auto-answered pings are free.
+- Cuts of songs are not in the pack: one request each (`GET /m/<quizId>/<hash>/audio/<file>`, immutable), this question's and the next one's, projector only.
 - Images reach the projector as ONE media pack per game (`GET /m/<quizId>/<hash>`). Phones get single pictures (`…/<file>`, immutable) only for pinpoint and in tug, where the next question's are fetched ahead. Phones may hide images (host setting).
 - Clients rate-limit themselves; the DO drops >10 msgs/s per socket.
 - The hall (42 phones tapping wildly for 10 minutes; `node tools/class.mjs hall`, `worker/test/hall.test.ts`): at most 507 messages a phone, 1,171 billed requests with keepalive and connects (limit 1,300), 0 rows for walking and emotes.
@@ -42,7 +43,7 @@ Worker: ~3 per phone (ws upgrade, media pack, join) + host ≈ 130. DO: 42 conne
 
 ## Durable Objects
 - `RoomDO` (name = `room:<code>`), `locationHint: "apac"`. Shell around core reducers; see protocol.md. Expires itself 2 h after last activity (alarm → `deleteAll`).
-- `QuizDO` (name = `quiz:<id>`, id = 8-char nanoid). Stores quiz JSON + images (SQLite rows, WebP ≤ 1 MB each, compressed in the browser before upload) + editKey hash. Builds the media pack once per content hash and keeps it in memory (≤ 32 MB) behind the edge cache.
+- `QuizDO` (name = `quiz:<id>`, id = 8-char nanoid). Stores quiz JSON + images (SQLite rows, WebP ≤ 1 MB each, compressed in the browser before upload) + cuts of songs (MP3 ≤ 600 KB, same table, 24 MB per quiz) + editKey hash. Builds the media pack once per content hash and keeps it in memory (≤ 32 MB) behind the edge cache.
 - `UsageDO` singleton.
 - Accounts: none in milestone 1. "My quizzes" = list of {id, editKey} in the host browser's localStorage + export/import. Milestone 2: optional Google sign-in (Google Identity Services ID token verified in the Worker with WebCrypto against Google JWKS; free) syncing that list to a `LibraryDO` per Google account.
 

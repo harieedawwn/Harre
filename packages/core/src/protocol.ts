@@ -94,6 +94,8 @@ export type HallPlace = z.infer<typeof HallPlace>;
 const HostExtra = {
   /** closed for good, unlike the phase `ended` */
   shut: z.boolean().optional(),
+  /** song questions of the quiz that this mode leaves out */
+  songs: z.number().optional(),
 };
 const PlayExtra = {
   ...HostExtra,
@@ -104,13 +106,15 @@ const PlayExtra = {
 /** Question as anyone may see it before reveal: never correctness. */
 export const PublicQuestion = z.object({
   qid: z.string(),
-  type: z.enum(["choice", "multi", "text", "info", "order", "pinpoint"]),
+  type: z.enum(["choice", "multi", "text", "info", "order", "pinpoint", "song"]),
   prompt: z.string(),
   media: z.string().nullable(),
   choices: z.array(z.object({ id: z.string(), text: z.string(), image: z.string().nullable() })),
   timeMs: z.number(),
   points: z.enum(["standard", "double", "triple", "quadruple", "none"]),
   body: z.string().optional(),
+  /** song, projector only (a phone gets it as a `choice`): the cut, at `<pack>/<audio>`; null = no file. `timeMs` is its length, not the time to answer */
+  audio: z.string().nullable().optional(),
 });
 export type PublicQuestion = z.infer<typeof PublicQuestion>;
 
@@ -171,6 +175,8 @@ export const HostView = z.object({
   boost: Boost.nullable(),
   /** projector only: the card to have ready for the next question; says nothing else about it */
   nextBoost: BoostX.nullable(),
+  /** classic, projector only: the cut to have ready for the next question (at `boost`: for this one) */
+  nextSong: z.string().optional(),
   /** the clock stands still at this moment; every time in this view is moved on when it goes on */
   pausedAt: z.number().nullable(),
   openAt: z.number(),

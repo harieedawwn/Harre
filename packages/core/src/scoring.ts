@@ -1,6 +1,7 @@
 /** Scoring rules (docs/spec/protocol.md "Scoring defaults"). Pure functions, no state. */
 import { CHOICE_IDS, type PointsMode, type Question, type Region } from "./quiz/schema.js";
 import { longestRun, orderCorrect } from "./quiz/order.js";
+import { answerMs } from "./quiz/song.js";
 import { answerMatches } from "./text-normalize.js";
 
 export const BASE_POINTS = 1000;
@@ -55,11 +56,12 @@ export function judge(q: Question, value: AnswerValue, elapsed: number, opts: Ju
   switch (q.type) {
     case "info":
       return null;
+    case "song":
     case "choice": {
       if (typeof value !== "string") return null;
       const c = q.choices.find((x) => x.id === value);
       if (!c) return null;
-      return { correct: c.correct, points: c.correct ? timePoints(elapsed, q.timeMs, q.points) : 0 };
+      return { correct: c.correct, points: c.correct ? timePoints(elapsed, answerMs(q), q.points) : 0 };
     }
     case "multi": {
       if (!Array.isArray(value) || value.length === 0) return null;

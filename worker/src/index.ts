@@ -11,10 +11,11 @@
  *   POST /api/pick             {title, theme?, questions, from: (quizId|null)[], keep?} → {id, editKey, n, missing: [{i, why}]}
  *                              (questions out of any quizzes become one quiz; pictures are copied here; deleted after 7 days unless kept)
  *   GET  /api/usage            → {day, rooms, warn}
- *   PUT  /api/quiz/<id>/img?path=images/a.webp   image bytes (≤ 1 MB), header X-Edit-Key → {ok}
+ *   PUT  /api/quiz/<id>/img?path=images/a.webp   image bytes (≤ 1 MB) or path=audio/a.mp3 (≤ 600 KB), header X-Edit-Key → {ok}
  *   GET  /api/quiz/<id>/media  → {hash|null}  (hash of the media pack)
  *   GET  /m/<quizId>/<hash>    media pack: one binary, immutable cache
  *   GET  /m/<quizId>/<hash>/<file>  one image of the pack (phone pinpoint only)
+ *   GET  /m/<quizId>/<hash>/audio/<file>  one cut of a song (projector and editor)
  * Static assets of apps/web are served by the assets binding (P02).
  */
 import { modes, parseQuiz, type Quiz } from "@harre/core";
@@ -136,7 +137,7 @@ async function quizRoutes(req: Request, env: Env, id: string | null): Promise<Re
   throw new HttpError(405, "method");
 }
 
-const IMG_PATH = /^images\/[\w.\-]{1,100}$/;
+const IMG_PATH = /^(images|audio)\/[\w.\-]{1,100}$/;
 
 async function keepQuiz(req: Request, env: Env, id: string): Promise<Response> {
   if (req.method !== "PUT") throw new HttpError(405, "method");
@@ -167,7 +168,7 @@ async function quizMedia(req: Request, env: Env, id: string, kind: "img" | "medi
     if (res === "forbidden") throw new HttpError(403, "forbidden");
     if (res === "too_large") throw new HttpError(413, "too_large");
     if (res === "bad_type") throw new HttpError(415, "bad_type");
-    if (res === "too_many") throw new HttpError(409, "too_many");
+    if (res === "too_many" || res === "songs_full") throw new HttpError(409, res);
     return json({ ok: true });
   }
   throw new HttpError(405, "method");
@@ -184,12 +185,12 @@ async function mediaPack(req: Request, env: Env, id: string, hash: string): Prom
   return res;
 }
 
-/** One image of a pack: only for pinpoint on phones (everything else uses the single pack request). */
-async function mediaImage(req: Request, env: Env, id: string, hash: string, name: string): Promise<Response> {
+/** One file: an image only for pinpoint on phones (everything else uses the single pack request), or a song for the projector. */
+async function mediaFile(req: Request, env: Env, id: string, hash: string, path: string): Promise<Response> {
   const cache = (caches as unknown as { default: Cache }).default;
   const hit = await cache.match(req.url);
   if (hit) return hit;
-  const img = await quizStub(env, id).image(hash, `images/${name}`);
+  const img = await quizStub(env, id).image(hash, path);
   if (!img) return json({ error: "not_found" }, 404);
   const res = new Response(img.bytes, { headers: { "content-type": img.type, "cache-control": "public, max-age=31536000, immutable" } });
   await cache.put(req.url, res.clone());
@@ -225,8 +226,8 @@ export default {
       if (path === "/api/usage" && req.method === "GET") return json(await usageStub(env).read());
       const mm = path.match(/^\/m\/([0-9A-Za-z]{8})\/([0-9a-f]{16})$/);
       if (mm && req.method === "GET") return await mediaPack(req, env, mm[1]!, mm[2]!);
-      const mi = path.match(/^\/m\/([0-9A-Za-z]{8})\/([0-9a-f]{16})\/([\w.\-]{1,100})$/);
-      if (mi && req.method === "GET") return await mediaImage(req, env, mi[1]!, mi[2]!, mi[3]!);
+      const mi = path.match(/^\/m\/([0-9A-Za-z]{8})\/([0-9a-f]{16})\/(audio\/)?([\w.\-]{1,100})$/);
+      if (mi && req.method === "GET") return await mediaFile(req, env, mi[1]!, mi[2]!, `${mi[3] ?? "images/"}${mi[4]!}`);
       return json({ error: "not_found" }, 404);
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.code, ...e.extra }, e.status);

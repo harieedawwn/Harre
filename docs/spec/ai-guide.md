@@ -106,6 +106,8 @@ Người dùng nói "Cứ làm đi", hoặc bạn không có cách nào để h�
 - `order`: `items` có 3 đến 6 mục, viết theo **thứ tự đúng**; ứng dụng tự xáo trộn.
 - `info`: `prompt` là tiêu đề, `body` tối đa 600 ký tự, không tính điểm.
 - `pinpoint` (chạm vào một chỗ trên hình): cần `image` và `regions`: `[{"x": 0.55, "y": 0.3, "w": 0.15, "h": 0.4}]`, số từ 0 đến 1 tính theo chiều rộng và chiều cao của hình. Không chắc vị trí thì đừng dùng kiểu này.
+- `song` (đoán tên bài hát, chỉ chơi được ở Cổ điển): như `choice` nhưng lựa chọn chỉ có chữ, thêm `"audio": "audio/cau-05.mp3"` và `"start"` (đoạn nhạc bắt đầu ở giây thứ mấy); `timeSec` là độ dài đoạn nhạc.
+  Chỉ dùng khi người dùng đã gửi file nhạc và nói rõ giây bắt đầu. Bạn không nghe được để chọn đoạn; người dùng chỉnh lại đoạn nhạc trong Harre.
 
 Ví dụ:
 ```json

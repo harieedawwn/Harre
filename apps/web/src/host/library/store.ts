@@ -2,13 +2,13 @@
  * The question library on this computer (docs/spec/library.md): text and small previews in IndexedDB, rules in core/quiz/library.ts.
  * Nothing here asks the server while the teacher browses; only the first visit, a copy and a selection do.
  */
-import { questionImages, resolveTheme, type Question, type Quiz, type Theme } from "@harre/core";
+import { questionImages, questionMedia, resolveTheme, type Question, type Quiz, type Theme } from "@harre/core";
 import { questionToInput } from "@harre/core/quiz/export.js";
 import { emptyLib, listed, mergeCopy, mergeQuiz, setGone, setPlayed, toCopy, type Lib, type LibChange, type LibEntry, type LibQuiz } from "@harre/core/quiz/library.js";
 import { openCopy, packCopy } from "@harre/core/quiz/library-file.js";
 import { listSaved, rememberSaved, saveQuiz } from "../../editor/store";
 import { makeThumb } from "../../import/thumb";
-import { MediaPack } from "../../net/media";
+import { fetchSongs, MediaPack } from "../../net/media";
 import { lastPlayed, pickedSame, savePicked, type Picked } from "../home/library";
 
 type Store = "entries" | "quizzes" | "thumbs" | "pics";
@@ -148,7 +148,7 @@ export async function openLibrary(onStep: (done: number, all: number) => void): 
     if (!r.ok) throw new Error(String(r.status));
     const quiz = (await r.json()) as Quiz;
     await change((l) => mergeQuiz(l, { id: z.id, title: quiz.title, theme: quiz.theme, questions: quiz.questions }, now - z.i * 1000, lastPlayed(z.id)));
-    if (quiz.questions.some((q) => questionImages(q).length)) await addThumbs(await packOf(z.id).catch(() => new Map<string, Blob>()));
+    if (quiz.questions.some((q) => questionImages(q).length)) await addThumbs(await packOf(z.id, []).catch(() => new Map<string, Blob>()));
   };
   if (todo.length) {
     onStep(0, todo.length);
@@ -164,13 +164,15 @@ export async function openLibrary(onStep: (done: number, all: number) => void): 
   if (wasEmpty && had) try { localStorage.setItem(COUNT, String(n)); } catch { /* storage blocked */ }
   return { lib, blocked: !db || !!mem, wiped: wasEmpty && had > 0 && !!db && !mem ? Math.max(0, had - n) : null, lost, later };
 }
-async function packOf(id: string): Promise<Map<string, Blob>> {
+/** pictures of the quiz, and the songs of these questions */
+async function packOf(id: string, list: readonly Question[]): Promise<Map<string, Blob>> {
   const out = new Map<string, Blob>();
   const { hash } = (await (await fetch(`/api/quiz/${id}/media`)).json()) as { hash: string | null };
   if (!hash) return out;
   const pack = new MediaPack(`/m/${id}/${hash}`);
   await pack.load();
   for (const p of pack.index()) out.set(p, pack.blob(p)!);
+  for (const [p, b] of await fetchSongs(`/m/${id}/${hash}`, list)) out.set(p, b);
   return out;
 }
 
@@ -181,7 +183,7 @@ export const restore = async (k: string) => (await change((l) => setGone(l, [k],
 export interface Made { id: string; editKey: string; n: number; title: string; theme: Theme; missing: { e: LibEntry; why: "source" | "image" | "too_many" }[]; left: LibEntry[] }
 export class PickError extends Error { constructor(public code: "overloaded" | "slow" | "nothing_left" | "failed") { super(code); } }
 
-const hasPics = (e: LibEntry) => questionImages(e.q).length > 0;
+const hasPics = (e: LibEntry) => questionMedia(e.q).length > 0;
 export const themeOf = (e: LibEntry, lib: Lib): Theme => { const id = e.src[0]?.quiz ?? e.from; return resolveTheme(lib.quizzes.get(id)?.theme, id); };
 
 async function ask(list: LibEntry[], title: string, theme: Theme | undefined, keep: boolean): Promise<{ id: string; editKey: string; n: number; missing: { i: number; why: "source" | "image" | "too_many" }[] }> {
@@ -203,7 +205,7 @@ async function ask(list: LibEntry[], title: string, theme: Theme | undefined, ke
 async function rehome(list: LibEntry[]): Promise<Map<string, string>> {
   const moved = new Map<string, string>(), images = new Map<string, Blob>(), full: LibEntry[] = [];
   for (const e of list) {
-    const own = await Promise.all(questionImages(e.q).map(async (p) => [p, await getBlob("pics", p)] as const));
+    const own = await Promise.all(questionMedia(e.q).map(async (p) => [p, await getBlob("pics", p)] as const));
     if (own.some(([, b]) => !b) || images.size + own.length > 120) continue;
     own.forEach(([p, b]) => images.set(p, b!));
     full.push(e);
@@ -265,22 +267,22 @@ export async function keepPicked(p: Picked, title: string, theme: Theme) {
 }
 
 // ---------- full pictures: for the editor and for a copy ----------
-/** Pictures of these questions in full size. They come as the pack of a throw-away selection, 24 pictures at a time. */
+/** Pictures of these questions in full size, and their songs. They come as the pack of a throw-away selection, 24 pictures at a time. */
 export async function fullPictures(list: LibEntry[], onStep?: (done: number, all: number) => void): Promise<{ pics: Map<string, Blob>; missing: LibEntry[] }> {
   const pics = new Map<string, Blob>(), missing: LibEntry[] = [];
   const rest: LibEntry[] = [];
   for (const e of list) {
-    const own = questionImages(e.q);
+    const own = questionMedia(e.q);
     for (const p of own) { const b = pics.get(p) ?? (await getBlob("pics", p)); if (b) pics.set(p, b); }
     if (own.some((p) => !pics.has(p))) rest.push(e);
   }
   const all = rest.length;
   while (rest.length) {
     const part: LibEntry[] = [];
-    for (let n = 0; rest.length && part.length < 100 && (!part.length || n + questionImages(rest[0]!.q).length <= 24); ) { n += questionImages(rest[0]!.q).length; part.push(rest.shift()!); }
+    for (let n = 0; rest.length && part.length < 100 && (!part.length || n + questionMedia(rest[0]!.q).length <= 24); ) { n += questionMedia(rest[0]!.q).length; part.push(rest.shift()!); }
     const r = await make(part, "-", undefined, false);
     missing.push(...r.missing.map((m) => m.e));
-    if (r.n) for (const [p, b] of await packOf(r.id)) pics.set(p, b);
+    if (r.n) for (const [p, b] of await packOf(r.id, r.left.map((e) => e.q))) pics.set(p, b);
     onStep?.(all - rest.length, all);
   }
   return { pics, missing };
@@ -299,12 +301,12 @@ export async function copyIn(file: Blob): Promise<{ lib: Lib; added: number; bad
   const { copy, images } = openCopy(new Uint8Array(await file.arrayBuffer()));
   let before = new Set<string>();
   const { lib, out } = await change((l) => { before = new Set(l.entries.keys()); return mergeCopy(l, copy); });
-  const fresh = new Set([...out.put].filter((k) => !before.has(k)).flatMap((k) => questionImages(lib.entries.get(k)!.q)));
+  const fresh = new Set([...out.put].filter((k) => !before.has(k)).flatMap((k) => questionMedia(lib.entries.get(k)!.q)));
   for (const [p, b] of images) {
     if (!fresh.has(p)) continue;
-    const blob = new Blob([b as BlobPart], { type: "image/webp" });
+    const song = p.startsWith("audio/"), blob = new Blob([b as BlobPart], { type: song ? "audio/mpeg" : "image/webp" });
     await putBlob("pics", p, blob);
-    await addThumbs(new Map([[p, blob]]));
+    if (!song) await addThumbs(new Map([[p, blob]]));
   }
   return { lib, added: out.added, bad: out.bad };
 }

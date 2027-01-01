@@ -7,6 +7,7 @@
 import { z } from "zod";
 import { nearTime } from "./times.js";
 import { toKeep, type Keep } from "./keep.js";
+import { SONG_PROMPT } from "./song.js";
 import { cleanText } from "../text-normalize.js";
 import { THEME_COLORS, THEME_GROUNDS, type QuizTheme } from "../theme.js";
 
@@ -119,7 +120,22 @@ const pinpointQ = z
   })
   .refine((q) => !!q.image, { error: "pinpoint_image", path: ["image"] });
 
-const question = z.discriminatedUnion("type", [choiceQ, multiQ, textQ, infoQ, orderQ, pinpointQ], { error: "type_invalid" });
+/** names of songs: text only. `timeSec` is the length of the cut */
+const songQ = z
+  .object({
+    type: z.literal("song"),
+    ...common,
+    audio: z.string({ error: "song_audio" }).min(1, { error: "song_audio" }).max(200, { error: "song_audio" }),
+    /** seconds into the file of a zip; the editor cuts there and drops it */
+    start: z.number({ error: "song_start" }).min(0, { error: "song_start" }).max(36_000, { error: "song_start" }).default(0),
+    choices: z
+      .array(z.object({ text: str(LIMITS.choiceText, "choice_long"), correct: z.boolean({ error: "correct_invalid" }).default(false) }), { error: "choices_missing" })
+      .min(2, { error: "choices_count" })
+      .max(6, { error: "choices_count" }),
+  })
+  .refine((q) => q.choices.filter((c) => c.correct).length === 1, { error: "choice_one_correct", path: ["choices"] });
+
+const question = z.discriminatedUnion("type", [choiceQ, multiQ, textQ, infoQ, orderQ, pinpointQ, songQ], { error: "type_invalid" });
 
 const quizInput = z.object({
   harre: z.literal(1, { error: "version_invalid" }),
@@ -190,7 +206,18 @@ export interface PinpointQuestion extends QBase {
   type: "pinpoint";
   regions: Region[];
 }
-export type Question = ChoiceQuestion | TextQuestion | InfoQuestion | OrderQuestion | PinpointQuestion;
+/** Guess the song: `timeMs` is the length of the cut, heard twice (quiz/song.ts) */
+export interface SongQuestion extends QBase {
+  type: "song";
+  /** the cut; null = its file was not in the zip, or none is chosen yet */
+  audio: string | null;
+  /** only between a zip and the editor that cuts: seconds into the whole file */
+  start?: number;
+  choices: Choice[];
+}
+export type Question = ChoiceQuestion | TextQuestion | InfoQuestion | OrderQuestion | PinpointQuestion | SongQuestion;
+/** letters with an answer behind each of them */
+export const hasChoices = (q: Question): q is ChoiceQuestion | SongQuestion => q.type === "choice" || q.type === "multi" || q.type === "song";
 export interface Quiz {
   harre: 1;
   title: string;
@@ -240,6 +267,10 @@ function expandShorthand(raw: unknown, issues: QuizIssue[]): unknown {
     if (q.choices === undefined && q.answers !== undefined) q.choices = q.answers;
     delete q.answers;
     if (q.timeSec !== undefined) q.timeSec = digits(q.timeSec);
+    if (q.type === "song") {
+      if (q.prompt === undefined || q.prompt === "") q.prompt = SONG_PROMPT;
+      if (typeof q.start === "string" && /^\d{1,5}([.,]\d+)?$/.test(q.start)) q.start = Number(q.start.replace(",", "."));
+    }
     if (typeof q.explain === "string") q.explain = { text: q.explain };
     if (Array.isArray(q.choices)) q.choices = q.choices.map((c) => (typeof c === "string" ? { text: c } : c));
     if (q.type === "text" && typeof q.accept === "string") q.accept = [q.accept];
@@ -286,6 +317,8 @@ const ENGLISH: Record<string, string> = {
   regions_count: "needs 1–10 regions",
   region_invalid: "region must be inside the image (0–1)",
   pinpoint_image: "pinpoint needs an image",
+  song_audio: "song needs an audio file",
+  song_start: "start must be seconds, 0 or more",
   image_missing: "image file not found in the upload",
   empty: "must not be empty",
 };
@@ -338,6 +371,8 @@ export function parseQuiz(raw: unknown, opts: ParseOptions = {}): ParseResult {
         return { ...base, type: "order", items: q.items };
       case "pinpoint":
         return { ...base, type: "pinpoint", regions: q.regions.map((r) => ({ x: r.x, y: r.y, w: r.w, h: r.h })) };
+      case "song":
+        return { ...base, type: "song", image: null, audio: q.audio, ...(q.start ? { start: q.start } : {}), choices: q.choices.map((c, j) => ({ id: CHOICE_IDS[j]!, text: c.text, image: null, correct: c.correct })) };
     }
   });
   const theme: QuizTheme = { ...(d.theme?.color ? { color: d.theme.color } : {}), ...(d.theme?.ground ? { ground: d.theme.ground } : {}) };
@@ -354,6 +389,11 @@ export function parseQuiz(raw: unknown, opts: ParseOptions = {}): ParseResult {
 /** Paths of every picture of one question. */
 export function questionImages(q: Question): string[] {
   return imageRefs({ questions: [q] }).map(([, p]) => p);
+}
+
+/** Every file of one question: pictures and the cut of a song. */
+export function questionMedia(q: Question): string[] {
+  return [...questionImages(q), ...(q.type === "song" && q.audio ? [q.audio] : [])];
 }
 
 /** All image references with their JSON path. */

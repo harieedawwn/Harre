@@ -3,7 +3,7 @@ import type { Question } from "@harre/core";
 import type { TextKey } from "../../text/t";
 import { thumb } from "./store";
 
-export const TYPE: Record<Question["type"], TextKey> = { choice: "editor.typeChoice", multi: "editor.typeMulti", text: "editor.typeText", order: "editor.typeOrder", pinpoint: "editor.typePinpoint", info: "editor.typeInfo" };
+export const TYPE: Record<Question["type"], TextKey> = { choice: "editor.typeChoice", multi: "editor.typeMulti", text: "editor.typeText", order: "editor.typeOrder", pinpoint: "editor.typePinpoint", song: "editor.typeSong", info: "editor.typeInfo" };
 
 const urls = new Map<string, string>();
 /** Small picture of a path, from this computer. */

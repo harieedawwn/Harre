@@ -1,5 +1,6 @@
 /** Beside the list: one whole question (answers only when asked for), or the chosen ones in their order. */
 import { useEffect, useRef, useState } from "react";
+import { hasChoices } from "@harre/core";
 import { shuffleFor } from "@harre/core/quiz/order.js";
 import type { LibEntry, LibQuiz } from "@harre/core/quiz/library.js";
 import { t } from "../../text/t";
@@ -29,7 +30,7 @@ export function QuestionPane({ e, quizzes, shown, onShown, ticked, canTick, onTi
       <header><h2>{t(TYPE[q.type])}</h2><Close onClose={onClose} /></header>
       <p className={s.ask}><Tex text={q.prompt} /></p>
       <Pic path={q.image} regions={shown && q.type === "pinpoint" ? q.regions : undefined} />
-      {(q.type === "choice" || q.type === "multi") && (
+      {hasChoices(q) && (
         <ol className={s.choices}>{q.choices.map((c, i) => <li key={c.id} data-i={i} data-ok={(shown && c.correct) || undefined}><b>{"ABCDEF"[i]}</b><span><Tex text={c.text} /><Pic path={c.image} /></span>{shown && c.correct && <Icon n="check" />}</li>)}</ol>
       )}
       {q.type === "order" && <ol className={s.choices}>{items.map((x, i) => <li key={x} data-i="n"><b>{shown ? i + 1 : ""}</b><span><Tex text={x} /></span></li>)}</ol>}

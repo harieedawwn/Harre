@@ -73,6 +73,9 @@ Two fight on a dark stage, the class watches. Its own flow, not the classic one:
 ## tea · Tiệm trà sữa số một
 See [tea.md](tea.md) for the rules, art-kit.md "Tea" for the stage on the TV (`host/tea/`, `host/live/tea.ts`) and the stations on the phones.
 
+## song · Đoán nhạc (a question type, classic only)
+The cut is heard, 2 s of silence in which the bar goes back softly, it is heard again, half a second, then gong and answer together. One bar with the song's own wave; no clock, no numbers, no notes or discs. Phones have pads and no sound. At the answer nothing plays by itself: "Nghe lại" starts and stops it, "Tiếp theo" ends it. The other modes leave these questions out and say so in their lobby; with nothing else left they do not start.
+
 ## guess · Đoán lớp (inside classic, team; setting `guess`, default on)
 After locking an answer, a phone may tap one of five ranges (0–20 … 80–100%) for "how many of the class are right". WHEN the answer is revealed THE SYSTEM SHALL show the class's average guess next to the real share. No points. Never sent to anyone before reveal.
 

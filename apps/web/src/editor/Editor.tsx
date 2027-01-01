@@ -1,9 +1,9 @@
 /** Quiz editor: question list, the edited question, and the projector tile as the class will see it. */
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
-import { CHOICE_IDS, KEEPS, questionImages, resolveTheme, THEME_COLORS, TIMES, type Choice, type Keep, type Question, type Quiz, type QuizIssue, type Region } from "@harre/core";
+import { CHOICE_IDS, hasChoices, KEEPS, questionImages, questionMedia, resolveTheme, SONG_PROMPT, SONGS_MAX_BYTES, THEME_COLORS, TIMES, type Choice, type Keep, type Question, type Quiz, type QuizIssue, type Region } from "@harre/core";
 import { newId, withIds } from "@harre/core/quiz/library.js";
 import { importJsonText, importZip, issuesReport } from "@harre/core/quiz/import.js";
-import { MediaPack } from "../net/media";
+import { fetchSongs, MediaPack } from "../net/media";
 import { t, type TextKey } from "../text/t";
 import { Icon, type IconName } from "../ui/Icon";
 import { compressImage, imagePath } from "../import/images";
@@ -15,13 +15,19 @@ import { Ctl, Sec, Shell } from "../host/shell/Shell";
 import sh from "../host/shell/shell.module.css";
 import { dropDraft, readDraft, writeDraft } from "./draft";
 import { exportSaved, importSaved, listSaved, rememberSaved, saveQuiz } from "./store";
+import type { Source } from "./song/SongCut";
 import { ThemeTiles } from "./ThemeTiles";
 import s from "./editor.module.css";
 
 const Library = lazy(() => import("../host/library/Library").then((m) => ({ default: m.QuestionLibrary })));
 const Preview = lazy(() => import("./Preview").then((m) => ({ default: m.Preview })));
 
+/** waveforms and the encoder: only for who has a "Đoán nhạc" question open */
+const SongCut = lazy(() => import("./song/SongCut"));
+
 type Kind = Question["type"];
+const SOUND = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac)$/i;
+const isSound = (f: File) => f.type.startsWith("audio/") || SOUND.test(f.name);
 /** a new quiz gets a colour of its own right away, so what the preview shows is what gets saved */
 const blank = (): Quiz => ({ harre: 1, title: "", lang: "vi", theme: { color: THEME_COLORS[Math.floor(Math.random() * THEME_COLORS.length)]!, ground: "silk" }, questions: [newQ("choice", 1)] });
 const mkChoices = (n: number): Choice[] => Array.from({ length: n }, (_, i) => ({ id: CHOICE_IDS[i]!, text: "", image: null, correct: i === 0 }));
@@ -32,19 +38,22 @@ function newQ(type: Kind, n: number): Question {
   if (type === "text") return { ...base, type, accept: [""], ignoreDiacritics: false };
   if (type === "order") return { ...base, type, items: ["", "", ""] };
   if (type === "pinpoint") return { ...base, type, regions: [] };
+  if (type === "song") return { ...base, type, prompt: SONG_PROMPT, audio: null, choices: mkChoices(4) };
   return { ...base, type: "info", body: "", points: "none" };
 }
 function convert(q: Question, type: Kind): Question {
   const n = newQ(type, 1);
-  const choices = q.type === "choice" || q.type === "multi" ? q.choices : null;
+  const choices = hasChoices(q) ? q.choices : null;
   const out = { ...n, qid: q.qid, id: q.id, prompt: q.prompt, image: q.image, timeMs: q.timeMs, explain: q.explain, ...(q.keep && type === "choice" ? { keep: q.keep } : {}) } as Question;
   if (out.type === "order" && choices) out.items = [...choices.map((c) => c.text), "", "", ""].slice(0, Math.max(3, Math.min(6, choices.length)));
   if (type === "info") out.points = "none";
   else out.points = q.points === "none" ? "standard" : q.points;
-  if ((out.type === "choice" || out.type === "multi") && choices) {
-    out.choices = choices.map((c) => ({ ...c }));
-    if (out.type === "choice") out.choices.forEach((c, i) => (c.correct = c.correct && out.choices.findIndex((x) => x.correct) === i));
-    if (out.type === "choice" && !out.choices.some((c) => c.correct)) out.choices[0]!.correct = true;
+  if (type === "song") { out.image = null; out.prompt ||= SONG_PROMPT; }
+  else if (q.type === "song" && q.prompt === SONG_PROMPT) out.prompt = "";
+  if (hasChoices(out) && choices) {
+    out.choices = choices.map((c) => ({ ...c, ...(type === "song" ? { image: null } : {}) }));
+    if (type !== "multi") out.choices.forEach((c, i) => (c.correct = c.correct && out.choices.findIndex((x) => x.correct) === i));
+    if (type !== "multi" && !out.choices.some((c) => c.correct)) out.choices[0]!.correct = true;
   }
   return out;
 }
@@ -92,6 +101,7 @@ export function Editor({ quizId, copy: asCopy = false }: { quizId: string | null
             const pack = new MediaPack(`/m/${quizId}/${hash}`);
             await pack.load();
             for (const it of pack.index()) m.set(it, pack.blob(it)!);
+            for (const [p, b] of await fetchSongs(`/m/${quizId}/${hash}`, z.questions)) m.set(p, b);
           }
           base = { quiz: z, images: m };
         } catch {
@@ -195,6 +205,19 @@ export function Editor({ quizId, copy: asCopy = false }: { quizId: string | null
     }
   };
 
+  /** sound files chosen here, by question id: the quiz keeps the cut alone */
+  const [sources, setSources] = useState<ReadonlyMap<string, Source>>(new Map());
+  const srcNow = useRef(sources);
+  srcNow.current = sources;
+  /** cuts that are not there yet: nothing is saved without them */
+  const [cutting, setCutting] = useState(0);
+  const takeSong = (q: Question, file: File) => setSources((m) => new Map(m).set(q.id!, { file, start: 0 }));
+  const gotCut = (qid: string, src: Source, c: { path: string; blob: Blob; timeMs: number }) => {
+    if (srcNow.current.get(qid) !== src) return; // another file has been chosen since
+    setImages((m) => new Map(m).set(c.path, c.blob));
+    setQuiz((z) => ({ ...z, questions: z.questions.map((q) => (q.id === qid && q.type === "song" ? { ...q, audio: c.path, timeMs: c.timeMs, start: undefined } : q)) }));
+  };
+
   const importFile = async (f: File) => {
     setBusy(true);
     setStatus(t("editor.importing"));
@@ -216,17 +239,37 @@ export function Editor({ quizId, copy: asCopy = false }: { quizId: string | null
         m.set(np, blob);
       }
       const fix = (p: string | null) => (p && rename.get(p)) || null;
+      // songs come whole: each question gets its cut, one file is read once
+      const cuts = new Map<string, { path: string; timeMs: number }>(), full = new Map<string, File>();
+      for (const [p, bytes] of r.audio) {
+        const mod = await import("./song/cut"), file = new File([bytes as BlobPart], p.split("/").pop()!), b = await mod.readSong(file).catch(() => null);
+        if (!b) { broken.add(p); continue; }
+        full.set(p, file);
+        for (const q of r.quiz.questions) {
+          if (q.type !== "song" || q.audio !== p) continue;
+          const len = mod.fitLength(b, q.timeMs / 1000), c = await mod.cutSong(b, mod.fitStart(b, q.start ?? 0, len), len);
+          m.set(c.path, c.blob);
+          cuts.set(q.qid, { path: c.path, timeMs: len * 1000 });
+        }
+      }
       const questions = r.quiz.questions.map((q) => {
         const c = { ...q, image: fix(q.image), explain: q.explain ? { ...q.explain, image: fix(q.explain.image) } : null } as Question;
         if (c.type === "choice" || c.type === "multi") c.choices = c.choices.map((x) => ({ ...x, image: fix(x.image) }));
+        if (c.type === "song") { const cut = cuts.get(q.qid); c.audio = cut?.path ?? null; c.timeMs = cut?.timeMs ?? c.timeMs; c.start = undefined; }
         return c;
       });
       const lack = new Map(r.missing.map((x) => [x.n, x.paths]));
-      r.quiz.questions.forEach((q, k) => { const bad = questionImages(q).filter((p) => broken.has(p)); if (bad.length) lack.set(k + 1, [...new Set([...(lack.get(k + 1) ?? []), ...bad])]); });
+      r.quiz.questions.forEach((q, k) => { const bad = questionMedia(q).filter((p) => broken.has(p)); if (bad.length) lack.set(k + 1, [...new Set([...(lack.get(k + 1) ?? []), ...bad])]); });
       setLost([...lack].sort((a, b) => a[0] - b[0]).map(([n, paths]) => ({ n, paths })));
       const old = quiz, oldImages = images;
       if (old.title || old.questions.some((q) => q.prompt)) setUndo({ text: t("editor.replaced"), back: () => old, images: oldImages });
-      setQuiz({ ...r.quiz, theme: { ...old.theme, ...r.quiz.theme }, questions: withIds(questions) });
+      const made = withIds(questions);
+      setQuiz({ ...r.quiz, theme: { ...old.theme, ...r.quiz.theme }, questions: made });
+      // the whole songs are at hand in this visit: the windows can still be moved
+      setSources(new Map(r.quiz.questions.flatMap((q, k) => {
+        const file = q.type === "song" && q.audio ? full.get(q.audio) : undefined, cut = cuts.get(q.qid);
+        return file && cut ? [[made[k]!.id!, { file, start: (q as { start?: number }).start ?? 0, cut: `${(q as { start?: number }).start ?? 0}|${cut.timeMs / 1000}` }]] : [];
+      })));
       setImages(m);
       setCur(0);
       setGuide(null);
@@ -242,16 +285,10 @@ export function Editor({ quizId, copy: asCopy = false }: { quizId: string | null
     }
   };
 
-  const used = (z: Quiz) => {
-    const s = new Set<string>();
-    for (const q of z.questions) {
-      if (q.image) s.add(q.image);
-      if (q.explain?.image) s.add(q.explain.image);
-      if (q.type === "choice" || q.type === "multi") for (const c of q.choices) if (c.image) s.add(c.image);
-    }
-    return s;
-  };
+  const used = (z: Quiz) => new Set(z.questions.flatMap(questionMedia));
   const doSave = async (): Promise<{ id: string; editKey: string } | null> => {
+    const heavy = [...used(quiz)].reduce((n, p) => n + (p.startsWith("audio/") ? (images.get(p)?.size ?? 0) : 0), 0);
+    if (heavy > SONGS_MAX_BYTES) return setStatus(t("editor.songsFull")), null;
     setBusy(true);
     setStatus(t("editor.saving"));
     setIssues([]);
@@ -260,7 +297,7 @@ export function Editor({ quizId, copy: asCopy = false }: { quizId: string | null
       const res = await saveQuiz({ quiz, id, editKey, images: new Map([...images].filter(([p]) => u.has(p))), uploaded: uploaded.current });
       if (!res.ok) {
         setIssues(res.issues ?? []);
-        setStatus(t(res.error === "slow" ? "net.tooMany" : "editor.errSave"));
+        setStatus(t(res.error === "slow" ? "net.tooMany" : res.error === "songs_full" ? "editor.songsFull" : res.error === "too_many" ? "editor.filesFull" : "editor.errSave"));
         return null;
       }
       setId(res.id);
@@ -335,13 +372,21 @@ export function Editor({ quizId, copy: asCopy = false }: { quizId: string | null
 
   const i = Math.min(cur, quiz.questions.length - 1), q = quiz.questions[i]!;
   const theme = resolveTheme(quiz.theme, id ?? quizId ?? "");
-  const noTitle = !quiz.title.trim();
+  const noTitle = !quiz.title.trim(), notYet = busy || noTitle || cutting > 0;
   const onDrop = async (e: React.DragEvent) => {
     e.preventDefault();
     setDrag(false);
     const f = e.dataTransfer.files[0];
     if (!f) return;
+    if (isSound(f)) {
+      if (q.type === "song") return takeSong(q, f);
+      const made = newQ("song", 1), empty = quiz.questions.length === 1 && !q.prompt.trim() && !q.image; // the empty first question of a new quiz gives way
+      setQuiz((z) => ({ ...z, questions: renumber(empty ? [made] : [...z.questions.slice(0, i + 1), made, ...z.questions.slice(i + 1)]) }));
+      setCur(empty ? 0 : i + 1);
+      return takeSong(made, f);
+    }
     if (!f.type.startsWith("image/")) return importFile(f);
+    if (q.type === "song") return;
     const p = await addImage(f);
     if (p) patch(i, { image: p });
   };
@@ -351,7 +396,7 @@ export function Editor({ quizId, copy: asCopy = false }: { quizId: string | null
       menu={
         <div className={sh.rows} onClick={() => setMenu(false)}>
           <button type="button" onClick={() => go("/host")}><Icon n="back" />{t("editor.back")}</button>
-          <button type="button" disabled={busy || noTitle} onClick={() => void share()}><Icon n="copy" />{t("editor.share")}</button>
+          <button type="button" disabled={notYet} onClick={() => void share()}><Icon n="copy" />{t("editor.share")}</button>
           {id && <button type="button" onClick={duplicate}><Icon n="plus" />{t("editor.duplicate")}</button>}
           {draftOn && <button type="button" onClick={dropIt}><Icon n="trash" />{t("editor.draftDrop")}</button>}
           <button type="button" onClick={() => void copy(exportSaved())}><Icon n="exit" />{t("editor.exportList")}</button>
@@ -365,7 +410,7 @@ export function Editor({ quizId, copy: asCopy = false }: { quizId: string | null
       }>
       {lib && <Suspense fallback={null}><Library max={100 - quiz.questions.length} onBack={() => setLib(false)} onAdd={addFrom} /></Suspense>}
       {!lib && <main className={s.ed} onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDrag(true); } }} onDrop={(e) => void onDrop(e)}
-        onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); if (!busy && !noTitle) void doSave(); } }}>
+        onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); if (!notYet) void doSave(); } }}>
         <header className={s.top}>
           <a className={s.back} aria-label={t("editor.back")} {...link("/host")}><Icon n="back" size={24} /></a>
           <h1 className={s.sr}>{t("editor.title")}</h1>
@@ -422,7 +467,14 @@ export function Editor({ quizId, copy: asCopy = false }: { quizId: string | null
             </div>
           </div>
           <QuestionForm key={i} i={i} q={q} n={quiz.questions.length} img={urlOf} onPatch={(p) => patch(i, p)} onType={(k) => setQ(i, (x) => convert(x, k))}
-            onMove={(d) => step(i, d)} onDel={() => del(i)} onPick={addImage} setQ={(fn) => setQ(i, fn)} drop={(fn) => drop(i, fn)} />
+            onMove={(d) => step(i, d)} onDel={() => del(i)} onPick={addImage} setQ={(fn) => setQ(i, fn)} drop={(fn) => drop(i, fn)}
+            song={q.type === "song" && (
+              <Suspense fallback={null}>
+                <SongCut key={q.id} source={sources.get(q.id!)} audio={(q.audio && images.get(q.audio)) || null} path={q.audio} ms={q.timeMs} onCut={(src, c) => gotCut(q.id!, src, c)} onBusy={(d) => setCutting((n) => n + d)}>
+                  <FileButton icon="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac" testId="song-file" label={t(q.audio || sources.has(q.id!) ? "song.other" : "song.pick")} onFile={(f) => takeSong(q, f)} />
+                </SongCut>
+              </Suspense>
+            )} />
         </div>
       </main>}
       {undo && !lib && (
@@ -432,7 +484,7 @@ export function Editor({ quizId, copy: asCopy = false }: { quizId: string | null
         </div>
       )}
       {drag && <div className={s.dropping} onDragLeave={() => setDrag(false)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => void onDrop(e)}><Icon n="file" size={40} />{t("editor.dropImage")}</div>}
-      {!lib && <Ctl primary={{ label: t("editor.play"), onClick: () => void play(), disabled: busy || noTitle }}><Sec onClick={() => void doSave()} disabled={busy || noTitle}>{t("editor.save")}</Sec></Ctl>}
+      {!lib && <Ctl primary={{ label: t("editor.play"), onClick: () => void play(), disabled: notYet }}><Sec onClick={() => void doSave()} disabled={notYet}>{t("editor.save")}</Sec></Ctl>}
     </Shell>
   );
 }
@@ -460,15 +512,17 @@ interface FormProps {
   onMove: (d: number) => void;
   onDel: () => void;
   onPick: (f: Blob) => Promise<string | null>;
+  /** file and cut of a song question */
+  song: ReactNode;
 }
-const KINDS: [Kind, TextKey][] = [["choice", "editor.typeChoice"], ["multi", "editor.typeMulti"], ["text", "editor.typeText"], ["order", "editor.typeOrder"], ["pinpoint", "editor.typePinpoint"], ["info", "editor.typeInfo"]];
+const KINDS: [Kind, TextKey][] = [["choice", "editor.typeChoice"], ["multi", "editor.typeMulti"], ["text", "editor.typeText"], ["order", "editor.typeOrder"], ["pinpoint", "editor.typePinpoint"], ["song", "editor.typeSong"], ["info", "editor.typeInfo"]];
 
-function QuestionForm({ i, n, q, img, onPatch, setQ, drop, onType, onMove, onDel, onPick }: FormProps) {
-  const choices = q.type === "choice" || q.type === "multi" ? q.choices : null;
+function QuestionForm({ i, n, q, img, onPatch, setQ, drop, onType, onMove, onDel, onPick, song }: FormProps) {
+  const choices = hasChoices(q) ? q.choices : null, one = q.type !== "multi";
   const setChoice = (j: number, p: Partial<Choice>) =>
     setQ((x) => {
-      if (x.type !== "choice" && x.type !== "multi") return x;
-      return { ...x, choices: x.choices.map((c, k) => (k === j ? { ...c, ...p } : x.type === "choice" && p.correct ? { ...c, correct: false } : c)) };
+      if (!hasChoices(x)) return x;
+      return { ...x, choices: x.choices.map((c, k) => (k === j ? { ...c, ...p } : x.type !== "multi" && p.correct ? { ...c, correct: false } : c)) } as Question;
     });
   const pick = (cb: (path: string) => void) => (f: File) => void onPick(f).then((p) => p && cb(p));
   const src = img(q.image);
@@ -486,10 +540,10 @@ function QuestionForm({ i, n, q, img, onPatch, setQ, drop, onType, onMove, onDel
       <label className={s.field}>{t("editor.prompt")}
         <textarea className={s.prompt} rows={2} maxLength={300} value={q.prompt} onChange={(e) => onPatch({ prompt: e.target.value })} />
       </label>
-      <div className={s.row}>
+      {song || <div className={s.row}>
         <FileButton icon="image" accept="image/*" label={t("editor.pickImage")} onFile={pick((p) => onPatch({ image: p }))} />
         {src && <><img className={s.thumb} src={src} alt="" /><button type="button" className={s.btn} onClick={() => drop((x) => ({ ...x, image: null }))}>{t("editor.removeImage")}</button></>}
-      </div>
+      </div>}
       {q.type === "info" && (
         <label className={s.field}>{t("editor.body")}
           <textarea rows={3} maxLength={600} value={q.body} onChange={(e) => onPatch({ body: e.target.value })} />
@@ -502,18 +556,18 @@ function QuestionForm({ i, n, q, img, onPatch, setQ, drop, onType, onMove, onDel
               <b aria-hidden="true">{"ABCDEF"[j]}</b>
               <input className={s.txt} value={c.text} maxLength={120} aria-label={t("editor.choice", { n: j + 1 })} placeholder={t("editor.choice", { n: j + 1 })} onChange={(e) => setChoice(j, { text: e.target.value })} />
               {c.image && img(c.image) && <button type="button" className={s.mini} aria-label={t("editor.removeImage")} data-tip={t("editor.removeImage")} onClick={() => drop((x) => (x.type === "choice" || x.type === "multi" ? { ...x, choices: x.choices.map((y, k) => (k === j ? { ...y, image: null } : y)) } : x))}><img src={img(c.image)!} alt="" /></button>}
-              <FileButton iconOnly icon="image" accept="image/*" label={t("editor.choiceImage", { n: j + 1 })} onFile={pick((p) => setChoice(j, { image: p }))} />
+              {q.type !== "song" && <FileButton iconOnly icon="image" accept="image/*" label={t("editor.choiceImage", { n: j + 1 })} onFile={pick((p) => setChoice(j, { image: p }))} />}
               {choices.length > 2 && (
-                <button type="button" className={s.ico} aria-label={`${t("editor.delete")} ${"ABCDEF"[j]}`} onClick={() => drop((x) => (x.type === "choice" || x.type === "multi" ? { ...x, choices: x.choices.filter((_, k) => k !== j).map((y, k) => ({ ...y, id: CHOICE_IDS[k]!, correct: x.type === "choice" && !x.choices.some((z, k2) => k2 !== j && z.correct) ? k === 0 : y.correct })) } : x))}><Icon n="trash" /></button>
+                <button type="button" className={s.ico} aria-label={`${t("editor.delete")} ${"ABCDEF"[j]}`} onClick={() => drop((x) => (hasChoices(x) ? ({ ...x, choices: x.choices.filter((_, k) => k !== j).map((y, k) => ({ ...y, id: CHOICE_IDS[k]!, correct: x.type !== "multi" && !x.choices.some((z, k2) => k2 !== j && z.correct) ? k === 0 : y.correct })) } as Question) : x))}><Icon n="trash" /></button>
               )}
               <label className={s.ok}>
-                <input type={q.type === "choice" ? "radio" : "checkbox"} name={`c${i}`} checked={c.correct} onChange={(e) => setChoice(j, { correct: q.type === "choice" ? true : e.target.checked })} aria-label={`${t("editor.correct")} ${"ABCDEF"[j]}`} />
+                <input type={one ? "radio" : "checkbox"} name={`c${i}`} checked={c.correct} onChange={(e) => setChoice(j, { correct: one ? true : e.target.checked })} aria-label={`${t("editor.correct")} ${"ABCDEF"[j]}`} />
                 <span><Icon n="check" />{t("editor.correct")}</span>
               </label>
             </div>
           ))}
           {choices.length < 6 && (
-            <button type="button" className={s.btn} onClick={() => setQ((x) => (x.type === "choice" || x.type === "multi" ? { ...x, choices: [...x.choices, { id: CHOICE_IDS[x.choices.length]!, text: "", image: null, correct: false }] } : x))}><Icon n="plus" />{t("editor.addChoice")}</button>
+            <button type="button" className={s.btn} onClick={() => setQ((x) => (hasChoices(x) ? ({ ...x, choices: [...x.choices, { id: CHOICE_IDS[x.choices.length]!, text: "", image: null, correct: false }] } as Question) : x))}><Icon n="plus" />{t("editor.addChoice")}</button>
           )}
         </div>
       )}
@@ -542,7 +596,7 @@ function QuestionForm({ i, n, q, img, onPatch, setQ, drop, onType, onMove, onDel
           <label className={sh.sw}>{t("editor.ignoreDiacritics")}<input type="checkbox" checked={q.ignoreDiacritics} onChange={(e) => onPatch({ ignoreDiacritics: e.target.checked })} /></label>
         </>
       )}
-      {q.type !== "info" && (
+      {q.type !== "info" && q.type !== "song" && (
         <div className={s.field}>{t("editor.time")}<Seconds ms={q.timeMs} onChange={(timeMs) => onPatch({ timeMs })} /></div>
       )}
       {q.type === "choice" && (

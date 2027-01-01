@@ -14,9 +14,9 @@ const examples = [...md.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => m[1]!);
 const png = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
 
 describe("import", () => {
-  it("round-trips every quiz-format.md example through a zip (images included)", () => {
+  it("round-trips every quiz-format.md example through a zip (images and songs included)", () => {
     for (const ex of examples) {
-      const refs = [...ex.matchAll(/"(images\/[^"]+)"/g)].map((m) => m[1]!);
+      const refs = [...ex.matchAll(/"((?:images|audio)\/[^"]+)"/g)].map((m) => m[1]!);
       const files: Record<string, Uint8Array> = { "quiz.json": strToU8(ex) };
       for (const p of refs) files[p] = png;
       const r = importZip(zipSync(files));
@@ -142,7 +142,7 @@ describe("ai-guide.md", () => {
     expect(ex.length).toBeGreaterThan(0);
     for (const e of ex) {
       expect(importJsonText(e)).toMatchObject({ ok: true });
-      const refs = [...e.matchAll(/"(images\/[^"]+)"/g)].map((m) => m[1]!);
+      const refs = [...e.matchAll(/"((?:images|audio)\/[^"]+)"/g)].map((m) => m[1]!);
       expect(importZip(zipSync({ "quiz.json": strToU8(e), ...Object.fromEntries(refs.map((p) => [p, png])) }))).toMatchObject({ ok: true, missing: [] });
     }
   });

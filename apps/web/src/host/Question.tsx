@@ -8,6 +8,7 @@ import { Answered, Counter, Header, Stage, Tile, Timer } from "../ui/base";
 import { fitText, useRefit } from "./fit";
 import { kOf, level, loadGsap, playIntro, playReveal } from "./motion";
 import { PinStage } from "./Pin";
+import { SongBar } from "./SongBar";
 import { Words } from "./Words";
 import s from "./host.module.css";
 
@@ -18,7 +19,7 @@ const HIT = { high: 90, medium: 60, low: 0, off: 0 } as const;
 const [cwRaw = "", cofRaw = ""] = t("q.counter", { i: "\u0000", n: "\u0001" }).split("\u0000");
 const cw = cwRaw.trim(), cof = cofRaw.replace("\u0001", "{n}");
 
-export function Question({ v, left, answered, connected, scale }: { v: HostView; left: number; answered: number; connected: number; scale: number }) {
+export function Question({ v, left, answered, connected, scale, now }: { v: HostView; left: number; answered: number; connected: number; scale: number; now?: () => number }) {
   const q = v.question!;
   const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -82,7 +83,8 @@ export function Question({ v, left, answered, connected, scale }: { v: HostView;
   useRefit(rootRef, () => {
     const root = rootRef.current!;
     const p = root.querySelector<HTMLElement>("[data-prompt]");
-    if (p) fitText(p, p.parentElement!.clientHeight, 58 * scale, 24);
+    const bar = root.querySelector<HTMLElement>("[data-song]");
+    if (p) fitText(p, p.parentElement!.clientHeight - (bar ? bar.offsetHeight + 24 : 0), 58 * scale, 24);
     const b = root.querySelector<HTMLElement>("[data-body]"); // an info page has no answers
     if (b) fitText(b, b.clientHeight, 40 * scale, 20);
     const tx = [...root.querySelectorAll<HTMLElement>("[data-tx]")];
@@ -94,7 +96,7 @@ export function Question({ v, left, answered, connected, scale }: { v: HostView;
 
   const open = v.phase === "open";
   const closing = v.phase === "closed" || v.phase === "reveal";
-  const info = q.type === "info";
+  const info = q.type === "info", song = q.type === "song";
   const times = timesOf(q);
   const showTiles = q.choices.length > 0;
   const hint = info ? v.title : v.reveal?.guess ? t("guess.result", { guess: Math.round(v.reveal.guess.avg), real: Math.round(v.reveal.guess.real) }) : HINT[q.type] ? t(HINT[q.type]!) : "";
@@ -109,12 +111,13 @@ export function Question({ v, left, answered, connected, scale }: { v: HostView;
           <span data-hd>{!info && <Answered html={t("q.answeredCount", { answered, connected })} />}</span>
           <span data-hd>
             {times && <img className={s.x} src={`/3d/cut/x${times}.webp`} alt={`×${times}`} />}
-            {!info && <Timer value={open ? left : closing ? frozenLeft.current : Math.ceil(q.timeMs / 1000)} low={open && left <= 5} timerRef={timerRef} />}
+            {!info && !song && <Timer value={open ? left : closing ? frozenLeft.current : Math.ceil(q.timeMs / 1000)} low={open && left <= 5} timerRef={timerRef} />}
           </span>
         </Header>
         <div className={s.qt}>
           <div className={s.qtext} data-prompt data-fit><Words text={q.prompt} /></div>
-          {q.type !== "pinpoint" && <QImage pack={v.pack} path={q.media} className={s.qimg} max="100%" />}
+          {song && <SongBar v={v} now={now} />}
+          {q.type !== "pinpoint" && !song && <QImage pack={v.pack} path={q.media} className={s.qimg} max="100%" />}
         </div>
         {q.type === "pinpoint" && <PinStage pack={v.pack} path={q.media} reveal={v.reveal} />}
         {info && q.body && <div className={s.body} data-body data-fit><Rich text={q.body} /></div>}

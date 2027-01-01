@@ -6,6 +6,8 @@
  * already read are still taken, and on return every clock goes on where it stopped.
  */
 import type { AnyHostView, AnyPlayerView } from "../protocol.js";
+import type { Quiz } from "../quiz/schema.js";
+import { withoutSongs, type LeftSongs } from "../quiz/song.js";
 import type { InitParams, Mode, Out, RoomEvent, Step } from "./types.js";
 
 /** the page was closed or left: the room ends after this long */
@@ -23,12 +25,20 @@ interface Room {
   away?: { at: number; endAt: number };
   /** closed for good, unlike `ended`, after which the same room can play again */
   shut?: boolean;
+  /** questions this mode cannot play, kept for the next game in the room (`withSongs`) */
+  songs?: LeftSongs;
+  quiz?: Quiz;
 }
 
 export function withHost<S extends Room>(mode: Mode<any>): Mode<S> { // eslint-disable-line @typescript-eslint/no-explicit-any
   const extra = (s: S) => ({ ...(s.away && !s.shut ? { away: true } : {}), ...(s.shut ? { shut: true } : {}) });
   const dress = <V extends AnyPlayerView | AnyHostView>(s: S, v: V): V => (s.away || s.shut ? { ...v, ...extra(s) } : v);
-  const hostView = (s: S): AnyHostView => (s.shut ? { ...mode.hostView(s), shut: true } : mode.hostView(s));
+  const hostView = (s: S): AnyHostView => (s.shut || s.songs ? { ...mode.hostView(s), ...(s.shut ? { shut: true } : {}), ...(s.songs ? { songs: s.songs.length } : {}) } : mode.hostView(s));
+  /** only classic plays songs; a tool has no questions and hands the quiz on as it is */
+  const init = (p: InitParams): S => {
+    const s = mode.init(p) as S, left = mode.id !== "classic" && "qi" in s ? withoutSongs(p.quiz) : null;
+    return left?.songs.length ? { ...(mode.init({ ...p, quiz: left.quiz }) as S), songs: left.songs } : s;
+  };
   const playerView = (s: S, id: string) => {
     const v = mode.playerView(s, id);
     return v && dress(s, v);
@@ -96,6 +106,7 @@ export function withHost<S extends Room>(mode: Mode<any>): Mode<S> { // eslint-d
     }
     if (ev.e === "host" && ev.cmd.t === "end") return state.shut ? own(state, [], false) : shut(state, now);
     if (state.shut && ev.e === "host") return own(state, [], false);
+    if (ev.e === "host" && ev.cmd.t === "start" && state.songs && !state.quiz?.questions.length) return own(state, [], false);
     if (ev.e === "host" && ev.cmd.t === "warp") return ev.cmd.phase && ev.cmd.phase !== state.phase ? own(state, [], false) : warp(state, ev.cmd.ms, now);
     if (ev.e === "tick" && state.away && now >= state.away.endAt) return shut(state, now);
     if (ev.e === "tick" && frozen(state)) return own(state, [], false);
@@ -107,7 +118,7 @@ export function withHost<S extends Room>(mode: Mode<any>): Mode<S> { // eslint-d
     return wrap(s, step);
   }
 
-  return { ...mode, reduce, hostView, playerView, alarmAt: (s: S) => due(s, mode.alarmAt(s)), init: (p: InitParams) => mode.init(p) };
+  return { ...mode, reduce, hostView, playerView, alarmAt: (s: S) => due(s, mode.alarmAt(s)), init };
 }
 
 /** `shift` may change its argument; the quiz is shared, everything else is a copy */

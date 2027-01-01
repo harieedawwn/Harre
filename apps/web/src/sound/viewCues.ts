@@ -53,7 +53,7 @@ function quizCues(p: Quiz, n: Quiz, k: number): Cue[] {
       if (info) return [{ id: "q.number", delay: 0.4 * k }];
       return k ? [{ id: "q.number", delay: 0.4 * k }, { id: "q.open", delay: 1.9 * k }] : [{ id: "q.open" }]; // q.open peaks 0.47 s in, when the colours are half way
     case "closed":
-      return info ? [] : [{ id: "q.timeup" }];
+      return info || n.question?.type === "song" ? [] : [{ id: "q.timeup" }]; // a song has a gong of its own (host/music/song.ts)
     case "reveal": {
       const at = k ? HITSTOP : 0;
       const bars = k > 0 && (n.question?.choices.length ?? 0) > 0;

@@ -11,7 +11,7 @@ export function packCopy(copy: LibCopy, images: Map<string, Uint8Array>): Uint8A
 /** Throws "bad_copy" when it isn't one. What the entries are worth is checked by mergeCopy. */
 export function openCopy(bytes: Uint8Array): { copy: unknown; images: Map<string, Uint8Array> } {
   try {
-    const all = unzipSync(bytes, { filter: (f) => f.name === "library.json" || (/^images\/[\w.-]{1,100}$/.test(f.name) && f.originalSize <= 1024 * 1024) });
+    const all = unzipSync(bytes, { filter: (f) => f.name === "library.json" || (/^(images|audio)\/[\w.-]{1,100}$/.test(f.name) && f.originalSize <= 1024 * 1024) });
     const copy = JSON.parse(strFromU8(all["library.json"]!)) as unknown;
     delete all["library.json"];
     return { copy, images: new Map(Object.entries(all)) };

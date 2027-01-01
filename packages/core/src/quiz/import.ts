@@ -13,13 +13,15 @@ export interface ImportOk {
   quiz: Quiz;
   /** image path (as referenced in the quiz) → raw bytes from the zip */
   images: Map<string, Uint8Array>;
+  /** the same for the files of song questions: whole songs, not cut yet */
+  audio: Map<string, Uint8Array>;
   /** each question once */
   missing: MissingImages[];
 }
 export type ImportResult = ImportOk | { ok: false; issues: QuizIssue[] };
 
 const MAX_ZIP = 40 * 1024 * 1024;
-const PICTURE = /\.(webp|png|jpe?g|gif|svg)$/i;
+const PICTURE = /\.(webp|png|jpe?g|gif|svg)$/i, SOUND = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|webm)$/i;
 const decoder = new TextDecoder("utf-8", { fatal: false });
 
 const normPath = (p: string) => p.normalize("NFC").replace(/\\/g, "/").replace(/^(\.?\/)+/, "");
@@ -45,8 +47,9 @@ function readJson(text: string): unknown {
 }
 
 /** The file a path in the quiz means: as written, else in other capitals, with another ending, in another folder; never a guess between two. */
-function finder(names: string[]): (ref: string) => string | null {
-  const keys = [(p: string) => p, (p: string) => p.toLowerCase(), (p: string) => p.toLowerCase().replace(PICTURE, ""), (p: string) => base(p).toLowerCase(), (p: string) => base(p).toLowerCase().replace(PICTURE, "")];
+function finder(all: Iterable<string>, kind: RegExp): (ref: string) => string | null {
+  const names = [...all].filter((n) => kind.test(n));
+  const keys = [(p: string) => p, (p: string) => p.toLowerCase(), (p: string) => p.toLowerCase().replace(kind, ""), (p: string) => base(p).toLowerCase(), (p: string) => base(p).toLowerCase().replace(kind, "")];
   const maps = keys.map((key) => {
     const m = new Map<string, string[]>();
     for (const n of names) m.set(key(n), [...(m.get(key(n)) ?? []), n]);
@@ -64,22 +67,24 @@ function finder(names: string[]): (ref: string) => string | null {
 function build(raw: unknown, files: Map<string, Uint8Array>): ImportResult {
   const r = parseQuiz(raw);
   if (!r.ok) return r;
-  const find = finder([...files.keys()].filter((n) => PICTURE.test(n))), images = new Map<string, Uint8Array>(), missing: MissingImages[] = [];
+  const picture = finder(files.keys(), PICTURE), sound = finder(files.keys(), SOUND), missing: MissingImages[] = [];
+  const images = new Map<string, Uint8Array>(), audio = new Map<string, Uint8Array>();
   const questions = r.quiz.questions.map((q, i) => {
     const lost = new Set<string>();
-    const fix = (p: string | null) => {
+    const fix = (p: string | null, find = picture, into = images) => {
       const name = p && find(normPath(p));
-      if (name) images.set(name, files.get(name)!);
+      if (name) into.set(name, files.get(name)!);
       else if (p) lost.add(p);
       return name || null;
     };
     const c = { ...q, image: fix(q.image), explain: q.explain && { ...q.explain, image: fix(q.explain.image) } } as Question;
     if (c.explain && !c.explain.text && !c.explain.image) c.explain = null;
     if (c.type === "choice" || c.type === "multi") c.choices = c.choices.map((x) => ({ ...x, image: fix(x.image) }));
+    if (c.type === "song") c.audio = fix(c.audio, sound, audio);
     if (lost.size) missing.push({ n: i + 1, paths: [...lost] });
     return c;
   });
-  return { ok: true, quiz: { ...r.quiz, questions }, images, missing };
+  return { ok: true, quiz: { ...r.quiz, questions }, images, audio, missing };
 }
 
 /** quiz.json text. Pictures can't be present: every question that wants one is in `missing`. */
@@ -114,7 +119,7 @@ export function importZip(bytes: Uint8Array): ImportResult {
   if (bytes.length > MAX_ZIP) return fail("", "zip_too_large", "zip larger than 40 MB");
   let entries: Record<string, Uint8Array>;
   try {
-    entries = unzipSync(bytes, { filter: (f) => !/[/\\]$/.test(f.name) && f.originalSize <= 20 * 1024 * 1024 });
+    entries = unzipSync(bytes, { filter: (f) => !/[/\\]$/.test(f.name) && f.originalSize <= (SOUND.test(f.name) ? 50 : 20) * 1024 * 1024 });
   } catch (e) {
     return fail("", "zip_bad", (e as Error).message);
   }

@@ -5,7 +5,8 @@
  */
 import { cleanText, stripDiacritics } from "../text-normalize.js";
 import { questionToInput } from "./export.js";
-import { parseQuiz, type Question } from "./schema.js";
+import { hasChoices, parseQuiz, type Question } from "./schema.js";
+import { answerMs } from "./song.js";
 import type { QuizTheme } from "../theme.js";
 
 export interface LibSource { quiz: string; id: string }
@@ -67,6 +68,7 @@ export function contentKey(q: Question): string {
     : q.type === "text" ? [q.accept.map(c), q.ignoreDiacritics]
     : q.type === "order" ? q.items.map(c)
     : q.type === "pinpoint" ? q.regions.map((r) => [r.x, r.y, r.w, r.h])
+    : q.type === "song" ? [q.audio, q.choices.map((x) => [c(x.text), x.correct])]
     : q.choices.map((x) => [c(x.text), x.image, x.correct]);
   const ex = q.explain && (q.explain.text || q.explain.image) ? [c(q.explain.text), q.explain.image] : null;
   return hash53(JSON.stringify([q.type, c(q.prompt), q.image, own, ex]));
@@ -219,7 +221,7 @@ export const fold = (s: string): string => stripDiacritics(cleanText(s)).toLower
 /** What the search looks through: question, choices and quiz titles. Accepted answers stay out, a hit would give them away. */
 export function searchText(e: LibEntry, quizzes: ReadonlyMap<string, LibQuiz>): string {
   const q = e.q;
-  const own = q.type === "choice" || q.type === "multi" ? q.choices.map((c) => c.text) : q.type === "order" ? q.items : q.type === "info" ? [q.body] : [];
+  const own = hasChoices(q) ? q.choices.map((c) => c.text) : q.type === "order" ? q.items : q.type === "info" ? [q.body] : [];
   return fold([q.prompt, ...own, ...new Set(e.src.map((s) => quizzes.get(s.quiz)?.title ?? ""))].join(" \n "));
 }
 /** Every word must be there, in any order. */
@@ -229,5 +231,5 @@ export function matches(text: string, query: string): boolean {
 
 /** Time to answer plus about 15 s for reading, the answer and the board; an info page about 20 s. */
 export function roughMinutes(questions: readonly Question[]): number {
-  return Math.max(1, Math.round(questions.reduce((a, q) => a + (q.type === "info" ? 20 : q.timeMs / 1000 + 15), 0) / 60));
+  return Math.max(1, Math.round(questions.reduce((a, q) => a + (q.type === "info" ? 20 : answerMs(q) / 1000 + 15), 0) / 60));
 }

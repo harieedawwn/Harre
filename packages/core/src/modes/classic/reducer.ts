@@ -20,7 +20,8 @@ import {
 } from "../../protocol.js";
 import { cleanAvatar } from "../../avatar.js";
 import { orderCorrect, orderShown, seedQuiz } from "../../quiz/order.js";
-import { CHOICE_IDS, type Question, type Quiz } from "../../quiz/schema.js";
+import { CHOICE_IDS, hasChoices, type Question, type Quiz } from "../../quiz/schema.js";
+import { answerMs, SONG_TAIL_MS } from "../../quiz/song.js";
 import { acceptedElapsed, judge, lateGrace, MULT, parsePoint, streakBonus, type AnswerValue } from "../../scoring.js";
 import { cleanName, normalizeAnswer, uniqueName } from "../../text-normalize.js";
 import { resolveTheme } from "../../theme.js";
@@ -151,7 +152,7 @@ const starting = (s: S) => s.phase === "boost" || s.phase === "intro";
 
 /** order: the items shuffled under letters (the shuffle is part of the question, the answer is not) */
 function publicChoices(qq: Question): PublicQuestion["choices"] {
-  if (qq.type === "choice" || qq.type === "multi") return qq.choices.map((c) => ({ id: c.id, text: c.text, image: c.image }));
+  if (hasChoices(qq)) return qq.choices.map((c) => ({ id: c.id, text: c.text, image: c.image }));
   if (qq.type === "order") return orderShown(qq).map((item, i) => ({ id: CHOICE_IDS[i]!, text: qq.items[item]!, image: null }));
   return [];
 }
@@ -166,6 +167,7 @@ function publicQuestion(qq: Question): PublicQuestion {
     timeMs: qq.timeMs,
     points: qq.points,
     ...(qq.type === "info" ? { body: qq.body } : {}),
+    ...(qq.type === "song" ? { audio: qq.audio } : {}),
   };
 }
 
@@ -173,7 +175,8 @@ function publicQuestion(qq: Question): PublicQuestion {
 function phoneQuestion(qq: Question): PublicQuestion {
   const pq = publicQuestion(qq);
   // pinpoint is the one exception to the screen split: the phone needs the image to tap on
-  return { qid: pq.qid, type: pq.type, prompt: "", media: qq.type === "pinpoint" ? qq.image : null, choices: pq.choices.map((c) => ({ id: c.id, text: "", image: null })), timeMs: pq.timeMs, points: pq.points };
+  // a song sounds only at the front: for the phone it is a question with one answer
+  return { qid: pq.qid, type: qq.type === "song" ? "choice" : pq.type, prompt: "", media: qq.type === "pinpoint" ? qq.image : null, choices: pq.choices.map((c) => ({ id: c.id, text: "", image: null })), timeMs: answerMs(qq), points: pq.points };
 }
 
 /** Competition ranking (1,1,3), ties keep join order. */
@@ -231,9 +234,10 @@ function enterOpen(s: S, now: number, out: Out[]) {
   s.phase = "open";
   s.phaseAt = now;
   s.openAt = now + OPEN_LEAD_MS;
-  s.closesAt = s.openAt + qq.timeMs;
+  s.closesAt = s.openAt + answerMs(qq);
   const maxRtt = Math.max(0, ...s.players.filter((p) => p.connected && eligible(s, p)).map((p) => p.rtt));
-  s.closeAt = s.closesAt + lateGrace(maxRtt);
+  // a song: gong and answer come 0.5 s after its last note, to the moment; that silence is the grace of slow phones
+  s.closeAt = s.closesAt + (qq.type === "song" ? 0 : lateGrace(maxRtt));
   s.progressSentAt = 0;
   s.progressDirty = false;
   out.push({ to: "views" });
@@ -251,7 +255,7 @@ function enterClosed(s: S, now: number, out: Out[]) {
       const a = s.answers[p.id];
       p.answerable++;
       let gained = 0;
-      p.timeSum += a ? a.elapsed : qq.timeMs;
+      p.timeSum += a ? a.elapsed : answerMs(qq);
       if (a) p.answered++;
       if (a?.correct) {
         p.streak++;
@@ -278,10 +282,19 @@ function enterClosed(s: S, now: number, out: Out[]) {
   out.push({ to: "views" }, progressMsg(s));
 }
 
+/** The open question ends. A song that has run to its end is revealed at once; one that ends early stays `closed` while the music goes out. */
+function endOpen(s: S, now: number, out: Out[]) {
+  const over = q(s)!.type === "song" && now >= s.closesAt;
+  enterClosed(s, now, out);
+  if (over) enterReveal(s, now, out);
+}
+/** ms from `closed` to the answer, 0 = the host decides. A song that ends early is never later than one that ends by itself */
+const closedFor = (s: S) => (q(s)?.type === "song" ? Math.min(SONG_TAIL_MS, Math.max(1, s.closesAt - s.phaseAt)) : s.settings.closedMs);
+
 function computeReveal(s: S, qq: Question): NonNullable<HostView["reveal"]> {
   const answers = Object.values(s.answers);
   let distribution: Record<string, number> = {};
-  if (qq.type === "choice" || qq.type === "multi") {
+  if (hasChoices(qq)) {
     for (const c of qq.choices) distribution[c.id] = 0;
     for (const a of answers) for (const v of Array.isArray(a.value) ? a.value : [a.value]) distribution[v] = (distribution[v] ?? 0) + 1;
   } else if (qq.type === "text") {
@@ -301,7 +314,7 @@ function computeReveal(s: S, qq: Question): NonNullable<HostView["reveal"]> {
     taps = answers.map((a) => parsePoint(a.value)).filter((x): x is [number, number] => !!x).slice(0, MAX_TAPS);
   }
   return {
-    correct: qq.type === "choice" || qq.type === "multi" ? qq.choices.filter((c) => c.correct).map((c) => c.id) : qq.type === "order" ? orderCorrect(qq) : [],
+    correct: hasChoices(qq) ? qq.choices.filter((c) => c.correct).map((c) => c.id) : qq.type === "order" ? orderCorrect(qq) : [],
     accept: qq.type === "text" ? qq.accept : [],
     regions: qq.type === "pinpoint" ? qq.regions : [],
     taps,
@@ -418,7 +431,7 @@ function advance(s: S, now: number, out: Out[]) {
     case "intro":
       return qq!.type === "info" ? nextQuestion(s, now, out) : enterOpen(s, now, out);
     case "open":
-      return enterClosed(s, now, out);
+      return endOpen(s, now, out);
     case "closed":
       return enterReveal(s, now, out);
     case "reveal":
@@ -459,7 +472,7 @@ function hostCmd(s: S, cmd: HostCmd, now: number, out: Out[]) {
     case "endQuestion":
       if (s.phase === "open") {
         pause(s, false, now, []);
-        if (s.phase === "open") enterClosed(s, now, out);
+        if (s.phase === "open") endOpen(s, now, out);
       }
       return;
     case "skip":
@@ -499,7 +512,7 @@ function maybeAllAnswered(s: S, now: number, out: Out[]) {
   if (s.phase !== "open" || s.pausedAt !== null || connectedEligible(s) === 0 || waiting(s).length > 0) return;
   // without the projector (modes/host.ts) nothing closes: it does when it is back
   if ((s as { away?: unknown }).away) s.closeAt = Math.min(s.closeAt, now);
-  else enterClosed(s, now, out);
+  else endOpen(s, now, out);
 }
 
 function join(s: S, ev: Extract<RoomEvent, { e: "join" }>, now: number, out: Out[]): Step<S>["persist"] {
@@ -621,7 +634,7 @@ function answer(s: S, ev: Extract<RoomEvent, { e: "answer" }>, now: number, out:
   if (!eligible(s, p)) return reject("lateJoin");
   if (s.answers[p.id]) return reject("dup");
   if (now > s.closesAt + lateGrace(p.rtt)) return reject("late");
-  const elapsed = acceptedElapsed(ev.elapsed, now, s.openAt, p.rtt, qq.timeMs);
+  const elapsed = acceptedElapsed(ev.elapsed, now, s.openAt, p.rtt, answerMs(qq));
   const j = judge(qq, ev.value, pointsElapsed(s, elapsed), judgeOpts(s));
   if (!j) return reject("invalid");
   s.answers[p.id] = { value: ev.value, elapsed, correct: j.correct, points: j.points };
@@ -642,8 +655,8 @@ function tick(s: S, now: number, out: Out[]) {
   if (s.pausedAt !== null) return;
   if (s.phase === "boost" && now >= s.phaseAt + BOOST_MS) enterIntro(s, now, out);
   else if (s.phase === "intro" && s.settings.introMs > 0 && q(s)?.type !== "info" && now >= s.phaseAt + s.settings.introMs) enterOpen(s, now, out);
-  else if (s.phase === "open" && now >= s.closeAt) enterClosed(s, now, out);
-  else if (s.phase === "closed" && s.settings.closedMs > 0 && now >= s.phaseAt + s.settings.closedMs) advance(s, now, out);
+  else if (s.phase === "open" && now >= s.closeAt) endOpen(s, now, out);
+  else if (s.phase === "closed" && closedFor(s) > 0 && now >= s.phaseAt + closedFor(s)) advance(s, now, out);
   else if (held(s) && now >= s.phaseAt + TELL_MS) tell(s, out);
   if (s.phase === "open" && s.progressDirty && now >= s.progressSentAt + PROGRESS_EVERY_MS) flushProgress(s, now, out);
 }
@@ -656,6 +669,11 @@ const boost = (s: S): HostView["boost"] => {
   const x = s.phase === "boost" ? boostOf(q(s)) : null;
   return x && { x, at: s.phaseAt };
 };
+/** the cut the projector should have before it is needed */
+function nextSong(s: S): { nextSong?: string } {
+  const n = OVER.has(s.phase) ? null : s.quiz.questions[s.phase === "boost" ? s.qi : s.qi + 1];
+  return n?.type === "song" && n.audio ? { nextSong: n.audio } : {};
+}
 /** The question is scored when it closes; until the reveal the host sees the scores from before it. */
 function hostView(s: S): HostView {
   const qq = q(s);
@@ -682,6 +700,7 @@ function hostView(s: S): HostView {
     boost: boost(s),
     pausedAt: s.pausedAt,
     nextBoost: OVER.has(s.phase) || isLast(s) ? null : boostOf(s.quiz.questions[s.qi + 1]),
+    ...nextSong(s),
     openAt: s.openAt,
     closesAt: s.closesAt,
     answered: Object.keys(s.answers).length,
@@ -758,7 +777,7 @@ function deadline(s: S): number | null {
   if (s.phase === "boost") t.push(s.phaseAt + BOOST_MS);
   if (s.phase === "intro" && s.settings.introMs > 0 && qq?.type !== "info") t.push(s.phaseAt + s.settings.introMs);
   if (s.phase === "open") t.push(s.closeAt);
-  if (s.phase === "closed" && s.settings.closedMs > 0) t.push(s.phaseAt + s.settings.closedMs);
+  if (s.phase === "closed" && closedFor(s) > 0) t.push(s.phaseAt + closedFor(s));
   if (held(s)) t.push(s.phaseAt + TELL_MS);
   return t.length ? Math.min(...t) : null;
 }

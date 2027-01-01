@@ -12,6 +12,7 @@
     "smoke": "playwright test --grep @smoke"
   },
   "dependencies": {
+    "@breezystack/lamejs": "1.2.7",
     "@harre/core": "*",
     "gsap": "3.15.1",
     "katex": "0.16.22",

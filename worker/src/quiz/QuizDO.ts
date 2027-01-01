@@ -1,5 +1,5 @@
 /** One saved quiz per object (name = "quiz:<id>"): JSON + editKey hash + image rows (SQLite) + media pack builder. */
-import { buildPack, imageRefs, onOffer, questionImages, resolveTheme, sha256Hex, type PackInput, type Question, type Quiz, type QuizTheme } from "@harre/core";
+import { buildPack, imageRefs, onOffer, questionMedia, resolveTheme, SONG_MAX_BYTES, SONGS_MAX_BYTES, sha256Hex, type PackInput, type Question, type Quiz, type QuizTheme } from "@harre/core";
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "../env.js";
 
@@ -17,13 +17,17 @@ export type PickMissing = { i: number; why: "source" | "image" | "too_many" };
 export type PickResult = { taken: true } | { taken?: false; n: number; missing: PickMissing[] };
 
 export const MAX_IMAGE_BYTES = 1024 * 1024;
+/** pictures and songs */
 export const MAX_IMAGES = 120;
 export const PICK_TTL = 7 * 24 * 3600 * 1000;
 /** one answer between two objects stays well under the 32 MB limit */
 const LEND_BYTES = 8 * 1024 * 1024;
 const LENDERS = 6;
 const MAX_CACHED_PACK = 32 * 1024 * 1024;
-const TYPES = new Set(["image/webp", "image/png", "image/jpeg", "image/gif"]);
+const TYPES = new Set(["image/webp", "image/png", "image/jpeg", "image/gif"]), SONG_TYPE = "audio/mpeg";
+const isAudio = (path: string) => path.startsWith("audio/");
+/** every file the quiz uses */
+const usedBy = (quiz: Quiz) => new Set(quiz.questions.flatMap(questionMedia));
 
 export class QuizDO extends DurableObject<Env> {
   /** built once per content hash and kept while the object lives (a big pack is not held) */
@@ -68,10 +72,10 @@ export class QuizDO extends DurableObject<Env> {
     this.cached = null;
     this.version++;
   }
-  /** Pictures the quiz no longer shows stay for the question library; the oldest make room when the quiz is full. */
-  private makeRoom(quiz: Quiz) {
-    const used = new Set(imageRefs(quiz).map(([, p]) => p));
-    const old = this.ctx.storage.sql.exec<{ path: string }>("SELECT path FROM images ORDER BY rowid").toArray().find((r) => !used.has(r.path));
+  /** Files the quiz no longer uses stay for the question library; the oldest make room when the quiz is full. */
+  private makeRoom(quiz: Quiz, songs = false) {
+    const used = usedBy(quiz);
+    const old = this.ctx.storage.sql.exec<{ path: string }>("SELECT path FROM images ORDER BY rowid").toArray().find((r) => !used.has(r.path) && (!songs || isAudio(r.path)));
     if (old) this.ctx.storage.sql.exec("DELETE FROM images WHERE path = ?", old.path);
     return !!old;
   }
@@ -82,7 +86,7 @@ export class QuizDO extends DurableObject<Env> {
     const missing: PickMissing[] = [];
     const wanted = new Set<string>(), bySource = new Map<string, Set<string>>();
     quiz.questions.forEach((q, i) => {
-      const need = questionImages(q).map((p) => [from[i], p] as const);
+      const need = questionMedia(q).map((p) => [from[i], p] as const);
       if (!need.length) return;
       if (!from[i]) return void missing.push({ i, why: "source" });
       const more = new Set(need.map(([s, p]) => `${s}|${p}`).filter((x) => !wanted.has(x)));
@@ -99,7 +103,7 @@ export class QuizDO extends DurableObject<Env> {
         if (!r) return void gone.add(source);
         for (const x of r.images) {
           // two quizzes may use one name for different pictures
-          const path = (names.get(x.path) ?? x.hash) === x.hash ? x.path : `images/${x.hash}.${x.type.split("/")[1]}`;
+          const path = (names.get(x.path) ?? x.hash) === x.hash ? x.path : x.type === SONG_TYPE ? `audio/${x.hash}.mp3` : `images/${x.hash}.${x.type.split("/")[1]}`;
           if (!names.has(path)) this.ctx.storage.sql.exec("INSERT INTO images (path, hash, type, bytes) VALUES (?, ?, ?, ?)", path, x.hash, x.type, x.bytes);
           names.set(path, x.hash);
           got.set(`${source}|${x.path}`, path);
@@ -117,10 +121,11 @@ export class QuizDO extends DurableObject<Env> {
       quiz.questions.forEach((q, i) => {
         if (out.has(i)) return;
         const at = (p: string) => got.get(`${from[i]}|${p}`);
-        if (questionImages(q).some((p) => !at(p))) return void missing.push({ i, why: gone.has(from[i]!) ? "source" : "image" });
+        if (questionMedia(q).some((p) => !at(p))) return void missing.push({ i, why: gone.has(from[i]!) ? "source" : "image" });
         const fix = <T extends string | null>(p: T) => (p ? at(p)! : p);
         const c = { ...q, qid: `q${questions.length + 1}`, image: fix(q.image), explain: q.explain && { ...q.explain, image: fix(q.explain.image) } } as Question;
         if (c.type === "choice" || c.type === "multi") c.choices = c.choices.map((x) => ({ ...x, image: fix(x.image) }));
+        if (c.type === "song") c.audio = fix(c.audio);
         questions.push(c);
       });
       missing.sort((a, b) => a.i - b.i);
@@ -156,13 +161,16 @@ export class QuizDO extends DurableObject<Env> {
     this.cached = null;
     this.version++;
   }
-  /** Store one already-compressed image under the path the quiz references. */
-  async putImage(path: string, type: string, bytes: ArrayBuffer, editHash: string): Promise<"ok" | "missing" | "forbidden" | "too_large" | "bad_type" | "too_many"> {
+  /** Store one already-compressed image or cut of a song under the path the quiz references. */
+  async putImage(path: string, type: string, bytes: ArrayBuffer, editHash: string): Promise<"ok" | "missing" | "forbidden" | "too_large" | "bad_type" | "too_many" | "songs_full"> {
     const cur = await this.ctx.storage.get<Stored>("q");
     if (!cur) return "missing";
     if (cur.editHash !== editHash) return "forbidden";
-    if (!TYPES.has(type)) return "bad_type";
-    if (bytes.byteLength > MAX_IMAGE_BYTES) return "too_large";
+    const song = isAudio(path);
+    if (song ? type !== SONG_TYPE : !TYPES.has(type)) return "bad_type";
+    if (bytes.byteLength > (song ? SONG_MAX_BYTES : MAX_IMAGE_BYTES)) return "too_large";
+    const songs = () => this.ctx.storage.sql.exec<{ n: number | null }>("SELECT sum(length(bytes)) AS n FROM images WHERE path LIKE 'audio/%' AND path != ?", path).one().n ?? 0;
+    while (song && songs() + bytes.byteLength > SONGS_MAX_BYTES) if (!this.makeRoom(cur.quiz, true)) return "songs_full";
     const count = this.ctx.storage.sql.exec<{ n: number }>("SELECT count(*) AS n FROM images WHERE path != ?", path).one().n;
     if (count >= MAX_IMAGES && !this.makeRoom(cur.quiz)) return "too_many";
     const hash = (await sha256Hex(new Uint8Array(bytes))).slice(0, 16);
@@ -171,7 +179,7 @@ export class QuizDO extends DurableObject<Env> {
     this.version++;
     return "ok";
   }
-  /** Content hash of the images the quiz references, or null when it has none. Changes whenever any image changes. */
+  /** Content hash of the images and songs the quiz references, or null when it has none. Changes whenever any of them changes. */
   async mediaHash(): Promise<string | null> {
     if (this.cached) return this.cached.hash;
     const version = this.version;
@@ -182,20 +190,20 @@ export class QuizDO extends DurableObject<Env> {
   private async computeHash(): Promise<string | null> {
     const q = (await this.ctx.storage.get<Stored>("q"))?.quiz;
     if (!q) return null;
-    const used = new Set(imageRefs(q).map(([, p]) => p));
+    const used = usedBy(q);
     const rows = this.ctx.storage.sql.exec<{ path: string; hash: string }>("SELECT path, hash FROM images ORDER BY path").toArray().filter((r) => used.has(r.path));
     if (!rows.length) return null;
     return (await sha256Hex(rows.map((r) => `${r.path}:${r.hash}`).join("\n"))).slice(0, 16);
   }
-  /** One image (for the phone's pinpoint question) of the pack `hash`; null if the quiz changed or the path is not used. */
+  /** One image (for the phone's pinpoint question) or song of the quiz at `hash`; null if the quiz changed or the path is not used. */
   async image(hash: string, path: string): Promise<{ type: string; bytes: ArrayBuffer } | null> {
     if ((await this.mediaHash()) !== hash) return null;
     const q = (await this.ctx.storage.get<Stored>("q"))!.quiz;
-    if (!imageRefs(q).some(([, p]) => p === path)) return null;
+    if (!usedBy(q).has(path)) return null;
     const r = this.ctx.storage.sql.exec<{ type: string; bytes: ArrayBuffer }>("SELECT type, bytes FROM images WHERE path = ?", path).toArray()[0];
     return r ?? null;
   }
-  /** The media pack for `hash`, or null if the quiz changed since (or has no images). */
+  /** The media pack for `hash`: the images, songs come one by one. null if the quiz changed since (or has no files). */
   async pack(hash: string): Promise<ArrayBuffer | null> {
     if ((await this.mediaHash()) !== hash) return null;
     if (this.cached?.pack) return this.cached.pack;
@@ -217,7 +225,7 @@ export function quizStub(env: Env, id: string) {
   return env.QUIZ.get(env.QUIZ.idFromName(`quiz:${id}`), { locationHint: "apac" });
 }
 
-/** A quiz ready for a room: its theme settled (by id when the author chose none) and the path of its media pack when it has images. */
+/** A quiz ready for a room: its theme settled (by id when the author chose none) and the path of its media pack when it has images or songs. */
 export async function loadQuiz(env: Env, id: string): Promise<Quiz | null> {
   const stub = quizStub(env, id);
   const [q, hash] = await Promise.all([stub.read(), stub.mediaHash()]);

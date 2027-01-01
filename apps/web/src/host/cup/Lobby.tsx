@@ -125,9 +125,10 @@ export function CupLobby({ v, cmd, quizId }: { v: CupHostView; cmd: (c: object) 
 /** In one line: is the quiz enough for so many people and these settings? */
 function Fit({ v, people }: { v: CupHostView; people: number }) {
   const f = useMemo(() => forecast(v.list, v.list.map((q) => q.level), people, v.cfg), [v.list, v.cfg, people]);
-  if (v.fit < 5) return <p>{t("cup.fitLow", { n: v.fit })}</p>;
+  const left = v.songs ? [t("song.left", { n: v.songs })] : [];
+  if (v.fit < 5) return <p>{[t("cup.fitLow", { n: v.fit }), ...left].join(". ")}</p>;
   const often = Math.round(f.asked / v.fit);
-  const facts = [t("cup.fit", { n: v.fit }), t("cup.needs", { n: f.need }), ...(v.cfg.keep && v.cfg.champion && people > 2 ? [t("cup.keptFinal", { n: f.final })] : [])];
+  const facts = [t("cup.fit", { n: v.fit }), t("cup.needs", { n: f.need }), ...(v.cfg.keep && v.cfg.champion && people > 2 ? [t("cup.keptFinal", { n: f.final })] : []), ...left.map((x) => x.toLowerCase())];
   return <p data-testid="cup-fit"><b>{!f.again ? t("cup.noRepeat") : often < 2 ? t("cup.someRepeat") : t("cup.repeat", { n: often })}.</b> {facts.join(", ")}.</p>;
 }
 

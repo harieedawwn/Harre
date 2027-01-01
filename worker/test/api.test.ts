@@ -102,4 +102,23 @@ describe("media", () => {
     expect(h2).not.toBe(hash);
     expect((await SELF.fetch(`${base}/m/${id}/${hash}`)).status).toBe(200); // old pack stays cached/immutable for running games
   });
+  it("songs: own type and size, one request each, not in the pack", async () => {
+    const q = (audio: string) => ({ type: "song", audio, timeSec: 10, choices: [{ text: "A", correct: true }, { text: "B" }] });
+    const res = await SELF.fetch(`${base}/api/quiz`, { method: "POST", body: JSON.stringify({ harre: 1, title: "S", questions: [q("audio/a.mp3")] }) });
+    const { id, editKey } = await res.json<{ id: string; editKey: string }>();
+    const put = async (p: string, body: Uint8Array, type = "audio/mpeg") =>
+      (await SELF.fetch(`${base}/api/quiz/${id}/img?path=${p}`, { method: "PUT", headers: { "X-Edit-Key": editKey, "content-type": type }, body })).status;
+    const a = new Uint8Array(4000).map((_, i) => i % 251);
+    expect(await put("audio/a.mp3", a, "image/webp")).toBe(415);
+    expect(await put("images/a.webp", a)).toBe(415);
+    expect(await put("audio/a.mp3", new Uint8Array(600 * 1024 + 1))).toBe(413);
+    expect(await put("audio/a.mp3", a)).toBe(200);
+    const { hash } = await (await SELF.fetch(`${base}/api/quiz/${id}/media`)).json<{ hash: string }>();
+    expect(hash).toMatch(/^[0-9a-f]{16}$/);
+    const got = await SELF.fetch(`${base}/m/${id}/${hash}/audio/a.mp3`);
+    expect([got.status, got.headers.get("content-type")]).toEqual([200, "audio/mpeg"]);
+    expect(got.headers.get("cache-control")).toContain("immutable");
+    expect(new Uint8Array(await got.arrayBuffer())).toEqual(a);
+    expect((await SELF.fetch(`${base}/m/${id}/${hash}/audio/b.mp3`)).status).toBe(404);
+  });
 });

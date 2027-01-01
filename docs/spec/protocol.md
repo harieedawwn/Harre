@@ -148,6 +148,11 @@ Lobby, teams and end are the team battle's; phases `lobby → intro (3 s, "ready
 - Host messages are rate-limited at 40/s (phones 10/s).
 - Settings (all optional in `settings{}`): speed (false = full points for every right answer), guess, phoneResult, hideBoardLast, partial, ignoreDiacritics, lateJoin, introMs, closedMs.
 
+## Songs ("Đoán nhạc", type `song`)
+- Times in `core/quiz/song.ts`, T = `timeMs` = length of the cut. `closesAt = openAt + 2T + 2500` (play, 2 s, play, 0.5 s); speed points run over all of it. Nothing is added for slow phones after it: open → reveal in one step at `closesAt`. Everybody has answered, or `endQuestion`: `closed` for 900 ms (0.4 s fade, 0.5 s silence), never past `closesAt`, whatever `closedMs` says, then `reveal`.
+- Host view: `question.audio` (path), `nextSong` (path of the next question's cut, so it is there in time). The file: `GET <pack>/audio/<hash>.mp3`, one request each, immutable, projector and editor only. Phone: a question of type `choice` with pads and `timeMs` = 2T + 2500, no path, no name.
+- Every quiz mode but classic takes them out at `init` (`modes/host.ts`) and says how many: `songs` in its host view. With nothing else left `start` does nothing. A switch in the same room gives them back.
+
 ## As built in P09 (order + pinpoint)
 - `PublicQuestion.type` adds `order` and `pinpoint`. `order`: `choices` are the items shuffled, ids a–f by display position; the correct sequence is secret until reveal (`reveal.correct` = letter ids in the right order, `distribution[letter]` = players who placed it right). Phones get empty-text pads. Answer value = all letters in tapped order.
 - `pinpoint`: answer value = `"x,y"` (0–1, ≤ 6 decimals). The phone's question keeps `media` (image path) — the only type that does — and fetches `GET <pack>/<file>` (one image, immutable, not the pack). `reveal.regions` and `reveal.taps` (≤ 300) exist only at reveal.

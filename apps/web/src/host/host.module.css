@@ -34,6 +34,12 @@
 .qt{position:absolute;left:64px;right:64px;top:128px;height:var(--qh);display:flex;align-items:center;gap:40px}
 .qtext{flex:1;min-width:0;font:800 58px/1.16 var(--font-display);letter-spacing:-.025em;text-wrap:balance;overflow-wrap:anywhere}
 .qimg{flex:none;max-width:40% !important;height:100%;margin:0 !important;border-radius:14px}
+.q[data-qtype=song] .qt{flex-direction:column;align-items:stretch;justify-content:center;gap:24px}
+.q[data-qtype=song] .qtext{flex:0 1 auto;text-align:center}
+.songbar{position:relative;flex:none;height:110px;color:var(--ink)}
+.songbar svg{display:block;width:100%;height:110px;fill:currentColor}
+.songbar>svg{opacity:.28}
+.songbar b{position:absolute;inset:0;clip-path:inset(0 100% 0 0)}
 .chs{position:absolute;left:64px;right:64px;top:calc(var(--qh) + 150px);bottom:44px;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);gap:18px}
 .chs[data-n="1"]{grid-template-columns:1fr}
 .cimg{flex:none}

@@ -5,6 +5,7 @@ export * from "./text-normalize.js";
 export * from "./theme.js";
 export * from "./quiz/schema.js";
 export * from "./quiz/times.js";
+export * from "./quiz/song.js";
 export * from "./quiz/export.js";
 export * from "./quiz/order.js";
 export * from "./quiz/keep.js";

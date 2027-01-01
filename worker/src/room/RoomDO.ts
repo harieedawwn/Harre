@@ -22,6 +22,8 @@ import {
   parseClientMsg,
   randomAvatar,
   switchRoom,
+  withSongs,
+  type LeftSongs,
   type ClientMsg,
   type HallPlace,
   type HostCmd,
@@ -186,7 +188,7 @@ export class RoomDO extends DurableObject<Env> {
   private async switchGame(cmd: Extract<HostCmd, { t: "switch" }>, ws: WebSocket) {
     const mode = Object.hasOwn(modes, cmd.mode) ? modes[cmd.mode] : undefined;
     if (!mode || !canSwitch(this.s)) return;
-    const quiz = cmd.quizId === "sample" ? sampleQuiz() : cmd.quizId ? await loadQuiz(this.env, cmd.quizId) : this.quiz;
+    const quiz = cmd.quizId === "sample" ? sampleQuiz() : cmd.quizId ? await loadQuiz(this.env, cmd.quizId) : this.quiz && withSongs(this.quiz, this.s.songs as LeftSongs | undefined);
     if (!quiz) return this.send(ws, { t: "error", code: "noQuiz" });
     if (!this.s || !canSwitch(this.s)) return; // the room moved on while the quiz loaded
     this.meta = { ...this.meta!, secret: randomKey() };

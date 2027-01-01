@@ -1,4 +1,17 @@
+import type { Question } from "@harre/core";
 import { openPack, type Pack } from "@harre/core/media";
+
+/** The cuts of songs these questions use, one request each: a pack holds pictures only. What does not come is left out. */
+export async function fetchSongs(pack: string, questions: readonly Question[]): Promise<Map<string, Blob>> {
+  const paths = [...new Set(questions.flatMap((q) => (q.type === "song" && q.audio ? [q.audio] : [])))], out = new Map<string, Blob>();
+  await Promise.all(Array.from({ length: Math.min(4, paths.length) }, async () => {
+    for (let p = paths.shift(); p; p = paths.shift()) {
+      const r = await fetch(`${pack}/${p}`).catch(() => null), b = r?.ok ? await r.blob().catch(() => null) : null;
+      if (b) out.set(p, b);
+    }
+  }));
+  return out;
+}
 
 /**
  * One request per game: the whole media pack. Blobs are sliced per path and object URLs are

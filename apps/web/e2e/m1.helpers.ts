@@ -69,7 +69,7 @@ export async function noHScroll(p: Page): Promise<{ ok: boolean; why: string }> 
     window.scrollTo(0, 0);
     const wide = [...document.querySelectorAll<HTMLElement>("body *")].filter((e) => {
       const r = e.getBoundingClientRect();
-      return r.width > 0 && r.right > innerWidth + 1 && getComputedStyle(e).position !== "fixed" && !e.closest("[data-testid=boost]"); // the card flies in from outside, inside a layer that clips it
+      return r.width > 0 && r.right > innerWidth + 1 && getComputedStyle(e).position !== "fixed" && !e.closest("[data-testid=boost],[class*=_cv_]"); // the card flies in from outside, the figures on a cover stick out on purpose: both inside a layer that clips them
     });
     const why = [de.scrollWidth > de.clientWidth && `html ${de.scrollWidth}>${de.clientWidth}`, b.scrollWidth > innerWidth && `body ${b.scrollWidth}>${innerWidth}`, moved > 0 && `scrollX ${moved}`, wide.length && `wide: ${wide.slice(0, 3).map((e) => e.tagName + "." + String(e.className).slice(0, 30)).join(",")}`].filter(Boolean).join("; ");
     return { ok: !why, why };

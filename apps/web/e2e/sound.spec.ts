@@ -35,12 +35,12 @@ test("a full classic game: every cue once at its phase, none over itself, mute i
   const host = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
   await host.addInitScript(() => localStorage.setItem("harre.music", JSON.stringify({ q: false }))); // the clock of the last seconds sounds only without music (music.spec.ts)
   // phases as the host receives them
-  const phases: { phase: string; qid: string | null; type: string | null; at: number; left: number }[] = [];
+  const phases: { phase: string; qid: string | null; type: string | null; at: number; left: number; hidden: boolean }[] = [];
   host.on("websocket", (ws) => ws.on("framereceived", (f) => {
     const m = String(f.payload).startsWith("{") ? JSON.parse(String(f.payload)) : null;
     if (m?.t !== "host") return;
     const last = phases[phases.length - 1], qid = m.view.question?.qid ?? null;
-    if (last?.phase !== m.view.phase || last?.qid !== qid) phases.push({ phase: m.view.phase, qid, type: m.view.question?.type ?? null, at: Date.now(), left: m.view.closesAt - Date.now() });
+    if (last?.phase !== m.view.phase || last?.qid !== qid) phases.push({ phase: m.view.phase, qid, type: m.view.question?.type ?? null, at: Date.now(), left: m.view.closesAt - Date.now(), hidden: !!m.view.board?.hidden });
   }));
   await host.goto("/host");
   const code = await startQuiz(host);
@@ -88,10 +88,10 @@ test("a full classic game: every cue once at its phase, none over itself, mute i
   const expected: Record<string, string[]> = { closed: ["q.timeup"], reveal: ["q.reveal"], explain: ["explain.page"], board: ["board.shuffle"], podium: ["end.place1", "end.winner"] };
   phases.forEach((ph, i) => {
     const until = phases[i + 1]?.at ?? Infinity;
-    const want = ph.phase === "intro" ? (ph.type === "info" ? ["q.number"] : ["q.number", "q.open"]) : ph.phase === "closed" && ph.type === "info" ? [] : expected[ph.phase] ?? [];
+    const want = ph.phase === "intro" ? (ph.type === "info" ? ["q.number"] : ["q.number", "q.open"]) : (ph.phase === "closed" && ph.type === "info") || (ph.phase === "board" && ph.hidden) ? [] /* the last boards are hidden on purpose, and silent */ : expected[ph.phase] ?? [];
     for (const id of want) expect(hits.filter((h) => h.id === id && h.at >= ph.at - 60 && h.at < until).length, `${id} in ${ph.phase} #${i}`).toBe(1);
   });
-  for (const [id, phase] of Object.entries({ "q.timeup": "closed", "q.reveal": "reveal", "board.shuffle": "board", "explain.page": "explain" })) expect(hits.filter((h) => h.id === id).length, id).toBe(phases.filter((x) => (x.phase === phase && x.type !== "info")).length);
+  for (const [id, phase] of Object.entries({ "q.timeup": "closed", "q.reveal": "reveal", "board.shuffle": "board", "explain.page": "explain" })) expect(hits.filter((h) => h.id === id).length, id).toBe(phases.filter((x) => (x.phase === phase && x.type !== "info" && !(phase === "board" && x.hidden))).length);
   for (const [i, ph] of phases.entries()) if (ph.phase === "boost") { // (the press on "next" and the board's last cue may sit in the first instant)
     const own = hits.filter((h) => h.at >= ph.at - 60 && h.at < phases[i + 1]!.at).map((h) => h.id); // air, contact, a tick per word, air
     expect(own.slice(own.indexOf("q.open"))).toEqual(["q.open", "lobby.land", "ui.press", "ui.press", "ui.press", "q.open"]);

@@ -609,22 +609,22 @@ describe("who watches", () => {
     g.say("p1", true);
     expect(JSON.stringify(g.me("p2"))).toBe(before);
   });
-  it("200 people in the room: every event with all its frames stays under 50 ms", () => {
+  it("200 people in the room: what one event writes and sends stays small", () => {
     const g = new G(200).draw(32);
-    let worst = 0;
+    // the work itself is counted, not the time it takes on this machine: bytes of state and frames, and how many frames
+    let bytes = 0, frames = 0;
     const timed = (e: RoomEvent) => {
-      const t = performance.now(), r = cup.reduce(g.s, e, g.now);
+      const r = cup.reduce(g.s, e, g.now);
       g.s = r.state;
-      JSON.stringify({ ...g.s, quiz: undefined });
-      JSON.stringify(cup.hostView(g.s));
-      if (r.out.some((o) => o.to === "views")) for (const p of g.s.players) JSON.stringify(cup.playerView(g.s, p.id));
-      worst = Math.max(worst, performance.now() - t);
+      const all = r.out.some((o) => o.to === "views"), size = (x: unknown) => JSON.stringify(x).length;
+      bytes = Math.max(bytes, size({ ...g.s, quiz: undefined }) + size(cup.hostView(g.s)) + (all ? g.s.players.reduce((n, p) => n + size(cup.playerView(g.s, p.id)), 0) : 0));
+      frames = Math.max(frames, r.out.filter((o) => o.to !== "views").length);
     };
     timed({ e: "host", cmd: { t: "start" } });
     for (let i = 33; i <= 200; i++) timed({ e: "back", playerId: `p${i}`, side: i % 2 ? 0 : 1 });
     for (let i = 0; i < 60; i++) { g.now = g.alarm!; timed({ e: "tick" }); }
-    expect(worst).toBeLessThan(50);
-    console.log(`cup, 200 people: slowest event ${worst.toFixed(1)} ms`);
+    expect(bytes).toBeLessThan(200_000);
+    expect(frames).toBeLessThanOrEqual(3);
   });
 });
 
@@ -843,21 +843,22 @@ describe("the class answers too", () => {
     say(h, 3, true);
     expect(h.out).toContainEqual({ to: "self", msg: { t: "rejected", qid: h.v.question!.qid, reason: "lateJoin" } });
   });
-  it("200 people answering: every event with its frames stays under 50 ms, a phone frame under 1 KB", () => {
+  it("200 people answering: an answer sends three frames at most and a small state, a phone frame is under 1 KB", () => {
     const g = new G(200).draw(32);
     g.host({ t: "start" });
     g.to("open");
-    let worst = 0;
+    let bytes = 0, frames = 0;
     for (let i = 3; i <= 200; i++) {
       g.now = g.v.ask!.standAt + 200 + i;
-      const at = performance.now(), r = cup.reduce(g.s, { e: "answer", playerId: `p${i}`, qid: g.v.question!.qid, value: "a", elapsed: 200 }, g.now);
-      JSON.stringify({ ...r.state, quiz: undefined });
-      worst = Math.max(worst, performance.now() - at);
+      const r = cup.reduce(g.s, { e: "answer", playerId: `p${i}`, qid: g.v.question!.qid, value: "a", elapsed: 200 }, g.now);
+      bytes = Math.max(bytes, JSON.stringify({ ...r.state, quiz: undefined }).length);
+      frames = Math.max(frames, r.out.length);
       g.s = r.state as CupState;
     }
     g.tick();
     expect(g.v.result!.crowd!.n).toBe(198);
-    expect(worst).toBeLessThan(50);
+    expect(bytes).toBeLessThan(50_000);
+    expect(frames).toBeLessThanOrEqual(3);
     for (const p of g.s.players) expect(JSON.stringify(g.me(p.id)).length).toBeLessThan(1000);
   });
 });

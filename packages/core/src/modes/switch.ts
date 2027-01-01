@@ -30,7 +30,7 @@ interface Person {
 }
 
 /** phones a mode needs to make sense; the host's start buttons say how many are missing */
-const NEED: Record<string, number> = { classic: 1, race: 1, team: 2, tug: 2, cup: 2 };
+const NEED: Record<string, number> = { classic: 1, race: 1, team: 2, tug: 2, cup: 2, tea: 2 };
 export const missingPlayers = (mode: string, phones: number): number => Math.max(0, (NEED[mode] ?? 0) - phones);
 
 const TEAMS_NEEDED = 2;

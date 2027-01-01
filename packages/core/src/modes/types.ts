@@ -1,7 +1,8 @@
 /** Contract between a mode reducer (pure, in core) and the RoomDO shell (I/O only). */
-import type { AnyHostView, AnyPlayerView, HostCmd, PickerSettings, ServerMsg, Settings, TeamConfig } from "../protocol.js";
+import type { AnyHostView, AnyPlayerView, HostCmd, PickerSettings, ServerMsg, Settings, TeaDo, TeamConfig } from "../protocol.js";
 import type { Quiz } from "../quiz/schema.js";
 import type { AnswerValue } from "../scoring.js";
+import type { Drink, TeaStation } from "./tea/rules.js";
 
 /** Events the shell feeds into the reducer. Random values (ids, tokens) come from the shell so reducers stay pure. */
 export type RoomEvent =
@@ -19,6 +20,10 @@ export type RoomEvent =
   | { e: "post"; playerId: string; text: string }
   | { e: "team"; playerId: string; team: number }
   | { e: "back"; playerId: string; side: 0 | 1 }
+  | { e: "tea"; playerId: string; n: number; do: TeaDo }
+  | { e: "teaOrder"; playerId: string; shop: 0 | 1; drink: Drink }
+  | { e: "teaSeat"; playerId: string; station: TeaStation }
+  | { e: "teaName"; playerId: string; name: string }
   | { e: "hand"; playerId: string; up: boolean }
   | { e: "host"; cmd: HostCmd }
   | { e: "avatar"; playerId: string; avatar: string }

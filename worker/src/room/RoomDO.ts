@@ -79,6 +79,9 @@ const SLOW_MS = 400;
 const CLEAN: ReadonlySet<number> = new Set([1000, 1001, 1005]);
 const CROWD: ReadonlySet<string> = new Set(["join", "leave", "avatar", "presence", "hand"]);
 
+/** modes whose phones may send emotes all the time */
+const RELAYS: ReadonlySet<string> = new Set(["cup", "race", "tea"]);
+
 export class RoomDO extends DurableObject<Env> {
   private s: State | null = null;
   /** stored once per game: large and constant */
@@ -258,6 +261,14 @@ export class RoomDO extends DurableObject<Env> {
       this.run({ e: "guess", playerId: att.playerId, qid: msg.qid, band: msg.band }, ws);
     } else if (msg.t === "back" && att.playerId) {
       this.run({ e: "back", playerId: att.playerId, side: msg.side }, ws);
+    } else if (msg.t === "tea" && att.playerId) {
+      this.run({ e: "tea", playerId: att.playerId, n: msg.n, do: msg.do }, ws);
+    } else if (msg.t === "teaOrder" && att.playerId) {
+      this.run({ e: "teaOrder", playerId: att.playerId, shop: msg.shop, drink: { tea: msg.tea, top: msg.top, cov: msg.cov } }, ws);
+    } else if (msg.t === "teaSeat" && att.playerId) {
+      this.run({ e: "teaSeat", playerId: att.playerId, station: msg.station }, ws);
+    } else if (msg.t === "teaName" && att.playerId) {
+      this.run({ e: "teaName", playerId: att.playerId, name: msg.name }, ws);
     } else if (msg.t === "hide" && att.playerId) {
       this.run({ e: "hide", playerId: att.playerId, spot: msg.spot }, ws);
     } else if (msg.t === "vote" && att.playerId) {
@@ -353,10 +364,10 @@ export class RoomDO extends DurableObject<Env> {
     return true;
   }
 
-  /** Walking and emotes in the lobby, and cheering at a duel or a race: to the projector and into the socket, past the reducer. No row, no frame to a phone. */
+  /** Walking and emotes in the lobby, cheering at a duel or a race, waiting at the counter: to the projector and into the socket, past the reducer. No row, no frame to a phone. */
   private relay(ws: WebSocket, att: Attachment, msg: Extract<ClientMsg, { t: "go" | "emote" }>) {
     const id = att.playerId!;
-    if (this.s.phase !== "lobby" && !((this.s.mode === "cup" || this.s.mode === "race") && this.s.phase !== "ended" && msg.t === "emote")) return;
+    if (this.s.phase !== "lobby" && !(RELAYS.has(this.s.mode) && this.s.phase !== "ended" && msg.t === "emote")) return;
     // who sits can only clap
     if (this.s.hall?.seated && !(msg.t === "emote" && msg.id === "clap")) return;
     if (!this.onTime(ws, msg.t, msg.t === "go" ? GO_GAP_MS : EMOTE_GAP_MS)) return;

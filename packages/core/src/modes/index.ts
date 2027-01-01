@@ -7,6 +7,7 @@ import { split } from "./split/reducer.js";
 import { tug } from "./tug/reducer.js";
 import { race } from "./race/reducer.js";
 import { cup } from "./cup/reducer.js";
+import { tea } from "./tea/reducer.js";
 import { team } from "./team/reducer.js";
 import { hall } from "./hall/reducer.js";
 import { inHall } from "./hall/hall.js";
@@ -22,6 +23,7 @@ const all: Record<string, Mode<any>> = {
   tug,
   race,
   cup,
+  tea,
   split,
   hall,
 };
@@ -44,6 +46,7 @@ export { tug, tugPull, TUG_STEP, READY_MS, TOO_FAST_MS, type TugState } from "./
 export { race, RACE_READY_MS, type RaceState } from "./race/reducer.js";
 export { LENGTHS, type RaceLength } from "./race/pace.js";
 export { cup, CUP_MAX, type CupState } from "./cup/reducer.js";
+export { tea, type TeaState } from "./tea/reducer.js";
 export { split, splitPeople, type SplitState } from "./split/reducer.js";
 export { hallOf, type HallState } from "./hall/hall.js";
 export { assignSeats, Flock, type Walker } from "./hall/flock.js";

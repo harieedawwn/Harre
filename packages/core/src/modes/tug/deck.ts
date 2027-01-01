@@ -26,17 +26,22 @@ export interface Run {
   at: number;
   /** the question before, so a phone that lost its line still gets the result */
   was: { q: number; ok: boolean } | null;
+  /** tea: answered right at once the last time; and known by heart, with the rounds it still stays away */
+  fast?: number[];
+  rest?: Record<number, number>;
 }
 
-/** Everything but info pages and questions without points; a quiz with nothing else plays those. */
-export function playable(quiz: Quiz): number[] {
-  const all = quiz.questions.flatMap((q, i) => (q.type === "info" ? [] : [i]));
+/** Everything but info pages and questions without points; a quiz with nothing else plays those. `types` = only these */
+export function playable(quiz: Quiz, types?: readonly Question["type"][]): number[] {
+  const all = quiz.questions.flatMap((q, i) => (q.type === "info" || (types && !types.includes(q.type)) ? [] : [i]));
   const scored = all.filter((i) => quiz.questions[i]!.points !== "none");
   return scored.length ? scored : all;
 }
 
 /** a wrong one comes back after so many other questions */
 const AGAIN = [6, 10] as const;
+/** known by heart: it lets this many rounds pass */
+const REST = 2;
 
 export function shuffled(list: readonly number[], rnd: () => number): number[] {
   const a = [...list];
@@ -47,8 +52,8 @@ export function shuffled(list: readonly number[], rnd: () => number): number[] {
   return a;
 }
 /** @param random every player in an order of their own, wrong ones come back soon; off = the order of the quiz for everybody, again and again */
-export function newRun(quiz: Quiz, seed: string, now: number, random = true): Run {
-  const all = playable(quiz);
+export function newRun(quiz: Quiz, seed: string, now: number, random = true, types?: readonly Question["type"][]): Run {
+  const all = playable(quiz, types);
   return { deck: random ? shuffled(all, seededRng(hash32(`${seed}:0`))) : all, i: 0, n: 0, right: 0, miss: 0, pull: 0, at: now, was: null };
 }
 export function advance(r: Run, ok: boolean, seed: string, now: number, random = true) {
@@ -64,6 +69,22 @@ export function advance(r: Run, ok: boolean, seed: string, now: number, random =
     return;
   }
   requeue(r, q, ok, seededRng(hash32(`${seed}:${r.n}`)));
+}
+/** Answered right at once (`quick`) twice running = known by heart: it stays away for REST rounds, as long as there is anything else to ask. Call it after `advance`. */
+export function rest(r: Run, quick: boolean) {
+  const { q, ok } = r.was!;
+  const known = ok && quick && !!r.fast?.includes(q);
+  r.fast = (r.fast ?? []).filter((x) => x !== q);
+  r.rest ??= {};
+  if (known) r.rest[q] = REST;
+  else if (ok && quick) r.fast.push(q);
+  if (!ok) delete r.rest[q];
+  for (let k = r.deck.length; k > 0 && r.rest[r.deck[0]!] && r.deck.some((x) => x !== q && !r.rest![x]); k--) {
+    const first = r.deck.shift()!;
+    if (first !== q && !--r.rest[first]!) delete r.rest[first];
+    r.deck.push(first);
+  }
+  if (r.deck[0] === q && r.deck.length > 1) [r.deck[0], r.deck[1]] = [r.deck[1]!, q];
 }
 /** Wrong: back after 6 to 10 others (a short quiz: after at least half of the others). Right: among the last of the queue, behind everything new, not always the very last, so no round is the one before. */
 function requeue(r: Run, q: number, ok: boolean, rnd: () => number) {

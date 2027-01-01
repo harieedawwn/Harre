@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2027-01-01T20:49Z
 Needs: P20
 Touches: apps/web/src/host/tea/**, apps/web/src/host/live/tea.ts, apps/web/src/host/cup/Tree.tsx, apps/web/src/host/cup/cup.module.css, apps/web/src/play/station/**, apps/web/src/three/**, apps/web/src/lab/**, tools/3d/**, apps/web/public/3d/**, apps/web/e2e/tea.spec.ts
 Model: Opus 5.6 · medium — looks and a small piece of directing, all from parts that exist

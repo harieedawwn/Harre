@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2027-01-01T01:10Z
 Needs: none
 Touches: packages/core/src/modes/cup/**, packages/core/src/modes/tug/deck.ts, packages/core/src/quiz/**, apps/web/src/host/cup/**, apps/web/src/play/cup/**, apps/web/src/editor/**, apps/web/e2e/modes3.spec.ts, docs/spec/ai-guide.md, docs/spec/quiz-format.md
 Model: Opus 5.6 · medium — rules that have to be fair, on one stage and one screen that exist

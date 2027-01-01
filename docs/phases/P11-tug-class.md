@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2027-01-01T02:19Z
 Needs: none
 Touches: apps/web/src/host/live/tug.ts, apps/web/src/host/tug/**, apps/web/src/host/race/Camera.tsx, apps/web/src/host/race/shots.ts, packages/core/src/modes/tug/reducer.ts, packages/core/src/modes/tug/tug.test.ts, apps/web/e2e/tug.spec.ts, tools/class.mjs, tools/3d/scenes-cases.mjs, tools/3d/scenes.mjs
 Model: Opus 5.6 · medium — a camera that has to feel right with 40 people, on parts the race already has

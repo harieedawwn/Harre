@@ -12,19 +12,21 @@ import type { Act, Take } from "./take";
 export type Nature = Exclude<Personality, "sleepy" | "dramatic">;
 /** the user wants neither a sleepy nor an over-excited winner */
 export const natureOf = (p: Personality): Nature => (p === "sleepy" ? "sweet" : p === "dramatic" ? "silly" : p);
-/** `act` = which of three performances of the same scene suits them */
+/** `act` = which of three performances of the same scene suits them. `hope`, `wish`, `feel` are faces with the eyes shut (duo.py) */
 export const CAST: Record<Nature, { act: "proud" | "shy" | "bouncy"; face: Record<string, Expression> }> = {
-  confident: { act: "proud", face: { walk: "neutral", light: "neutral", name: "smile", calm: "smile", glad: "proud", joy: "laugh" } },
-  cool: { act: "proud", face: { walk: "neutral", light: "neutral", name: "smile", calm: "neutral", glad: "wink", joy: "proud" } },
-  shy: { act: "shy", face: { walk: "shy", fright: "surprised", light: "worried", name: "surprised", ask: "worried", calm: "smile", glad: "shy", joy: "laugh" } },
-  sweet: { act: "shy", face: { walk: "neutral", fright: "surprised", light: "worried", name: "surprised", ask: "smile", calm: "smile", glad: "laugh", joy: "laugh" } },
-  silly: { act: "bouncy", face: { walk: "smile", fright: "surprised", light: "neutral", name: "surprised", calm: "smile", glad: "laugh", joy: "laugh" } },
+  confident: { act: "proud", face: { walk: "neutral", light: "neutral", name: "smile", calm: "smile", glad: "proud", joy: "laugh", hope: "neutral", wish: "smile", feel: "neutral", see: "surprised", know: "smile", cheer: "laugh", look: "neutral", out: "worried", kind: "smile", happy: "laugh" } },
+  cool: { act: "proud", face: { walk: "neutral", light: "neutral", name: "smile", calm: "neutral", glad: "wink", joy: "proud", hope: "neutral", wish: "smug", feel: "neutral", see: "surprised", know: "smug", cheer: "wink", look: "neutral", out: "neutral", kind: "smug", happy: "smile" } },
+  shy: { act: "shy", face: { walk: "shy", fright: "surprised", light: "worried", name: "surprised", ask: "worried", calm: "smile", glad: "shy", joy: "laugh", hope: "shy", wish: "worried", feel: "worried", look: "worried", out: "shy", kind: "smile", happy: "laugh" } },
+  sweet: { act: "shy", face: { walk: "neutral", fright: "surprised", light: "worried", name: "surprised", ask: "smile", calm: "smile", glad: "laugh", joy: "laugh", hope: "neutral", wish: "worried", feel: "smile", look: "surprised", out: "smile", kind: "smile", happy: "laugh" } },
+  silly: { act: "bouncy", face: { walk: "smile", fright: "surprised", light: "neutral", name: "surprised", calm: "smile", glad: "laugh", joy: "laugh", hope: "smile", wish: "worried", feel: "surprised", know: "surprised", look: "surprised", out: "smile", kind: "laugh", happy: "laugh" } },
 };
 /** Toward its end an act slows down, turns round and goes on to and fro over so many of its last seconds: nobody ever stands frozen. Before its beginning it breathes likewise. */
 const REST = 0.5;
 const clockOf = (t: number, secs: number) => (t < 0 ? 0.12 * Math.abs(Math.sin(t / 0.12)) : t > secs - REST ? secs - REST + REST * Math.sin((t - secs + REST) / REST) : t);
 /** seconds the eyes are shut in a blink */
 const BLINK = 0.12;
+/** radians a head turns to the one beside them */
+const TURN = 0.68;
 const LEGS = ["upperleg.l", "lowerleg.l", "foot.l", "toes.l", "upperleg.r", "lowerleg.r", "foot.r", "toes.r"];
 export interface Look { atlas: THREE.Texture | null; skin: number; hair: number; edge: Edge }
 
@@ -72,6 +74,18 @@ export class Figure {
       // the shadow of a skirt is that of the skirt as it lies
       if (!o.plain && s === av.mesh) s.customDepthMaterial = this.shade = drape(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), this.legs, this.seat);
     });
+  }
+  /** metres this person needs to their side so that hair, hat and load touch nobody, however the head turns and tips (at least `least`) */
+  span(least: number): number {
+    const g = this.av.mesh.geometry, p = g.getAttribute("position"), si = g.getAttribute("skinIndex"), sw = g.getAttribute("skinWeight"), head = this.bones.findIndex((b) => b.name === "head"), k = this.av.mesh.parent!.scale.y;
+    let far = least;
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i) * k - 0.646;
+      if (y < 0.03) continue;
+      const x = Math.abs(p.getX(i) * k), z = Math.abs(p.getZ(i) * k), turn = si.getX(i) === head && sw.getX(i) > 0.5 ? TURN : 0.25, a = Math.min(turn, Math.atan2(z, x));
+      far = Math.max(far, x * Math.cos(a) + z * Math.sin(a) + 0.17 * y + 0.02);
+    }
+    return far;
   }
   /** the figure goes back as it came, but its material stays with whoever has it now */
   letGo() {
@@ -134,6 +148,7 @@ export class Figure {
     let f = a.face[0]![1], shut = false;
     for (const [at, n] of a.face) if (at <= t) f = n;
     for (const b of a.blink) if (t >= b && t < b + BLINK) shut = true;
+    if (a.shut) for (const [from, to] of a.shut) if (t >= from && t < to) shut = true;
     if (t > a.secs && (t - a.secs) % 3.1 > 3.1 - BLINK) shut = true;
     this.wear(f, shut);
   }

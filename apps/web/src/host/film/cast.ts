@@ -17,15 +17,15 @@ export function pupils(n: number, first = 0): Pupil[] {
   return Array.from({ length: n }, (_, i) => PEOPLE[i < PEOPLE.length ? (i + first) % PEOPLE.length : -1] ?? { id: `x${i}`, code: `${i % 2}${(i * 3) % 5}${D[i % 2 ? 10 + ((i * 7) % 10) : (i * 7) % 10]}${(i * 5) % 8}${D[(i * 11) % 36]}${D[i % 3 ? 0 : (i * 7) % 20]}${i % 4 ? 0 : (i * 3) % 10}${i % 5 ? 0 : D[(i * 5) % 12]}`, name: `Lê ${GIVEN[i % GIVEN.length]}` });
 }
 const SCORE = [9800, 8900, 8100];
-export function storyFor(id: StoryId | "even", all: readonly Pupil[]): Story {
+export function storyFor(id: StoryId | "even" | "duo", all: readonly Pupil[]): Story {
   const act = (place: number, name: string, people: Pupil[], score: string) => ({ place, name, people, score }), pts = (n: number) => t("film.points", { n });
   if (id === "team") {
     const teams = [0, 1, 2].map((k) => all.filter((_, i) => i % 3 === k)).filter((x) => x.length);
     return { id, acts: teams.map((x, i) => act(i + 1, t("team.name", { n: i + 1 }), x.slice(0, 3), String(SCORE[i]))), rest: teams.flatMap((x) => x.slice(3)), line: "", draw: false };
   }
-  const tie = id === "none", acts = all.slice(0, 3).map((p, i) => act(tie || (id === "even" && i < 2) ? 1 : i + 1, p.name, [p], tie ? "0" : String(SCORE[i])));
-  const line = { close: t("film.close", { n: pts(20) }), even: t("film.even"), comeback: t("film.comeback", { n: 45 }), runaway: t("film.runaway", { n: pts(3500) }), classic: "", none: "" }[id];
-  return { id: id === "even" ? "close" : id, even: id === "even", acts, rest: all.slice(3), line, draw: false };
+  const tie = id === "none", acts = all.slice(0, id === "duo" ? 2 : 3).map((p, i) => act(tie || (id === "even" && i < 2) ? 1 : i + 1, p.name, [p], tie ? "0" : String(SCORE[i])));
+  const line = { close: t("film.close", { n: pts(20) }), even: t("film.even"), comeback: t("film.comeback", { n: 45 }), runaway: t("film.runaway", { n: pts(3500) }), classic: "", duo: "", none: "" }[id];
+  return { id: id === "even" ? "close" : id === "duo" ? "classic" : id, want: id === "duo" ? { win: "duo", only: true } : id === "classic" ? { win: "walk" } : {}, even: id === "even", acts, rest: all.slice(3), line, draw: false };
 }
 const settings = { phoneResult: "atBoard" } as never;
 export function viewFor(all: readonly Pupil[]) {

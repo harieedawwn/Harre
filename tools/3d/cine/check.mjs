@@ -4,9 +4,10 @@
  * in the set-up of the shoes), names inside the picture, never on a face or on each other, everybody in the class photo inside, people not inside
  * each other; tall and wide hats, long names, all natures, 3, 20 and 45 people, 16:9 and 4:3.
  * Whoever comes later is not there before, and comes in from outside the picture. Then what people wear: `sit` = everything there is to wear on the
- * crate of `runaway` (seat on the wood, nothing in it, cloth over the thighs, till they stand), `backs` = back to back with every hair, hat and
- * load, `rare` = words and people of the rare moments, and nothing left lying in their last picture.
- *   node tools/3d/cine/check.mjs [story | sit | backs | rare …]
+ * crates of `runaway` and of second place (seat on the wood, nothing in it, cloth over the thighs, till they stand), `backs` = back to back with every hair, hat and
+ * load, `side` = first and second next to each other (duo.py): nobody in any clothes leaves their own half in any act, `equal` = nothing in
+ * that picture tells who has won before the lamp does, `rare` = words and people of the rare moments, and nothing left lying in their last picture.
+ *   node tools/3d/cine/check.mjs [story | duo | sit | backs | side | equal | rare …]
  */
 import { cpus } from "node:os";
 import { browse } from "../page.mjs";
@@ -98,14 +99,14 @@ const tools = () => {
   Object.assign(window, { corners, inBox, V, figure, gone: (f) => { const { av } = f; av.root.removeFromParent(); f.dispose(); av.dispose(); } });
 };
 const sit = (codes) => {
-  const p = window.live.scene.reel.segs[0].piece.parts[0], out = {}, note = (k, t) => (out[k] ??= []).push(t), m = p.take.acts.wait.marks, times = [];
+  const p = window.live.scene.reel.segs.flatMap((g) => g.piece.parts).find((x) => /^(wait|second)/.test(x.act)), out = {}, note = (k, t) => (out[k] ??= []).push(t);
   window.F = p.fig.constructor;
-  for (let t = 0.2; t < m.off - 0.2; t += 1.1) times.push(t);
-  for (let t = m.off - 0.2; t < m.hit + 0.3; t += 0.06) times.push(t);
   let low = 9, high = -9;
-  for (const code of codes) {
-    const f = figure(code, "confident");
-    f.perform(p.take, "wait"); f.place(p.x, p.z, 0); f.sit(0.296, -0.14);
+  for (const act of Object.keys(p.take.acts).filter((k) => /^(wait|second)/.test(k))) for (const code of codes) {
+    const f = figure(code, "confident"), m = p.take.acts[act].marks, times = [];
+    for (let t = 0.2; t < m.off - 0.2; t += act === "wait" ? 1.1 : 0.45) times.push(t);
+    for (let t = m.off - 0.2; t < m.hit + 0.3; t += 0.06) times.push(t);
+    f.perform(p.take, act); f.place(p.x, p.z, 0); f.sit(0.296, -0.14);
     const idx = f.av.mesh.geometry.index.array;
     for (const t of times) {
       f.seek(t);
@@ -156,6 +157,71 @@ const backs = (pairs) => {
   }
   return { out, say: `at most ${(far * 100).toFixed(0)} cm apart` };
 };
+/** how far everybody in any clothes reaches towards the other, against the room they get (`span`), every 0.3 s of an act of duo.glb */
+const reach = ({ codes, act }) => {
+  const p = window.live.scene.reel.segs[0].piece.parts[0], out = {}, note = (k, t) => (out[k] ??= []).push(t);
+  let least = 9, most = 0;
+  window.F = p.fig.constructor;
+  for (const code of codes) {
+    const f = figure(code, "confident"), span = f.span(0.42);
+    most = Math.max(most, span);
+    f.perform(p.take, act); f.place(0, 0, 0);
+    for (let i = 0; i * 0.3 <= p.take.acts[act].secs; i++) {
+      if (i < 12 && i % 2) continue; // plain steps
+      f.seek(i * 0.3);
+      let x = 0;
+      for (const v of corners(f, 0, false)) x = Math.max(x, v.w.x);
+      least = Math.min(least, span - x);
+      if (x > span) note(`${((x - span) * 100).toFixed(1)} cm into the other half (${code})`, i * 0.3);
+    }
+    gone(f);
+  }
+  return { out, say: `at least ${(least * 100).toFixed(1)} cm to the other half, which begins at most ${(most * 100).toFixed(0)} cm away` };
+};
+/** heads of the two in the picture: size, and how bright (both dressed alike) */
+const heads = ([t, together]) => {
+  const { scene, stage, ctx } = window.live, cam = stage.camera, v = ctx.vec(0, 0, 0), g = document.createElement("canvas").getContext("2d"), parts = scene.reel.segs[0].piece.parts, at = parts.map((p) => p.at);
+  // light is measured in the same pose: a head bowed a moment earlier shows more of its hair
+  if (together) parts.forEach((p) => (p.at = 0));
+  window.liveAt(t);
+  const el = stage.renderer.domElement, W = (g.canvas.width = el.width), H = (g.canvas.height = el.height);
+  g.drawImage(el, 0, 0);
+  const px = (p) => { v.copy(p).project(cam); return [(v.x / 2 + 0.5) * W, (0.5 - v.y / 2) * H]; };
+  parts.forEach((p, i) => (p.at = at[i]));
+  return parts.slice().sort((a, b) => a.x - b.x).map(({ fig: { av } }) => {
+    const h = av.bone("head").getWorldPosition(ctx.vec(0, 0, 0)).add(ctx.vec(0, 0.2, 0)), c = px(h), r = Math.abs(px(h.clone().add(ctx.vec(0, 0.2, 0)))[1] - c[1]), d = g.getImageData(c[0] - r * 0.7, c[1] - r * 0.7, r * 1.4, r * 1.4).data;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += d[i] * 0.3 + d[i + 1] * 0.6 + d[i + 2] * 0.1;
+    return [r, sum / (d.length / 4)];
+  });
+};
+/** the same two in the same places, once the left one wins and once the right one: the same picture until the lamp (edges of hair come out a shade different, whoever is drawn first); and dressed alike both are as large and as bright */
+async function equal(b, as, as2, p) {
+  const o = [], size = [640, 360], out = [];
+  for (const win of ["left", "right"]) o.push(await openCine(b, { scene: `film.duo&as2=${as2}&win=${win}`, as, p, n: 2, size }));
+  const light = await o[0].page.evaluate(() => window.live.scene.reel.segs[0].piece.edit.marks.light), shot = async (x, t) => { await x.page.evaluate((s) => window.liveAt(s), t); return x.page.screenshot(); };
+  const apart = async (t) => o[0].page.evaluate(async (two) => {
+    const [a, z] = await Promise.all(two.map(async (x) => { const i = await createImageBitmap(await (await fetch(`data:image/png;base64,${x}`)).blob()), g = new OffscreenCanvas(i.width, i.height).getContext("2d"); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height).data; }));
+    return a.reduce((n, x, i) => Math.max(n, Math.abs(x - z[i])), 0);
+  }, [(await shot(o[0], t)).toString("base64"), (await shot(o[1], t)).toString("base64")]);
+  let most = 0;
+  for (const t of [0.5, 1.3, 2.1, 2.9, 3.5, 3.7, 4.3, 4.9, 5.5, light - 0.1, light - 0.04]) { const d = await apart(t); most = Math.max(most, d); if (d > 16) out.push([`the picture tells who wins (${d} of 255)`, [t]]); }
+  if ((await apart(light + 0.5)) < 30) out.push(["the lamp decides nothing", [light + 0.5]]);
+  for (const x of o) await x.close();
+  const same = await openCine(b, { scene: `film.duo&as2=${as}`, as, p: 0, code: "11b06000", n: 2, size });
+  let big = 0, bright = 0;
+  for (const t of [1.5, 2.5, 3.5, 4.3, 5.1, light - 0.05]) {
+    const [[r1], [r2]] = await same.page.evaluate(heads, [t, false]), [[, l1], [, l2]] = await same.page.evaluate(heads, [t, true]), d = Math.abs(r1 / r2 - 1), e = Math.abs(l1 / l2 - 1);
+    big = Math.max(big, d), bright = Math.max(bright, e);
+    // on the way one is a third of a second ahead of the other
+    if (d > (t < 4 ? 0.04 : 0.01)) out.push([`one is ${(d * 100).toFixed(1)} % larger`, [t]]);
+    if (e > 0.08) out.push([`one is ${(e * 100).toFixed(1)} % brighter (${l1.toFixed(0)}, ${l2.toFixed(0)})`, [t]]);
+  }
+  const [[, a], [, z]] = await same.page.evaluate(heads, [light + 0.9, true]);
+  if (a < z * 1.5) out.push([`the winner is hardly brighter (${a.toFixed(0)}, ${z.toFixed(0)})`, [light + 0.9]]);
+  await same.close();
+  say(out, `equal ${as}, ${as2}: pictures within ${most} of 255, size within ${(big * 100).toFixed(1)} %, light within ${(bright * 100).toFixed(1)} %, then ${(a / z).toFixed(1)} times as bright`);
+}
 const rare = () => {
   const { scene, stage, ctx } = window.live, out = {}, note = (k, t) => (out[k] ??= []).push(t), W = innerWidth, H = innerHeight, r = stage.renderer.domElement.getBoundingClientRect(), v = V();
   for (let i = 0; i < 12; i++) {
@@ -177,17 +243,22 @@ const D = "0123456789abcdefghijklmnopqrstuvwxyz", only1 = (k) => !only.length ||
 const looks = [...Array(20)].map((_, i) => `01${D[i]}00000`), hats = [...Array(19)].map((_, i) => `01b00${D[i + 1]}00`), loads = [...Array(11)].map((_, i) => `0100000${D[i + 1]}`), ALL = [...looks, ...hats, ...loads];
 const wear = [
   // every outfit, and everything carried on the back, on the crate
-  ...(only1("sit") ? [0, 1, 2, 3].map((k) => ({ scene: "film.runaway", n: 3, fn: sit, arg: [...[...Array(36)].map((_, i) => `0100${D[i]}000`), ...loads].filter((_, i) => i % 4 === k), what: `sit ${k + 1}/4` })) : []),
+  ...(only1("sit") ? ["film.runaway", "film.classic"].flatMap((scene) => [0, 1, 2, 3].map((k) => ({ scene, n: 3, fn: sit, arg: [...[...Array(36)].map((_, i) => `0100${D[i]}000`), ...loads].filter((_, i) => i % 4 === k), what: `sit ${scene} ${k + 1}/4` }))) : []),
+  ...(only1("side") ? ["win", "other"].flatMap((w) => ["proud", "shy", "bouncy"].map((m) => ({ scene: "film.duo", n: 2, fn: reach, arg: { act: `${w}.${m}`, codes: [...ALL, ...[...Array(36)].map((_, i) => `0100${D[i]}000`)] }, what: `side ${w}.${m}` }))) : []),
+  ...(only1("equal") ? [["confident", "shy"], ["silly", "sweet"], ["cool", "silly"]].map(([as, as2], i) => ({ run: (b) => equal(b, as, as2, i * 2) })) : []),
   // everybody against a ponytail, and against somebody else
   ...(only1("backs") ? [0, 1, 2, 3].map((k) => ({ scene: "rare.close", n: 2, fn: backs, arg: ALL.flatMap((c, i) => [[c, "11b06000"], [c, ALL[(i * 7 + 3) % ALL.length]]]).filter((_, i) => i % 4 === k), what: `backs ${k + 1}/4` })) : []),
   ...(only1("rare") ? ["solo", "streak", "jump", "lastUp", "close"].flatMap((x, i) => [[960, 540], [800, 600]].flatMap((size, j) => [(i + j) % 9, 3, 5].map((p) => ({ scene: `rare.${x}`, size, n: 12, p, fn: rare, what: `rare ${x} person ${p}` })))) : []),
 ];
 const sizes = [[960, 540], [800, 600]], jobs = FILMS.filter((f) => !only.length || only.includes(f)).flatMap((f, k) => sizes.flatMap((size, j) => [3, 20, 45].map((n, i) => ({ scene: `film.${f}`, size, n, p: (k * 2 + i * 3 + j * 4) % 9, as: NATURES[(k + i + j) % 5] }))));
+// every two natures beside each other, either of them the winner
+if (only1("duo")) NATURES.forEach((as, i) => NATURES.forEach((as2, k) => jobs.push({ scene: `film.duo&as2=${as2}&win=${(i + k) % 2 ? "right" : "left"}`, size: sizes[(i * 2 + k) % 2], n: 2, p: (i * 5 + k) % 9, as })));
 const say = (k, head) => { if (k.length) bad++; console.log(`${k.length ? "FAIL" : "ok  "} ${head}${k.slice(0, 12).map(([n, t]) => `\n       ${n} @${t[0].toFixed(1)}…${t.at(-1).toFixed(1)} (${t.length})`).join("")}${k.length > 12 ? `\n       and ${k.length - 12} more` : ""}`); };
 jobs.push(...wear);
 await Promise.all(Array.from({ length: Math.min(4, cpus().length) }, async () => {
   const b = await browse();
   for (let j; (j = jobs.shift()); ) {
+    if (j.run) { await j.run(b); continue; }
     const o = await openCine(b, { ...j, weak: true, four: !!j.size && j.size[0] / j.size[1] < 1.4 });
     await o.page.evaluate(() => { document.querySelector("[data-live]")?.style.setProperty("opacity", 1); window.live.stage.render = () => {}; });
     if (j.fn) {

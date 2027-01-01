@@ -24,19 +24,28 @@ const q = new URLSearchParams(location.search);
 // ?slow=on / off: what a weak machine gets
 if (q.has("slow")) document.documentElement.dataset.slow = q.get("slow")!;
 const NATURES: readonly Nature[] = ["confident", "shy", "silly", "cool", "sweet"];
-const FILMS = ["film.classic", "film.close", "film.even", "film.comeback", "film.runaway", "film.team", "film.none"] as const;
+const FILMS = ["film.classic", "film.duo", "film.close", "film.even", "film.comeback", "film.runaway", "film.team", "film.none"] as const;
 const RARE = ["rare.solo", "rare.streak", "rare.jump", "rare.lastUp", "rare.close", "rare.noneRight", "rare.allRight"] as const;
 const SCENES = [...FILMS, "prints", "tug.in", "tug.won", "tug.draw", "race.start", "race.end", "hunt.dark", "hunt.catch", ...RARE] as const;
 type SceneId = (typeof SCENES)[number];
 const isFilm = (x: SceneId): x is (typeof FILMS)[number] => x.startsWith("film.");
 const none = () => {};
+const turned = <T,>(l: T[], on: boolean) => (on && l.length > 1 ? [l[1]!, l[0]!, ...l.slice(2)] : l);
 const start = Date.now();
 const now = () => start;
 
-interface ShowProps { scene: SceneId; n: number; first: number; as: Nature; hand: { rate: number; to: number | null }; onTime: (x: number, secs: number) => void }
-function Show({ scene, n, first, as, hand, onTime }: ShowProps) {
-  const all = useMemo(() => pupils(n, first).map((p, i) => (q.has("code") && !i ? { ...p, code: q.get("code")! } : p)), [n, first]), codes = useMemo(() => new Map(all.map((p) => [p.id, p.code])), [all]);
-  const story = useMemo(() => storyFor(isFilm(scene) ? (scene.slice(5) as StoryId | "even") : "classic", all), [scene, all]);
+/** scenes of two: the one on the left has the first nature, and either may win */
+const TWO: readonly SceneId[] = ["film.duo", "film.close", "film.even"];
+type Side = "left" | "right";
+
+interface ShowProps { scene: SceneId; n: number; first: number; as: Nature; as2: Nature; win: Side; hand: { rate: number; to: number | null }; onTime: (x: number, secs: number) => void }
+function Show({ scene, n, first, as, as2, win, hand, onTime }: ShowProps) {
+  const two = TWO.includes(scene), swap = two && win === "right";
+  const all = useMemo(() => turned(pupils(n, first).map((p, i) => (q.has("code") && !i ? { ...p, code: q.get("code")! } : p)), swap), [n, first, swap]), codes = useMemo(() => new Map(all.map((p) => [p.id, p.code])), [all]);
+  const story = useMemo(() => {
+    const x = storyFor(isFilm(scene) ? (scene.slice(5) as StoryId | "even" | "duo") : "classic", all);
+    return two ? { ...x, want: { ...x.want, left: swap ? (1 as const) : (0 as const) } } : x;
+  }, [scene, all, two, swap]);
   const [prints, setPrints] = useState<Print[] | null>(null), [over, setOver] = useState(false);
   // the tug's end begins from a match that runs
   const [won, setWon] = useState(false);
@@ -55,7 +64,7 @@ function Show({ scene, n, first, as, hand, onTime }: ShowProps) {
   return (
     <Codes.Provider value={codes}>
       {over || scene === "prints" ? <Table v={viewFor(all)} story={scene.startsWith("tug") ? rope : story} prints={prints} frozen={over} onStill={none} onAwards={none} onAgain={none} onHome={none} onMode={none} onQuiz={none} busy={false} />
-        : isFilm(scene) ? <Cine story={story} all={all} as={as} hand={hand} onTime={onTime} onPrints={setPrints} onDone={done} />
+        : isFilm(scene) ? <Cine story={story} all={all} as={swap ? as2 : as} as2={two ? (swap ? as : as2) : undefined} hand={hand} onTime={onTime} onPrints={setPrints} onDone={done} />
         : scene.startsWith("race") ? <RaceStage v={race} now={Date.now} />
         : <TugStage v={tug} now={now} end={end} />}
     </Codes.Provider>
@@ -67,6 +76,8 @@ export function CinePage() {
   const [n, setN] = useState(Number(q.get("n") ?? 12));
   const [i, setI] = useState(Number(q.get("p") ?? 0) % PEOPLE.length);
   const [as, setAs] = useState<Nature>((q.get("as") as Nature) || "confident");
+  const [as2, setAs2] = useState<Nature>((q.get("as2") as Nature) || "shy");
+  const [win, setWin] = useState<Side>(q.get("win") === "right" ? "right" : "left");
   const [color, setColor] = useState<ThemeColor>((q.get("color") as ThemeColor) || "plum");
   const [four, setFour] = useState(q.get("size") === "4:3");
   const [rate, setRate] = useState(1);
@@ -92,7 +103,7 @@ export function CinePage() {
     <main className={s.page}>
       <div className={s.room}>
         <div className={s.screen} data-four={four || undefined}>
-          {begun ? <Show key={`${run}:${scene}:${n}:${i}:${as}:${color}:${four}`} scene={scene} n={n} first={i} as={as} hand={hand} onTime={at} />
+          {begun ? <Show key={`${run}:${scene}:${n}:${i}:${as}:${as2}:${win}:${color}:${four}`} scene={scene} n={n} first={i} as={as} as2={as2} win={win} hand={hand} onTime={at} />
             : <button className={s.start} data-primary onClick={() => { sfx.wake(); setBegun(true); }}>{t("start")}</button>}
         </div>
       </div>
@@ -110,6 +121,8 @@ export function CinePage() {
         <div className={s.pick} role="group" aria-label={t("hue")}><span>{t("hue")}</span>{THEME_COLORS.map((x, k) => <button key={x} className={s.hue} data-color={x} aria-label={`${t("hue")} ${k + 1}`} aria-pressed={x === color} onClick={() => { setColor(x); setRun((r) => r + 1); }} />)}</div>
         {pick("size", ["16:9", "4:3"] as const, four ? "4:3" : "16:9", (x) => setFour(x === "4:3"), (x) => x)}
         <label className={s.pick}><span>{t("speed")}</span><select value={rate} onChange={(e) => setRate(Number(e.target.value))}>{[1, 0.5, 0.25, 0.1].map((x) => <option key={x} value={x}>{String(x).replace(".", ",")}×</option>)}</select></label>
+        {TWO.includes(scene) && pick("nature2", NATURES, as2, setAs2, (x) => t(`as.${x}`))}
+        {TWO.includes(scene) && pick("win", ["left", "right"] as const, win, setWin, (x) => t(`win.${x}`))}
       </div>
     </main>
   );

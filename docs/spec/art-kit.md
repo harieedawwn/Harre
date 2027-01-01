@@ -78,27 +78,52 @@ Each map also ships `<id>-spots.webp` (4 × 3 pictures of the spots, for phones 
 - Secondary motion on hair tails, skirts, capes and hats (simple spring or baked), subtle and stable.
 
 ## Cutscenes
-Acting, cameras and lamps are made in Blender by scripts (`tools/3d/cine/*.py`) and played by `three/cine/`. `/cine.html` shows every scene alone (scene, people, person, nature, hue, 16:9 or 4:3, slow, the film at any second).
+Acting, cameras and lamps are made in Blender by scripts (`tools/3d/cine/*.py`) and played by `three/cine/`. `/cine.html` shows every scene alone (scene, people, person, nature, for two people both natures and who wins, hue, 16:9 or 4:3, slow, the film at any second).
 | Script → file | Scenes | Played by |
 |---|---|---|
-| `winner.py` | the winner of a plain game, three natures (the approved example) | `host/live/cine.ts` |
+| `duo.py` | first and second side by side, eyes shut, until the lamp decides; three natures each, and both first | `host/live/cine.ts` |
+| `winner.py` | the winner walks out alone, three natures | " |
 | `places.py` | third, second; the teams | " |
-| `stories.py` | close, even, comeback, runaway | " |
+| `stories.py` | comeback, runaway | " |
 | `klass.py` | the class photo: twelve small acts; `film/klass.ts` seats people and moves the camera | " |
 | `tug.py` | taking the rope, falling, winning, a draw | `host/live/tug.ts` |
 | `race.py` | on the marks, over the line | `host/live/race.ts` |
 | `moments.py` | the seven rare moments | `host/live/moment.ts` |
 | `hunt.py` | stepping out of the dark into the torch | `host/picker/world.ts` |
+**Which film when.** What happened is read in `host/film/story.ts`, the scenes are picked in `host/live/film/pick.ts`. `node tools/3d/cine/often.mjs` plays 200 games (20 and 42 people, 8–30 questions, every fourth a race of eight; five games a room) and counts; the last column is that run.
+| Film, act, moment | Appears when | In 200 games |
+|---|---|---|
+| `duo`: two with their eyes shut | the first wins by at most 50 points or 3 % (race: 0.7 s): always. Ordinary ending (none of the other rows), or a second `runaway` running: unless the room's last film was `duo` | 98 |
+| `duo.even`: the lamp takes both | first and second have the same score (race: the same place) | 0: real scores are hardly ever equal |
+| `winner.*`: the walk alone | ordinary ending after a `duo`; also whenever only the first has points, then without third and second before it | 31 |
+| `comeback` | the winner was at place 4 or lower, and in the lower 70 %, on a board after the first (race: place 4 of 8 after a quarter of the way) | 57 |
+| `runaway` | the lead is 20 % of the score or more (race: 12 % of the time), and the room's last film was another one | 14 |
+| `third.proud` runs past the light, `third.shy` looks round the curtain | before every one of these but `runaway`, by nature; the other one when the same row of scenes would come twice running | 104, 82 |
+| `second.proud`, `second.shy`: the crate | before the walk and `comeback`, chosen the same way | 52, 36 |
+| win and other `proud`, `shy`, `bouncy` in `duo` | by nature of each (`CAST`); who stands left and who stops first: by chance | 23 … 46 each |
+| `team3 team2 team1` | team mode, always the same | 0: no team games in the count |
+| class photo `klass` | the end of every film; alone when nobody has points | 200 |
+| `tug.py`, `race.py`, `hunt.py` | tug: start, end or draw; race: start, over the line; hide-and-seek: lights out, found | 0: not part of the final film |
+| rare `solo` | the only right answer of 8 or more | 19 |
+| rare `streak` | 5, 8, 12, 16 … right in a row | 662 |
+| rare `jump` | from below place 10 into the first three | 25 |
+| rare `lastUp` | from the last place up by 10 or more | 24 |
+| rare `close` | after the last question less than 50 points between first and second | 2 |
+| rare `noneRight`, `allRight` | nobody right; everybody of 8 or more right | 20, 140 |
+
+Rare moments: at most one per question, never on two questions running, never the same kind as the last moment; the rarest first (`core/modes/classic/fun.ts`). A row of scenes (who comes on how) never comes twice running in a room; teams and the class photo alone are the exception, they have one staging.
+
+**Nothing tells who has won** (`duo.py`). Up to the lamp, winning and losing are the same performance, the lens stands on the axis between the two, names are equally large, and the key goes out before it turns. `cine/check.mjs equal` lets once the left and once the right one win and compares the pictures. Each person gets the room their hat and hair need (`Figure.span`).
 **Look.** Darkness is missing light: at the start only edges lit from behind, dust and haze in the beam; the key opens on the far side of the face, low enough (about 20° above the eyes) to reach under a hat; the ground wakes last. Nobody is painted dark. The face is always brighter than the cloth behind it. Lenses 35–75 mm, cuts on a movement, thin bars, names as titles. On the toy stages `Stage3D.mood(0 … 1)` is the same idea: it takes the day away and leaves the edges.
 **Acting.** One continuous performance per nature (`CAST` in `figure.ts`: 5 natures → 3 performances and their own faces; sleepy and dramatic pupils borrow sweet and silly). A plain walk: hips nearly still, feet under the hips, no swaying (the user's rule). No tears. The head leads, hands come last, a blink hides every change of face (≥ 0.4 s between a wide-eyed face and the next blink), every stop overshoots and settles, the last pose is lopsided. Hands stay below y = 0.78 m near the head, or well out to the side (x ≥ 0.33): a conical hat begins there. Legs are only 20 cm long: a foot stands at most 14 cm before or behind the hips, quicker ways need more steps (`follow`), not longer ones.
 
 How to make the next one:
-1. Once per machine: `pip install bpy` (or Blender through its MCP), `node tools/3d/cine/plain.mjs avatar-plain.glb`.
-2. `tools/3d/cine/<scene>.py` with `from scene import *`. `S.act(name, …)` is one performance: `Curves` (keys on named channels: `d.*` head, `c.*` chest, `s.*` back, `h.*` hips, `a.l.swing/out/elbow` a hanging arm, `i.l` + `x y z` a hand on its way seen from the chest, `g.l` + `x y z` a hand at a place in the room, `f.l.*` a foot, `knees`, `knees.up`, `jump`), `Plant` / `path` / `walk`, `strides` / `run`, `follow` (feet that hurry after the hips), `drop` (kneeling, sitting, lying). `S.edit(name, …)` says who plays which act where, and has set-ups of the camera and lamps (0 … 1 over time; `key_x`, `back_x` … where they point; `wide` how many people the key reaches). Only turns and the way of the hips are written: never move a joint out of its place. The script prints what is wrong: legs too short, parts under the floor, hands in the body, arms in hats, jumps of speed, joints that flip.
+1. Once per machine: `pip install bpy`, or the installed Blender: `blender -b --python-expr "import sys, runpy; sys.path.insert(0, 'tools/3d/cine'); sys.argv = ['x', 'avatar-plain.glb', 'out']; runpy.run_path('tools/3d/cine/duo.py', run_name='__main__')"`; then `node tools/3d/cine/plain.mjs avatar-plain.glb`.
+2. `tools/3d/cine/<scene>.py` with `from scene import *`. `S.act(name, …)` is one performance: `Curves` (keys on named channels: `d.*` head, `c.*` chest, `s.*` back, `h.*` hips, `a.l.swing/out/elbow` a hanging arm, `i.l` + `x y z` a hand on its way seen from the chest, `g.l` + `x y z` a hand at a place in the room, `f.l.*` a foot, `knees`, `knees.up`, `jump`, `w.l.curl` closes the fingers), `Plant` / `path` / `walk`, `strides` / `run`, `follow` (feet that hurry after the hips), `drop` (kneeling, sitting, lying). `S.edit(name, …)` says who plays which act where, and has set-ups of the camera and lamps (0 … 1 over time; `key_x`, `back_x` … where they point; `wide` how many people the key reaches). Only turns and the way of the hips are written: never move a joint out of its place. The script prints what is wrong: legs too short, parts under the floor, hands in the body, arms in hats, jumps of speed, joints that flip.
 3. Look at the acting in clay: `--clay 'act*' --n 9 --from front|side|left|low`, one contact sheet for many acts.
 4. `node tools/3d/cine/pack.mjs out/<scene>.json <scene>` → `public/3d/cine/<scene>.glb` (≤ 250 KB; a second of acting is about 3 KB). No meshopt filters: they make the camera tremble.
 5. Runtime: `Take` reads a file at any second (Catmull-Rom between poses, nothing allocated; `mirror` swaps left and right), `Figure` is somebody who plays acts (faces, cloth that keeps clear of the legs, or lies over the thighs and falls from the knees of whoever sits (`Figure.sit`, `drape` in `look.ts`), `melt` = grows out of the pose before; `av.melt` back into the clips), `Player` plays an edit in the `Theatre`. `reel.ts` strings edits together into the film and says which moments become prints (`snap.ts`). Everything that will be seen is drawn once in `ahead`; the number of lamps never changes while a scene runs (every material would be compiled anew).
-6. Prove it: `smooth.mjs cine:<story>:<nature> | tug:in | race:end | rare:solo` (repeated poses, jumps of speed against CMU walks, or CMU runs and jumps while the act says `fast`, sliding feet), `cine/check.mjs` (faces, names, people inside each other with 3, 20 and 45 people in 16:9 and 4:3, nobody seen before their entrance; `sit` = every outfit on the crate, `backs` = every hair, hat and bag back to back, `rare` = words of the rare moments), `scenes.mjs` for the toy stages, `race.mjs` (whole races: who is in the picture, names on faces, feet), `cine/load.mjs <scene>` (6× slower: no task over 50 ms; `--memory`: flat), `cine/shots.mjs` for one sheet.
+6. Prove it: `smooth.mjs cine:<story>:<nature> | tug:in | race:end | rare:solo` (repeated poses, jumps of speed against CMU walks, or CMU runs and jumps while the act says `fast`, sliding feet), `cine/check.mjs` (faces, names, people inside each other with 3, 20 and 45 people in 16:9 and 4:3, nobody seen before their entrance; `sit` = every outfit on the crates, `side` = every outfit beside another, `equal` = nobody can tell the winner before the lamp, every two natures in `duo`, `backs` = every hair, hat and bag back to back, `rare` = words of the rare moments), `scenes.mjs` for the toy stages, `race.mjs` (whole races: who is in the picture, names on faces, feet), `cine/load.mjs <scene>` (6× slower: no task over 50 ms; `--memory`: flat), `cine/shots.mjs` for one sheet.
 Weak machines: no cast shadows, one lamp less, a third of the dust, the plain mesh, a lower resolution. Poses are never skipped.
 
 ## No flicker (the user called this out)

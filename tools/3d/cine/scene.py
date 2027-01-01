@@ -140,7 +140,6 @@ def fists(c, t, secs, hi=0.2, lo=0.07, w=0.34, beats=2, late=0.05, end=None):
 
 
 CRATE = 0.3                                 # height of the box somebody sits on; its middle lies at z = -0.14 of the act
-SIT = CRATE + 0.085 - 0.215                 # how much higher than standing the hips are up there
 
 
 class Scene:
@@ -149,10 +148,11 @@ class Scene:
         self.arm = stage(self.glb, None); self.rig = Rig(self.glb); self.heads = Heads(self.rig); self.perf = {}
         self.data = dict(fps=FPS, acts={}, edits={})
 
-    def act(self, name, c, ps, secs, *, face, blink, lift=0.03, marks=None, fast=(), quiet=False, **kw):
+    def act(self, name, c, ps, secs, *, face, blink, lift=0.03, marks=None, fast=(), shut=(), quiet=False, **kw):
+        """`shut` = (from, to) …: seconds in which the eyes stay shut"""
         p = Performance(self.rig, name, c, Feet(self.rig, ps, lift), secs, **kw); self.perf[name] = p
         steps = sorted([round(q.on, 3), q.side] for s, _ in SIDES for q in p.feet.by[s] if q.on > 0)
-        self.data["acts"][name] = dict(**p.tracks(), secs=secs, steps=steps, face=face, blink=blink, marks=marks or {}, **(dict(fast=[list(x) for x in fast]) if fast else {}))
+        self.data["acts"][name] = dict(**p.tracks(), secs=secs, steps=steps, face=face, blink=blink, marks=marks or {}, **(dict(fast=[list(x) for x in fast]) if fast else {}), **(dict(shut=[list(x) for x in shut]) if shut else {}))
         if not quiet:
             deep = {k: v for k, v in self.heads.worst(p).items() if not k.startswith("hair_1") and k != "hat_17" and v[0] > 2.2}
             bad = {k: v for k, v in dict(short_mm=round(p.stretch * 1000, 1) if p.stretch > 0.004 else 0, floor=floor(p), body=inside(p), flips=flips(p), quick=quick(p, fast), head=dict(sorted(deep.items(), key=lambda x: -x[1][0])[:3])).items() if v}

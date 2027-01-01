@@ -36,7 +36,7 @@ const moves = (titles: readonly Title[]): Move[] => [
 ];
 interface Go { a: Animation; from: number; to: number; at: number }
 
-export function Cine({ story, all, as, hand, onTime, onPrints, onDone }: { story: Story; all: readonly { name: string }[]; as?: Personality; hand?: CineState["hand"]; onTime?: (t: number, secs: number) => void; /** the pictures for the table, long before the end */ onPrints?: (p: Print[]) => void; /** `end` = the film has come to its last picture */ onDone: (end: boolean) => void }) {
+export function Cine({ story, all, as, as2, hand, onTime, onPrints, onDone }: { story: Story; all: readonly { name: string }[]; as?: Personality; as2?: Personality; hand?: CineState["hand"]; onTime?: (t: number, secs: number) => void; /** the pictures for the table, long before the end */ onPrints?: (p: Print[]) => void; /** `end` = the film has come to its last picture */ onDone: (end: boolean) => void }) {
   const box = useRef<HTMLDivElement>(null), words = useRef<HTMLDivElement>(null);
   const end = useRef(onDone), give = useRef(onPrints), tell = useRef(onTime), going = useRef<Go[]>([]), secs = useRef(0);
   end.current = onDone;
@@ -52,7 +52,7 @@ export function Cine({ story, all, as, hand, onTime, onPrints, onDone }: { story
     for (const u of l) u.x = Math.min(0.97 - u.half, Math.max(0.03 + u.half, x(titles[u.i]!)));
     l.sort((a, b) => a.x - b.x);
     for (let k = 1; k < l.length; k++) {
-      const a = l[k - 1]!, b = l[k]!, lack = a.half + b.half + 0.02 - (b.x - a.x);
+      const a = l[k - 1]!, b = l[k]!, lack = a.half + b.half + 0.04 - (b.x - a.x);
       if (lack > 0) (a.x -= lack / 2), (b.x += lack / 2);
     }
     for (const u of l) u.el.style.setProperty("--x", `${(u.x * 100).toFixed(2)}%`);
@@ -60,7 +60,7 @@ export function Cine({ story, all, as, hand, onTime, onPrints, onDone }: { story
   const walk = useRef(follow);
   walk.current = follow;
   const state = useMemo<CineState>(() => ({
-    story, as, hand,
+    story, as, as2, hand,
     onPlan: (x, n) => { secs.current = n; setTitles(x); },
     onPrints: (p) => give.current?.(p),
     onTime: (at, shot, x) => {
@@ -73,7 +73,7 @@ export function Cine({ story, all, as, hand, onTime, onPrints, onDone }: { story
       tell.current?.(at, secs.current);
     },
     onEnd: () => end.current(true),
-  }), [story, as, hand]);
+  }), [story, as, as2, hand]);
   useEffect(() => {
     const el = box.current!;
     going.current = moves(titles).flatMap(([q, from, to, frames, easing]) => [...el.querySelectorAll(q)].map((n) => {

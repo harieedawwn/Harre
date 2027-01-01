@@ -191,7 +191,7 @@ export class Player {
     if (this.piece === p) return;
     this.piece = p;
     for (const f of this.figs) f.av.root.visible = false;
-    for (const x of p.parts) x.fig.perform(x.take, x.act, { mirror: x.mirror }), x.fig.place(x.x, x.z, x.h, x.y), /^wait/.test(x.act) && x.fig.sit(TOP, -0.14);
+    for (const x of p.parts) x.fig.perform(x.take, x.act, { mirror: x.mirror }), x.fig.place(x.x, x.z, x.h, x.y), /^(wait|second)/.test(x.act) && x.fig.sit(TOP, -0.14);
   }
   /** everybody and everything at second t of the edit */
   seek(t: number) {
@@ -229,7 +229,7 @@ export class Player {
   private light(t: number) {
     const { take, id, edit, parts } = this.piece!, L = this.lamps;
     for (const k in L) L[k as keyof Lamps] = take.lamp(id, k, t);
-    this.set.set(L, t, { side: edit.marks.side ?? 1, since: edit.marks.joy === undefined || edit.marks.plain ? -1 : t - edit.marks.joy - 0.15, px: this.stage.renderer.domElement.height, wing: this.shot === "dark", cloth: edit.marks.cloth });
+    this.set.set(L, t, { side: (edit.marks.side ?? 1) * (t >= (edit.marks.turn ?? Infinity) ? -1 : 1), since: edit.marks.joy === undefined || edit.marks.plain ? -1 : t - edit.marks.joy - 0.15, px: this.stage.renderer.domElement.height, wing: this.shot === "dark", cloth: edit.marks.cloth });
     let n = 0;
     for (const { fig } of parts) if (fig.av.root.visible) for (const k of [2, 6]) {
       const at = fig.legs[k]!, to = fig.legs[k + 1]!;

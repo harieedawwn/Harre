@@ -14,6 +14,8 @@ export interface Act {
   /** second → what the face says: an expression, or a word whose expression depends on the person (figure.ts) */
   face: [number, string][];
   blink: number[];
+  /** seconds in which the eyes stay shut */
+  shut?: [number, number][];
   marks: Record<string, number>;
   /** seconds in which somebody runs, jumps or falls (smooth.mjs has other limits there) */
   fast?: [number, number][];

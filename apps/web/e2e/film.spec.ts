@@ -50,12 +50,17 @@ async function readable(page: Page) {
 
 test("the film fits the game, and Space leaves it at any moment without touching the room", async ({ browser }) => {
   const ctx = await context(browser, { ...small, motion: "high" }, true);
-  const stories: [number[], string, number?][] = [[[9800, 8900, 8100], "classic"], [[9830, 9800, 8100], "close"], [[9800, 9800, 8100], "close"], [[9800, 8900, 8100], "comeback", 0], [[12400, 8900, 8100], "runaway"], [Array(12).fill(0), "none"]];
+  // one room: what it saw last counts too
+  const stories: [number[], string, string, number?][] = [
+    [[9800, 8900, 8100], "classic", "third duo klass"], [[9800, 8900, 8100], "classic", "third second winner klass"], [[9830, 9800, 8100], "close", "third duo klass"], [[9800, 9800, 8100], "close", "third duo klass"],
+    [[9800, 8900, 8100], "comeback", "third second comeback klass", 0], [[12400, 8900, 8100], "runaway", "runaway klass"], [[9800, ...Array(11).fill(0)], "classic", "winner klass"], [Array(12).fill(0), "none", "klass"],
+  ];
   const { page, push, sent } = await open(ctx, "host", () => HOST.lobby!(), "?gl");
-  for (const [scores, id, first] of stories) {
-    await start(page, push, game(scores), first);
+  for (const [k, [scores, id, scenes, first]] of stories.entries()) {
+    await start(page, push, game(scores.map((x, i) => (i === 2 && x ? x + k : x))), first); // with the same scores it would be the same game, opened again
     await expect(film(page)).toHaveAttribute("data-story", id);
     await expect(page.locator(LIVE)).toBeVisible({ timeout: 20_000 });
+    expect(await page.evaluate(() => (window as unknown as { live: { scene: { reel: { segs: { id: string }[] } } } }).live.scene.reel.segs.map((s) => s.id).join(" "))).toBe(scenes);
     // any moment of the film: its clock is put there by hand, the rest is real
     const at = await page.evaluate((k) => { const s = (window as unknown as { live: { scene: { t: number; secs: number } } }).live.scene; return (s.t = s.secs * 0.9 * k); }, Math.random());
     await page.waitForTimeout(120);

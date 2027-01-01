@@ -278,7 +278,7 @@ class Performance:
             R[u], R[l] = Ru, Rl
             P[l] = P[u] + Ru @ (r[l] - r[u]); P[w] = P[l] + Rl @ (r[w] - r[l])
             R[w] = Rl @ ry(-a * (6 + v(f"w.{s}.bend"))) @ rx(v(f"w.{s}.twist")) @ rz(a * v(f"w.{s}.side")); P[h] = P[w] + R[w] @ (r[h] - r[w])
-            R[h] = R[w] @ ry(-a * 8)
+            R[h] = R[w] @ ry(-a * (8 + v(f"w.{s}.curl")))             # the fingers are one piece: `curl` closes them
         return R, P
 
     # ---------- what leaves this file ----------

@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2027-01-01T10:07Z
 Needs: P15
 Touches: packages/core/src/modes/tea/**, apps/web/src/host/tea/**, apps/web/src/play/**, apps/web/src/three/tea/**, apps/web/src/host/live/tea.ts, apps/web/src/text/**, apps/web/e2e/**, worker/src/**
 Model: Opus 5.6 · medium — a fresh pair of eyes, finding and mending, no new ideas

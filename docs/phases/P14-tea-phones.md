@@ -63,3 +63,11 @@ An exception to "no 3D on phones", only for the six players, in chunks of its ow
 - `tea.spec.ts` also lets a pupil of the class be served by the three bots and drink. The `stays` switch of `useFlow` is gone: only the old stations used it.
 - Not tried: a real phone, sounds by ear.
 - Opened sheets: 10.
+
+### Báo cáo
+- **Đã làm**: ly trà sữa, máy đóng gói, bàn tay và ba căn phòng Kho, Pha chế, Giao chạy trong phòng chơi thật; cả lớp gọi món bằng hình ly thật và giữ tay để uống. Tay dài cố định, với cao thì góc nhìn nhích nhẹ lên.
+- **Đã kiểm tra**: `station.spec.ts` 12 bài, `tea.spec.ts` (ba điện thoại bán một ly, một bạn trong lớp được phục vụ và uống; giải 4 đội), `check.mjs` 48 công thức, `scripts/check.sh` đạt. Bản mới đã lên mạng.
+- **Chưa thử được / đã giả định**: chưa thử trên điện thoại thật, chưa nghe âm thanh; màn uống là hình xếp lớp, không phải 3D.
+- **Cậu cần làm**: 1. Thử trang `/thu` bằng điện thoại thật. 2. Quyết định mức dung lượng 3D (đang 9,96 / 10 MB) trước P15.
+- **Link**: https://harre.mi-makase24.workers.dev/thu
+- **Tiếp theo**: P15 · Trà sữa: sân khấu trên TV · Opus 5.6 · high.

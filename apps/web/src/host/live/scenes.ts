@@ -14,9 +14,10 @@ import { castOf } from "./film/reel";
 import { Duel, type DuelState } from "./duel";
 import { MomentScene, type MomentState } from "./moment";
 import { Race, type RaceScene } from "./race";
+import { Tea, type TeaState } from "./tea";
 import { Tug, type TugScene } from "./tug";
 
-export interface SceneState { hall: HallState; tug: TugScene; race: RaceScene; moment: MomentState; cine: CineState; duel: DuelState }
+export interface SceneState { hall: HallState; tug: TugScene; race: RaceScene; moment: MomentState; cine: CineState; duel: DuelState; tea: TeaState }
 export type SceneKind = keyof SceneState;
 export interface Runner<K extends SceneKind> { set(s: SceneState[K]): void; dispose(): void }
 export interface Env {
@@ -74,6 +75,7 @@ const SCENES: { [K in SceneKind]: { make: (c: Ctx, set: THREE.Group | null) => S
   tug: { make: (c) => new Tug(c), who: (s) => s.sides.flatMap((x) => x.members.slice(0, 28).map((m) => s.code(m.id))), field: { x: 0, z: -3, size: 17 } },
   race: { make: (c) => new Race(c), who: (s) => [...s.field.list, ...s.others].map((p) => s.code(p.id)), field: { x: 0, z: -3, size: 17 } },
   duel: { make: (c) => new Duel(c), who: (s) => s.figs.map((p) => p.code), props: true, dark: true },
+  tea: { make: (c) => new Tea(c), who: (s) => s.teams.flatMap((x) => x.seats.map((p) => p.code)), dark: true },
   cine: { make: (c) => new Cine(c), who: (s) => castOf(s.story).map((x) => x.person.code), dark: true, set: () => ({ shadows: true }) },
 };
 

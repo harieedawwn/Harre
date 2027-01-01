@@ -23,6 +23,7 @@ Prices like a real shop in Vietnam, all in 5.000đ: truyền thống 25.000, mat
 - The class answers questions on the phone; three right ones fill the bar, then one picks a shop and the three parts. A shop with no free place says "Hết chỗ". Nobody keeps a place: the bar stays full, the first to tap a free place has it.
 - The pupil's own avatar stands there, and may emote while it waits at the counter. When served: the drink on the phone (straw in, hold to drink), and the bar starts again.
 - Last 24 s: no new orders, both counts on the TV are hidden.
+- On the TV a pupil stands under the shortest end of their name that only they have in this class, so it can be big.
 
 ## Winning
 Most cups sold. Equal: more tips. Equal again: one decider of 30 s. Money is shown only at the end, each phone shows only its own shop (cups, then money), never who won: that is on the TV.
@@ -30,7 +31,7 @@ Most cups sold. Equal: more tips. Equal again: one decider of 30 s. Money is sho
 ## Flow
 draw teams (3 each, 2–8 teams) → each team takes its stations and names its shop, 30 s, all at once; host may skip: unnamed shops get a name from a safe list → tree → host starts a match → dark stage, the two teams walk in, their sign lights up → 2:02 → gong, signs turn to "Đóng cửa", people leave, 2 s of quiet → counts → tree. The host starts every match by hand. Byes as in `cup`.
 The day runs from 8:00 to 22:00 on a clock with hands that shakes in the last 16 s; the light goes from morning to neon.
-Music: `public/music/tea.mp3`, 125 s, **gong at 122.2 s = closing**, rest fades out. Nothing is cut; the picture follows the sound within 50 ms.
+Music: `public/music/tea.mp3`, 125 s, **gong at 122.2 s = closing**, rest fades out. Nothing is cut; the sound follows the clock of the match (`host/music/bed.ts`), so the gong falls within 50 ms of the closing.
 
 ## Questions
 Types a phone can answer with one tap (as `tug`, without text and pinpoint). Each player has an own run from `tug/deck.ts`. Quiet rule against rote: answered right in under about 1.2 s twice = known by heart, comes much later. They pop up at once (≤ 100 ms), no decoration. Nothing that tells the right answer is on the wire before the answer.

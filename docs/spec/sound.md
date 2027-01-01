@@ -26,6 +26,8 @@ Ids live in `apps/web/src/sound/cues.json` (generated). Groups load on demand.
 | modes | `tug.creak` `tug.strain` `tug.tumble` `race.step` `race.run` `race.finish` | the 3D scene on the contact frame; on flat screens `useViewSounds`, timed to `host/settle.ts` (tug: one strain at the start and at the end) |
 | picker | `pick.count` `pick.scatter` `pick.step.stone/grass/wood` `pick.stop` `pick.bush` `pick.car` `pick.cupboard` `pick.fake` `pick.catch` (contact 0.34 s in) | the hide-and-seek scene |
 | duel | `duel.start` (contact 0.1 s in) `duel.ask` `duel.tick` (once per answer, rate 1, 1.06, 1.12 …) `duel.lock` `duel.last` (3 s) `duel.right` `duel.wrong` `duel.late` `duel.won` `duel.champion` | `useBeats` in `host/cup/clock.ts`, on the server time of the step; the first lock when it arrives. At a result the right one is heard first, the other 0.42 s later; the same for both once |
+| tea | `tea.sign` `tea.lamp` (each shop) `tea.shutter` `tea.sold` `tea.jam` | the scene `host/live/tea.ts`; on flat screens `tea.sold` is not heard |
+| tea | `tea.count` (8 steps up) `tea.won` | `useCues` in `host/tea/state.ts`, on the server time of `count` |
 | tools | `poll.vote` `wall.pin` `split.deal` | `useViewSounds` |
 | phone | `ph.tap` `ph.lock` `ph.good` `ph.ok` `ph.wear` | `PhoneSound`; wear by the wardrobe |
 
@@ -38,7 +40,7 @@ Primary buttons on the host press softly (`.btn` in a CSS module, or `data-prima
 - `sound/music/score.ts` puts a track on the audio clock of any context. `host/music/question.ts` keeps the gong on `closesAt`: four times a second it asks which context time leaves the loudspeaker (`getOutputTimestamp`) and moves the music with a 0.12 s fade when it is more than 20 ms off, so a reload, a pause, a tab that slept and a slipping audio clock all end on time. Measured: within 9 ms.
 - Everybody answered, the host moves on, line lost, page hidden: gone in 0.35 s under a closing low-pass; then `q.timeup` is heard as without music.
 - Files: between questions the next track of every length is fetched (the view does not tell the next length), at the intro the right one is decoded. Not ready 0.6 s after it should have begun: that question stays without music and `q.last` counts down.
-- `rope` (tug) and `race` run under a whole match (`BEDS`): about 2:54 long, gain only. `duel` (1:00) runs under the clock of every duel of the cup and ends with it; deciding questions are silent. `tea` (2:05) runs under a match of the tea shop, its gong at 122.2 s is the closing; the decider of 30 s hears the last 30 s before the gong.
+- `rope` (tug) and `race` run under a whole match (`BEDS`): about 2:54 long, gain only. `duel` (1:00) runs under the clock of every duel of the cup and ends with it; deciding questions are silent. `tea` (2:05) runs under a match of the tea shop, its gong at 122.2 s is the closing; the decider of 30 s hears the last 30 s before the gong. It is held to the match's clock: up to 3 % faster or slower for small differences, a leap above 0.25 s; closed early, it leaps to the gong, which rings on through `closing`.
 
 ## The host's own songs
 - Files picked on this computer, kept in IndexedDB (`harre.music`), never uploaded; settings in `localStorage` (`harre.music`). One `<audio>` element streams them (`host/music/own.ts`). Loudness is measured once when a file is added (`sound/music/loudness.ts`): toward −16 LUFS, at most ±6 dB, peak at most −1 dBTP; files over 15 minutes get −3 dB unmeasured.

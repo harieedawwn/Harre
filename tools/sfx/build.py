@@ -305,6 +305,30 @@ def _(i): return Mix(1.1).add(S('386445',.25,.62,1.1,hp=110,lp=7000),0,-3).add(S
 def _(i): return Mix(.3).add(soft(.21,170,620,.1,8,1.),0,0,(-.35,.35))
 @cue('pick.catch',1,-14,.12)
 def _(i): return Mix(1).add(air(.38,((0,350),(.3,2600),(.38,900)),((0,0),(.28,1),(.38,0))),0,-2,(-.6,.1)).add(thump(140,45,.32,1),.34,0).add(S('dropLeather',0,.2,1),.34,-5).add(S('cloth3',rate=1.2,lp=6000),.5,-8,.2).add(S('cloth2',rate=1.25,lp=6000),.68,-9,-.2)
+# the two tea shops: few, soft, under the music
+@cue('tea.sold',1,-24,.1)
+def _(i): return Mix(.6).add(pop(360,620,.05,.6),0,-4).add(key(79,.45,.5,.2),.03,-3).add(key(84,.5,.45,.2),.1,-6)
+@cue('tea.jam',1,-23,.06)
+def _(i):  # the machine coughs twice, low and dull
+    m=Mix(.5)
+    for k,t in enumerate((0,.13)): m.add(thump(150-k*25,70,.1,.6),t,-k*2).add(soft(.12,180,700,.03,5+k),t,-7)
+    return m
+@cue('tea.sign',1,-25,.16)
+def _(i): return Mix(1.3).add(soft(1.1,300,1500,.7,11,.9),0,-8,(-.2,.2)).add(key(67,.9,.4,.15),.1,-7).add(key(74,1,.4,.15),.5,-5)
+@cue('tea.lamp',1,-25,.12)
+def _(i): return Mix(.4).add(pop(210,300,.025,.7),0,0).add(thump(140,80,.07,.3),.004,-5).add(key(71,.3,.35,.1),.02,-10)
+@cue('tea.shutter',1,-22,.12)
+def _(i):  # slats, quicker and quicker, a soft stop
+    m=Mix(1.3); t=0; k=0
+    while t<.86: m.add(pop(230+k*5,300+k*6,.022,.5),t,-9+k*.12,-.3+.03*k).add(soft(.05,500,2200,.01,20+k),t,-13); t+=.078-.0017*k; k+=1
+    return m.add(thump(120,60,.13,.4),.9,-2)
+@cue('tea.count',1,-25,.05)
+def _(i): return Mix(.14).add(key(72,.08,.5,.1),0,0).add(pop(300,420,.03,.6),0,-6)
+@cue('tea.won',1,-16,.22)
+def _(i):
+    m=felt(Mix(1.9),55,0,-2,1)
+    for n,t in ((67,.04),(71,.12),(74,.2),(79,.3)): m.add(key(n,1.3,.7,.3),t,-4)
+    return m
 # tools
 @cue('poll.vote',4,-25,.06)
 def _(i): return Mix(.2).add(warmpop(10+i),0,0)
@@ -325,8 +349,8 @@ def _(i): return Mix(1).add(key(76,.3,.8),0,-3).add(key(83,.8,.8,.5),.1,0).add(k
 def _(i): return Mix(.6).add(key(67,.45,.4,.1),0,0).add(key(60,.45,.4,.1),.0,-4)
 
 # ---------- render ----------
-GROUP = {'lobby': 'quiz', 'ui': 'quiz', 'q': 'quiz', 'explain': 'quiz', 'board': 'quiz', 'moment': 'quiz', 'end': 'end', 'tug': 'modes', 'race': 'modes', 'duel': 'duel', 'pick': 'picker', 'poll': 'tools', 'wall': 'tools', 'split': 'tools', 'ph': 'phone'}
-BIG = {'q.timeup', 'q.reveal', 'board.lead', 'end.place1', 'end.winner', 'race.finish', 'pick.catch', 'duel.won', 'duel.champion'}   # duck the rest while they hit
+GROUP = {'lobby': 'quiz', 'ui': 'quiz', 'q': 'quiz', 'explain': 'quiz', 'board': 'quiz', 'moment': 'quiz', 'end': 'end', 'tug': 'modes', 'race': 'modes', 'duel': 'duel', 'tea': 'modes', 'pick': 'picker', 'poll': 'tools', 'wall': 'tools', 'split': 'tools', 'ph': 'phone'}
+BIG = {'q.timeup', 'q.reveal', 'board.lead', 'end.place1', 'end.winner', 'race.finish', 'pick.catch', 'duel.won', 'duel.champion', 'tea.won'}   # duck the rest while they hit
 def encode(y, path, kbps):
     pcm = y.astype('<f4').tobytes(); src = ['ffmpeg', '-loglevel', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact']
     subprocess.run(src + ['-c:a', 'libopus', '-b:a', f'{kbps}k', '-vbr', 'on', path + '.webm'], input=pcm, check=True)

@@ -60,11 +60,11 @@
 .what{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 1.6cqw}
 .what p{margin:0;font-weight:700;font-size:clamp(16px,1.5cqw,28px)}
 .chooser h1{margin:0;font-size:clamp(26px,3.4cqw,64px)}
-.posters{flex:1;min-height:0;grid-template-columns:repeat(5,1fr);gap:1cqw}
+.posters{flex:1;min-height:0;grid-template-columns:repeat(6,1fr);gap:.9cqw}
 .posters li{min-height:0}
 .posters button{position:relative;display:block;width:100%;height:100%;padding:0;border:0;border-radius:var(--r-tile);overflow:hidden;background:var(--g3);text-align:left;transition:background-color .2s}
 .posters img{position:absolute;inset:0;width:100%;height:calc(100% - 5cqh);object-fit:contain;object-position:50% 78%;transition:transform .35s var(--ease-out)}
-.posters b{position:absolute;left:0;right:0;bottom:0;padding:14cqh 1.3cqw 2cqh;font-size:clamp(16px,2.15cqw,42px);background:linear-gradient(in oklch,transparent,var(--g0) 82%)}
+.posters b{position:absolute;left:0;right:0;bottom:0;padding:14cqh 1.3cqw 2cqh;line-height:1.1;font-size:clamp(15px,1.95cqw,40px);background:linear-gradient(in oklch,transparent,var(--g0) 82%)}
 .posters button[data-on]{background:var(--g4);box-shadow:0 0 0 max(4px,.4cqw) #fff}
 .posters button[data-on] img{transform:scale(1.05)}
 .posters button[data-on] b{background:#fff;color:oklch(.17 calc(var(--c)*.5) var(--h));padding-top:2cqh}
@@ -109,9 +109,9 @@
 .home>.disc{height:max(120px,calc(12*var(--u)));margin-bottom:max(8px,calc(.9*var(--u)))}
 .disc>.btn{position:absolute;right:calc(2.6*var(--u));bottom:calc(2.4*var(--u))}
 .disc h3{width:55%}
-.home>.console{margin-inline:auto;flex:none;grid-template-columns:repeat(5,1fr);grid-auto-rows:max(110px,calc(13*var(--u)));gap:max(8px,calc(.9*var(--u)))}
+.home>.console{margin-inline:auto;flex:none;grid-template-columns:repeat(6,1fr);grid-auto-rows:max(110px,calc(13*var(--u)));gap:max(8px,calc(.9*var(--u)))}
 .console img{height:82%}
-.console b{padding:40px calc(1.3*var(--u)) calc(1.2*var(--u));font-size:max(16px,calc(1.9*var(--u)))}
+.console b{padding:40px calc(1.3*var(--u)) calc(1.2*var(--u));font-size:max(15px,calc(1.7*var(--u)))}
 @media (hover:hover){.console button:hover{background:var(--g4)}}
 @container (min-width:901px){.console+section>ul{grid-template-columns:repeat(5,1fr)}}
 @container (max-width:700px){.home>.console{grid-template-columns:1fr 1fr}}

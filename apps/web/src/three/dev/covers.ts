@@ -3,12 +3,17 @@ import * as THREE from "three";
 import { AvatarFactory, type Avatar, type Expression } from "../avatars";
 import { lights } from "../look";
 import { Paint, Props } from "../../host/live/field";
+import { Cup, WHOLE } from "../tea/cup";
+import { loadKit } from "../tea/kit";
+import { hour, paint as teaPaint } from "../tea/look";
 
 const SS = 2;
 const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
 r.setClearColor(0, 0);
 const [f, props] = await Promise.all([AvatarFactory.load(), Props.load()]);
 await f.dances();
+const tea = new Cup(await loadKit());
+teaPaint(28, 0.1); hour(0.1);
 const RED = 0xc8434a, BLUE = 0x3f6fc4, AMBER = 0xe9b33e, GREEN = 0x3f9a68, WHITE = 0xffffff, CREAM = 0xfff6e6;
 
 /** a person: code, place, heading in degrees, clip, seconds into it, face; `to` = a point the head turns to, `up` = height in the air */
@@ -78,6 +83,15 @@ const SHOTS: Record<string, Shot> = {
     who: [
       { c: "0100z300", x: -0.42, z: 0.6, h: 24, clip: "Pose_Cool", t: 1.2, e: "smug", to: [1.4, 0.95, 1.7] },
       { c: "12d0h000", x: 0.42, z: 0.6, h: -24, clip: "Pose_Hero", t: 1.2, e: "determined", to: [-1.4, 0.95, 1.7] },
+    ],
+  },
+  // one cup as big as they are
+  tea: {
+    eye: [0, 1.7, 7.2], at: [0, 1.0, 0], fov: 25,
+    set: (s) => { tea.set({ ...WHOLE({ tea: 2, top: 0, cov: 1 }) }); tea.root.scale.setScalar(1.35); tea.root.position.set(0, 0.04, -0.75); tea.root.rotation.y = 0.5; s.add(tea.root); },
+    who: [
+      { c: "0112g500", x: -0.43, z: 0.6, h: 22, clip: "Cheer", t: 0.55, e: "laugh" },
+      { c: "13b14000", x: 0.43, z: 0.6, h: -22, clip: "Pose_Peace", t: 1.2, e: "smile" },
     ],
   },
   // one peeks out from behind the tree, the seeker looks the other way

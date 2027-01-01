@@ -13,7 +13,7 @@ const { context, open } = await import("../apps/web/e2e/states.ts");
 const has = (x) => process.argv.includes(`--${x}`), arg = (x, d) => (has(x) ? Number(process.argv[process.argv.indexOf(`--${x}`) + 1]) : d);
 const RATE = arg("rate", 6), FLAT = has("flat"), MOVING = 200, EVER = 1000;
 const only = has("only") ? process.argv[process.argv.indexOf("--only") + 1].split(",") : null;
-const GAMES = ALL.filter((g, i) => !i || !only || only.includes(g.name));
+const GAMES = ALL.filter((g, i) => !i || !only || only.some((o) => g.name === o || (g.name.startsWith(o) && /[A-Z0-9]/.test(g.name[o.length]))));
 
 const b = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ["--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 // small on purpose: the picture is drawn by the processor here, and this is about the page's own work

@@ -1,4 +1,4 @@
-Status: CLAIMED 2027-01-01T08:31Z
+Status: DONE
 Needs: P13, P14
 Touches: apps/web/src/host/tea/**, apps/web/src/host/modes.ts, apps/web/src/host/home/**, apps/web/src/host/live/tea.ts, apps/web/src/host/live/scenes.ts, apps/web/src/host/live/Live.tsx, apps/web/src/host/music/**, tools/3d/tea/**, apps/web/public/sfx/**, apps/web/e2e/tea.spec.ts
 Model: Opus 5.6 · high — the whole class looks at it for two minutes, two shops at once
@@ -25,12 +25,21 @@ Two shops side by side. At a glance: who sells more, who is stuck, who is waitin
 - Budgets for 3D in architecture.md; `slow.mjs --only tea`; nothing is built while the match runs; flat version with the same information.
 
 ## Done when
-- [ ] script over recorded matches (busy, empty, jammed, 6 bots, 6 pupils with long names) in 16:9 and 4:3: nobody cut, hidden or inside another, counts and names readable at 1/6 size
-- [ ] e2e from draw to champion, skip at every point, reload, projector away and back
-- [ ] smooth over 2 minutes, load and slow machine: numbers in the Log
-- [ ] one critic, one round of fixes, at most 9 sheets; docs true; `scripts/check.sh`. Over 2.5 h: push, write PARTIAL
+- [x] script over recorded matches (busy, empty, jammed, 6 bots, 6 pupils with long names) in 16:9 and 4:3: nobody cut, hidden or inside another, counts and names readable at 1/6 size
+- [x] e2e from draw to champion, skip at every point, reload, projector away and back
+- [x] smooth over 2 minutes, load and slow machine: numbers in the Log
+- [x] one critic, one round of fixes, at most 9 sheets; docs true; `scripts/check.sh`. Over 2.5 h: push, write PARTIAL
 
 ## Not now
 - other rules, other music
 
 ## Log
+- Stage: `host/live/tea.ts` (scene), `host/tea/{Stage,Tree,state,shop3d,reach}`, film and poster of the winners in `Tea.tsx`. How it works and how to check it: art-kit.md "Tea", DESIGN.md "Tea shops on the TV". Seven cues `tea.*` (pure synthesis). The mode is on the home page and in "Chơi gì tiếp?" (six posters, `mode-tea.webp`, 20 KB).
+- `tools/3d/tea/stage.mjs check`: five recorded matches × 16:9 and 4:3, 689 pictures each: nobody cut or through another (nearest 0.54 m between middles), no word on another. Counts 108 px at 1600×900 and 123 px at 1024×768, given names 35 px and 23 px; read at 1/6 size on the sheet. At most 151k triangles, 97 draw calls.
+- Smooth: page's own work per picture over a whole match, 3,900 pictures at 1×: middle 0.4 ms, 99 % 4.1, longest 5.2. `slow.mjs --only tea` at CPU 6×: nothing over 200 ms while something moves (longest 187 ms, at the gong), longest at all 537 ms (the street is set up behind the tree). Scene code 52 KB gzip, no model files of its own. Frames per second were not measured: no graphics card in the test.
+- Gong: sound against the match's clock −5 ms at the closing (`host/music/bed.ts` holds it there); measured in Chromium only, not with a real loudspeaker.
+- e2e: draw to champion, opening and quiet after the gong skipped, reload in the opening and in the match, projector gone for 3 s and back. Found on the way: the clock on the phones of the three players could throw once when the match ended (`play/station/Hud.tsx`, fixed).
+- Critic: 8 points, all done (names back on both signs while the counts run up, stronger jam, idle lamps dark, hands at the head, one-line names, more room in the street, larger counts at 4:3, money off the roof). Sheets opened: 7 of 9.
+- Assumed: a pupil who ordered is seen on the TV when their turn at the counter comes, not while they queue. A very fast pair (35 cups) runs out of customers in the last seconds: no new orders come in the last 24 s (tea.md).
+- Seen, not touched: on this Windows machine `sweep.spec.ts` reports long names cut in `teamLobby` (Đấu đội) at some sizes.
+- `scripts/check.sh`: green once at the end of the work; on the last small edits (styles, clock guard, a test) its build step passed and `cup.test.ts` "200 people … under 50 ms" measured 58 ms with the build running beside it. Alone it passes, and so does the whole `npm test`.

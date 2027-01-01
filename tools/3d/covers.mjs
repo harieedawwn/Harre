@@ -11,12 +11,12 @@ const only = process.argv.slice(2), p = await open({ width: 300, height: 300 });
 await p.page.goto("http://127.0.0.1:5199/src/three/dev/covers.html");
 await p.page.waitForFunction("window.ready", null, { timeout: 60000 });
 let sum = 0;
-for (const [id, w, h] of [...["classic", "team", "tug", "race", "cup"].map((m) => [m, 400, 840]), ...["hall", "picker", "poll", "wall", "split"].map((m) => [m, 560, 350])]) {
+for (const [id, w, h] of [...["classic", "team", "tug", "race", "cup", "tea"].map((m) => [m, 400, 840]), ...["hall", "picker", "poll", "wall", "split"].map((m) => [m, 560, 350])]) {
   if (only.length && !only.includes(id)) continue;
   const png = join(tmp, `${id}.png`), out = join(OUT, `mode-${id}.webp`);
   const { url, heads } = await p.page.evaluate((a) => window.cover(...a), [id, w, h]);
   writeFileSync(png, Buffer.from(url.split(",")[1], "base64"));
-  execFileSync("python3", ["-c", "import sys;from PIL import Image;Image.open(sys.argv[1]).save(sys.argv[2],quality=68,alpha_quality=70,method=6)", png, out]);
+  execFileSync(process.env.PYTHON ?? (process.platform === "win32" ? "python" : "python3"), ["-c", "import sys;from PIL import Image;Image.open(sys.argv[1]).save(sys.argv[2],quality=68,alpha_quality=70,method=6)", png, out]);
   const kb = statSync(out).size / 1024;
   sum += kb;
   // heads: inside the picture (a quarter may be cut), not more than half behind another, above the name of an upright one

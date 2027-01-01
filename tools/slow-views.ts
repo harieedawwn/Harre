@@ -1,11 +1,14 @@
 /** What the class sees in one lesson, as ready-made views for tools/slow.mjs. */
-import { HOST, PANELS, people } from "../apps/web/e2e/states.ts";
+import { HOST, PANELS, people, teaAt } from "../apps/web/e2e/states.ts";
 type V = Record<string, unknown>;
 const h = (k: string, x: V = {}) => (): V => ({ ...(HOST[k]!() as V), theme: { color: "sea", ground: "silk" }, ...x });
 const live = (kind: string) => `document.querySelector("[data-live=${kind}][data-on]") !== null || !new URLSearchParams(location.search).has("gl")`;
 const here = "document.querySelector('[data-primary]') !== null";
 /** one duel in real time: the views as the server sends them, their times counted from the moment they are sent */
 const duel = (k: string, x: V = {}) => (): V => ({ ...(HOST[k]!() as V), theme: { color: "plum", ground: "silk" }, ...x });
+/** `openAt` stays the same while a match runs, as in a real one */
+let teaFrom = 0;
+const tea = (phase: string, sec: number) => (): V => { const v = teaAt(phase, sec) as V & { at: number; openAt: number }; if (phase === "open" && sec > 2) v.at = teaFrom; else teaFrom = v.at; return { ...v, theme: { color: "brick", ground: "silk" } }; };
 const board = HOST.board!() as V, open = HOST.open!() as { question: V };
 const question = { ...open.question, points: "double", qid: "q2" };
 export interface Step { name: string; view: () => V; ms: number; until?: string; /** `ms` counts from `until` on */ after?: boolean; probe?: string }
@@ -36,6 +39,13 @@ export const GAMES: Step[] = [
   { name: "duelNext", view: duel("cupBracket", { cur: 2 }), ms: 3000 },
   { name: "duelEnter2", view: duel("cupEnter", { cur: 2 }), ms: 3200 },
   { name: "duelEnd", view: duel("cupEnd"), ms: 3000 },
+  // the tea shops: the tree, both teams walk in, two minutes of selling in short, the gong, the counts
+  { name: "tea", view: () => ({ ...tea("setup", 0)(), rounds: [], pair: null }), ms: 2000 },
+  { name: "teaTree", view: tea("tree", 0), ms: 2500, until: live("tea"), after: true },
+  { name: "teaEnter", view: tea("enter", 0), ms: 7800 },
+  ...[2, 7, 14, 21, 28, 60, 100].map((sec): Step => ({ name: `teaOpen${sec}`, view: tea("open", sec), ms: sec < 28 ? 2500 : 4000 })),
+  { name: "teaClosing", view: tea("closing", 122), ms: 4500 },
+  { name: "teaCount", view: tea("count", 122), ms: 4500 },
   { name: "lobby2", view: h("lobby"), ms: 2500, until: live("hall"), after: true },
   { name: "board2", view: h("board", { qi: 10 }), ms: 3000 },
   { name: "film", view: h("podium", { qi: 11 }), ms: 1000, until: live("cine"), after: true },

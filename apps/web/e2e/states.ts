@@ -71,6 +71,21 @@ const tool = (mode: string, phase: string, x: object, n = 45) => ({ role: "host"
 const poll = (phase: string) => tool("poll", phase, { prompt: PROMPT, options: [CH[0]!.slice(0, 80), CH[1]!, "Có", "Không", CH[2]!, CH[3]!], multi: false, counts: [14, 9, 3, 6, 0, 2], voted: 34 });
 const wall = (phase: string, display: string, n: number, pend = 0) => tool("wall", phase, { prompt: "Điều gì khiến bạn nhớ nhất trong chuyến đi Huế vừa rồi?", display, perPlayer: 3, approve: pend > 0, posts: Array.from({ length: n + pend }, (_, i) => ({ id: `w${i}`, text: display === "cloud" ? ["sông Hương", "bún bò", "Đại Nội", "áo dài", "mưa", "chè Huế", "cầu Trường Tiền"][i % 7]! : ["Đại Nội đẹp hơn mình tưởng rất nhiều, nhất là lúc trời vừa tạnh mưa", "Bún bò", "Đi thuyền trên sông Hương buổi tối nghe ca Huế", "Cả lớp chụp ảnh chung"][i % 4]!, hidden: false, approved: i < n })) });
 
+/** the two bubble tea shops with the longest names there are; `sec` = seconds into the match */
+const TEA_SIGNS = ["Trà sữa Giờ Ra Chơi 52", "Ngọt Vừa", "Tiệm Hẻm 12", "Trà sữa Góc Phố", "Ba Cô Gái"];
+const teaGuest = (id: number, pupil: boolean, sat: number | null) => ({ id, tea: id % 4, top: (id * 3) % 4, cov: id % 3, who: pupil ? people(45)[20 + id % 6]!.id : null, name: pupil ? people(45)[20 + id % 6]!.name : null, avatar: look(50 + id), sat, made: null });
+const teaShop = (i: number, sec: number, x: object = {}) => {
+  const n = Math.floor(sec / 7) + i;
+  return { tanks: [6, 2, 4, 0, 5, 3, 1, 6, 2, 4, 3], plug: 2, brew: i ? 1 : null, seats: [0, 1, 2].map((k) => teaGuest(n * 2 + k, k !== 1, 0)), queue: [3, 4].map((k) => teaGuest(n * 2 + k, k === 3, null)), cups: [{ id: n + 90, tea: 1, top: 2, cov: 0, at: "tray", slot: 0 }, { id: n + 91, tea: 0, top: 1, cov: 2, at: "belt", slot: 0 }, { id: n + 92, tea: 3, top: 0, cov: 1, at: "bag", slot: 1 }], readyAt: null, jam: i ? [0, 0, sec * 1000 + 4000] : [0, 0, 0], help: [false, false, false], sold: 20 + n, money: null, left: null, no: null, bin: null, ...x };
+};
+export const teaAt = (phase: string, sec = 30, x: object = {}, done = 0) => {
+  const now = Date.now(), openAt = phase === "enter" ? now + 8000 : now - sec * 1000, line = TEA_SIGNS.map((name, i) => ({ id: String(i), name, score: 0, time: 0 }));
+  const v = { cfg: { ...CUP_CFG, clock: 0 }, rounds: plant(line).map((matches) => ({ matches })), third: null as CupMatch | null, cur: done }, all = duelOrder(v, v.cfg);
+  all.slice(0, done).forEach((p) => { const m = duelAt(v, p)!; m.a!.score = 21; m.b!.score = 18; m.winner = 0; m.by = "score"; if (p.r < v.rounds.length - 1) v.rounds[p.r + 1]!.matches[p.i >> 1]![p.i % 2 ? "b" : "a"] = { ...m.a!, score: 0 }; });
+  const on = ["enter", "open", "closing", "count"].includes(phase), shut = phase === "closing" || phase === "count";
+  return { role: "host", mode: "tea", phase, code: "482951", title: TITLE, theme: theme(), pack: null, locked: false, players: people(45), cfg: { clear: false, names: true }, fit: 24, teams: TEA_SIGNS.map((name, i) => ({ seats: people(45).slice(i * 3, i * 3 + 3).map((p) => p.id), ids: people(45).slice(i * 3, i * 3 + 3).map((p) => p.id), name, fixed: false })), at: now, until: null, pausedAt: null, openAt: shut ? now - 122_200 : openAt, closesAt: shut ? now : openAt + 122_200, rounds: v.rounds, cur: v.cur, last: phase === "tree" && done ? done - 1 : null, decider: false, pair: [0, 1], shops: on ? [0, 1].map((i) => teaShop(i, sec, phase === "count" ? { money: 1_850_000 + i * 55_000 } : phase === "closing" || sec > 98 ? { sold: null } : {})) : null, winner: phase === "count" ? 1 : null, champion: phase === "podium" ? 0 : null, ...x };
+};
+
 export const HOST: Record<string, () => object> = {
   lobbyFew: () => hostBase("lobby", 7),
   lobby: () => hostBase("lobby"),
@@ -128,6 +143,15 @@ export const HOST: Record<string, () => object> = {
   cupPaused: () => cupAsk("open", -2000, { pausedAt: Date.now() }),
   cupAdvance: () => cup("advance", cupAfter(8, 2)),
   cupThird: () => cup("advance", cupAfter(8, 7, { third: true })),
+  teaLobby: () => teaAt("lobby", 0, { rounds: [], pair: null }),
+  teaSetup: () => teaAt("setup", 0, { until: Date.now() + 40_000, rounds: [], pair: null }),
+  teaTree: () => teaAt("tree", 0, {}, 2),
+  teaEnter: () => teaAt("enter"),
+  teaOpen: () => teaAt("open"),
+  teaLate: () => teaAt("open", 104),
+  teaClosing: () => teaAt("closing", 122),
+  teaCount: () => teaAt("count", 122),
+  teaEnd: () => teaAt("podium", 0, {}, 4),
   cupEnd: () => cup("podium", { ...cupTree(8, 7), duel: null, champions: [cupTree(8, 7).rounds.at(-1)!.matches[0]!.a!.id], supporters: people(5).map((p, i) => ({ id: p.id, name: p.name, points: 6 - i })) }),
   cupWinners: () => cup("podium", { ...cupTree(16, 8, { champion: false }), duel: null, champions: people(16).filter((_, i) => i % 2 === 0).map((p) => p.id), supporters: people(5).map((p, i) => ({ id: p.id, name: p.name, points: 6 - i })) }),
   revealGuess: () => hostBase("reveal", 45, { question: q("choice"), reveal: reveal(["a"], { guess: { avg: 62, real: 57, n: 40 } }) }),

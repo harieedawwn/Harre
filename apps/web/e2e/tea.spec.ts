@@ -74,13 +74,13 @@ async function right(p: Page) {
 /** the same room seen and steered by a second projector: what the page itself cannot be asked for */
 async function eye(room: { code: string; hostKey: string }) {
   const ws = new WebSocket(`${BASE.replace("http", "ws")}/ws/${room.code}?role=host&key=${room.hostKey}`), e = { v: null as any, send: (m: object) => ws.send(JSON.stringify(m)), close: () => ws.close() };
-  ws.onmessage = (x) => { const m = JSON.parse(String(x.data)); if (m.t === "host") e.v = m.view; };
+  ws.onmessage = (x) => { const m = JSON.parse(String(x.data)); if (m.t === "host") e.v = m.view; if (m.t === "shop" && e.v?.shops) e.v.shops[m.side] = m.shop; };
   await expect.poll(() => !!e.v).toBe(true);
   return e;
 }
 
 test("three phones sell a cup by hand; a wrong name, a lost line, a pause", async ({ browser }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(200_000);
   const errors: string[] = [], room = await createRoom({ mode: "tea", quiz: QUIZ }), host = await hostPage(browser, room), see = await eye(room);
   watch(host, "host", errors);
   const [kho, pha, giao] = [await phone(browser, room.code, "Kho", errors, true), await phone(browser, room.code, "Pha", errors, true), await phone(browser, room.code, "Giao", errors, true)];
@@ -160,7 +160,7 @@ test("three phones sell a cup by hand; a wrong name, a lost line, a pause", asyn
   await shot(guest, "p6-menu");
   await guest.getByRole("button", { name: vi["tea.order"] }).click();
   await expect(guest.getByTestId("tea-order")).toBeVisible();
-  await expect(host.locator("[data-testid=tea-shop-1] [data-who]")).toContainText("Khách");
+  await expect(host.locator("[data-testid=tea-shop-1] [data-who]")).toContainText("Khách", { timeout: 50_000 }); // as soon as it is their turn at the counter
   // a note that is done runs off to the side, inside a room that clips it
   for (const p of [kho, pha]) await expect(p.getByTestId("orders").locator("[data-gone]")).toHaveCount(0);
   for (const p of [kho, pha, giao, guest]) expect(await noHScroll(p)).toEqual({ ok: true, why: "" });
@@ -217,12 +217,30 @@ test("four teams: draw, names, matches, tree, champion, what next", async ({ bro
     await host.getByRole("button", { name: vi["tea.go"] }).click();
     await expect(host.getByTestId("tea-street")).toHaveAttribute("data-phase", "enter");
     await host.waitForTimeout(900);
-    await host.getByRole("button", { name: vi["tea.opening"], exact: true }).click();
+    // the projector goes away in the middle of the opening and comes back into it
+    if (k === 1) { await host.reload(); await expect(host.getByTestId("tea-street")).toBeVisible(); }
+    await host.getByRole("button", { name: vi["tea.opening"], exact: true }).click({ timeout: 4000 }).catch(async (e) => { if (see.v.phase !== "open") throw e; });
     for (let more = true; more; ) {
       await expect(host.getByTestId("tea-street")).toHaveAttribute("data-phase", "open", { timeout: 10_000 });
       await host.waitForTimeout(k ? 2500 : 16_000);
+      if (k === 2) {
+        // a reload in the middle: the same shops, the same counts, no opening again
+        await host.reload();
+        await expect(host.getByTestId("tea-street")).toBeVisible();
+        // gone for a while, the shops sell on
+        await host.goto("/3d/cut/mode-tea.webp");
+        await host.waitForTimeout(3000);
+        await host.goBack();
+        const back = host.getByTestId("open-room").getByRole("button", { name: vi["room.back"] });
+        await expect(host.getByTestId("tea-street").or(back).first()).toBeVisible();
+        if (await back.isVisible()) await back.click();
+        for (const i of [0, 1]) await expect.poll(async () => (await host.getByTestId(`tea-sold-${i}`).textContent()) === String(see.v.shops[i].sold)).toBe(true);
+        await expect(host.getByTestId("tea-street")).toHaveAttribute("data-phase", "open");
+      }
       await host.getByRole("button", { name: vi["tea.closeNow"] }).click();
       await host.getByRole("button", { name: vi["tea.stopSure"] }).first().click();
+      // the quiet after the gong can be skipped as well
+      if (k === 1) { await expect(host.getByTestId("tea-street")).toHaveAttribute("data-phase", "closing"); await host.getByRole("button", { name: vi["q.hostNext"] }).click(); }
       await expect(host.locator("main[data-testid=tea-count]")).toBeVisible({ timeout: 10_000 });
       more = see.v.winner === null;
       if (!k) expect(see.v.shops[0].sold + see.v.shops[1].sold).toBeGreaterThan(0);
@@ -236,8 +254,7 @@ test("four teams: draw, names, matches, tree, champion, what next", async ({ bro
   await shot(host, "5-champion");
   await host.getByRole("button", { name: vi["end.otherMode"] }).click();
   await expect(host.getByRole("heading", { name: vi["hall.next"] })).toBeVisible();
-  // not finished yet (P15): nobody meets it there
-  await expect(host.getByRole("button", { name: vi["mode.tea.name"] })).toHaveCount(0);
+  await expect(host.getByRole("button", { name: vi["mode.tea.name"] })).toHaveCount(1);
   expect(errors).toEqual([]);
   bots.forEach((b) => b.close()); see.close();
 });

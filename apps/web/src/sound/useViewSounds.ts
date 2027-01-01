@@ -5,7 +5,7 @@ import { isOwned, takeover } from "../host/live/own";
 import { carried, gongRang, onCarried } from "./music/carried";
 import { boardCues, hostCues, type Cue } from "./viewCues";
 
-const GROUPS: Record<string, Group[]> = { classic: ["quiz", "end"], team: ["quiz", "end"], picker: ["quiz", "picker"], poll: ["quiz", "tools"], wall: ["quiz", "tools"], split: ["quiz", "tools"], tug: ["quiz", "end", "modes"], race: ["quiz", "end", "modes"], cup: ["quiz", "duel"] };
+const GROUPS: Record<string, Group[]> = { classic: ["quiz", "end"], team: ["quiz", "end"], picker: ["quiz", "picker"], poll: ["quiz", "tools"], wall: ["quiz", "tools"], split: ["quiz", "tools"], tug: ["quiz", "end", "modes"], race: ["quiz", "end", "modes"], cup: ["quiz", "duel"], tea: ["quiz", "duel", "modes"] };
 const motion = () => ({ high: 1, medium: 0.85 })[document.documentElement.dataset.motion as "high"] ?? (document.documentElement.dataset.motion ? 0 : 1);
 const LAST = 5; // seconds
 

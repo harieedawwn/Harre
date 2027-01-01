@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2027-01-01T14:56Z
 Needs: none
 Touches: apps/web/playwright.config.ts, apps/web/e2e/**, worker/src/**, worker/test/**, packages/core/src/**, scripts/**, .github/workflows/**, docs/EXECUTOR.md, package.json, wrangler.*
 Model: Opus 5.6 · low — plumbing with a clear goal; nothing to design

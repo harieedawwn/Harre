@@ -38,7 +38,7 @@ if (all || want.includes("shop")) {
     parts[`done_${i}`] = bake(new Kit().add(c).add(lid).add(straw), { reach: 0.25 });
   });
   parts.lid = bake(new Kit().add(lid).add(straw), { others: [covers[1]], reach: 0.25 });
-  try { const room = await import("./room.mjs"); Object.assign(parts, await room.parts(parts)); } catch (e) { if (e.code !== "ERR_MODULE_NOT_FOUND") throw e; }
+  try { const room = await import("./room.mjs"); Object.assign(parts, await room.parts()); } catch (e) { if (e.code !== "ERR_MODULE_NOT_FOUND") throw e; }
 
   const { Document } = await load("@gltf-transform/core"), { quantize, meshopt } = await load("@gltf-transform/functions"), { MeshoptEncoder } = await load("meshoptimizer");
   const doc = new Document(), buf = doc.createBuffer(), scene = doc.createScene(), mat = doc.createMaterial("m");

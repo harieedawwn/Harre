@@ -16,11 +16,14 @@ export const LIGHT = {
   /** the quiz's hue: dark and light of one tone */
   uT0: { value: c("#7c3b3f") },
   uT1: { value: c("#d98d86") },
+  /** what one sees through the window */
+  uDay: { value: c("#dff0ff") },
 };
 /** 0 = opening, 1 = closing time: the day goes, the lamps of the shop stay */
 export function hour(k: number) {
   const e = Math.max(0, (k - 0.5) / 0.5), s = e * e * (3 - 2 * e), m = Math.max(0, 1 - k / 0.3);
   LIGHT.uKeyC.value.setRGB(0.95 - 0.1 * s, 0.875 - 0.27 * s - 0.03 * m, 0.74 - 0.36 * s + 0.02 * m, THREE.LinearSRGBColorSpace);
+  LIGHT.uDay.value.setRGB(0.72 - 0.62 * s, 0.86 - 0.79 * s - 0.1 * m, 0.98 - 0.76 * s - 0.25 * m, THREE.LinearSRGBColorSpace);
   LIGHT.uSky.value.setRGB(0.53 - 0.2 * s, 0.56 - 0.22 * s, 0.68 - 0.1 * s, THREE.LinearSRGBColorSpace);
 }
 /** h and c as in ui/tokens.css */
@@ -35,6 +38,10 @@ const VERT = /* glsl */ `
 attribute vec4 aCol; attribute vec4 aMat;
 varying vec3 vN, vP, vC; varying vec4 vM; varying vec3 vO;
 uniform vec3 uShape; // radius below, radius above, height
+#ifdef HAND
+uniform vec3 uSkin, uSleeve; uniform float uCurl, uThumb;
+void turn(inout vec2 p, inout vec2 n, vec2 o, float a){ float s = sin(a), c = cos(a); mat2 m = mat2(c, s, -s, c); p = o + m*(p - o); n = m*n; }
+#endif
 #ifdef BODY
 uniform float uTop, uLevel, uCov, uPop;
 float radius(float y){ float q = y >= .06 ? 0. : .033*(1. - sqrt(max(0., 1. - pow(1. - y/.06, 2.)))); return mix(uShape.x, uShape.y, y/uShape.z) - q; }
@@ -56,6 +63,12 @@ void main(){
   } else if(kind > 3.5 && uPop < 1.) { vec3 b = vec3(0., 1.22, 0.); p = b + (p - b)*uPop; }
 #endif
   vO = p; vC = pow(aCol.rgb, vec3(2.2)); vM = vec4(kind, aMat.yzw);
+#ifdef HAND
+  // the further up, the more of the bend: no joint, like a soft toy
+  float th = aCol.b, w1 = smoothstep(.02, .36, p.y)*(1. - th);
+  turn(p.yz, n.yz, vec2(.06, -.03), -uCurl*w1*1.9); turn(p.xz, n.xz, vec2(-.1, -.03), uThumb*th*1.1);
+  vC = mix(uSleeve, uSkin, step(.5, aCol.r));
+#endif
 #ifdef USE_INSTANCING
   mat4 m = modelMatrix*instanceMatrix;
 #else
@@ -68,7 +81,7 @@ void main(){
   gl_Position = projectionMatrix*viewMatrix*w;
 }`;
 const STUDIO = /* glsl */ `
-uniform vec3 uKey, uKeyC, uSky, uGround, uT0, uT1;
+uniform vec3 uKey, uKeyC, uSky, uGround, uT0, uT1, uDay;
 float pane(vec3 r, vec3 c, vec2 s, float soft){
   vec3 u = normalize(vec3(c.z, 0., -c.x)), v = cross(c, u); float d = dot(r, c); if(d <= 0.) return 0.;
   vec2 q = smoothstep(s + soft, max(s - soft, 0.), abs(vec2(dot(r, u), dot(r, v))/d)); return q.x*q.y;
@@ -89,7 +102,7 @@ vec3 studio(vec3 alb, vec3 N, vec3 V, float gloss, float sss, float ao){
 }
 vec3 film(vec3 c){ vec3 k = max(c - .72, 0.); return min(c, .72) + .28*(1. - exp(-k/.28)); }`;
 const FRAG = /* glsl */ `
-varying vec3 vN, vP, vC; varying vec4 vM; varying vec3 vO;
+varying vec3 vN, vP, vC; varying vec4 vM; varying vec3 vO; uniform vec3 uTint, uGlow;
 ${STUDIO}
 #ifdef BODY
 uniform sampler2D uWall, uRelief, uEdge; uniform vec3 uTea[3]; uniform vec3 uCream; uniform vec3 uShape;
@@ -135,19 +148,37 @@ void inside(inout vec3 alb, inout vec3 N, inout float gloss, inout float sss, fl
 #endif
 void main(){
   vec3 N = normalize(vN), V = normalize(cameraPosition - vP), alb = vC; float kind = vM.x, gloss = vM.y, sss = vM.z, ao = vM.w;
-  if(!gl_FrontFacing) N = -N;
+  if(!gl_FrontFacing){ N = -N; alb *= .5; }
 #ifdef BODY
   if(kind > .5 && kind < 2.5){ float l = step(1.5, kind); inside(alb, N, gloss, sss, l); ao = l > .5 ? .92 : mix(.72, 1., smoothstep(0., .22, vO.y)); }
 #endif
   if(kind > 2.5 && kind < 3.5) alb = mix(uT0, uT1, vC.r)*(1. + vC.g);
-  vec3 col = kind > 4.5 ? vC*1.6 : studio(alb, N, V, gloss, sss, ao);
+#ifdef TILES
+  if(kind > 5.5 && kind < 6.5){
+    // tiles in rows that are shifted by half, every one a breath lighter or darker; the joint is soft where it gets thin
+    vec2 q = vec2(vO.x/.5, vO.y/.25); q.x += .5*mod(floor(q.y), 2.); vec2 id = floor(q), f = fract(q), w = max(fwidth(q), vec2(1e-4)), e = vec2(.5, .25);
+    vec2 d = min(f, 1. - f)*e, jw = w*e; float joint = 1. - smoothstep(.006 - jw.x*.5, .012 + jw.x, d.x)*smoothstep(.006 - jw.y*.5, .012 + jw.y, d.y);
+    float n = fract(sin(dot(id, vec2(12.7, 78.2)))*437.5), low = step(vO.y, 2.2);
+    alb = mix(uT0, uT1, .8 + .07*n - .1*low); alb = mix(alb, mix(uT0, uT1, .5), joint*.75); N.y += (smoothstep(.96, .9, f.y) - 1.)*-.25*(1. - joint);
+  }
+#endif
+  vec3 day = uDay;
+  if(kind > 6.5){ float h = vO.y - .2; day *= mix(vec3(1.12, 1.02, .86), vec3(.72, .93, 1.12), smoothstep(.1, 1.9, h));
+    day = mix(day, uDay*vec3(.62, .86, .74), .6*smoothstep(.03, -.03, h - .62 - .16*sin(vO.x*1.7 + .6))); day = mix(day, uDay*vec3(.5, .74, .6), .6*smoothstep(.03, -.03, h - .4 - .13*sin(vO.x*2.3 - 1.2))); }
+  vec3 col = kind > 6.5 ? day : kind > 4.5 && kind < 5.5 ? vC*uGlow : studio(alb*uTint, N, V, gloss, sss, ao);
   gl_FragColor = vec4(film(col), 1.);
   #include <colorspace_fragment>
 }`;
 
 const mats = (o: THREE.ShaderMaterialParameters) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, ...o });
 /** everything solid in the rooms */
-export const solid = () => mats({ uniforms: { ...LIGHT, uShape: { value: new THREE.Vector3(1, 1, 1) } } });
+export const solid = (tiles = false, both = false) => mats({ side: both ? THREE.DoubleSide : THREE.FrontSide, defines: tiles ? { TILES: "" } : {}, uniforms: { ...LIGHT, uShape: { value: new THREE.Vector3(1, 1, 1) }, uTint: { value: new THREE.Color(1, 1, 1) }, uGlow: { value: new THREE.Color(1.5, 1.5, 1.5) } } });
+/** A mitten: colours are masks (skin, sleeve, thumb); `uCurl` bends the soft part that stands for the fingers, `uThumb` lays the thumb on. */
+export function mitten(skin: string, sleeve: string) {
+  const u = { uSkin: { value: c(skin) }, uSleeve: { value: c(sleeve) }, uCurl: { value: 0 }, uThumb: { value: 0 } };
+  const m = mats({ defines: { HAND: "" }, uniforms: { ...LIGHT, ...u, uShape: { value: new THREE.Vector3(1, 1, 1) }, uTint: { value: new THREE.Color(1, 1, 1) }, uGlow: { value: new THREE.Color(1, 1, 1) } } });
+  return Object.assign(m, { u });
+}
 
 export interface Pictures { wall: THREE.Texture; relief: THREE.Texture; edge: THREE.Texture }
 export interface BodyUniforms { uLevel: { value: number }; uTop: { value: number }; uCov: { value: number }; uPop: { value: number }; uKind: { value: number }; uTopping: { value: THREE.Vector4 }; uTea: { value: THREE.Color[] }; uCream: { value: THREE.Color }; uShape: { value: THREE.Vector3 } }
@@ -157,7 +188,7 @@ export function filled(p: Pictures): THREE.ShaderMaterial & { u: BodyUniforms } 
     uLevel: { value: 0.1 }, uTop: { value: 0.1 }, uCov: { value: 0 }, uPop: { value: 1 }, uKind: { value: 0 }, uTopping: { value: new THREE.Vector4() },
     uTea: { value: [c("#000"), c("#000"), c("#000")] }, uCream: { value: c("#fff") }, uShape: { value: new THREE.Vector3(R0 - WALL, R1 - WALL, H) },
   };
-  const m = mats({ defines: { BODY: "" }, uniforms: { ...LIGHT, ...u, uWall: { value: p.wall }, uRelief: { value: p.relief }, uEdge: { value: p.edge } } });
+  const m = mats({ defines: { BODY: "" }, uniforms: { ...LIGHT, ...u, uTint: { value: new THREE.Color(1, 1, 1) }, uGlow: { value: new THREE.Color(1, 1, 1) }, uWall: { value: p.wall }, uRelief: { value: p.relief }, uEdge: { value: p.edge } } });
   return Object.assign(m, { u });
 }
 /** Clear plastic in one layer: the far side, the near side, the rim, in this order. Nothing in it depends on sorting. */

@@ -200,4 +200,13 @@ export function bake(k, { others = [], reach = 0.5, rays = 96, power = 1 } = {})
   }
   return k;
 }
+/** Fewer triangles where neither shape, colour nor occlusion need them; after `bake`. No vertex moves, so matter stays what it is. */
+export function thin(k, tris, error = 0.004) {
+  const n = k.p.length / 3, a = new Float32Array(n * 7);
+  for (let j = 0; j < n; j++) { for (let q = 0; q < 3; q++) { a[j * 7 + q] = k.n[j * 3 + q]; a[j * 7 + 3 + q] = k.c[j * 3 + q]; } a[j * 7 + 6] = k.m[j * 4 + 3]; }
+  const [I] = MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(k.i), new Float32Array(k.p), 3, a, 7, [0.25, 0.25, 0.25, 0.5, 0.5, 0.5, 0.6], null, Math.round(tris) * 3, error, ["ErrorAbsolute"]);
+  const out = new Kit(), map = new Map();
+  for (const x of I) { if (!map.has(x)) { map.set(x, out.p.length / 3); for (let q = 0; q < 3; q++) { out.p.push(k.p[x * 3 + q]); out.n.push(k.n[x * 3 + q]); out.c.push(k.c[x * 3 + q]); } for (let q = 0; q < 4; q++) out.m.push(k.m[x * 4 + q]); } out.i.push(map.get(x)); }
+  return out;
+}
 export { T };

@@ -8,6 +8,8 @@ export interface Kit {
   pics: Pictures;
   /** shared by everything solid */
   solid: THREE.ShaderMaterial;
+  /** the same with tiles on the wall */
+  room: THREE.ShaderMaterial;
   clear: THREE.ShaderMaterial;
   filled: () => ReturnType<typeof filled>;
   dispose: () => void;
@@ -59,6 +61,6 @@ export const loadKit = (base = "/3d/tea"): Promise<Kit> => (coming ??= (async ()
   const geo: Kit["geo"] = {}, pics = { wall, relief, edge };
   shop.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) geo[o.name] = open(o as THREE.Mesh); });
   for (const i of [0, 1, 2]) geo[`whole_${i}`] = join([geo.body!, geo[`done_${i}`]!]);
-  const kit: Kit = { geo, pics, solid: solid(), clear: clear(), filled: () => filled(pics), dispose: () => { coming = null; Object.values(geo).forEach((g) => g.dispose()); [wall, relief, edge].forEach((t) => t.dispose()); kit.solid.dispose(); kit.clear.dispose(); } };
+  const kit: Kit = { geo, pics, solid: solid(), room: solid(true), clear: clear(), filled: () => filled(pics), dispose: () => { coming = null; Object.values(geo).forEach((g) => g.dispose()); [wall, relief, edge].forEach((t) => t.dispose()); kit.solid.dispose(); kit.room.dispose(); kit.clear.dispose(); } };
   return kit;
 })().catch((e: unknown) => { coming = null; throw e; }));

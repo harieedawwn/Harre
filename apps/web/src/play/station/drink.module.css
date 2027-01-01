@@ -1,0 +1,11 @@
+.drink{appearance:none;border:0;padding:0;position:relative;flex:1;width:100%;height:100%;min-height:0;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 50% 45%,var(--g3),var(--g1) 78%);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer;container-type:size}
+.up{display:block;height:min(80cqh,128cqw);aspect-ratio:5/8;animation:up .55s cubic-bezier(.3,1.25,.5,1) both}
+.cup{display:block;position:relative;width:100%;height:100%;transform-origin:50% 94%;filter:drop-shadow(0 18px 14px oklch(0 0 0/.28))}
+.cup>*{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.cup>i{inset:auto;border-radius:50%}
+.cover{transform-origin:50% 53%}
+/* lid and straw come down on it */
+.lid{animation:lid .42s .5s cubic-bezier(.3,0,.25,1.12) both}
+@keyframes up{from{transform:translateY(90%)}}
+@keyframes lid{from{transform:translateY(-95%)}}
+@media (prefers-reduced-motion:reduce){.up,.lid{animation:none}}

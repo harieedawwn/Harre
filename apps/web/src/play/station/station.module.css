@@ -1,0 +1,39 @@
+.station{position:relative;flex:1;min-height:0;width:100%;height:100%;overflow:hidden;color-scheme:dark;background:var(--gl);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;container-type:size}
+.view{position:absolute;inset:0}
+
+/* orders: a string from wall to wall, notes on pegs */
+.string{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 50px);height:78px;display:flex;justify-content:center;gap:clamp(3px,1.4cqw,10px);padding:0 6px;pointer-events:none}
+.string svg{position:absolute;inset:0 0 auto;width:100%;height:7px;overflow:visible}
+.string path{fill:none;stroke:#f4e6d4;stroke-width:1.6;vector-effect:non-scaling-stroke}
+.note{position:relative;flex:0 0 auto;width:clamp(44px,14.2cqw,58px);height:clamp(64px,20cqw,80px);margin-top:5px;display:grid;place-items:center;background:#fffaf1;border-radius:3px;box-shadow:0 3px 7px oklch(0 0 0/.24);transform-origin:50% -2px;rotate:var(--r);animation:hang 1.1s cubic-bezier(.3,0,.5,1) both}
+.note .cupPic{height:88%}
+@keyframes hang{0%{transform:translateY(-130%) rotate(13deg)}28%{transform:rotate(-10deg)}50%{transform:rotate(6.5deg)}70%{transform:rotate(-3.5deg)}86%{transform:rotate(1.5deg)}100%{transform:none}}
+.note[data-gone]{animation:run .4s cubic-bezier(.5,0,.9,.6) both}
+@keyframes run{30%{transform:rotate(-9deg)}100%{transform:translate(60cqw,-90px) rotate(20deg);opacity:.9}}
+.peg{position:absolute;top:-7px;left:50%;width:8px;height:17px;margin-left:-4px;border-radius:2px;background:linear-gradient(90deg,#c98b52 42%,#8f5b30 42% 58%,#d79a60 58%);box-shadow:0 1px 2px oklch(0 0 0/.3);z-index:1}
+.pin{position:absolute;left:0;top:0;pointer-events:none;will-change:transform}
+.cupPic{display:block;aspect-ratio:5/8;background:url(/3d/tea/cups.webp) 0 0/1200% 400%}
+.ingPic{display:block;aspect-ratio:1;background:url(/3d/tea/things.webp) 0 0/1100% 100%}
+
+.clock{position:absolute;left:8px;top:calc(env(safe-area-inset-top,0px) + 4px);width:46px;height:46px;pointer-events:none;filter:drop-shadow(0 2px 3px oklch(0 0 0/.25))}
+.clock circle:first-child{fill:#c98b52}.clock circle:nth-child(2){fill:#fffaf1}.clock circle:last-child{fill:#3c3235}
+.clock path{fill:none;stroke:#3c3235;stroke-width:3.2;stroke-linecap:round}.clock path:nth-of-type(3){stroke-width:2.1;stroke:#d23b3b}.clock .ticks{stroke-width:1.4;opacity:.45}
+.clock[data-late]{animation:shake .16s linear infinite}
+@keyframes shake{25%{transform:rotate(-7deg) scale(1.06)}75%{transform:rotate(7deg) scale(1.06)}}
+.count{position:absolute;right:8px;top:calc(env(safe-area-inset-top,0px) + 4px);height:46px;display:flex;align-items:center;gap:3px;padding:0 12px 0 6px;border-radius:10px;background:#fffaf1;color:#3c2a2c;box-shadow:0 2px 6px oklch(0 0 0/.2);pointer-events:none}
+.count .cupPic{height:40px}
+.count b{font:800 25px/1 var(--font-display);font-variant-numeric:tabular-nums;animation:bump .34s var(--ease-spring)}
+@keyframes bump{from{transform:scale(1.5)}}
+.digit{position:absolute;left:0;top:0;min-width:20px;padding:2px 4px;border-radius:5px;background:#fffaf1;color:#3c2a2c;font:800 14px/1.15 var(--font-body);font-variant-numeric:tabular-nums;text-align:center;pointer-events:none}
+
+/* the question takes the lower half at once; what one works on stays in sight above it */
+.card{position:absolute;left:0;right:0;bottom:0;height:48%;display:flex;flex-direction:column;padding:10px 12px max(10px,env(safe-area-inset-bottom,0px));background:var(--g0);border-radius:16px 16px 0 0;box-shadow:0 -8px 26px oklch(0 0 0/.3);touch-action:auto;animation:rise .15s var(--ease-out)}
+@keyframes rise{from{transform:translateY(14%);opacity:.4}}
+/* right and wrong are told by the room and the colours of the answers: no words, no button */
+.card :global([data-done])>div:last-child,.card :global([data-type=choice])>div:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.card :global([data-testid=ask]){gap:8px}
+.card :global([data-testid=ask])>div:first-child{min-height:52px}
+.edge{position:absolute;inset:0;opacity:0;pointer-events:none;box-shadow:inset 0 0 0 5px var(--e),inset 0 0 46px 6px var(--e)}
+.edge[data-c=good]{--e:oklch(.76 .19 150)}.edge[data-c=bad]{--e:oklch(.62 .24 27)}
+@media (min-width:700px){.card{left:50%;width:min(880px,100%);margin-left:calc(min(880px,100%)/-2)}}
+@media (prefers-reduced-motion:reduce){.note,.card,.count b,.clock[data-late]{animation:none}.note[data-gone]{display:none}}

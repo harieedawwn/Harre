@@ -55,7 +55,7 @@ export const CELLS = [
   },
 ];
 /** how high a heap reaches, by place round the cup */
-const HEAP = [(x) => 0.4 + 0.05 * Math.sin(x * 2.6) + 0.03 * Math.sin(x * 7.8 + 1), () => 0.56, (x) => 0.5 + 0.05 * Math.sin(x * 2.6 + 2), () => 0.62];
+const HEAP = [(x) => 0.4 + 0.05 * Math.sin(x * 2.6) + 0.03 * Math.sin(x * 7.8 + 1), () => 0.56, (x) => 0.5 + 0.05 * Math.sin(x * 2.6 + 2), () => 0.58];
 
 export function strips() {
   const W = TEX.w, H = TEX.h, color = new Uint8Array(W * H * TOPS() * 4), relief = new Uint8Array(W * H * TOPS() * 3);

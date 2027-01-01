@@ -152,15 +152,15 @@ test("three phones sell a cup by hand; a wrong name, a lost line, a pause", asyn
   for (const p of [kho, pha, giao]) await expect(p.getByTestId("sold")).toHaveText("1");
   await expect(host.getByTestId("tea-sold-0")).toHaveText("1");
 
-  // the class: three right answers, a drink, the counter
+  // the class: three right answers, a drink at the shop of the three bots, the counter
   for (let i = 0; i < 3; i++) { await right(guest); if (i < 2) { await guest.waitForTimeout(400); await guest.getByRole("button", { name: vi["ask.next"] }).click(); } }
   await expect(guest.getByTestId("tea-menu")).toBeVisible();
-  await guest.locator("[data-shop='0']").click();
+  await guest.locator("[data-shop='1']").click();
   for (const i of [1, 6, 10]) await guest.locator(`[data-part='${i}']`).click();
   await shot(guest, "p6-menu");
   await guest.getByRole("button", { name: vi["tea.order"] }).click();
   await expect(guest.getByTestId("tea-order")).toBeVisible();
-  await expect(host.locator("[data-testid=tea-shop-0] [data-who]")).toContainText("Khách");
+  await expect(host.locator("[data-testid=tea-shop-1] [data-who]")).toContainText("Khách");
   // a note that is done runs off to the side, inside a room that clips it
   for (const p of [kho, pha]) await expect(p.getByTestId("orders").locator("[data-gone]")).toHaveCount(0);
   for (const p of [kho, pha, giao, guest]) expect(await noHScroll(p)).toEqual({ ok: true, why: "" });
@@ -179,6 +179,12 @@ test("three phones sell a cup by hand; a wrong name, a lost line, a pause", asyn
   await host.waitForTimeout(1300);
   await expect(host.getByTestId("tea-clock")).toHaveText(held!);
   await host.getByRole("button", { name: vi["tea.resume"] }).click();
+  // served: the drink in the hand, held until it is empty, and the bar begins again
+  const drink = guest.getByTestId("drink");
+  await expect(drink).toBeVisible({ timeout: 60_000 });
+  await drink.dispatchEvent("pointerdown", { pointerId: 1 }).catch(() => {});
+  await expect(guest.getByTestId("tea-bar")).toHaveAttribute("data-n", "0", { timeout: 15_000 });
+  await expect(drink).toHaveCount(0);
   await expect(pha.getByText(vi["tea.paused"])).toHaveCount(0);
   await host.getByRole("button", { name: vi["tea.closeNow"] }).click();
   await host.getByRole("button", { name: vi["tea.stopSure"] }).first().click();

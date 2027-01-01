@@ -1,4 +1,4 @@
-Status: CLAIMED 2027-01-01T06:45Z
+Status: DONE
 Needs: none
 Touches: apps/web/src/three/tea/**, apps/web/src/play/station/**, apps/web/public/3d/tea/**, tools/3d/tea/**, apps/web/e2e/station.spec.ts
 Model: Opus 5.6 · high — objects people hold in front of their face for two minutes; the user threw away the first cup
@@ -41,13 +41,25 @@ Mitten hands like a good toy: **one thumb, the rest one soft shape**, a clear wr
 An exception to "no 3D on phones", only for the six players, in chunks of its own, loaded while the teams name their shops. Budget: ≤ 60 draw calls, ≤ 60k triangles, resolution adapts; at CPU 4× no task over 100 ms while playing, median ≥ 40 fps on the test machine without a graphics card is not expected, so measure work per frame (≤ 6 ms at 1×) and say so. No WebGL, or too slow for 3 s: the flat version with the same pictures and the same rules, without a word.
 
 ## Done when
-- [ ] cup sheet (48) and rooms seen by one critic, one round of fixes; at most 10 sheets in all
-- [ ] script plays all three stations by touch at 360 × 640 and 390 × 844, through right, wrong, empty tank, wrong customer, clear bag, closing
-- [ ] nothing outside the cup or through another thing in any recipe and stage (script); load and frame numbers in the Log
-- [ ] drink screen: straw in, hold to drink, level sinks, done
-- [ ] art-kit.md (section "tea") and DESIGN.md true; `scripts/check.sh`. Over 2.5 h: push, write PARTIAL
+- [x] cup sheet (48) and rooms seen by one critic, one round of fixes; at most 10 sheets in all
+- [x] script plays all three stations by touch at 360 × 640 and 390 × 844, through right, wrong, empty tank, wrong customer, clear bag, closing
+- [x] nothing outside the cup or through another thing in any recipe and stage (script); load and frame numbers in the Log
+- [x] drink screen: straw in, hold to drink, level sinks, done
+- [x] art-kit.md (section "tea") and DESIGN.md true; `scripts/check.sh`. Over 2.5 h: push, write PARTIAL
 
 ## Not now
 - the TV, customers in 3D on the phone of Giao beyond three avatars standing and walking (take `three/avatars.ts`, lowest detail; pictures if the budget breaks)
 
 ## Log
+- Cup, bag, hands, rooms: `three/tea/`, `tools/3d/tea/`, `public/3d/tea/` (1.1 MB); play: `play/station/`. How it is built and used: art-kit.md "Tea".
+- Wired to the real room: `play/station/Live.tsx`. It replaces P13's `play/tea/Station.tsx` and `hand.ts` (removed; copy of the whole project before that: `../Harre-backup-p14-tea-screens`). The class orders with the rendered pictures and drinks on `play/station/Drink.tsx`. `tea.spec.ts` plays the stations in the flat rooms (phones without WebGL) and comes back in 3D after the reload.
+- Work per frame at 1× (software GPU, JS): Kho 19 calls, 24k triangles, median 0.7 ms, p95 1.1 · Pha 27 / 27k, 0.7, p95 1.1 · Giao 25–29 / 35–37k, 1.0, p95 1.8, worst 6.2. At CPU 4×, 38 s of play each: median 3.6 / 3.7 / 6.1 ms, longest task 78 / 50 / under 50 ms. Frames per second were not measured: no graphics card in the test.
+- Load, from the build's own list and file sizes: ~215 KB code (gzip) + 810 KB files; Giao +430 KB and the guests' clothes. Room ready after 2.1–2.5 s at CPU 4× from the local server.
+- Gotchas: a finger on a handle also clicked the question that came up under it (touch events are stopped now) · three drops a program with its last material: each new cup cost 250 ms, one cup stays alive · `3D files` stood at 10.39 of 10 MB: normals to 8 bit, pictures at quality 70–78; now 9.96, **so P15 has 40 KB left** until something old goes or the limit is raised.
+- User, in the middle of the phase: arms must not stretch; the view may rise a little instead. Now in DESIGN.md.
+- Critic: 8 findings. Done: open bag with folds and a larger sticker, lids and colours of the cream tanks, tiles behind the packing machine, bag below the guest's face, resting hands, open hand under the toppings, the strawberry that stuck out. Not a fault: the question hiding the machine was the middle of a camera move.
+- Assumed: the drink screen uses layered pictures, not 3D, since the class gets no three.js; guests in 3D are the three at the counter, the next two are dressed ahead.
+- Known: `cup.test.ts` "200 people … under 50 ms" fails at times when the machine is busy (57 ms), passes alone; not touched.
+- `tea.spec.ts` also lets a pupil of the class be served by the three bots and drink. The `stays` switch of `useFlow` is gone: only the old stations used it.
+- Not tried: a real phone, sounds by ear.
+- Opened sheets: 10.

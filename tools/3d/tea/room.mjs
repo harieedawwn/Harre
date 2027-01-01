@@ -45,6 +45,8 @@ function kho() {
     k.add(lathe([[r + 0.045, 0], [r + 0.045, 0.045], [r + 0.03, 0.06], [r + 0.012, 0.06], [r + 0.012, 0.085], [r - 0.01, 0.085]], 26, STEEL), at(x, y, z));
     k.add(lathe([[r + 0.012, -0.03], [r + 0.03, -0.02], [r + 0.03, 0.045], [r + 0.015, 0.06], [0.15, 0.085], [0.12, 0.09], [0.115, 0.14], [0.085, 0.145], [0.08, 0.1]], 26, STEEL), at(x, top, z));
     k.add(lathe([[0.08, 0], [0, 0.0]], 14, DARK), at(x, top + 0.11, z));
+    // … and wears the colour of its bottle in Pha chế
+    if (i > 7) k.add(lathe([[r + 0.034, -0.02], [r + 0.036, 0.045], [r + 0.018, 0.066], [0.155, 0.091], [0.125, 0.095]], 26, { color: ["#ffb81c", "#5a382b", "#ffffff"][i - 8], gloss: 0.7 }), at(x, top, z));
     // the covers look alike as liquids: each tank shows what lies on the cup
     if (i > 7) k.add(new Kit().add(TOPPERS[i - 8]()).paint({ kind: KIND.plain }), at(x + [0, 0.02, 0.03][i - 8], y + [-0.52, -0.545, -0.5][i - 8], r + 0.1, { scale: 0.46 }));
   });
@@ -131,7 +133,7 @@ function giao() {
   // the street behind the guests, seen through a wide window: only light
   box(k, 3.5, 2.05, 0.06, 0, 1.12, P.WALL_Z + 0.03, hue(0.25, 0.4), 0.03); k.add(rbox(3.3, 1.87, 0.03, 0.01, { kind: SKY, color: "#ffffff", cut: 0.4 }), at(0, 1.12, P.WALL_Z + 0.06));
   for (const x of [-0.55, 0.55]) box(k, 0.05, 1.9, 0.05, x, 1.12, P.WALL_Z + 0.09, hue(0.25, 0.4), 0.015);
-  box(k, W, 0.1, 0.72, 0, P.COUNTER - 0.05, -0.42, { ...CREAM, cut: 0.25 }, 0.04); box(k, W, 3.2, 0.3, 0, P.COUNTER - 1.7, -0.5, { ...hue(0.3), cut: 0.3 }, 0.04);
+  box(k, W, 0.1, 0.72, 0, P.COUNTER - 0.05, -0.42, { ...CREAM, cut: 0.25 }, 0.04); box(k, W, 3.2, 0.3, 0, P.COUNTER - 1.7, -0.5, { kind: TILE, color: [1, 0, 0], gloss: 0.3, cut: 0.3 }, 0.04); // the same tiles as in the other rooms
   // ledge for the bags
   box(k, 1.78, 0.09, 0.62, 0.74, P.LEDGE - 0.045, 0.3, { ...CREAM, cut: 0.2 }, 0.035); box(k, 1.7, 0.06, 0.05, 0.74, P.LEDGE - 0.115, 0.55, hue(0.1), 0.02);
   // belt from Pha chế
@@ -177,7 +179,7 @@ function hand() {
   };
   const skin = blob(f, [-0.38, -0.5, -0.2], [0.26, 0.46, 0.2], 0.02, 900, { gloss: 0.3, sss: 0.55, color: (p) => [1, 0, Math.min(1, Math.max(0, (S.capsule(p, [0.05, -0.1, 0], [0.05, 0.3, 0], 0.15) + 0.02) * 9)) * (p[0] < 0 && p[1] < 0.25 && p[1] > -0.2 ? 1 : 0)] });
   const cloth = { gloss: 0.12, color: [0, 1, 0] };
-  return new Kit().add(skin).add(lathe([[0.1, 0.02], [0.145, 0.0], [0.17, -0.02], [0.178, -0.07], [0.168, -0.12], [0.15, -0.135], [0.165, -0.17], [0.205, -0.7], [0.31, -2.36], [0.3, -2.5], [0.2, -2.62], [0, -2.66]], 20, cloth), at(0.01, -0.3, 0, { scale: [1, 1, 0.86] }));
+  return new Kit().add(skin).add(lathe([[0.1, 0.02], [0.145, 0.0], [0.17, -0.02], [0.178, -0.07], [0.168, -0.12], [0.15, -0.135], [0.165, -0.17], [0.205, -0.7], [0.31, -2.36], [0.31, -3.5], [0.2, -3.62], [0, -3.66]], 20, cloth), at(0.01, -0.3, 0, { scale: [1, 1, 0.86] }));
 }
 
 export async function parts() {

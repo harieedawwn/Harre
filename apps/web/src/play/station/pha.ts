@@ -48,7 +48,7 @@ export class Pha extends World {
     this.stream = this.rod(); this.cream = this.rod();
     this.held = this.mesh("held_0"); this.held.visible = false; this.heldAt = new Thing(this.held, BOWLS[0]!, 0.001, 0.035);
     this.arm = this.mesh("lever_arm", [LEVER[0], LEVER[1], LEVER[2]]); this.door = this.mesh("door", [HATCH[0], HATCH[1] + 0.01, HATCH[2] + 0.09]);
-    this.asked = [0.12, -0.02, 0]; this.idle = [0.72, 0.08, 2.0];
+    this.asked = [0.12, -0.02, 0]; this.idle = [0.72, 0.2, 2.0];
     this.spots = [
       ...TAPS.map((x, i) => ({ act: "tap", i, x, y: 1.12, z: 0.1, w: 0.76, h: 1.62 })),
       ...BOWLS.map((p, i) => ({ act: "bowl", i, x: p[0], y: p[1] + 0.16, z: p[2], w: 0.72, h: 0.86 })),
@@ -108,7 +108,7 @@ export class Pha extends World {
     if (this.thrown) { const q = this.thrown; q.t += dt; q.v -= 13 * dt; q.at = [q.at[0] - 3.2 * dt, q.at[1] + q.v * dt, q.at[2] + 1.5 * dt]; q.cup.root.position.set(...q.at); q.cup.root.rotation.z = q.t * 5; if (q.at[1] < -5) { q.cup.dispose(); this.thrown = null; } }
     // ---------- topping
     const h = this.heldAt;
-    if (t?.act === "bowl" && !t.used) { const p = this.at(t.now, 1.5); h.go([p[0], p[1] + 0.14, 1.5], 0.95, dt); this.held.visible = true; this.hold = { pose: "carry", at: [h.x.x, h.y.x - 0.07, 1.5] }; }
+    if (t?.act === "bowl" && !t.used) { const p = this.at(t.now, 1.5); h.go([p[0], p[1] + 0.14, 1.5], 0.8, dt); this.held.visible = true; this.hold = { pose: "carry", at: [h.x.x, h.y.x - 0.12, 1.46] }; }
     else if (this.toss) { const q = this.toss, k = (q.t += dt) / 0.2, e = Math.min(1, k); h.jump([q.from[0] * (1 - e), q.from[1] + (DESK + 0.8 - q.from[1]) * e + 0.9 * e * (1 - e) * 1.3, q.from[2] + (MAKE[2] - q.from[2]) * e], 0.95 - 0.4 * e); this.held.visible = k < 1; if (k >= 1) this.toss = null; }
     else if (h.s.x > 0.03) { const p = BOWLS[t?.i ?? 0] ?? BOWLS[0]!; h.go([h.x.x, Math.max(p[1], h.y.x - 3 * dt), h.z.x], 0, dt); this.held.visible = h.s.x > 0.03; }
     // ---------- cover

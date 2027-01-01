@@ -48,10 +48,10 @@ const POSES = {
   press: { curl: 0.22, thumb: 0.55, turn: [-0.8, 0, 0.8], on: [0.01, 0.4, -0.03] },
   hold: { curl: 0.34, thumb: 0.3, turn: [-1, 1.05, -0.1], on: [0, 0.14, -0.1] },
   grip: { curl: 1, thumb: 0.9, turn: [-0.6, 0.1, 0.6], on: [0, 0.13, -0.05] },
-  carry: { curl: 0.24, thumb: 0.15, turn: [1, Math.PI, -0.6], on: [0, 0.12, -0.13] },
+  carry: { curl: 0.06, thumb: 0, turn: [1, Math.PI, -0.6], on: [0, 0.12, -0.13] },
 } satisfies Record<string, { curl: number; thumb: number; turn: P3; on: P3 }>;
 /** the sleeve ends this far below the hand's middle (room.mjs) */
-const ARM = 2.85, HAND = 0.86, OFF = Object.fromEntries(Object.entries(POSES).map(([k, p]) => [k, new THREE.Vector3(...p.on).multiplyScalar(-HAND).applyEuler(new THREE.Euler(p.turn[0], p.turn[1], p.turn[2], "YXZ"))])) as Record<keyof typeof POSES, THREE.Vector3>;
+const ARM = 3.85, HAND = 0.86, OFF = Object.fromEntries(Object.entries(POSES).map(([k, p]) => [k, new THREE.Vector3(...p.on).multiplyScalar(-HAND).applyEuler(new THREE.Euler(p.turn[0], p.turn[1], p.turn[2], "YXZ"))])) as Record<keyof typeof POSES, THREE.Vector3>;
 export type Pose = keyof typeof POSES;
 /** the sleeve is the outfit's (order of art-kit.md) */
 const SLEEVES = "f4f4f2 f4f4f2 2f6fb5 7d8794 9a2f3a 5b84b8 f6f4ee b3242c e8b7c4 5d4a42 6b4a34 d77fa1 c9a26a 4a7fb0 e7c53a 2f9a4a cf2a2a 34495e f0b7c8 42578f b02a30 e9dcc2 8a5a34 3e5f45 2fa3a0 fafafa fafafa f2f2f2 3a67b8 a88a5c 26262c d9a25a c99a70 6bb36a f0f0f0 9c2634".split(" ");
@@ -276,7 +276,7 @@ export abstract class World {
     if (!doing) this.busy = null; else if (!this.busy || doing.at[0] * this.busy.side < -0.35) this.busy = this.hands[doing.at[0] < -0.12 ? 1 : 0];
     for (const h of this.hands) if (doing && h === this.busy) h.to(doing.pose, [doing.at[0] + h.side * (doing.out ?? 0), doing.at[1], doing.at[2]], dt, doing.quick); else h.to("rest", [h.side * this.idle[0], this.bottom(this.idle[2]) + this.idle[1], this.idle[2]], dt, 0.12);
     // one leans after what is far: a little up, a little to the side
-    const far = doing && !calm && !this.desk.gate; this.reach[0].to(far ? clamp(doing!.at[0] * 0.14, -0.16, 0.16) : 0, dt); this.reach[1].to(far ? clamp((doing!.at[1] + 0.9) * 0.14, 0, 0.28) : 0, dt);
+    const far = doing && !calm && !this.desk.gate; this.reach[0].to(far ? clamp(doing!.at[0] * 0.14, -0.16, 0.16) : 0, dt); this.reach[1].to(far ? clamp((doing!.at[1] + 0.9) * 0.11, 0, 0.2) : 0, dt);
   }
 
   // ---------- small things

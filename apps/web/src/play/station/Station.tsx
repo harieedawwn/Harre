@@ -12,7 +12,7 @@ const Flat = lazy(() => import("./Flat"));
 let gl: boolean | null = null;
 const can3d = () => { if (gl === null) { const x = document.createElement("canvas").getContext("webgl2"); gl = !!x; x?.getExtension("WEBGL_lose_context")?.loseContext(); } return gl; };
 /** loads what the rooms need, while the teams still name their shops */
-export const warm = () => Promise.all([can3d() ? import("./room3d").then((m) => m.warm()) : null, import("./Flat")]).then(() => undefined, () => undefined);
+export const warm = (guests = false) => Promise.all([can3d() ? import("./room3d").then((m) => m.warm(guests)) : null, import("./Flat")]).then(() => undefined, () => undefined);
 
 export interface StationProps { room: StationRoom; flat?: boolean; test?: number; /** for the test: the desk and the picture */ onDesk?: (d: Desk) => void; onWorld?: (w: World | null) => void }
 export default function Station({ room, flat: forced, test, onDesk, onWorld }: StationProps) {

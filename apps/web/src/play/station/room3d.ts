@@ -6,7 +6,8 @@ import { Kho } from "./kho";
 import { Pha } from "./pha";
 import type { Options, World } from "./world";
 
-export const warm = () => loadKit();
+/** @param guests Giao also needs people */
+export const warm = (guests: boolean) => Promise.all([loadKit(), ...(guests ? ["wear/base", "wear/clips", "avatar/moves"].map((n) => fetch(`/3d/${n}.glb`).then((r) => r.arrayBuffer())) : [])]);
 export async function room3d(box: HTMLElement, desk: Desk, o: Options): Promise<World> {
   const kit = await loadKit();
   return new { kho: Kho, pha: Pha, giao: Giao }[desk.st](box, kit, desk, o);

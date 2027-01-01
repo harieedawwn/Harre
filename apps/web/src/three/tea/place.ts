@@ -2,7 +2,7 @@
  * Where everything stands in the three rooms, shared by the builder (tools/3d/tea/room.mjs) and the runtime. Metres of the shop:
  * an upright phone sees 6.4 high and at least 3.24 wide at z = 0, the eye is DIST away. No imports.
  */
-export const DIST = 13, TALL_VIEW = 6.4, WIDE_VIEW = 3.24, WALL_Z = -1.6;
+export const DIST = 13, TALL_VIEW = 7, WIDE_VIEW = 3.24, WALL_Z = -1.6;
 type P3 = readonly [number, number, number];
 const X4 = [-1.14, -0.38, 0.38, 1.14] as const;
 

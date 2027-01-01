@@ -55,7 +55,7 @@ export class Giao extends World {
     this.bulbs = new THREE.InstancedMesh(kit.geo.lamp, this.bulbM, LAMPS); this.bulbs.frustumCulled = false; const q = new THREE.Matrix4();
     for (let i = 0; i < LAMPS; i++) { this.bulbs.setMatrixAt(i, q.makeTranslation(M.x - 0.28 + i * 0.14, DECK - 0.06, FRONT + 0.008)); this.bulbs.setColorAt(i, OFF); } this.scene.add(this.bulbs);
     this.cap = this.mesh("cap", [0, 0, 0], this.capM); this.cap.rotation.x = 1.12;
-    this.look = [0, 0, 0]; this.asked = [-0.1, -0.85, 0]; this.idle = [1.0, 0.08, 2];
+    this.look = [0, 0, 0]; this.asked = [-0.1, -0.85, 0]; this.idle = [1.34, 0.16, 2];
     const { sun, fill } = lights(6, 0, 0); sun.castShadow = false; this.scene.add(sun, sun.target, fill);
   }
   override dispose() { this.dead = true; for (const a of [...this.people.map((p) => p.a), ...this.dressed.values()]) { a.root.removeFromParent(); a.dispose(); } this.factory?.release(); super.dispose(); this.bag.dispose(); this.paper?.dispose(); this.pane.geometry.dispose(); (this.pane.material as THREE.Material).dispose(); this.bulbM.dispose(); this.capM.dispose(); }
@@ -162,7 +162,7 @@ export class Giao extends World {
     for (const c of d.cups("bag")) {
       if (this.inside?.c.id === c.id && still) continue;
       const p = BAGS[c.slot] ?? BAGS[0]!, g = this.thing(c, true, [M.x, FLOOR, M.z], M.s); keep.add(c.id); this.things.get(c.id)!.thing.o.visible = true;
-      if (t?.act === "bag" && t.i === c.id && t.moved) { const v = this.at(t.now, 0.9); g.go([v[0], v[1] - 0.5, 0.9], BAG_S * 1.06, dt, 0.035); this.hold = { pose: "hold", out: 0.2, at: [g.x.x, g.y.x + 0.4, 1.0] }; }
+      if (t?.act === "bag" && t.i === c.id && t.moved) { const v = this.at(t.now, 0.9), who = this.seatAt(t) !== null; /* in front of somebody it stays below the face */ g.go([v[0], who ? Math.min(v[1] - 0.5, -0.12) : v[1] - 0.5, 0.9], BAG_S * (who ? 0.84 : 1.06), dt, who ? 0.06 : 0.035); this.hold = { pose: "hold", out: who ? 0.16 : 0.2, at: [g.x.x, g.y.x + (who ? 0.32 : 0.4), 1.0] }; }
       else {
         // out through the front, then up to the ledge
         const inM = g.z.x < 0.72 && Math.abs(g.x.x - M.x) < 0.3 && g.y.x < DECK - 0.15;

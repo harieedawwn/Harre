@@ -51,7 +51,7 @@ export class Kho extends World {
     super(box, kit, desk, o);
     this.mesh("room_kho", [0, 0, 0], kit.room);
     this.tanks = TANKS.map((p, i) => {
-      const m = kit.filled(), u = m.u, c = i < 4 ? TEA_COLORS[i]! : i < 8 ? SYRUP[i - 4]! : ([0, 1, 2].map(() => CREAM_COLORS[i - 8]!) as unknown as readonly [string, string, string]);
+      const m = kit.filled(), u = m.u, c = i < 4 ? TEA_COLORS[i]! : i < 8 ? SYRUP[i - 4]! : (i === 9 ? ["#b79d8c", "#d3bfb0", "#e4d5c8"] /* crumbs all through it */ : [0, 1, 2].map(() => CREAM_COLORS[i - 8]!) as unknown as readonly [string, string, string]);
       c.forEach((x, k) => u.uTea.value[k]!.set(x));
       u.uShape.value.set(TANK.r - 0.008, TANK.r - 0.008, TANK.h);
       u.uTopping.value.set(i - 4, 1, i > 3 && i < 8 ? 1 : 0, SPAN / (2 * Math.PI * TANK.r));
@@ -61,7 +61,7 @@ export class Kho extends World {
     const glass = new THREE.InstancedMesh(kit.geo.tank_glass, kit.clear, TANKS.length), q = new THREE.Matrix4();
     TANKS.forEach((p, i) => glass.setMatrixAt(i, q.makeTranslation(p[0], p[1] + TANK.foot, p[2]))); glass.renderOrder = 2; glass.frustumCulled = false; this.scene.add(glass);
     this.arm = this.mesh("pump_arm"); this.nozzle = this.mesh("nozzle"); this.hose = new Hose(kit.solid); this.scene.add(this.hose.mesh);
-    this.look = [0, 0.02, 0]; this.idle = [0.75, 0.1, 1.9];
+    this.look = [0, 0.02, 0]; this.idle = [0.75, 0.22, 1.9];
     this.spots = [...TANKS.map((p, i) => ({ act: "tank", i, x: p[0], y: p[1] + 0.52, z: 0.25, w: 0.76, h: 1.32 })), { act: "pump", i: 0, x: PUMP[0], y: PUMP[1] + 0.62, z: PUMP[2], w: 0.86, h: 1.35 }];
   }
   override dispose() { super.dispose(); this.tanks.forEach((t) => t.m.dispose()); this.hose.dispose(); }

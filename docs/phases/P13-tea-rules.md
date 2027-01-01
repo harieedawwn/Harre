@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2027-01-01T06:46Z
 Needs: none
 Touches: packages/core/src/modes/tea/**, packages/core/src/modes/tug/deck.ts, worker/src/**, worker/test/**, apps/web/src/host/tea/**, apps/web/src/play/tea/**, apps/web/src/host/modes.ts, apps/web/src/host/home/**, apps/web/e2e/tea.spec.ts, tools/class.mjs
 Model: Opus 5.6 · medium — many rules that touch each other, all written down; no taste needed

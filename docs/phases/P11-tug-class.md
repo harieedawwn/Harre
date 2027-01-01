@@ -1,6 +1,6 @@
 Status: TODO
 Needs: none
-Touches: apps/web/src/host/live/tug.ts, apps/web/src/host/tug/**, apps/web/src/host/race/Camera.tsx, apps/web/src/host/race/shots.ts, packages/core/src/modes/tug/reducer.ts, packages/core/src/modes/tug/tug.test.ts, apps/web/e2e/tug.spec.ts, tools/3d/scenes-cases.mjs, tools/3d/scenes.mjs
+Touches: apps/web/src/host/live/tug.ts, apps/web/src/host/tug/**, apps/web/src/host/race/Camera.tsx, apps/web/src/host/race/shots.ts, packages/core/src/modes/tug/reducer.ts, packages/core/src/modes/tug/tug.test.ts, apps/web/e2e/tug.spec.ts, tools/class.mjs, tools/3d/scenes-cases.mjs, tools/3d/scenes.mjs
 Model: Opus 5.6 · medium — a camera that has to feel right with 40 people, on parts the race already has
 Chain: no
 Deploy: yes
@@ -36,6 +36,8 @@ The whole class hangs on one long rope. Everybody finds themselves on the TV at 
 - [ ] script over recorded matches 6+6, 3+9, 21+21, 25+17 in 16:9 and 4:3: subject in the picture, no name on a face, no shot under 3 s, everybody seen, nobody inside anybody
 - [ ] e2e: keys and panel, somebody joins and leaves in the middle, end, reload
 - [ ] one critic, one round of fixes, at most 7 sheets; `docs/spec/modes.md#tug` and DESIGN.md are true; `scripts/check.sh`
+
+- [ ] found by P08, older than it: `node tools/class.mjs tug` expects another place of the rope than the room has (find out which one is wrong; a wrong rope means a wrong winner), and `tug.spec.ts:111` reads the keepalive "q" as JSON
 
 ## Not now
 - three teams, new acts in Blender, other questions (P10 owns `tug/deck.ts`)

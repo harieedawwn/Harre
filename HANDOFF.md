@@ -11,7 +11,7 @@ Harre: classroom web app (Kahoot-like quiz + class tools like a hide-and-seek na
 ## State (2027-01-01)
 - Live: https://harre.mi-makase24.workers.dev, deployed by GitHub Actions on `[deploy]` commits. Test page with made-up pupils: `/thu`; scenes: `/cine.html`; sounds: `/nghe`. P01–P07 are archived.
 - Played with a real class of about 42 on 2026-12-26. It worked; phones were sometimes a little behind the TV or showed the question before for some seconds.
-- **Now: P08–P12**, from his list of 2027-01-01. First P08 (lines) beside P09 (small things), then P10 (duels, questions, guide), P11 (tug with everybody) and P12 (scene of the winner) side by side. P08 measures speed: nothing heavy beside it.
+- **Now: P08–P12**, from his list of 2027-01-01. P08 (lines) is done and live, checked against the code. P09 (small things, and the gap P08 left), P10 (duels, questions, guide), P11 (tug with everybody) and P12 (scene of the winner) touch different files; at most three at a time on his computer.
 - He is the MC in class and talks over the game: don't fill silences with text or sound. New modes come after these five.
 - The GitHub account connected to the Claude app has no push access to this repo; the one in the git of his Windows computer has. So workers run locally (Documents/Harre, one clone per session), and the manager hands over commits as a bundle.
 - Decided on 2027-01-01: white letter C on a slightly deeper amber; quiz = disc, mode always chosen by hand; two people with eyes shut before the winner in every ordinary ending, keep all other films; streak scene once per mark; last three boards hidden; the class answers along in duels; ties from 0.10 s; no awards shown before the table; the guide asks back once which mode it is for.

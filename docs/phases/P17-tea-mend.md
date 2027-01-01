@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2027-01-01T12:17Z
 Needs: none
 Touches: apps/web/src/host/music/**, apps/web/src/host/tea/**, apps/web/src/host/live/tea.ts, apps/web/src/play/tea/**, packages/core/src/modes/tea/**, packages/core/src/modes/cup/cup.test.ts, apps/web/src/host/modes.ts, apps/web/src/host/home/**, apps/web/e2e/**
 Model: Opus 5.6 · low — small mends whose causes are mostly known; a few of them need a look at how people move

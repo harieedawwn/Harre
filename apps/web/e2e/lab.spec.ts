@@ -1,5 +1,6 @@
 /** /thu.html: every mode from its button to its end with bots as the class, the real projector page on the left and the real phone on the right. */
 import { expect, test, type Page } from "@playwright/test";
+import { warp } from "./m1.helpers";
 
 type V = Record<string, any>;
 /** a third pair of eyes: the room as the server tells it, and commands as the projector sends them */
@@ -146,5 +147,21 @@ test("the tea shop with bots: names, both matches' stations, orders, drinks", as
   await cmd({ t: "endQuestion" });
   const v = await until((x) => x.phase === "count", "the counts");
   expect(v.shops[0].sold + v.shops[1].sold).toBeGreaterThan(2);
+  expect(errors).toEqual([]);
+});
+
+test("the own phone plays by itself at one station and sells a cup, then the user takes over", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 860 });
+  const errors: string[] = [], seen = () => page.evaluate(() => { const d = document.querySelector<HTMLIFrameElement>("aside iframe")?.contentDocument; return { room: d?.querySelector<HTMLElement>("[data-testid=station]")?.dataset.room, sold: Number(d?.querySelector("[data-testid=sold] b")?.textContent ?? 0) }; });
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/thu.html?noGl&auto=giao");
+  await expect.poll(async () => (await seen()).room, { timeout: 30_000, message: "the phone stands at the counter" }).toBe("giao");
+  // nobody but the own phone hands out drinks in this shop
+  await expect.poll(async () => (await seen()).sold, { timeout: 45_000, message: "a cup is sold" }).toBeGreaterThan(0);
+  await page.getByTestId("auto").click();
+  await expect(page.getByTestId("auto")).toHaveAttribute("aria-pressed", "false");
+  const room = await page.evaluate(() => JSON.parse(sessionStorage.getItem("harre.host.here")!) as { code: string; hostKey: string });
+  await warp(room, 130_000, (v) => v.phase === "open");
+  await expect.poll(async () => (await seen()).room, { timeout: 10_000, message: "the shop closes" }).toBeUndefined();
   expect(errors).toEqual([]);
 });

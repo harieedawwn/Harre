@@ -12,6 +12,9 @@
   "drop": "Rớt mạng 5 bạn",
   "phone": "Điện thoại của cậu",
   "phone.wait": "Mở một phòng để vào chơi",
+  "auto": "Tự chơi",
+  "auto.off": "Tôi chơi",
+  "auto.station": "Quầy trà sữa",
   "full": "Toàn màn hình",
   "busy": "Đang mở phòng…",
   "err": "Chưa mở được phòng. Thử lại"

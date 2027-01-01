@@ -8,6 +8,8 @@ import { t } from "../../text/t";
 // words of a page nobody is linked to: vi.json travels to every phone
 import words from "../../text/lab.json";
 import { modeOf, MODES, type ModeId } from "../modes";
+import { TEA_STATIONS, type TeaStation } from "@harre/core";
+import { Auto } from "./auto";
 import { Class, MAX_BOTS, type Level, type Where } from "./bots";
 import s from "./lab.module.css";
 import { TEST_QUIZ } from "./quiz";
@@ -18,7 +20,11 @@ const HERE = "harre.host.here", LAST = "harre.host.room";
 const here = (): Where | null => { try { return JSON.parse(sessionStorage.getItem(HERE) ?? "null") as Where | null; } catch { return null; } };
 here() && sessionStorage.removeItem(HERE);
 
+/** /thu?auto=pha plays at once */
+const asked = new URLSearchParams(location.search).get("auto") as TeaStation | null;
+
 function Lab() {
+  const phone = useRef<HTMLIFrameElement>(null), hand = useRef<Auto | null>(null), [st, setSt] = useState<TeaStation>(asked && TEA_STATIONS.includes(asked) ? asked : "pha"), [auto, setAuto] = useState(false);
   const stage = useRef<HTMLIFrameElement>(null), cls = useRef<Class | null>(null);
   const [n, setN] = useState(24), [level, setLevel] = useState<Level>("mixed");
   const [room, setRoom] = useState<Where | null>(null), [state, setState] = useState<"" | "busy" | "err">("");
@@ -50,7 +56,7 @@ function Lab() {
     setState("busy");
     const old = here();
     const res = await fetch("/api/rooms", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode, ...(modeOf(mode)?.needsQuiz ? { quiz: TEST_QUIZ } : {}) }) }).catch(() => null);
-    if (!res?.ok) return setState("err");
+    if (!res?.ok) return void setState("err");
     const r = (await res.json()) as Where;
     if (old) void fetch(`/api/rooms/${old.code}/end`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ hostKey: old.hostKey }) }).catch(() => null);
     const v = JSON.stringify({ code: r.code, hostKey: r.hostKey });
@@ -58,13 +64,26 @@ function Lab() {
     localStorage.setItem(LAST, v);
     stage.current!.contentWindow!.location.reload(); // a reloaded projector page goes back into its room
     setState("");
+    return r.code;
   };
+  /** a hand that is already at this station goes on; another station needs a new room */
+  const watch = async (station: TeaStation) => {
+    setAuto(true);
+    if (hand.current?.station === station && hand.current.plays()) return hand.current.set(true);
+    hand.current?.stop();
+    hand.current = null;
+    if (want.current.n < 5) setN(5);
+    const code = await play("tea");
+    if (code) hand.current = new Auto(station, () => phone.current, () => (cls.current?.at.code === code ? cls.current : null)); else setAuto(false);
+  };
+  const mine = () => { hand.current?.set(false); setAuto(false); };
+  useEffect(() => { if (asked) void watch(st); return () => hand.current?.stop(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className={s.page}>
       <header className={s.bar}>
         <h1>{words.title}</h1>
         <div className={s.group} role="group" aria-label={words.play}>
-          {MODES.map((m) => <button key={m.id} type="button" disabled={state === "busy"} onClick={() => void play(m.id)}>{t(`mode.${m.id}.name`)}</button>)}
+          {MODES.map((m) => <button key={m.id} type="button" disabled={state === "busy"} onClick={() => { if (hand.current) { hand.current.stop(); hand.current = null; setAuto(false); } void play(m.id); }}>{t(`mode.${m.id}.name`)}</button>)}
         </div>
         <div className={s.group}>
           <span>{words.people}</span>
@@ -75,11 +94,15 @@ function Lab() {
           <button type="button" disabled={!room || !n} onClick={() => cls.current?.drop(5)}>{words.drop}</button>
           <button type="button" onClick={() => void stage.current?.contentDocument?.documentElement.requestFullscreen?.()}>{words.full}</button>
         </div>
+        <div className={s.group}>
+          <select aria-label={words["auto.station"]} value={st} onChange={(e) => { const x = e.target.value as TeaStation; setSt(x); if (auto) void watch(x); }}>{TEA_STATIONS.map((x) => <option key={x} value={x}>{t(`tea.st.${x}`)}</option>)}</select>
+          <button type="button" data-testid="auto" aria-pressed={auto} disabled={state === "busy"} onClick={() => (auto ? mine() : void watch(st))}>{words[auto ? "auto.off" : "auto"]}</button>
+        </div>
         <p role="status">{state && words[state]}</p>
       </header>
       <iframe ref={stage} className={s.stage} src="/host" title={words.title} allow="autoplay; fullscreen; clipboard-write" />
       <aside className={s.phone} aria-label={words.phone}>
-        {room ? <iframe key={room.code} src={`/#${room.code}`} title={words.phone} allow="autoplay; vibrate" /> : <p>{words["phone.wait"]}</p>}
+        {room ? <iframe ref={phone} key={room.code} src={`/#${room.code}`} title={words.phone} allow="autoplay; vibrate" /> : <p>{words["phone.wait"]}</p>}
       </aside>
     </div>
   );

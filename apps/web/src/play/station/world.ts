@@ -4,6 +4,7 @@
  */
 import * as THREE from "three";
 import type { TeaCup } from "@harre/core";
+import type { AvatarFactory } from "../../three/avatars";
 import { BagGeometry, film } from "../../three/tea/bag";
 import { Cup, WHOLE, type CupLook } from "../../three/tea/cup";
 import type { Kit } from "../../three/tea/kit";
@@ -83,7 +84,13 @@ export interface Spot { act: string; i: number; x: number; y: number; z: number;
 export interface Touch { act: string; i: number; from: THREE.Vector2; now: THREE.Vector2; at: number; moved: boolean; data?: unknown; used?: boolean }
 /** one movement shown without words: from … to, in this pose */
 export interface Lesson { id: string; pose: Pose; from: P3; to: P3; hold?: boolean }
-export interface Options { lost: () => void; /** the picture stays this coarse and is never given up (test, pictures) */ test?: number | undefined }
+export interface Options {
+  lost: () => void;
+  /** the picture stays this coarse and is never given up (test, pictures) */
+  test?: number | undefined;
+  /** a guest in somebody else's picture (the projector's look over a shoulder): their renderer, their people, their clock (`look`), this many px */
+  guest?: { re: THREE.WebGLRenderer; people: AvatarFactory; w: number; h: number };
+}
 
 const ray = new THREE.Raycaster();
 export abstract class World {
@@ -127,9 +134,9 @@ export abstract class World {
   readonly pins: { el: HTMLElement; at: P3 }[] = [];
 
   constructor(readonly box: HTMLElement, readonly kit: Kit, readonly desk: Desk, readonly o: Options) {
-    this.re = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance", stencil: false });
-    this.re.domElement.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none";
-    this.re.domElement.addEventListener("webglcontextlost", (e) => { e.preventDefault(); if (!this.gone) o.lost(); });
+    this.re = o.guest?.re ?? new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance", stencil: false });
+    if (!o.guest) this.re.domElement.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none";
+    if (!o.guest) this.re.domElement.addEventListener("webglcontextlost", (e) => { e.preventDefault(); if (!this.gone) o.lost(); });
     paint(desk.room.h, desk.room.c);
     this.hands = [new Hand(kit, desk.room.avatar, 1), new Hand(kit, desk.room.avatar, -1)];
     this.puffs = new THREE.InstancedMesh(kit.geo.puff, kit.solid, 7); this.puffs.visible = false; this.puffs.frustumCulled = false;
@@ -154,10 +161,11 @@ export abstract class World {
     first.traverse((o) => { o.frustumCulled = false; }); first.position.z = -6; this.scene.add(first); this.puffs.visible = true;
     await this.re.compileAsync(this.scene, this.cam);
     if (this.gone) return;
-    this.re.render(this.scene, this.cam);
+    if (!this.o.guest) this.re.render(this.scene, this.cam);
     first.removeFromParent();
     // three throws a program away with its last material: one cup stays in the cupboard until the end, or every new cup would cost a compile
     cups.slice(1).forEach((c) => c.dispose()); this.offs.push(() => cups[0]!.dispose()); this.puffs.visible = false;
+    if (this.o.guest) return;
     this.re.render(this.scene, this.cam);
     this.box.prepend(this.re.domElement);
     const c = this.re.domElement, on = <K extends keyof HTMLElementEventMap>(k: K, f: (e: HTMLElementEventMap[K]) => void) => { c.addEventListener(k, f); this.offs.push(() => c.removeEventListener(k, f)); };
@@ -177,14 +185,18 @@ export abstract class World {
     this.offs.forEach((f) => f());
     for (const t of this.things.values()) t.cup?.dispose();
     this.hands.forEach((h) => h.dispose()); this.filmMat.dispose(); this.bagGeo.paper.dispose(); this.bagGeo.clear.dispose(); this.blobs.geometry.dispose(); (this.blobs.material as THREE.Material).dispose();
-    this.re.dispose(); this.re.forceContextLoss(); this.re.domElement.remove();
+    if (!this.o.guest) { this.re.dispose(); this.re.forceContextLoss(); this.re.domElement.remove(); return; }
+    // the guest's own matter; shapes and materials of the kit are everybody's
+    this.puffs.dispose();
   }
+  /** a guest's next picture, drawn by whoever has the clock */
+  on(dt: number) { this.desk.tick(dt); this.step(dt); }
   private size() {
-    this.w = this.box.clientWidth; this.h = this.box.clientHeight;
+    const g = this.o.guest;
+    this.w = g ? g.w : this.box.clientWidth; this.h = g ? g.h : this.box.clientHeight;
     if (!this.w || !this.h) return;
     if (this.o.test) this.dpr = this.o.test;
-    this.re.setPixelRatio(Math.min(2, devicePixelRatio || 1) * this.dpr);
-    this.re.setSize(this.w, this.h, false);
+    if (!g) { this.re.setPixelRatio(Math.min(2, devicePixelRatio || 1) * this.dpr); this.re.setSize(this.w, this.h, false); }
     this.cam.aspect = this.w / this.h;
     this.cam.fov = (Math.atan(this.tall / 2 / DIST) * 360) / Math.PI;
     this.cam.updateProjectionMatrix();
@@ -255,21 +267,35 @@ export abstract class World {
     this.re.domElement.setPointerCapture(e.pointerId);
     const p = this.point(e), hit = this.spots.map((s) => { const q = this.at(p, s.z), a = Math.abs(q[0] - s.x) / (s.w / 2), b = Math.abs(q[1] - s.y) / (s.h / 2); return { s, d: Math.max(a, b) }; }).filter((x) => x.d <= 1).sort((a, b) => a.d - b.d)[0];
     this.lastTouch = this.t; this.lesson = null;
-    if (!hit) return;
-    this.touch = { act: hit.s.act, i: hit.s.i, from: p, now: p.clone(), at: this.t, moved: false };
+    if (hit) this.begin(hit.s, p);
+  }
+  private begin(s: Spot, p: THREE.Vector2) {
+    this.touch = { act: s.act, i: s.i, from: p, now: p.clone(), at: this.t, moved: false };
     this.desk.fx("touch");
     this.press(this.touch);
   }
-  private move(e: PointerEvent) { const t = this.touch; if (!t || !e.isPrimary) return; t.now = this.point(e); t.moved ||= Math.hypot((t.now.x - t.from.x) * this.w, (t.now.y - t.from.y) * this.h) > 16; this.drag(t); }
-  private up(e: PointerEvent) { const t = this.touch; if (!t || !e.isPrimary) return; this.lastTouch = this.t; this.touch = null; this.drop(t); }
+  private move(e: PointerEvent) { const t = this.touch; if (t && e.isPrimary) this.pulled(t, this.point(e)); }
+  private pulled(t: Touch, now: THREE.Vector2) { t.now = now; t.moved ||= Math.hypot((t.now.x - t.from.x) * this.w, (t.now.y - t.from.y) * this.h) > 16; this.drag(t); }
+  private up(e: PointerEvent) { if (e.isPrimary) this.letGo(); }
+
+  // ---------- the same fingers, moved by nobody's hand (ghost.ts)
+  /** no lessons while somebody else plays; the hand is on its way to this before it takes it */
+  ghost: { lead: { pose: Pose; at: P3 } | null } | null = null;
+  spot(act: string, i: number) { return this.spots.find((s) => s.act === act && s.i === i); }
+  take(act: string, i: number): boolean { const s = this.spot(act, i); if (this.touch || !s) return false; this.begin(s, this.seen([s.x, s.y, s.z])); return true; }
+  /** what is held goes `k` of the way from where it was taken to this point, a little over the straight line */
+  carry(to: P3, k: number) { const t = this.touch; if (!t) return; const q = this.seen(to), e = ease(k); this.pulled(t, new THREE.Vector2(t.from.x + (q.x - t.from.x) * e, t.from.y + (q.y - t.from.y) * e + 0.12 * Math.sin(Math.PI * e) * Math.min(1, Math.abs(q.x - t.from.x)))); }
+  letGo() { const t = this.touch; if (!t) return; this.lastTouch = this.t; this.touch = null; this.drop(t); }
+  private seen(p: P3) { const v = new THREE.Vector3(...p).project(this.cam); return new THREE.Vector2(v.x, v.y); }
 
   // ---------- the hand when nobody touches, and the one lesson of every movement
   /** set by frame(): what the hand does now */
   protected hold: { pose: Pose; at: P3; /** how far the thing reaches out to the side of the hand */ out?: number } | null = null;
-  learned(id: string) { if (this.lessons.has(id)) return; this.lessons.add(id); try { localStorage.setItem("harre.tea.seen", JSON.stringify([...this.lessons])); } catch { /* private window */ } }
+  learned(id: string) { if (this.ghost || this.lessons.has(id)) return; this.lessons.add(id); try { localStorage.setItem("harre.tea.seen", JSON.stringify([...this.lessons])); } catch { /* private window */ } }
   private guide(dt: number) {
     let doing: { pose: Pose; at: P3; out?: number; quick?: number } | null = this.hold; this.hold = null;
-    if (!doing && !this.touch && !this.desk.gate && this.desk.room.running() && this.t - this.lastTouch > 0.9) {
+    if (this.ghost) { this.lesson = null; if (!doing && this.ghost.lead) doing = { ...this.ghost.lead, quick: 0.085 }; }
+    else if (!doing && !this.touch && !this.desk.gate && this.desk.room.running() && this.t - this.lastTouch > 0.9) {
       if (!this.lesson) { const l = this.lessonNow(); if (l && !this.lessons.has(l.id)) this.lesson = { l, t: 0 }; }
       const q = this.lesson;
       if (q) { q.t += dt; const m = ease((q.t - 0.5) / 0.75), a = q.l.from, b = q.l.to; doing = { pose: q.l.pose, at: [a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m, a[2] + (b[2] - a[2]) * m + 0.06], quick: 0.11 }; if (q.t > 1.9) { this.learned(q.l.id); this.lesson = null; } }

@@ -46,10 +46,10 @@ export function teaWork(s: TeaShop, station: string, t: number, think: () => num
 
 const SIGNS = ["Trà sữa Bạn Thân", "Tiệm Tổ Ba", "Ngọt Vừa", "Tiệm Cuối Lớp", "Trà sữa Giờ Ra Chơi", "Ly To"];
 /** everybody in the room, whatever they are now */
-export function teaStep(v: TeaPlayerView, t: number, think: () => number, emotes: readonly string[]): TeaStep | null {
+export function teaStep(v: TeaPlayerView, t: number, think: () => number, emotes: readonly string[], /** a station somebody else wants */ keep?: string): TeaStep | null {
   if (v.pausedAt !== null || v.away) return null;
   if (v.phase === "setup" && v.team) {
-    const left = ["kho", "pha", "giao"].filter((st) => !v.team!.mates.some((m) => m.station === st));
+    const left = ["kho", "pha", "giao"].filter((st) => st !== keep && !v.team!.mates.some((m) => m.station === st));
     if (!v.team.station && left.length) return { key: `seat${left.length}`, k: "send", ms: 500 + some(2500), msg: { t: "teaSeat", station: left[some(left.length)] } };
     return v.team.naming && v.team.name === null && v.team.station === "pha" ? { key: "name", k: "send", ms: 1000 + some(3500), msg: { t: "teaName", name: `${SIGNS[some(SIGNS.length)]!} ${some(90) + 10}`.slice(0, 22) } } : null;
   }

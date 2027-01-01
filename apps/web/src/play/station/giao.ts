@@ -58,10 +58,12 @@ export class Giao extends World {
     this.look = [0, 0, 0]; this.asked = [-0.1, -0.85, 0]; this.idle = [1.34, 0.16, 2];
     const { sun, fill } = lights(6, 0, 0); sun.castShadow = false; this.scene.add(sun, sun.target, fill);
   }
-  override dispose() { this.dead = true; for (const a of [...this.people.map((p) => p.a), ...this.dressed.values()]) { a.root.removeFromParent(); a.dispose(); } this.factory?.release(); super.dispose(); this.bag.dispose(); this.paper?.dispose(); this.pane.geometry.dispose(); (this.pane.material as THREE.Material).dispose(); this.bulbM.dispose(); this.capM.dispose(); }
+  override dispose() { this.dead = true; for (const a of [...this.people.map((p) => p.a), ...this.dressed.values()]) { a.root.removeFromParent(); a.dispose(); } if (!this.o.guest) this.factory?.release(); super.dispose(); this.bag.dispose(); this.paper?.dispose(); this.pane.geometry.dispose(); (this.pane.material as THREE.Material).dispose(); this.bulbM.dispose(); this.capM.dispose(); }
 
   // ---------- people
   protected override async prepare() {
+    const host = this.o.guest?.people;
+    if (host) { this.factory = host; for (const g of this.desk.shop().seats) if (g) await this.dress(g); return this.crowd(0); }
     try {
       const [f, more] = await Promise.all([AvatarFactory.light(), loadIfPresent("/3d/avatar/moves.glb")]);
       // the dressing room's light set knows no walking
@@ -74,7 +76,7 @@ export class Giao extends World {
   }
   private async dress(g: TeaGuest) {
     const f = this.factory; if (!f || this.known.has(g.id)) return; this.known.add(g.id); this.sewing = true;
-    try { await f.need(g.avatar); if (this.dead) return; const a = f.spawn(g.avatar, g.name ?? "", { scale: GUEST.s, id: `g${g.id}` }); a.onGround = () => GUEST.y; a.mesh.castShadow = false; a.root.visible = false; this.scene.add(a.root); this.dressed.set(g.id, a); } catch { /* without a figure */ } finally { this.sewing = false; }
+    try { if (!this.o.guest) await f.need(g.avatar); if (this.dead) return; const a = f.spawn(g.avatar, g.name ?? "", { scale: GUEST.s, id: `g${g.id}` }); a.onGround = () => GUEST.y; a.mesh.castShadow = false; a.root.visible = false; this.scene.add(a.root); this.dressed.set(g.id, a); } catch { /* without a figure */ } finally { this.sewing = false; }
   }
   private welcome(g: TeaGuest, seat: number) {
     const a = this.dressed.get(g.id); if (!a) return; this.dressed.delete(g.id); a.root.visible = true;

@@ -5,9 +5,10 @@ import { teaBus } from "../../net/shops";
 import { t } from "../../text/t";
 import { ready } from "../ask/text";
 import { tugBus } from "../tug/bus";
-import type { RoomEvent, StationRoom } from "./desk";
+import type { Desk, RoomEvent, StationRoom } from "./desk";
 import Station from "./Station";
 import s from "./station.module.css";
+import type { World } from "./world";
 
 interface Props { view: TeaPlayerView; now: () => number; send: (m: object) => void }
 interface Line extends StationRoom { view(v: TeaPlayerView): void; open(): () => void }
@@ -37,15 +38,20 @@ function line(first: TeaPlayerView, p: { current: Props }): Line {
   };
 }
 
+/** on the test page /thu a hand of its own may play here (host/lab/auto.ts) */
+export interface Lab { station?: (desk: Desk | null, world: World | null) => void }
+const lab = (desk: Desk | null, world: World | null) => { if (parent !== window) try { (parent as Lab).station?.(desk, world); } catch { /* inside somebody else's page */ } };
+
 export default function Live(p: Props) {
   const last = useRef(p); last.current = p;
-  const [room] = useState(() => line(p.view, last)), seen = useRef(p.view);
+  const [room] = useState(() => line(p.view, last)), seen = useRef(p.view), desk = useRef<Desk | null>(null);
+  useEffect(() => () => lab(null, null), []);
   useEffect(() => room.open(), [room]);
   useEffect(() => { if (seen.current !== p.view) { seen.current = p.view; room.view(p.view); } }, [room, p.view]);
   const stop = p.view.pausedAt !== null || !!p.view.away;
   return (
     <div className={s.live}>
-      <Station room={room} />
+      <Station room={room} onDesk={(d) => lab((desk.current = d), null)} onWorld={(w) => lab(desk.current, w)} />
       {(stop || p.view.phase === "enter") && <p className={s.stop} role="status">{t(stop ? "tea.paused" : "tea.soon")}</p>}
     </div>
   );

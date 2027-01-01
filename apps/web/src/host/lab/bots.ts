@@ -3,7 +3,7 @@
  * dance, raise a hand and cheer in every mode. What is right they know from the quizzes, and which question stands from the projector's view:
  * they listen in with the key of the room this browser opened itself. Only for the test page.
  */
-import { orderCorrect, parseQuiz, randomAvatar, type Question, type Quiz, type TeaPlayerView, type TeaShop } from "@harre/core";
+import { orderCorrect, parseQuiz, randomAvatar, type AnyHostView, type Question, type Quiz, type TeaPlayerView, type TeaShop } from "@harre/core";
 import sample from "@harre/core/quiz/samples/sample-vi.json";
 import { DANCES, EMOTES } from "@harre/core/modes/hall/pace.js";
 import { TEST_QUIZ } from "./quiz";
@@ -45,6 +45,9 @@ function valueOf(q: Question | undefined, type: string, shown: { id: string; tex
   if (type === "multi") return ok && good.length ? good : [some(bad.length ? bad : ids)];
   return ok && good.length ? good[0]! : some(bad.length ? bad : ids);
 }
+
+/** what somebody of this level answers to a question on the phone */
+export const answerTo = (a: Q, level: Level) => valueOf(find(a), a.type, a.choices, rnd() < (level === "weak" ? 0.35 : level === "mixed" ? 0.85 : 0.97));
 
 class Bot {
   ws: WebSocket | null = null;
@@ -109,7 +112,7 @@ class Bot {
     if (mode === "tea" && v.phase !== "lobby") {
       const x = v as unknown as TeaPlayerView;
       if (this.hands > x.did) return; // the room has not answered yet
-      const s = teaStep(x, now - x.openAt, () => span(1500, 3800) * this.tempo, EMOTES);
+      const keep = this.c.keep, s = teaStep(x, now - x.openAt, () => span(1500, 3800) * this.tempo, EMOTES, keep && x.team?.mates.some((m) => m.id === keep.id) ? keep.station : undefined);
       if (!s) return this.stop();
       return this.soon(s.key, s.ms, () => {
         if (s.k === "do") this.send({ t: "tea", n: (this.hands = x.did + 1), do: s.do });
@@ -159,6 +162,11 @@ export class Class {
   level: Level = "mixed";
   /** the question on the projector */
   asked: (Q & { qid: string }) | null = null;
+  /** the projector's view, for who leads the room (auto.ts) */
+  view: AnyHostView | null = null;
+  /** tea: this station belongs to somebody who is not a bot */
+  keep: { id: string; station: string } | null = null;
+  cmd(c: object) { if (this.host?.readyState === 1) this.host.send(JSON.stringify(c)); }
   private bots: Bot[] = [];
   private skew = 0;
   private best = Infinity;
@@ -175,10 +183,11 @@ export class Class {
     const sync = () => ws.readyState === 1 && ws.send(JSON.stringify({ t: "sync", c: Date.now() }));
     ws.onopen = () => { for (let i = 0; i < 3; i++) window.setTimeout(sync, i * 400); };
     ws.onmessage = (e) => {
-      const m = JSON.parse(String(e.data)) as { t: string; c: number; s: number; view?: { shut?: unknown; question?: (Q & { qid: string }) | null } };
+      const m = JSON.parse(String(e.data)) as { t: string; c: number; s: number; view?: AnyHostView & { shut?: unknown; question?: (Q & { qid: string }) | null } };
       if (m.t === "sync") { const rtt = Date.now() - m.c; if (rtt < this.best) { this.best = rtt; this.skew = m.s + rtt / 2 - Date.now(); } }
       if (!m.view) return;
       if (m.view.shut) return this.close();
+      this.view = m.view;
       const q = m.view.question ?? null, fresh = q?.qid !== this.asked?.qid;
       this.asked = q;
       if (q && fresh) for (const b of this.bots) if (b.view) b.act();

@@ -6,6 +6,7 @@
 import { KEEPS } from "./quiz/keep.js";
 import { z } from "zod";
 import { EMOTES, HALL_STEPS } from "./modes/hall/pace.js";
+import { TANKS, TEA_STATIONS, TEA_TEAM, TEA_TEAMS_MAX } from "./modes/tea/rules.js";
 import { THEME_COLORS, THEME_GROUNDS } from "./theme.js";
 
 export const ROOM_CAP = 200;
@@ -702,6 +703,191 @@ export const CupPlayerView = z.object({
 });
 export type CupPlayerView = z.infer<typeof CupPlayerView>;
 
+// ---------- tea (two bubble tea shops against each other; docs/spec/tea.md) ----------
+export * from "./modes/tea/rules.js";
+export const TeaConfig = z.object({
+  /** bags are clear; off = they hide the cup */
+  clear: z.boolean(),
+  /** the teams name their shops; off = names from the safe list */
+  names: z.boolean(),
+});
+export type TeaConfig = z.infer<typeof TeaConfig>;
+export const DEFAULT_TEA_CONFIG: TeaConfig = { clear: false, names: true };
+/**
+ * setup = stations and names, all teams at once · tree = the host starts the next match · enter = both teams walk in · open = the match
+ * closing = after the gong · count = the counts, until the host goes on · podium
+ */
+export const TeaPhase = z.enum(["lobby", "setup", "tree", "enter", "open", "closing", "count", "podium", "ended"]);
+export type TeaPhase = z.infer<typeof TeaPhase>;
+const Station = z.enum(TEA_STATIONS);
+const DrinkShape = { tea: z.number().int().min(0).max(3), top: z.number().int().min(0).max(3), cov: z.number().int().min(0).max(2) };
+/** Somebody with an order. `id` is unique in a shop. Every time inside a shop is match time: server ms − `openAt`. */
+export const TeaGuest = z.object({
+  id: z.number(),
+  ...DrinkShape,
+  /** a pupil (player id, name), or null for the computer's people */
+  who: z.string().nullable(),
+  name: z.string().nullable(),
+  avatar: z.string(),
+  /** at the counter from this time on (they walk in during WALK_MS before it); null = not there yet */
+  sat: z.number().nullable(),
+  /** id of the finished cup meant for them */
+  made: z.number().nullable(),
+});
+export type TeaGuest = z.infer<typeof TeaGuest>;
+/** A finished cup. tray = waits for the lever · belt = with Giao · mach = in the packing machine · bag = packed. In the order they got there. */
+export const TeaCup = z.object({ id: z.number(), ...DrinkShape, at: z.enum(["tray", "belt", "mach", "bag"]), /** place among BAGS, for `bag` */ slot: z.number() });
+export type TeaCup = z.infer<typeof TeaCup>;
+export const TeaShop = z.object({
+  /** portions: 0–3 teas, 4–7 toppings, 8–10 covers */
+  tanks: z.array(z.number()),
+  /** tank the hose is in */
+  plug: z.number().nullable(),
+  /** the tea Pha chế is pouring, until that cup is finished or thrown away; its portions are still in the tanks */
+  brew: z.number().nullable(),
+  seats: z.array(TeaGuest.nullable()),
+  queue: z.array(TeaGuest),
+  cups: z.array(TeaCup),
+  /** when the packing machine lights up; null = it is empty */
+  readyAt: z.number().nullable(),
+  /** until when the way is shut: kho, pha, giao */
+  jam: z.array(z.number()),
+  /** a slow helper works here: kho, pha, giao */
+  help: z.array(z.boolean()),
+  /** null = covered (projector, last TEA_LAST_MS) */
+  sold: z.number().nullable(),
+  /** đồng, tips included; only from `count` on */
+  money: z.number().nullable(),
+  /** the last one who got their drink, for the picture */
+  left: z.object({ seat: z.number(), at: z.number(), guest: TeaGuest, tip: z.number() }).nullable(),
+  /** the last bag that went to the wrong person, and the last cup nobody had ordered */
+  no: z.object({ seat: z.number(), at: z.number() }).nullable(),
+  bin: z.object({ at: z.number(), ...DrinkShape }).nullable(),
+});
+export type TeaShop = z.infer<typeof TeaShop>;
+/** What a player did by hand. The phone shows it at once; the room answers with the whole shop. */
+export const TeaDo = z.discriminatedUnion("a", [
+  /** kho: the hose goes into this tank. Nothing happens to the questions: the one that is open stays */
+  z.object({ a: z.literal("plug"), tank: z.number().int().min(0).max(TANKS - 1).nullable() }),
+  /** pha: the first drop of a new cup. Real orders leave orders with this tea alone from now on */
+  z.object({ a: z.literal("pour"), tea: DrinkShape.tea }),
+  /** pha: the cup is finished (and covered): to the tray, or thrown away when nobody ordered it */
+  z.object({ a: z.literal("cup"), ...DrinkShape }),
+  /** pha: a cup that was begun goes into the bin with what is in it */
+  z.object({ a: z.literal("trash"), tea: DrinkShape.tea, top: DrinkShape.top.optional(), cov: DrinkShape.cov.optional() }),
+  /** giao: this cup into the packing machine, which starts by itself */
+  z.object({ a: z.literal("pack"), cup: z.number().int() }),
+  /** giao: this bag to this guest */
+  z.object({ a: z.literal("give"), cup: z.number().int(), guest: z.number().int() }),
+]);
+export type TeaDo = z.infer<typeof TeaDo>;
+/** why not: over, somebody else's station, no portion left, the way is shut or taken, no such cup or guest, faster than possible */
+export const TeaNo = z.enum(["closed", "station", "empty", "busy", "gone", "fast", "wrong"]);
+export type TeaNo = z.infer<typeof TeaNo>;
+export const TeaTeam = z.object({
+  /** in the order of TEA_STATIONS once `taken`; before that, and where nobody is, null */
+  seats: z.array(z.string().nullable()),
+  ids: z.array(z.string()),
+  /** "#7" = `tea.safe.7`; null = not yet */
+  name: z.string().nullable(),
+  /** the host has replaced it: the team cannot type another one */
+  fixed: z.boolean(),
+});
+export type TeaTeam = z.infer<typeof TeaTeam>;
+export const TeaHostView = z.object({
+  role: z.literal("host"),
+  hall: HallHost.optional(),
+  ...HostExtra,
+  mode: z.literal("tea"),
+  phase: TeaPhase,
+  code: z.string(),
+  title: z.string(),
+  theme: ThemeShape,
+  pack: z.string().nullable().default(null),
+  locked: z.boolean(),
+  players: z.array(Person),
+  cfg: TeaConfig,
+  /** questions a phone can answer with one tap */
+  fit: z.number(),
+  teams: z.array(TeaTeam),
+  at: z.number(),
+  until: z.number().nullable(),
+  /** everything stands still at this moment; every time in this view is moved on when it goes on */
+  pausedAt: z.number().nullable(),
+  /** the match runs from here to `closesAt` (server ms); known since `enter` */
+  openAt: z.number(),
+  closesAt: z.number(),
+  /** as in the duels (modes/cup/tree.ts): a side's `id` is the index in `teams`, `score` cups, `time` đồng of tips. `by`: score = cups, time = tips, tie = the decider */
+  rounds: z.array(z.object({ matches: z.array(CupMatch) })),
+  /** the running, next or last match in `duelOrder` */
+  cur: z.number(),
+  /** `tree`: the match before this one, whose winner has just gone on */
+  last: z.number().nullable(),
+  /** this is the decider */
+  decider: z.boolean(),
+  /** index in `teams` of both sides, and their shops from `enter` to `count` */
+  pair: Pair(z.number()).nullable(),
+  shops: Pair(TeaShop).nullable(),
+  /** `count`: who has won; null = equal, the decider follows */
+  winner: Slot.nullable(),
+  champion: z.number().nullable(),
+});
+export type TeaHostView = z.infer<typeof TeaHostView>;
+export const TeaPlayerView = z.object({
+  role: z.literal("play"),
+  hall: HallMe.optional(),
+  ...PlayExtra,
+  mode: z.literal("tea"),
+  phase: TeaPhase,
+  title: z.string(),
+  theme: ThemeShape,
+  pack: z.string().nullable().default(null),
+  me: z.object({ id: z.string(), name: z.string(), avatar: z.string() }),
+  cfg: TeaConfig,
+  until: z.number().nullable(),
+  pausedAt: z.number().nullable(),
+  openAt: z.number(),
+  closesAt: z.number(),
+  decider: z.boolean(),
+  /** both shops of the running or next match: for the class to choose from */
+  pair: Pair(z.string().nullable()).nullable(),
+  /** own team, also while another match runs; null = only a customer */
+  team: z
+    .object({
+      name: z.string().nullable(),
+      /** this phone may type a name now */
+      naming: z.boolean(),
+      /** everybody of the team, with the station they have taken */
+      mates: z.array(z.object({ id: z.string(), name: z.string(), avatar: z.string(), station: Station.nullable() })),
+      station: Station.nullable(),
+      /** still in the tournament */
+      alive: z.boolean(),
+    })
+    .nullable(),
+  /** whoever plays in this match (`enter` … `count`): which side, and the own shop. Everybody else is the class */
+  side: Slot.nullable(),
+  shop: TeaShop.nullable(),
+  /** number of the last `tea` message of this phone the room has dealt with */
+  did: z.number(),
+  /** own questions: for a player the next gate, for the class the bar. `ask` only from `enter` to `open` */
+  run: z.object({ n: z.number(), right: z.number(), ask: TugAsk.optional(), was: TugResult.optional() }),
+  /** only for the class */
+  guest: z
+    .object({
+      /** right answers, 0 … TEA_BAR */
+      bar: z.number(),
+      /** places per shop for somebody with a full bar */
+      free: Pair(z.number()),
+      /** the order that is open; `sat` as in TeaGuest: null = not at the counter yet */
+      order: z.object({ shop: Slot, ...DrinkShape, sat: z.number().nullable() }).nullable(),
+      /** the last drink this phone got; `n` counts them, so that a phone knows whether it was drunk */
+      drink: z.object({ n: z.number(), shop: z.string(), ...DrinkShape }).nullable(),
+    })
+    .nullable(),
+  champion: z.boolean(),
+});
+export type TeaPlayerView = z.infer<typeof TeaPlayerView>;
+
 // ---------- group splitter (class tool) ----------
 export const SplitPhase = z.enum(["lobby", "done", "ended"]);
 export type SplitPhase = z.infer<typeof SplitPhase>;
@@ -752,8 +938,8 @@ export type HallHostView = z.infer<typeof HallHostView>;
 export const HallPlayerView = z.object({ role: z.literal("play"), hall: HallMe.optional(), ...PlayExtra, mode: z.literal("hall"), phase: HallPhase, me: z.object({ id: z.string(), name: z.string(), avatar: z.string() }) });
 export type HallPlayerView = z.infer<typeof HallPlayerView>;
 
-export type AnyHostView = HostView | PickerHostView | PollHostView | WallHostView | TeamHostView | TugHostView | RaceHostView | CupHostView | SplitHostView | HallHostView;
-export type AnyPlayerView = PlayerView | PickerPlayerView | PollPlayerView | WallPlayerView | TeamPlayerView | TugPlayerView | RacePlayerView | CupPlayerView | SplitPlayerView | HallPlayerView;
+export type AnyHostView = HostView | PickerHostView | PollHostView | WallHostView | TeamHostView | TugHostView | RaceHostView | CupHostView | TeaHostView | SplitHostView | HallHostView;
+export type AnyPlayerView = PlayerView | PickerPlayerView | PollPlayerView | WallPlayerView | TeamPlayerView | TugPlayerView | RacePlayerView | CupPlayerView | TeaPlayerView | SplitPlayerView | HallPlayerView;
 
 // ---------- client → server ----------
 export const HostCmd = z.discriminatedUnion("t", [
@@ -802,7 +988,7 @@ export const HostCmd = z.discriminatedUnion("t", [
   z.object({ t: z.literal("bagClear") }),
   /** tug, in the lobby: length of the match, questions in an order of one's own */
   z.object({ t: z.literal("tugSettings"), minutes: TugMinutes.optional(), shuffle: z.boolean().optional() }),
-  /** tug and race: stop and go on; `endQuestion` ends it */
+  /** tug, race and tea: stop and go on; `endQuestion` ends it */
   z.object({ t: z.literal("pause"), on: z.boolean() }),
   z.object({ t: z.literal("raceSettings"), settings: RaceConfig.partial() }),
   /** race lobby: everybody in the lanes (the host's browser draws) */
@@ -821,6 +1007,13 @@ export const HostCmd = z.discriminatedUnion("t", [
   z.object({ t: z.literal("cupHold") }),
   /** cup: stop, back to the lobby with the same line */
   z.object({ t: z.literal("cupStop") }),
+  z.object({ t: z.literal("teaSettings"), settings: TeaConfig.partial() }),
+  /** tea lobby: all teams, at most three each (the host's browser draws). Who is in none is the class */
+  z.object({ t: z.literal("teaTeams"), teams: z.array(z.array(z.string().max(40)).max(TEA_TEAM)).max(TEA_TEAMS_MAX) }),
+  /** tea, before a match: another name from the safe list for this shop */
+  z.object({ t: z.literal("teaRename"), team: z.number().int().min(0).max(TEA_TEAMS_MAX - 1) }),
+  /** tea: stop, back to the lobby with the same teams */
+  z.object({ t: z.literal("teaStop") }),
   /** lobby: the whole class sits down and listens, or is free again */
   z.object({ t: z.literal("hallSit"), on: z.boolean() }),
   /** someone who sits walks up to the microphone */
@@ -837,7 +1030,7 @@ export const HostCmd = z.discriminatedUnion("t", [
     /** ids of the people who play; everyone else watches. Left out = everybody plays */
     roster: z.array(z.string().max(40)).min(1).max(ROOM_CAP).optional(),
     /** team per entry of `roster` (team modes) */
-    teams: z.array(z.number().int().min(0).max(TEAM_MAX - 1)).max(ROOM_CAP).optional(),
+    teams: z.array(z.number().int().min(0).max(Math.max(TEAM_MAX, TEA_TEAMS_MAX) - 1)).max(ROOM_CAP).optional(),
     settings: z.record(z.string().max(40), z.unknown()).optional(),
   }),
 ]);
@@ -870,6 +1063,14 @@ export const ClientMsg = z.discriminatedUnion("t", [
   z.object({ t: z.literal("pickTeam"), team: z.number().int().min(0).max(TEAM_MAX - 1) }),
   /** cup: back this side of the duel */
   z.object({ t: z.literal("back"), side: Slot }),
+  /** tea, `setup`: take this station; the first one has it */
+  z.object({ t: z.literal("teaSeat"), station: Station }),
+  /** tea, `setup`: name of the own shop, the last one counts. Refused words → `rejected` with qid "name" */
+  z.object({ t: z.literal("teaName"), name: z.string().max(60) }),
+  /** tea, a player in the match: `n` counts up from 1 in this match, one already handled does nothing (so it can be sent again) */
+  z.object({ t: z.literal("tea"), n: z.number().int().min(1).max(100_000), do: TeaDo }),
+  /** tea, the class with a full bar: this drink at this shop. No place → `rejected` with qid "order", reason "cap" */
+  z.object({ t: z.literal("teaOrder"), shop: Slot, ...DrinkShape }),
   /** hall: walk there. Forwarded to the projector, never saved */
   z.object({ t: z.literal("go"), x: HallByte, z: HallByte }),
   z.object({ t: z.literal("emote"), id: z.enum(EMOTES) }),
@@ -887,8 +1088,8 @@ export type ErrorCode = z.infer<typeof ErrorCode>;
 export const RejectReason = z.enum(["closed", "stale", "late", "dup", "invalid", "lateJoin", "rate", "cap", "early"]);
 export type RejectReason = z.infer<typeof RejectReason>;
 
-const PlayerViewAny = z.union([TeamPlayerView, TugPlayerView, RacePlayerView, CupPlayerView, PickerPlayerView, PollPlayerView, WallPlayerView, SplitPlayerView, HallPlayerView, PlayerView]);
-const HostViewAny = z.union([TeamHostView, TugHostView, RaceHostView, CupHostView, PickerHostView, PollHostView, WallHostView, SplitHostView, HallHostView, HostView]);
+const PlayerViewAny = z.union([TeamPlayerView, TugPlayerView, RacePlayerView, CupPlayerView, TeaPlayerView, PickerPlayerView, PollPlayerView, WallPlayerView, SplitPlayerView, HallPlayerView, PlayerView]);
+const HostViewAny = z.union([TeamHostView, TugHostView, RaceHostView, CupHostView, TeaHostView, PickerHostView, PollHostView, WallHostView, SplitHostView, HallHostView, HostView]);
 
 export const ServerMsg = z.discriminatedUnion("t", [
   /** dueIn = ms until the room moves on by itself (added by the shell): a phone that hears nothing by then asks whether its line is alive */
@@ -908,7 +1109,11 @@ export const ServerMsg = z.discriminatedUnion("t", [
   /** to a host that just connected: where everybody is */
   z.object({ t: z.literal("places"), at: z.record(z.string(), HallPlace) }),
   /** tug and race: the result of an answer, and the next question with it so that nobody waits */
-  z.object({ t: z.literal("judged"), ...TugResult.shape, right: z.number(), next: TugAsk }),
+  z.object({ t: z.literal("judged"), ...TugResult.shape, right: z.number(), next: TugAsk, /** tea, the class: the bar now */ bar: z.number().optional() }),
+  /** tea: one shop as it is now, to the projector and its three players. `did` = last action of this phone that is in it, `no` = why that one was refused */
+  z.object({ t: z.literal("shop"), side: Slot, shop: TeaShop, did: z.number().optional(), no: TeaNo.optional() }),
+  /** tea, to the class: free places per shop, at most one a second */
+  z.object({ t: z.literal("free"), free: Pair(z.number()) }),
   /** tug: where the rope is and the right answers of both teams; the projector ≤ 5 a second, phones ≤ 1 */
   z.object({ t: z.literal("rope"), pos: z.number(), right: z.tuple([z.number(), z.number()]) }),
   /** race, to everybody: somebody has answered and runs like this from now on */

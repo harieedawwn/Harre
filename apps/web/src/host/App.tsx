@@ -306,7 +306,7 @@ export function App() {
   }
 
   // everybody who can be on screen: players, watchers, and names without a phone in the teams
-  const seen = view ? [...view.players, ...("watchers" in view ? view.watchers : []), ...("cfg" in view && "teams" in view ? view.teams.flatMap((x) => x.members) : [])] : [];
+  const seen = view ? [...view.players, ...("watchers" in view ? view.watchers : []), ...("cfg" in view && "teams" in view ? view.teams.flatMap((x) => ("members" in x ? x.members : [])) : [])] : [];
   const looks = seen.map((p) => `${p.id}:${p.avatar}`).join();
   const codes = useMemo(() => new Map(seen.map((p) => [p.id, p.avatar])), [looks]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -326,7 +326,7 @@ export function App() {
 }
 
 /** Phases that end by themselves. In all others the class waits for the host. */
-const MOVES = new Set(["intro", "ready", "open", "closed", "hiding", "seeking", "wait", "enter", "turn", "result", "tie", "advance"]);
+const MOVES = new Set(["intro", "ready", "open", "closed", "hiding", "seeking", "wait", "enter", "turn", "result", "tie", "advance", "setup", "closing"]);
 const movesOn = (v: AnyHostView) => {
   if (!MOVES.has(v.phase) || ["poll", "wall"].includes(viewMode(v))) return false;
   const st = (v as { settings?: { introMs?: number; closedMs?: number } }).settings;

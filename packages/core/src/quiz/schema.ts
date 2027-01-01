@@ -6,6 +6,7 @@
  */
 import { z } from "zod";
 import { nearTime } from "./times.js";
+import { toKeep, type Keep } from "./keep.js";
 import { cleanText } from "../text-normalize.js";
 import { THEME_COLORS, THEME_GROUNDS, type QuizTheme } from "../theme.js";
 
@@ -54,6 +55,8 @@ const common = {
   timeSec: timeSec.optional(),
   points: z.enum(POINTS, { error: "points_invalid" }).optional(),
   explain: explain.nullable().optional(),
+  /** the round of the duels it is kept for; an unknown word is no mark */
+  keep: z.unknown().optional().transform(toKeep),
 };
 
 const choiceItem = z
@@ -148,6 +151,8 @@ interface QBase {
   timeMs: number;
   points: PointsMode;
   explain: Explain | null;
+  /** duels only: not before this round, or only when it is a tie */
+  keep?: Keep;
 }
 export interface Choice {
   id: string;
@@ -315,6 +320,7 @@ export function parseQuiz(raw: unknown, opts: ParseOptions = {}): ParseResult {
       timeMs: nearTime(q.timeSec ?? d.defaults.timeSec) * 1000,
       points: q.type === "info" ? "none" : (q.points ?? d.defaults.points),
       explain: q.explain && (q.explain.text || q.explain.image) ? { text: q.explain.text, image: q.explain.image ?? null } : null,
+      ...(q.keep && q.type !== "info" ? { keep: q.keep } : {}),
     };
     switch (q.type) {
       case "choice":

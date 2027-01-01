@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import sample from "./samples/sample-vi.json" with { type: "json" };
+import { quizToInput } from "./export.js";
+import { movable, speaksOfOthers } from "./movable.js";
 import { parseQuiz } from "./schema.js";
 import { onOffer } from "./times.js";
 
@@ -78,5 +80,30 @@ describe("quiz schema", () => {
     const r = parseQuiz({ harre: 1, title: "t", questions: [{ type: "info", prompt: "ả".repeat(301), timeSec: 2 }] });
     const got = r.ok ? [] : r.issues.map((i) => `${i.path}:${i.code}`);
     expect(got).toEqual(expect.arrayContaining(["questions[0].prompt:prompt_long", "questions[0].timeSec:time_range"]));
+  });
+});
+
+describe("kept for a round of the duels", () => {
+  const quiz = (keep?: unknown, type = "choice") => parseQuiz({ harre: 1, title: "T", questions: [{ type, prompt: "?", ...(type === "choice" ? { choices: ["a", "b"], answer: 0 } : { body: "x" }), ...(keep === undefined ? {} : { keep }) }] });
+  const mark = (keep?: unknown, type?: string) => { const r = quiz(keep, type); return r.ok ? r.quiz.questions[0]!.keep : r.issues; };
+  it("takes the four words, in Vietnamese too; anything else is no mark, never an error", () => {
+    expect(["quarter", "semi", "final", "tie", "Chung kết", "bán kết", "TỨ KẾT", "Câu phụ khi hòa", "semi-final"].map((x) => mark(x))).toEqual(["quarter", "semi", "final", "tie", "final", "semi", "quarter", "tie", "semi"]);
+    expect([undefined, null, "", "later", 3, ["final"], {}].map((x) => mark(x))).toEqual(Array(7).fill(undefined));
+    expect(mark("final", "info")).toBeUndefined();
+  });
+  it("is written to the file and read again; a quiz without marks has no such field", () => {
+    const r = quiz("final"), plain = quiz();
+    if (!r.ok || !plain.ok) throw new Error("quiz");
+    expect(parseQuiz(quizToInput(r.quiz))).toEqual(r);
+    expect(JSON.stringify([plain.quiz, quizToInput(plain.quiz)])).not.toContain("keep");
+  });
+});
+
+describe("may the letters move?", () => {
+  it.each(["Tất cả các đáp án trên", "Tất cả đều đúng", "Cả A và B", "A và C đúng", "A, B, C đều đúng", "Cả ba ý trên", "Cả 3 đáp án trên đều sai", "Không có đáp án nào đúng", "Không câu nào đúng", "Các phương án trên đều sai", "Đáp án khác", "Chỉ A", "Cả hai đều đúng", "$A$ và $B$", "B hoặc D", "Cả a và b đều đúng", "Cả hai", "Hai câu trên", "All of the above", "None of these", "Both A and C", "tất cả đều sai."])("no: %s", (x) => expect(speaksOfOthers(x)).toBe(true));
+  it.each(["Bóp nát quả cam", "Vitamin A", "Cả ba nước Đông Dương", "Nhóm máu O", "Cả lớp cùng hát", "$\\ce{H2SO4}$", "Tất cả học sinh", "Đúng", "Sai", "Hà Nội và Huế", "not a problem", "only a few", "ABCD", "Ca dao", "Ý nghĩa của bài thơ", "12", "", "Trên mặt đất"])("yes: %s", (x) => expect(speaksOfOthers(x)).toBe(false));
+  it("a picture that carries the answers under A, B, C, D keeps them", () => {
+    const of = (choices: string[]) => { const r = parseQuiz({ harre: 1, title: "T", questions: [{ type: "choice", prompt: "?", choices, answer: 0 }] }); if (!r.ok) throw new Error("quiz"); return movable(r.quiz.questions[0]!); };
+    expect([of(["A", "B", "C", "D"]), of(["x", "y", "z"]), of(["x", "Cả A và B"])]).toEqual([false, true, false]);
   });
 });

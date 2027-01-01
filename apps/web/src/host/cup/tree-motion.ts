@@ -2,15 +2,20 @@
  * What happens on the tree. The page has already drawn the result; a timeline shows how it came about and can be cut off at any moment:
  * then the result simply stands there. `data-hold` keeps a state from being seen before its moment (cup.module.css).
  */
-import type { CupPlace } from "@harre/core";
+import { HUSH_MS, type CupPlace } from "@harre/core";
 import { kOf, level, loadGsap } from "../motion";
 import { keyOf, nextOf, type Plan, type Spot } from "./layout";
 
 export type Kind = "still" | "draw" | "advance" | "next";
 interface Scene { root: HTMLElement; world: HTMLElement; plan: Plan; old: Plan | null; at: CupPlace; rounds: number; winner: 0 | 1 | null; late: boolean }
 
+/** how much faster than written the timeline after a duel runs */
+const paceOf = (late: boolean) => (late ? 0.72 : 1) / kOf(level());
+/** the loser is struck out at STRIKE (the line takes 0.4 s, whatever the pace), then nothing moves for HUSH_MS, then the winner sets out at GO + this (s of the timeline) */
+const STRIKE = 0.5, GO = 0.98;
+const hush = (late: boolean) => STRIKE + (0.4 + HUSH_MS / 1000) * paceOf(late) - GO;
 /** ms after a duel at which the winner lands in the next place (sound: `beatsOf`) */
-export const landAt = (late: boolean) => (kOf(level()) ? (late ? 2650 : 1900) * kOf(level()) : 200);
+export const landAt = (late: boolean) => (kOf(level()) ? ((1.9 + hush(late)) / paceOf(late)) * 1000 : 200);
 
 /** where the portraits of the line stood when the lobby went away */
 let line: { at: number; rects: Map<string, DOMRect> } | null = null;
@@ -47,7 +52,7 @@ export function play(kind: Kind, o: Scene): (() => void) | undefined {
     const lift = (at: number) => { t.call(() => { delete root.dataset.hold; }, [], at); if (words) t.from(words, { opacity: 0, y: 18, duration: 0.45, ease: "power3.out", clearProps: "opacity,transform" }, at); };
     const start = kind === "draw" ? draw : kind === "advance" ? advance : next;
     start();
-    t.timeScale((kind === "advance" && o.late ? 0.72 : 1) / k);
+    t.timeScale(kind === "advance" ? paceOf(o.late) : 1 / k);
 
     /** the portraits fly from the line of the lobby to their places, then the lines run towards the middle */
     function draw() {
@@ -67,8 +72,9 @@ export function play(kind: Kind, o: Scene): (() => void) | undefined {
       lift(2.75);
     }
 
-    /** close to the pair: one is struck out, the other goes on along the line and lands */
+    /** close to the pair: one is struck out, a moment in which nothing moves, the other goes on along the line and lands */
     function advance() {
+      const h = hush(o.late);
       const w = o.winner!, side = w ? "b" : "a", keyW = keyOf(o.at, side, o.rounds), to = nextOf(o.at, o.rounds), a = plan.spots.get(keyW)!, b = to ? plan.spots.get(to) : undefined, el = to ? card(to) : null;
       const near = [a, plan.spots.get(keyOf(o.at, w ? "a" : "b", o.rounds))!, ...(b && el ? [b] : [])];
       const W = world.offsetWidth, H = world.offsetHeight;
@@ -77,25 +83,25 @@ export function play(kind: Kind, o: Scene): (() => void) | undefined {
       t.set(world, { transformOrigin: "0 0", scale: z, x: W / 2 - (z * (x0 + x1)) / 2, y: H / 2 - (z * (y0 + y1)) / 2 }, 0);
       root.dataset.near = "";
       if (to) q(world, `[data-spot="${to}"]`)!.dataset.goal = "";
-      t.call(() => { delete root.dataset.near; }, [], 2.5);
+      t.call(() => { delete root.dataset.near; }, [], 2.5 + h);
       const third = o.at.r === o.rounds - 2 ? q(world, `[data-spot="3${o.at.i ? "b" : "a"}"]`) : null;
-      if (third) t.from([...third.querySelectorAll("[data-card],[data-name]")], { opacity: 0, duration: 0.5, clearProps: "opacity" }, 2.5);
-      t.call(() => { root.dataset.hold = "gone"; }, [], 0.5);
+      if (third) t.from([...third.querySelectorAll("[data-card],[data-name]")], { opacity: 0, duration: 0.5, clearProps: "opacity" }, 2.5 + h);
+      t.call(() => { root.dataset.hold = "gone"; }, [], STRIKE);
       if (b && el) {
         const way = q<SVGPathElement>(world, `[data-won="${keyW}"]`), pts = [mid(a), ...plan.ways.find((x) => x.key === keyW)!.pts, mid(b)] as const, [bx, by] = mid(b), go = { p: 0 };
         const pos = () => { const [x, y] = along(pts, go.p); gsap.set(el, { x: x - bx, y: y - by }); };
         t.set(el, { x: mid(a)[0] - bx, y: mid(a)[1] - by, scale: a.f / b.f, zIndex: 6 }, 0);
-        if (way) t.fromTo(way, { strokeDasharray: 1, strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.78, ease: "power2.inOut", clearProps: "all" }, 1);
-        t.to(go, { p: 1, duration: 0.72, ease: "power2.inOut", onUpdate: pos }, 0.98);
+        if (way) t.fromTo(way, { strokeDasharray: 1, strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.78, ease: "power2.inOut", clearProps: "all" }, GO + 0.02 + h);
+        t.to(go, { p: 1, duration: 0.72, ease: "power2.inOut", onUpdate: pos }, GO + h);
         // it grows only when it has left the two
-        t.to(el, { scale: 1.14, duration: 0.3, ease: "power2.inOut" }, 1.4);
+        t.to(el, { scale: 1.14, duration: 0.3, ease: "power2.inOut" }, 1.4 + h);
         // it falls into its place: the only bounce
-        t.to(el, { scale: 1, duration: 0.2, ease: "power3.in", clearProps: "all" }, 1.7);
+        t.to(el, { scale: 1, duration: 0.2, ease: "power3.in", clearProps: "all" }, 1.7 + h);
         const spot = q(world, `[data-spot="${to}"]`)!;
-        t.fromTo(spot, { y: 7 / z }, { y: 0, duration: 0.42, ease: "back.out(4)", clearProps: "transform" }, 1.9);
-        if (name(to!)) t.from(name(to!), { opacity: 0, duration: 0.25, clearProps: "opacity" }, 1.95);
+        t.fromTo(spot, { y: 7 / z }, { y: 0, duration: 0.42, ease: "back.out(4)", clearProps: "transform" }, 1.9 + h);
+        if (name(to!)) t.from(name(to!), { opacity: 0, duration: 0.25, clearProps: "opacity" }, 1.95 + h);
       }
-      t.to(world, { scale: 1, x: 0, y: 0, duration: 0.95, ease: "power3.inOut", clearProps: "all" }, 2.55);
+      t.to(world, { scale: 1, x: 0, y: 0, duration: 0.95, ease: "power3.inOut", clearProps: "all" }, 2.55 + h);
     }
 
     /** the columns give room to the new round, then the next two are lifted and named */

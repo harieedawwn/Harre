@@ -304,12 +304,12 @@ async function toolMode(mode) {
   return note || "ok";
 }
 
-/** 42 phones, 8 of them drawn: every duel to the champion, scores and winners worked out here; the others back somebody, one fighter loses the line */
+/** 42 phones, 8 of them drawn: every duel to the champion, scores, deciding questions and winners worked out here; the others back somebody and answer too, one fighter loses the line */
 async function duels() {
   const host = await room("cup", { clock: 15, answer: 3, pace: "fast", auto: false }), ps = await fill(host), by = Object.fromEntries(ps.map((p) => [p.id, p]));
   /** the tree of the room in the order of its duels: left and right half in turn, round by round */
   const cur = (v) => { const all = v.rounds.flatMap(({ matches: l }) => (l.length === 1 ? l : l.map((_, k) => l[(k >> 1) + (k % 2) * (l.length / 2)]))); return all[v.cur]; };
-  const fighters = ps.slice(0, 8), fan = {}, count = { questions: 0, messages: 0 };
+  const fighters = ps.slice(0, 8), fan = {}, count = { questions: 0, messages: 0, ties: 0 };
   host.send({ t: "cupLine", ids: fighters.slice(0, 1).map((p) => p.id) });
   await host.until((v) => v.line.length === 1, "one drawn");
   host.send({ t: "start" });
@@ -322,6 +322,7 @@ async function duels() {
   for (let d = 0; d < 7; d++) {
     await host.until((v) => v.phase === "bracket" && v.cur === d, `duel ${d + 1}`);
     const m = cur(host.view), A = by[m.a.id], B = by[m.b.id], me = `cup duel ${d + 1}`, pts = [0, 0], time = [0, 0], back = {};
+    let decided = null;
     if (!alive.includes(m.a.id) || !alive.includes(m.b.id)) bad(me, "somebody who is out fights again");
     await sleep(60);
     for (const p of ps) if (p !== A && p !== B) { back[p.id] = p.i % 2; p.send({ t: "back", side: p.i % 2 }); count.messages++; }
@@ -333,31 +334,44 @@ async function duels() {
     for (let last = ""; ; ) {
       await host.until((v) => v.phase === "advance" || (v.phase === "open" && v.question.qid !== last), "the next question", 30000);
       if (host.view.phase === "advance") break;
-      const { question: q, ask } = host.view, n = ++count.questions;
+      const { question: q, ask } = host.view, n = ++count.questions, tie = host.view.duel.ties;
+      // the answers change places: the right one is found by its words
+      const yes = q.choices.find((c) => c.text === "BẢNG đúng").id, no = q.choices.find((c) => c.id !== yes).id;
       last = q.qid;
+      count.ties += tie ? 1 : 0;
       if (/"correct"/.test(JSON.stringify(host.view))) bad(me, "the answer is on the wire");
-      const plan = [A, B].map((p, i) => ({ p, ok: (p.i * 3 + n * (i + 2)) % 7 < 4, skip: (p.i + n) % 9 === 8, d: 120 + ((p.i * 53 + n * 29) % 600) }));
+      const plan = [A, B].map((p, i) => ({ p, ok: (p.i * 3 + n * (i + 2)) % 7 < 4, skip: (p.i + n) % 9 === 8, d: 300 + ((p.i * 53 + n * 29) % 600) }));
+      if (tie === 1) for (const x of plan) Object.assign(x, { ok: true, skip: false, d: 400 }); // as fast as each other: another question follows, unless the line was 0.1 s slower
       if (d === 1 && n % 4 === 0) { A.ws.close(); await sleep(40); await A.open(); }
       if (n === 3) { host.send({ t: "cupPause", on: true }); await host.until((v) => v.pausedAt, "the pause"); await sleep(400); host.send({ t: "cupPause", on: false }); await host.until((v) => !v.pausedAt, "the end of the pause"); }
-      const stand = host.view.ask.standAt;
+      const stand = host.view.ask.standAt, class_ = ps.filter((p) => p !== A && p !== B);
+      const crowd = Promise.all(class_.map(async (p) => { await sleep(Math.max(0, stand + 20 + p.i * 3 - Date.now())); p.answer(null, q.qid, (p.i + n) % 3 ? yes : no, 20 + p.i * 3); count.messages++; }));
       await Promise.all(plan.map(async ({ p, ok, skip, d: ms }) => {
         await sleep(Math.max(0, stand + ms - Date.now()));
-        if (!skip) { p.answer(null, q.qid, ok ? "a" : "b", ms); count.messages++; }
+        if (!skip) { p.answer(null, q.qid, ok ? yes : no, ms); count.messages++; }
       }));
+      await crowd;
       await host.until((v) => v.phase === "result", "the result");
       if (n % 5 === 0) await host.open(); // the teacher reloads
       const r = host.view.result ?? null;
-      plan.forEach(({ ok, skip }, i) => { pts[i] += ok && !skip ? 3 : -1; /* all of them answer in the first second of the ring */ time[i] += skip ? ask.closesAt - ask.standAt : plan[i].p.acks[q.qid] ?? 0; });
+      for (const p of class_) if ((p.i + n) % 3) fan[p.id] = (fan[p.id] ?? 0) + 1;
+      plan.forEach(({ ok, skip }, i) => { pts[i] += tie ? 0 : ok && !skip ? 3 : -1; /* all of them answer in the first second of the ring */ time[i] += skip ? ask.closesAt - ask.standAt : plan[i].p.acks[q.qid] ?? 0; });
       if (r) eq(me, "right and wrong", r.right, plan.map((x) => x.ok && !x.skip));
+      if (r) eq(me, "the class", r.crowd, { n: 40, right: class_.filter((p) => (p.i + n) % 3).length });
+      if (tie) {
+        const [a, b] = plan.map(({ p, ok, skip }) => (ok && !skip ? Math.round(p.acks[q.qid] / 10) : Infinity));
+        decided = a === b || Math.abs(a - b) < 10 ? null : a < b ? 0 : 1;
+        if (r) eq(me, "deciding question", r.tie.win, decided);
+      }
       const now = cur(host.view);
       eq(me, "scores", [now.a.score, now.b.score], pts);
       await sleep(60);
       if (A.view.pair?.[0].score !== pts[0] || ps[40].view.pair?.[1].score !== pts[1]) bad(me, "a phone shows another score");
     }
-    const end = cur(host.view), win = pts[0] !== pts[1] ? (pts[0] > pts[1] ? 0 : 1) : time[1] < time[0] ? 1 : 0;
+    const end = cur(host.view), win = pts[0] !== pts[1] ? (pts[0] > pts[1] ? 0 : 1) : decided ?? (time[1] < time[0] ? 1 : 0);
     eq(me, "winner", end.winner, win);
-    if (pts[0] === pts[1]) eq(me, "decided by the time", end.by, "time");
-    for (const [id, side] of Object.entries(back)) if (side === win) fan[id] = (fan[id] ?? 0) + 1;
+    eq(me, "decided by", end.by, pts[0] !== pts[1] ? "score" : decided === null ? "time" : "tie");
+    for (const [id, side] of Object.entries(back)) if (side === win) fan[id] = (fan[id] ?? 0) + 3;
     alive = alive.filter((id) => id !== (win ? A : B).id);
     host.send({ t: "next" });
     await host.until((v) => v.phase !== "advance", "what comes after");
@@ -370,7 +384,7 @@ async function duels() {
   const max = Math.max(...ps.map((p) => p.max));
   if (max > 1024) bad("cup", `a phone frame of ${max} bytes`);
   host.ws.close(); ps.forEach((p) => p.ws.close());
-  return `7 duels, ${count.questions} questions, ${count.messages} messages from phones, largest phone frame ${max} B`;
+  return `7 duels, ${count.questions} questions (${count.ties} deciding), ${count.messages} messages from phones, largest phone frame ${max} B`;
 }
 
 /** every pair of modes, in both orders, with the same people; typed names of the picker must not follow into a quiz */

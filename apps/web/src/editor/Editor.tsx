@@ -1,6 +1,6 @@
 /** Quiz editor: question list, the edited question, and the projector tile as the class will see it. */
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
-import { CHOICE_IDS, questionImages, resolveTheme, THEME_COLORS, TIMES, type Choice, type Question, type Quiz, type QuizIssue, type Region } from "@harre/core";
+import { CHOICE_IDS, KEEPS, questionImages, resolveTheme, THEME_COLORS, TIMES, type Choice, type Keep, type Question, type Quiz, type QuizIssue, type Region } from "@harre/core";
 import { newId, withIds } from "@harre/core/quiz/library.js";
 import { importJsonText, importZip, issuesReport } from "@harre/core/quiz/import.js";
 import { MediaPack } from "../net/media";
@@ -37,7 +37,7 @@ function newQ(type: Kind, n: number): Question {
 function convert(q: Question, type: Kind): Question {
   const n = newQ(type, 1);
   const choices = q.type === "choice" || q.type === "multi" ? q.choices : null;
-  const out = { ...n, qid: q.qid, id: q.id, prompt: q.prompt, image: q.image, timeMs: q.timeMs, explain: q.explain } as Question;
+  const out = { ...n, qid: q.qid, id: q.id, prompt: q.prompt, image: q.image, timeMs: q.timeMs, explain: q.explain, ...(q.keep && type === "choice" ? { keep: q.keep } : {}) } as Question;
   if (out.type === "order" && choices) out.items = [...choices.map((c) => c.text), "", "", ""].slice(0, Math.max(3, Math.min(6, choices.length)));
   if (type === "info") out.points = "none";
   else out.points = q.points === "none" ? "standard" : q.points;
@@ -544,6 +544,13 @@ function QuestionForm({ i, n, q, img, onPatch, setQ, drop, onType, onMove, onDel
       )}
       {q.type !== "info" && (
         <div className={s.field}>{t("editor.time")}<Seconds ms={q.timeMs} onChange={(timeMs) => onPatch({ timeMs })} /></div>
+      )}
+      {q.type === "choice" && (
+        <label className={s.keep}><span>{t("editor.keep")}</span>
+          <select data-testid="q-keep" data-none={!q.keep || undefined} value={q.keep ?? ""} onChange={(e) => onPatch({ keep: (e.target.value || undefined) as Keep | undefined })}>
+            {(["", ...KEEPS] as const).map((k) => <option key={k} value={k}>{t(`cup.level.${k || "none"}`)}</option>)}
+          </select>
+        </label>
       )}
       <label className={s.field}>{t("editor.explain")}
         <textarea rows={2} maxLength={1500} value={q.explain?.text ?? ""} onChange={(e) => onPatch({ explain: e.target.value || q.explain?.image ? { text: e.target.value, image: q.explain?.image ?? null } : null })} />

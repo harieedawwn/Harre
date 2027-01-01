@@ -36,6 +36,16 @@ function phone(ui: Page, seen: Set<string>) {
   };
 }
 const start = (host: Page) => host.getByRole("button", { name: v["lobby.hostStart"]! }).click();
+/** A second projector on the socket: it knows the words of the answers, which change places each time, and keeps every frame. */
+async function eye(room: { code: string; hostKey: string }, see: (v: any) => void = () => {}) {
+  const ws = new WebSocket(`ws://127.0.0.1:8787/ws/${room.code}?role=host&key=${room.hostKey}`), e = { v: null as any, raw: [] as string[], ws,
+    /** the place (0 = A) of an answer that starts so */
+    at: (text: string) => e.v.question.choices.findIndex((c: { text: string }) => c.text.startsWith(text)) as number,
+    send: (m: object) => ws.send(JSON.stringify(m)) };
+  ws.addEventListener("message", (m) => { const d = JSON.parse(String(m.data)); if (d.t === "host") { e.v = d.view; e.raw.push(String(m.data)); see(d.view); } });
+  await expect.poll(() => !!e.v).toBe(true);
+  return e;
+}
 const podium = (host: Page) => async () => prints(host).isVisible();
 
 test("cup: two are drawn, one duel to the champion; a watcher backs and cheers; every step is on time", async ({ browser }) => {
@@ -76,8 +86,7 @@ test("cup: two are drawn, one duel to the champion; a watcher backs and cheers; 
     new MutationObserver(look).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-step"] });
   });
   const asks: Record<string, number>[] = [];
-  const spy = new WebSocket(`ws://127.0.0.1:8787/ws/${room.code}?role=host&key=${room.hostKey}`);
-  spy.addEventListener("message", (e) => { const m = JSON.parse(String(e.data)) as { t: string; view?: { phase: string; ask: Record<string, number> | null } }; if (m.view?.phase === "open" && m.view.ask && asks.at(-1)?.at !== m.view.ask.at) asks.push(m.view.ask); });
+  const spy = await eye(room, (v) => { if (v.phase === "open" && v.ask && asks.at(-1)?.at !== v.ask.at) asks.push(v.ask); });
   await begin.click();
   await expect(host.getByTestId("bracket")).toBeVisible();
   await expect(phones[0]!.getByText(v["cup.youNext"]!)).toBeVisible();
@@ -88,8 +97,11 @@ test("cup: two are drawn, one duel to the champion; a watcher backs and cheers; 
   await expect(phones[0]!.locator("[data-pad]").first()).toBeDisabled();
   await expect(host.getByTestId("fans-1")).toHaveText(fill("cup.fans", { n: 1 }));
   await phones[2]!.locator('[data-emote="clap"]').click();
-  await phones[0]!.locator('[data-pad][data-i="1"]').click(); // waits until they wake
-  await phones[1]!.locator('[data-pad][data-i="0"]').click();
+  const pad = (i: number, text: string) => phones[i]!.locator(`[data-pad][data-i="${spy.at(text)}"]`);
+  await pad(2, "Đúng").click(); // waits until they wake; whoever watches answers too
+  await pad(0, "Sai").click();
+  await pad(1, "Đúng").click();
+  await expect(host.getByTestId("crowd")).toHaveText(fill("cup.crowd", { n: 100 }));
   await expect(host.getByTestId("score-1")).toHaveText("3");
   await expect(host.getByTestId("score-0")).toHaveText("−1");
   await expect(phones[1]!.getByText(v["cup.right"]!, { exact: true })).toBeVisible();
@@ -102,13 +114,13 @@ test("cup: two are drawn, one duel to the champion; a watcher backs and cheers; 
   await host.waitForTimeout(1300);
   expect(await host.getByTestId("duel-clock").textContent()).toBe(clock);
   await host.getByRole("button", { name: v["cup.resume"]!, exact: true }).click();
-  const tap = async (i: number, pad: number) => { const l = phones[i]!.locator(`[data-pad][data-i="${pad}"]:enabled`); if (await l.isVisible().catch(() => false)) await l.click({ timeout: 800 }).catch(() => {}); };
-  await expect.poll(async () => { await tap(0, 1); await tap(1, 0); return host.getByTestId("champion").isVisible(); }, { timeout: 60_000, intervals: [100] }).toBe(true);
+  const tap = async (i: number, text: string) => { if (!spy.v.question) return; const l = phones[i]!.locator(`[data-pad][data-i="${spy.at(text)}"]:enabled`); if (await l.isVisible().catch(() => false)) await l.click({ timeout: 800 }).catch(() => {}); };
+  await expect.poll(async () => { await tap(0, "Sai"); await tap(1, "Đúng"); return host.getByTestId("champion").isVisible(); }, { timeout: 60_000, intervals: [100] }).toBe(true);
   // the champion lands in the middle of the tree first
   await expect(host.locator('[data-spot="top"]')).toHaveCount(0);
   await expect(host.getByTestId("champion")).toHaveText("Bình");
   await expect(phones[1]!.getByText(v["cup.youChampion"]!)).toBeVisible();
-  await expect(phones[2]!.getByText(fill("cup.yourFans", { n: 1 }))).toBeVisible();
+  await expect(phones[2]!.getByText(fill("cup.yourFans", { n: 3 + 1 }))).toBeVisible(); // three for the winner, one for the right answer
   await assertNoOverflowOrClip(host);
   const seen = await host.evaluate(() => (window as unknown as { seen: [string, number][] }).seen);
   // the first question ran undisturbed
@@ -116,7 +128,7 @@ test("cup: two are drawn, one duel to the champion; a watcher backs and cheers; 
   expect(first("answers") - a.ansAt!, "answers on time").toBeLessThan(100);
   expect(first("answers") - a.ansAt!).toBeGreaterThan(-20);
   expect(Math.abs(first("read") - a.at!), "question on time").toBeLessThan(100);
-  spy.close();
+  spy.ws.close();
   expect(errors).toEqual([]);
 });
 
@@ -142,6 +154,7 @@ for (const n of [5, 8])
     for (const b of bots) await b.connect();
     const moves = () => host.evaluate(() => (window as unknown as { moves: number }).moves);
     const press = (k: string) => host.getByRole("button", { name: v[k]!, exact: true }).click();
+    await expect(host.locator("[data-person]")).toHaveCount(n);
     await host.getByTestId("cup-draw").click();
     await expect(host.getByTestId("cup-count")).toHaveText(String(n));
     await press("cup.start");
@@ -153,7 +166,8 @@ for (const n of [5, 8])
     expect(await moves()).toBeGreaterThan(0);
     const drawn = await moves();
     // the first duel is fought: the one on the left answers right
-    const answer = () => { for (const b of bots) { const w = b.view; if (w?.question && !w.answered && w.openAt <= Date.now()) b.ws.send(JSON.stringify({ t: "answer", qid: w.question.qid, value: w.side ? "b" : "a", elapsed: 300 })); } };
+    const spy = await eye(room);
+    const answer = () => { for (const b of bots) { const w = b.view; if (w?.question && w.side !== null && !w.answered && w.openAt <= Date.now() && spy.v.question?.qid === w.question.qid) b.ws.send(JSON.stringify({ t: "answer", qid: w.question.qid, value: "ab"[spy.at(w.side ? "Sai" : "Đúng")], elapsed: 300 })); } };
     const names = (await head.locator("b").allTextContents());
     await press("cup.go");
     await press("cup.skipEnter");
@@ -168,6 +182,7 @@ for (const n of [5, 8])
     await expect.poll(() => treeOf(host)).toEqual(before);
     await host.waitForTimeout(600);
     expect(await moves()).toBe(0);
+    spy.ws.close();
     // the others have left: whoever stands first goes on
     for (const b of bots) b.close();
     const duels = n === 5 ? 4 : 8, at = async (i: number) => expect(host.getByTestId("bracket")).toContainText(fill("cup.match", { i, n: duels }));
@@ -189,6 +204,110 @@ for (const n of [5, 8])
     await expect(host.getByTestId("champion")).toBeVisible();
     expect(errors).toEqual([]);
   });
+
+test("cup: four people to the champion with kept questions; two ties, the class answers, the projector and a fighter come back in the middle", async ({ browser }) => {
+  test.setTimeout(150_000);
+  const errors: string[] = [];
+  const ask = (name: string, n: number, keep?: string) => Array.from({ length: n }, (_, i) => ({ type: "choice", prompt: `${name} ${i + 1}`, ...(keep ? { keep } : {}), choices: [{ text: "Đúng", correct: true }, { text: "Sai" }, { text: "Sai nữa" }] }));
+  const quiz = { harre: 1, title: "Để dành", questions: [...ask("Thường", 14), ...ask("Chung kết", 7, "final"), ...ask("Hoà", 2, "tie")] };
+  const room = await createRoom({ mode: "cup", quiz, settings: { clock: 15, answer: 3, pace: "fast", auto: false } });
+  const host = await hostPage(browser, room, { motion: "high" });
+  watch(host, "host", errors);
+  const bots = ["Hùng", "Bình", "Chi", "Dũng", "Lan", "Minh"].map((n, i) => new Bot(room.code, n, "silent", i));
+  for (const b of bots) await b.connect();
+  const asked: { duel: number; tie: number; prompt: string }[] = [];
+  let last = "";
+  /** the first duel: both right and equally fast, then a deciding question alike, then one 0.5 s apart; the others: the left one right, the right one wrong */
+  const spy = await eye(room, (v) => {
+    if (v.phase !== "open" || v.question.qid === last) return;
+    last = v.question.qid;
+    const { cur, duel: { ties } } = v, m = v.rounds[cur < 2 ? 0 : 1].matches[cur < 2 ? cur : 0];
+    asked.push({ duel: cur, tie: ties, prompt: v.question.prompt });
+    const letter = (ok: boolean) => "abc"[v.question.choices.findIndex((c: { text: string }) => (c.text === "Đúng") === ok)];
+    for (const b of bots) {
+      const side = [m.a.id, m.b.id].indexOf(b.playerId), ms = side < 0 ? 150 : cur || ties < 2 || !side ? 500 : 1000;
+      const ok = side < 0 ? b.idx % 2 === 0 : !cur || !side;
+      setTimeout(() => b.ws.send(JSON.stringify({ t: "answer", qid: v.question.qid, value: letter(ok), elapsed: ms })), Math.max(0, v.ask.standAt + ms - Date.now()));
+    }
+  });
+  const press = (k: string) => host.getByRole("button", { name: v[k]!, exact: true }).click();
+  spy.send({ t: "cupLine", ids: bots.slice(0, 4).map((b) => b.playerId) });
+  await expect(host.getByTestId("cup-count")).toHaveText("4");
+  await expect(host.getByTestId("cup-fit").first()).toContainText(fill("cup.keptFinal", { n: 7 }));
+  await press("cup.start");
+  for (let d = 0; d < 3; d++) {
+    await expect(host.getByTestId("next-pair")).toBeVisible();
+    await press("cup.go");
+    await press("cup.skipEnter");
+    const left = host.getByTestId("won");
+    if (!d) {
+      await expect(host.getByTestId("crowd")).toHaveText(/\d+%/, { timeout: 10_000 });
+      await expect(host.getByTestId("tie")).toHaveText(fill("cup.tieN", { n: 1 }), { timeout: 40_000 });
+      await expect(host.getByTestId("fine")).toBeVisible();
+      await expect(host.getByTestId("tie")).toHaveText(v["cup.tieClose"]!, { timeout: 15_000 });
+      await expect(host.getByTestId("time-0")).toHaveText(/^0,\d\d\ss$/);
+      await assertNoOverflowOrClip(host);
+      // the projector and the one on the left are gone for a moment; the duel stands where it stood
+      await Promise.all([host.reload(), (async () => { const b = bots.find((x) => x.view.side === 0)!; b.close(); await b.connect(); })()]);
+      await expect(host.getByTestId("tie")).toHaveText(new RegExp(`${fill("cup.tieN", { n: 2 })}|${fill("cup.tieFaster", { name: ".+", n: "0,[45]\\d" })}`), { timeout: 15_000 });
+      await expect(host.getByTestId("time-0")).toHaveAttribute("data-win", "true", { timeout: 15_000 });
+      expect(spy.v.result.tie.win).toBe(0);
+    }
+    await expect(left).toBeVisible({ timeout: 40_000 });
+    await press("q.hostNext");
+  }
+  await expect(host.getByTestId("champion")).toBeVisible();
+  const final = spy.v.rounds[1].matches[0];
+  expect(spy.v.rounds[0].matches.map((m: { winner: number; by: string }) => [m.winner, m.by])).toEqual([[0, "tie"], [0, "score"]]);
+  expect(spy.v.champions).toEqual([final.a.id]);
+  const words = (duel: number, tie = false) => asked.filter((x) => x.duel === duel && !!x.tie === tie).map((x) => x.prompt);
+  expect(words(0, true).sort()).toEqual(["Hoà 1", "Hoà 2"]);
+  expect([...words(0), ...words(1)].filter((x) => !x.startsWith("Thường")), "kept questions stay away from the semifinals").toEqual([]);
+  expect(words(2).filter((x) => !x.startsWith("Chung kết"))).toEqual([]);
+  expect(new Set(asked.map((x) => x.prompt)).size, "nothing comes twice").toBe(asked.length);
+  // who watched and answered right: one point each time, three for the winner
+  const lan = bots[4]!.view.fanPoints;
+  expect(lan).toBeGreaterThanOrEqual(asked.length - 1);
+  expect(spy.raw.filter((x) => JSON.parse(x).view.phase === "open" && /"correct"|"level"|"mark"/.test(x))).toEqual([]);
+  for (const b of bots) { expect(b.frames.filter((x) => /Thường|Chung kết|Đúng|"correct"/.test(x))).toEqual([]); b.close(); }
+  spy.ws.close();
+  expect(errors).toEqual([]);
+});
+
+test("cup: questions are kept in the lobby, dealt by the app, changed with one press, and the browser remembers them for the quiz", async ({ browser }) => {
+  const errors: string[] = [];
+  const quiz = { harre: 1, title: "Bộ để dành", questions: Array.from({ length: 24 }, (_, i) => ({ type: "choice", prompt: `Câu hỏi bí mật ${i + 1}`, points: i > 20 ? "double" : "standard", choices: [{ text: "Đúng", correct: true }, { text: "Sai" }] })) };
+  const host = await hostPage(browser, await createRoom({ mode: "cup", quiz }), { motion: "low" });
+  watch(host, "host", errors);
+  const sw = host.getByRole("switch", { name: v["cup.keep"]! }), sheet = host.getByTestId("keep"), at = (i: number, k: string) => sheet.locator("li").nth(i).getByRole("radio", { name: v[`cup.level.${k}`]! });
+  await expect(sw).not.toBeChecked();
+  await sw.click();
+  await expect(host.getByTestId("cup-fit").first()).toContainText(/chung kết để dành [1-9]/);
+  await host.getByTestId("keep-open").click();
+  await expect(sheet.locator("li")).toHaveCount(24);
+  // the class looks on: the words come only when asked for
+  await expect(sheet).not.toContainText("bí mật");
+  await expect(sheet.getByTestId("keep-count")).toHaveText(/Chung kết: [1-9]/);
+  await expect(at(23, "final"), "the heaviest wait for the final").toBeChecked();
+  await assertNoOverflowOrClip(host);
+  await at(0, "tie").locator("..").click();
+  await expect(at(0, "tie")).toBeChecked();
+  await sheet.getByRole("button", { name: v["cup.keepShow"]! }).click();
+  await expect(sheet).toContainText("Câu hỏi bí mật 1");
+  await host.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  // the next lesson: another room, the same quiz, the same browser
+  const next = await createRoom({ mode: "cup", quiz });
+  await host.evaluate((r) => localStorage.setItem("harre.host.room", r), JSON.stringify(next));
+  await host.goto("/host");
+  await host.getByTestId("open-room").getByRole("button", { name: v["room.back"]! }).click();
+  await expect(sw).toBeChecked();
+  await host.getByTestId("keep-open").click();
+  await expect(at(0, "tie")).toBeChecked();
+  await sheet.getByRole("button", { name: v["cup.keepDeal"]! }).click();
+  await expect(at(0, "tie")).not.toBeChecked();
+  expect(errors).toEqual([]);
+});
 
 test("a finished classic game goes on with the next one without rejoining", async ({ browser }) => {
   const errors: string[] = [], seen = new Set<string>();

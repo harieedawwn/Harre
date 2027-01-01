@@ -1,6 +1,6 @@
 /** The lobby of the duels: the class waits in the hall, the drawn fly over into the line of pairs; the settings stand below it. */
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { firstDuels, type CupConfig, type CupHostView } from "@harre/core";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { firstDuels, forecast, keepFor, type CupConfig, type CupHostView } from "@harre/core";
 import { t } from "../../text/t";
 import { Avatar } from "../../ui/Avatar";
 import { HallStage } from "../hall/HallStage";
@@ -9,11 +9,13 @@ import { shortNames } from "../names";
 import { kOf, level, loadGsap } from "../motion";
 import { headCount, JoinCard, Scene } from "../Screens";
 import { Switch } from "../shell/Menu";
+import { KEEP_FROM, KeepSheet, keptFor, remember, type Level } from "./Keep";
 import { keepLine } from "./tree-motion";
 import s from "./cup.module.css";
 
 const KEY = "harre.cup.2";
-const kept = (): Partial<CupConfig> => { try { return JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<CupConfig>; } catch { return {}; } };
+/** the settings of the last time; `keep` belongs to the quiz (Keep.tsx) */
+const kept = (): Partial<CupConfig> => { try { const { keep: _, ...k } = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<CupConfig>; return k; } catch { return {}; } };
 const MAX = 32;
 
 function Pick<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void }) {
@@ -25,12 +27,15 @@ function Pick<T extends string | number>({ label, value, options, onChange }: { 
   );
 }
 
-export function CupLobby({ v, cmd }: { v: CupHostView; cmd: (c: object) => void }) {
+export function CupLobby({ v, cmd, quizId }: { v: CupHostView; cmd: (c: object) => void; quizId: string }) {
   useEffect(() => { warm3D("cup"); void loadGsap(); void import("../../net/math"); }, []);
   // the settings of the last time come back with a new room
   useEffect(() => {
     const k = kept();
     if (Object.entries(k).some(([x, y]) => v.cfg[x as keyof CupConfig] !== y)) cmd({ t: "cupSettings", settings: k });
+    const mine = keptFor(v, quizId);
+    if (mine && mine.levels.some((l, i) => l !== v.list[i]!.level)) cmd({ t: "cupKeep", levels: mine.levels });
+    if (mine && mine.on !== v.cfg.keep) cmd({ t: "cupSettings", settings: { keep: mine.on } });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (x: Partial<CupConfig>) => {
     try { localStorage.setItem(KEY, JSON.stringify({ ...v.cfg, ...x })); } catch { /* storage blocked */ }
@@ -52,6 +57,17 @@ export function CupLobby({ v, cmd }: { v: CupHostView; cmd: (c: object) => void 
   const before = useFlight(box, v.line);
   // the tree picks the portraits up where they stand now
   useLayoutEffect(() => { const el = box.current; return () => keepLine(el); }, []);
+  // before the class is in the room, the tree of the number that stands ready
+  const people = v.line.length >= 2 ? v.line.length : most >= 2 ? n : want, levels = v.list.map((q) => q.level);
+  const [sheet, setSheet] = useState(false);
+  const level = (l: Level[]) => { remember(v, quizId, v.cfg.keep, l); cmd({ t: "cupKeep", levels: l }); };
+  const keep = (on: boolean) => {
+    // nothing is kept yet: the switch would do nothing
+    const l = on && !levels.some(Boolean) ? keepFor(v.list, Math.max(people, KEEP_FROM), v.cfg) : levels;
+    remember(v, quizId, on, l);
+    if (l !== levels) cmd({ t: "cupKeep", levels: l });
+    cmd({ t: "cupSettings", settings: { keep: on } });
+  };
   const c = v.cfg, name = (id: string) => v.players.find((p) => p.id === id)?.name ?? "";
   const short = shortNames(v.players), shown = (id: string) => (v.line.length > 10 ? (short.get(id) ?? "") : name(id));
   const rows: ReactNode[] = [];
@@ -87,15 +103,32 @@ export function CupLobby({ v, cmd }: { v: CupHostView; cmd: (c: object) => void 
           <Pick label={t("cup.answer")} value={c.answer} onChange={(answer) => set({ answer })} options={([3, 5, 8] as const).map((x) => [x, `${x}s`] as const)} />
           <Pick label={t("cup.pace")} value={c.pace} onChange={(pace) => set({ pace })} options={[["fast", t("cup.paceFast")], ["mid", t("cup.paceMid")], ["slow", t("cup.paceSlow")]]} />
           <Pick label={t("cup.order")} value={c.turns ? 1 : 0} onChange={(x) => set({ turns: !!x })} options={[[0, t("cup.together")], [1, t("cup.turns")]]} />
-          <Switch label={t("cup.minus")} on={c.minus} onChange={(minus) => set({ minus })} />
-          <Switch label={t("cup.toChampion")} on={c.champion} onChange={(champion) => set({ champion })} />
-          {c.champion && <Switch label={t("cup.third")} on={c.third} onChange={(third) => set({ third })} />}
-          <Switch label={t("cup.auto")} on={c.auto} onChange={(auto) => set({ auto })} />
+          <div className={s.switches}>
+            <Switch label={t("cup.toChampion")} on={c.champion} onChange={(champion) => set({ champion })} />
+            {c.champion && <Switch label={t("cup.third")} on={c.third} onChange={(third) => set({ third })} />}
+            <Switch label={t("cup.minus")} on={c.minus} onChange={(minus) => set({ minus })} />
+            <Switch label={t("cup.auto")} on={c.auto} onChange={(auto) => set({ auto })} />
+            <Switch label={t("cup.all")} on={c.all} onChange={(all) => set({ all })} />
+            {c.champion && <Switch label={t("cup.keep")} on={c.keep} onChange={keep} />}
+          </div>
         </div>
-        <p className={s.fit}>{t(v.fit < 5 ? "cup.fitLow" : "cup.fit", { n: v.fit })}</p>
+        <div className={s.foot}>
+          <Fit v={v} people={people} />
+          {c.champion && c.keep && <button type="button" data-testid="keep-open" onClick={() => setSheet(true)}>{t("cup.keepOpen")}</button>}
+        </div>
       </aside>
+      {sheet && <KeepSheet v={v} people={people} onChange={level} close={() => setSheet(false)} fit={<Fit v={v} people={people} />} />}
     </div>
   );
+}
+
+/** In one line: is the quiz enough for so many people and these settings? */
+function Fit({ v, people }: { v: CupHostView; people: number }) {
+  const f = useMemo(() => forecast(v.list, v.list.map((q) => q.level), people, v.cfg), [v.list, v.cfg, people]);
+  if (v.fit < 5) return <p>{t("cup.fitLow", { n: v.fit })}</p>;
+  const often = Math.round(f.asked / v.fit);
+  const facts = [t("cup.fit", { n: v.fit }), t("cup.needs", { n: f.need }), ...(v.cfg.keep && v.cfg.champion && people > 2 ? [t("cup.keptFinal", { n: f.final })] : [])];
+  return <p data-testid="cup-fit"><b>{!f.again ? t("cup.noRepeat") : often < 2 ? t("cup.someRepeat") : t("cup.repeat", { n: often })}.</b> {facts.join(", ")}.</p>;
 }
 
 /** Whoever is new in the line flies there from where they stood in the hall; the others glide to their new place. */

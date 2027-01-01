@@ -4,6 +4,10 @@ import { describe, expect, it } from "vitest";
 import { buildPack, fitWithin, nextAttempt, openPack, sha256Hex } from "../media.js";
 import { importFiles, importJsonText, importZip, issuesReport } from "./import.js";
 import { imageRefs } from "./schema.js";
+import { duelNeeds } from "../modes/cup/plan.js";
+import { ringMs } from "../modes/cup/timing.js";
+import { DEFAULT_CUP_CONFIG } from "../protocol.js";
+import { KEEPS } from "./keep.js";
 
 const md = readFileSync(new URL("../../../../docs/spec/quiz-format.md", import.meta.url), "utf8");
 const examples = [...md.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => m[1]!);
@@ -132,8 +136,8 @@ describe("export", () => {
 });
 
 describe("ai-guide.md", () => {
+  const guide = readFileSync(new URL("../../../../docs/spec/ai-guide.md", import.meta.url), "utf8");
   it("its example imports cleanly as json and inside a zip", () => {
-    const guide = readFileSync(new URL("../../../../docs/spec/ai-guide.md", import.meta.url), "utf8");
     const ex = [...guide.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => m[1]!);
     expect(ex.length).toBeGreaterThan(0);
     for (const e of ex) {
@@ -141,5 +145,17 @@ describe("ai-guide.md", () => {
       const refs = [...e.matchAll(/"(images\/[^"]+)"/g)].map((m) => m[1]!);
       expect(importZip(zipSync({ "quiz.json": strToU8(e), ...Object.fromEntries(refs.map((p) => [p, png])) }))).toMatchObject({ ok: true, missing: [] });
     }
+  });
+  it("names every round a question can be kept for, and its example keeps one", () => {
+    for (const k of KEEPS) expect(guide).toContain(`| \`"${k}"\` |`);
+    const r = importJsonText(/```json\n([\s\S]*?)```/.exec(guide)![1]!);
+    expect(r.ok && r.quiz.questions.filter((q) => "keep" in q && q.keep).map((q) => "keep" in q && q.keep)).toEqual(["final"]);
+  });
+  it("its numbers for the duels are those of the real clock", () => {
+    const ask = { prompt: "x".repeat(70), picture: false, ring: ringMs(Array(4).fill("x".repeat(15))) };
+    const need = (clock: 30 | 60 | 120) => duelNeeds([ask], { ...DEFAULT_CUP_CONFIG, clock });
+    expect([need(30), need(60), need(120)]).toEqual([4, 7, 14]);
+    expect(guide).toContain("khoảng 7 câu mỗi trận 1 phút");
+    expect(guide).toContain("Trận 30 giây cần khoảng 4 câu, trận 2 phút khoảng 14 câu");
   });
 });

@@ -4,9 +4,15 @@ export const ENTER_MS = 3200;
 export const TURN_MS = 2000;
 export const TIE_MS = 1800;
 export const RESULT_MS = 1400;
-/** after a duel the tree shows who is out and who goes on; slower from the semi-finals on */
-export const ADVANCE_MS = 4000;
-export const ADVANCE_LATE_MS = 5400;
+/** a deciding question: both times are read aloud; nobody was right: nothing to read */
+export const TIE_RESULT_MS = 4500;
+export const TIE_MISS_MS = 2400;
+/** nearer than this two right answers are equally fast */
+export const TIE_GAP_MS = 100;
+/** after a duel the tree strikes the loser out, stands still for HUSH_MS, then the winner goes on; slower from the semi-finals on */
+export const HUSH_MS = 1500;
+export const ADVANCE_MS = 5500;
+export const ADVANCE_LATE_MS = 6900;
 /** the first picture of the tree: the portraits fly to their places */
 export const DRAW_MS = 3000;
 /** the tree stands still: the next pair */
@@ -40,3 +46,12 @@ export function speedPoints(ms: number, answer: number): 1 | 2 | 3 {
 }
 /** from the moment the answers stand to the start of the ring */
 export const ringMs = (answers: readonly string[]): number => Math.min(3000, 500 + 30 * Math.max(0, answers.reduce((n, a) => n + readable(a), 0) - 40));
+/** times as they are read aloud, in hundredths: what is shown is what decides */
+export const hundredths = (ms: number): number => Math.round(ms / 10);
+/** who wins a deciding question; null = another one. @param ms answering time of who was right, null = wrong or too late */
+export function tieWinner(ms: readonly [number | null, number | null]): 0 | 1 | null {
+  const [a, b] = ms;
+  if (a === null || b === null) return a === b ? null : a === null ? 1 : 0;
+  const d = hundredths(a) - hundredths(b);
+  return Math.abs(d) * 10 < TIE_GAP_MS ? null : d < 0 ? 0 : 1;
+}

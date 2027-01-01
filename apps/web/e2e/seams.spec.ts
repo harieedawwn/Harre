@@ -204,7 +204,8 @@ test("one lesson in one room: hall, tug, duels, a quiz with a streak, hide-and-s
   for (let i = 0; i < 300 && !(await table(host).isVisible()); i++) {
     if (!reloaded && (await btn(host, "q.hostEndQuestion").isVisible())) { await host.reload(); reloaded = true; await expect(host.locator("[data-primary]")).toBeVisible(); }
     if (await btn(host, "q.hostEndQuestion").isVisible() && all.every((k) => k.view.answered)) await btn(host, "q.hostEndQuestion").click({ timeout: 1000 }).catch(() => {});
-    else if (!(await btn(host, "q.hostEndQuestion").isVisible())) await host.locator("[data-primary]").click({ timeout: 1000 }).catch(() => {});
+    // the button may turn into "end the question" between the look and the press: that one is never meant here
+    else await host.locator("[data-primary]").filter({ hasNotText: vi["q.hostEndQuestion"] }).click({ timeout: 1000 }).catch(() => {});
     await host.waitForTimeout(250);
   }
   expect(reloaded).toBe(true);

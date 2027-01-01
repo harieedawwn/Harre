@@ -17,9 +17,9 @@
 .side button:active:not(:disabled){scale:.97}
 .side button:disabled{opacity:.45;cursor:default}
 .side header button{padding:.35em .9em}
-.line{flex:1 1 0;min-height:0;margin:0;padding:0;list-style:none;display:grid;grid-auto-rows:minmax(0,3.4em);gap:.4em;align-content:start}
+.line{flex:1 1 0;min-height:0;overflow:hidden;margin:0;padding:0;list-style:none;display:grid;grid-auto-rows:minmax(0,3.4em);gap:.4em;align-content:start}
 .line[data-many]{grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,2.7em)}
-.line li{display:grid;grid-template-columns:1fr 1fr;gap:.25em;min-height:0}
+.line li{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr);gap:.25em;min-height:0}
 .line li.byes{display:flex;align-items:flex-end;grid-column:1/-1;font-weight:400;color:var(--muted)}
 .line li.none{display:block;padding:1em 0;font-weight:400;color:var(--muted);font-size:1.1em}
 .line button{position:relative;min-width:0;display:flex;align-items:center;gap:.5em;padding:0 .6em 0 0;border-radius:var(--r-ctl) 0 0 var(--r-ctl);text-align:left;overflow:visible}
@@ -34,6 +34,8 @@
 .side .draw .go{flex:1;background:#fff;color:var(--g0);font-weight:800}
 .set{flex:none;display:flex;flex-direction:column;gap:.35em;font-weight:400}
 .set>label{min-height:2.1em}
+.switches{display:grid;grid-template-columns:1fr 1fr;gap:.35em 1.4em}
+.switches>label{line-height:1.15;min-height:2.3em}
 .pickRow{border:0;margin:0;padding:0;min-width:0;display:flex;align-items:center;gap:.7em}
 .pickRow legend{float:left;width:8.6em;line-height:1.15;flex:none;padding:0}
 .pickRow div{flex:1;min-width:0;display:flex;padding:.18em;border-radius:var(--r-ctl);background:var(--g0)}
@@ -42,12 +44,17 @@
 .pickRow span{display:grid;place-items:center;min-height:2.1em;padding:0 .2em;border-radius:6px;white-space:nowrap;font-size:.94em}
 .pickRow input:checked+span{background:var(--g5);color:var(--g0);font-weight:700}
 .pickRow input:focus-visible+span{outline:3px solid #fff;outline-offset:1px}
-.fit{flex:none;margin:0;color:var(--muted);font-weight:400}
+.foot{flex:none;display:flex;align-items:center;gap:.9em}
+.foot b,.keep>p b{color:#fff}
+.foot p{flex:1;margin:0;color:var(--muted);font-weight:400;line-height:1.2}
+.side .foot button{flex:none;min-height:2.3em;padding:0 .9em}
 @media (orientation:portrait){
  .lobby{grid-template-columns:none;grid-template-rows:minmax(0,2fr) minmax(0,3fr)}
  .side{overflow-y:auto;font-size:clamp(12px,min(3vw,1.7vh),22px)}
+ .foot{position:sticky;bottom:-.8em;z-index:1;margin-bottom:-.8em;padding:.6em 0 .8em;background:var(--g1)}
  .line{flex:none;grid-auto-rows:3em}.line[data-many]{grid-auto-rows:2.4em}
 }
+
 
 /* somebody else fights */
 .sheet{position:absolute;z-index:30;right:16px;bottom:16px;width:min(560px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;padding:20px;border-radius:var(--r-tile);background:var(--g1);color:#fff;box-shadow:var(--lift);font:700 19px/1.3 var(--font-body)}
@@ -58,6 +65,24 @@
 .sheet header button{display:grid;place-items:center;width:46px;height:46px}
 .sheet li button{width:100%;min-height:56px;display:flex;align-items:center;gap:10px;padding:0 12px 0 6px;text-align:left}
 .sheetFace{flex:none;width:50px;height:50px}
+
+/* which question waits for which round; stands after .sheet, which it widens */
+.keep{width:min(1080px,calc(100% - 32px));height:calc(100% - 32px);display:flex;flex-direction:column;overflow:hidden}
+.keep header>button:not(:last-child){width:auto;padding:0 18px}
+.keep header [aria-pressed=true]{background:#fff;color:var(--g0)}
+.keep>p{margin:0 0 8px;font-weight:400;color:var(--muted)}
+.keep>ul{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:4px}
+.keep li{flex:none;display:grid;grid-template-columns:4.6em 7em minmax(0,1fr);align-items:center;gap:4px 14px;min-height:52px;padding:4px 6px 4px 12px;border-radius:var(--r-ctl);background:var(--g0)}
+.keep li small{font:inherit;font-weight:400;font-size:17px;color:var(--g5)}
+.keep li>[role=radiogroup]{display:flex;padding:3px}
+.keep li label{position:relative;flex:1 1 0}
+.keep li input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.keep li label span{display:grid;place-items:center;min-height:40px;padding:0 4px;border-radius:6px;font-size:17px;font-weight:400;white-space:nowrap}
+.keep li input:checked+span{background:var(--g3);font-weight:700}
+.keep li[data-level] input:checked+span{background:var(--g5);color:var(--g0)}
+.keep li input:focus-visible+span{outline:3px solid #fff;outline-offset:1px}
+.keep li .asks{grid-column:1/-1;padding-bottom:6px;font-weight:400;line-height:1.3;overflow-wrap:anywhere}
+@media (max-width:760px){.keep header{flex-wrap:wrap}.keep header h2{flex:1 0 60%}.keep li{grid-template-columns:auto 1fr}.keep li>[role=radiogroup]{grid-column:1/-1}.keep li label span{font-size:14px}}
 
 /* ---------- the stage ---------- */
 .duel{position:absolute;inset:0;background:var(--g0);color:#fff;color-scheme:dark}
@@ -70,7 +95,8 @@
 .head small{margin-left:.7em;font:inherit;font-weight:400;color:var(--muted)}
 .clock{min-width:3.6ch;text-align:center;font:800 68px/1 var(--font-display);letter-spacing:-.025em;font-variant-numeric:tabular-nums}
 .clock[data-zero]{color:var(--muted)}
-.clock[data-tie]{font-size:38px}
+.clock[data-tie]{font-size:50px}
+.crowd{text-align:right;font-variant-numeric:tabular-nums}
 .fighter{position:absolute;top:var(--ft);width:var(--fw)}
 .fighter[data-side="0"]{left:var(--edge)}.fighter[data-side="1"]{right:var(--edge)}
 .fig{position:relative;height:var(--fh);transition:opacity .4s var(--ease-out)}
@@ -79,8 +105,10 @@
 .plate{position:relative;height:var(--ph);display:flex;flex-direction:column;align-items:center;transition:opacity .4s var(--ease-out)}
 .name{width:100%;height:50px;display:grid;align-items:center;text-align:center;font:800 38px/1.08 var(--font-display);letter-spacing:-.025em}
 .name span{display:block;overflow-wrap:anywhere}
+.fighter[data-lost] .name{color:var(--muted)}
 .score{position:relative;font:800 98px/1 var(--font-display);letter-spacing:-.025em;font-variant-numeric:tabular-nums;}
 .score>b{display:block;font:inherit;animation:pop .32s var(--ease-out)}
+.score>.time{font-size:84px;line-height:98px;white-space:nowrap;color:var(--muted)}.score>.time[data-win]{color:#fff}
 @keyframes pop{from{transform:scale(1.22)}}
 .lock,.gain,.fans{position:absolute;top:50%;translate:0 -50%;letter-spacing:0;display:flex;align-items:center;gap:6px;font:700 25px/1.2 var(--font-body);font-style:normal;white-space:nowrap;animation:rise .2s var(--ease-out) both}
 .fighter[data-side="0"] :is(.lock,.gain){left:calc(100% + 16px)}.fighter[data-side="1"] :is(.lock,.gain){right:calc(100% + 16px)}
@@ -113,6 +141,7 @@
 .pick span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pickFace{width:80px;height:80px;border-radius:8px;background:var(--g3)}
 .picks[data-both]{flex-direction:column;justify-content:center;gap:8px}.picks[data-both] .pickFace{display:none}
+.picks[data-both] .pick{justify-items:start;padding-left:8px}.slot:nth-child(even) .picks[data-both] .pick{justify-items:end;padding:0 8px 0 0}
 .tick{position:absolute;left:0;top:0;z-index:2;display:grid;place-items:center;width:40px;height:40px;border-radius:var(--r-tile) 0 var(--r-badge) 0;background:#fff;color:var(--g0);animation:show .2s both}
 .ring{position:absolute;left:50%;top:50%;width:132px;height:132px;margin:-66px 0 0 -66px;display:grid;place-items:center;border-radius:50%;opacity:0;--rc:#fff;transition:opacity .16s}
 .ring[data-on]{opacity:1}
@@ -127,6 +156,9 @@
 .ring small{position:absolute;top:calc(100% + 6px);font:800 30px/1 var(--font-display);font-variant-numeric:tabular-nums;animation:worth .25s var(--ease-out)}
 @keyframes worth{from{transform:translateY(-8px);opacity:0}}
 .ring b{font:800 60px/1 var(--font-display);letter-spacing:-.025em;font-variant-numeric:tabular-nums;color:var(--rc)}
+
+.ring b[data-fine]{font-size:42px}
+.ring:has([data-fine]){width:164px;height:164px;margin:-82px 0 0 -82px}
 
 /* one of them alone on the stage */
 .solo{position:absolute;inset:0}
@@ -241,14 +273,15 @@
 .duel [data-portrait]{--edge:24px}
 .duel [data-portrait] :is(.fighter,.cheer){--fw:340px;--fh:calc(var(--H)*.2)}
 [data-portrait] .fighter{top:92px;--ph:150px}
+[data-portrait] .head:has([data-tie]){grid-template-columns:150px minmax(0,1fr) 150px;font-size:23px}[data-portrait] .head [data-tie]{font-size:26px;line-height:1.2;white-space:normal;text-align:center;text-wrap:balance}
 [data-portrait] .head{top:12px;font-size:25px}[data-portrait] .head small{display:block;margin:0}
 [data-portrait] .clock{font-size:58px}[data-portrait] .clock[data-tie]{font-size:27px}
-[data-portrait] .score{font-size:84px}
+[data-portrait] .score{font-size:84px}[data-portrait] .score>.time{font-size:72px;line-height:84px}
 [data-portrait] :is(.prompt,.say){left:28px;right:28px;top:calc(var(--H)*.2 + 272px);height:calc(var(--H)*.22)}
 [data-portrait] .text{font-size:50px}
 [data-portrait] .tiles{top:calc(var(--H)*.42 + 290px);bottom:20px;grid-template-columns:minmax(0,1fr);gap:12px}
 [data-portrait] .ring{top:calc(var(--H)*-.22 - 100px);width:108px;height:108px;margin:-54px 0 0 -54px}
-[data-portrait] .ring b{font-size:48px}
+[data-portrait] .ring b{font-size:48px}[data-portrait] .ring b[data-fine]{font-size:34px}[data-portrait] .ring:has([data-fine]){width:124px;height:124px;margin:-62px 0 0 -62px}
 [data-portrait] .tiles[data-n="2"]{align-content:start}
 [data-portrait] .slot>[data-tile]{padding-right:172px}[data-portrait] .slot .picks{left:auto !important;right:6px !important}
 [data-portrait] .lock{font-size:0}

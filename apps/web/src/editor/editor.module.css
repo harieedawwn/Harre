@@ -75,6 +75,8 @@
 .ok input:checked+span{background:var(--win-solid);color:white;box-shadow:none}
 .ok input:checked+span svg{opacity:1}
 .ok input:focus-visible+span{outline:3px solid var(--ring);outline-offset:2px}
+.keep{display:flex;align-items:center;gap:14px;font-weight:600}
+.ed .keep select{width:200px}.ed .keep select[data-none]{color:var(--muted)}
 .note{color:var(--muted)}
 .region{display:flex;align-items:center;gap:12px}
 

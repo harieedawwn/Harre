@@ -72,18 +72,21 @@ describe("race and cup over real sockets", () => {
     await host.wait((m) => m.t === "emote" && m.id === id(2), from);
     host.send({ t: "next" });
     await host.wait((m) => m.t === "host" && m.view.phase === "open", from);
-    const q = cv().question!, wait = cv().ask!.standAt - Date.now();
+    const q = cv().question!, key = (text: string) => q.choices.find((c) => c.text === text)!.id, wait = cv().ask!.standAt - Date.now();
     await tick(wait + 20);
-    ps[0]!.send({ t: "answer", qid: q.qid, value: "a", elapsed: 10 });
+    // who watches answers too, and nobody hears of it
+    ps[2]!.send({ t: "answer", qid: q.qid, value: key("Đúng"), elapsed: 5 });
+    await ps[2]!.wait((m) => m.t === "locked");
+    ps[0]!.send({ t: "answer", qid: q.qid, value: key("Đúng"), elapsed: 10 });
     await host.wait((m) => m.t === "host" && "sent" in m.view && m.view.sent[0], from);
     expect((ps[2]!.view as { phase: string }).phase).toBe("duel");
     await tick(320);
-    ps[1]!.send({ t: "answer", qid: q.qid, value: "b", elapsed: 330 });
+    ps[1]!.send({ t: "answer", qid: q.qid, value: key("Sai"), elapsed: 330 });
     await host.wait((m) => m.t === "host" && m.view.phase === "result", from);
-    expect(cv()).toMatchObject({ result: { correct: "a", picks: ["a", "b"], gain: [3, -1] }, rounds: [{ matches: [{ a: { score: 3 }, b: { score: -1 } }] }] });
+    expect(cv()).toMatchObject({ result: { correct: key("Đúng"), picks: [key("Đúng"), key("Sai")], gain: [3, -1], crowd: { n: 1, right: 1 } }, rounds: [{ matches: [{ a: { score: 3 }, b: { score: -1 } }] }] });
     // nothing says which answer is right before the result
     const frames = wire.slice(start), end = frames.findIndex((f) => f.raw.includes('"phase":"result"'));
-    for (const f of frames.slice(0, end)) expect(f.raw).not.toMatch(/"correct":|"picks":|"right":(true|false)/);
+    for (const f of frames.slice(0, end)) expect(f.raw).not.toMatch(/"correct":|"picks":|"right":(true|false)|"crowd":/);
     host.send({ t: "cupStop" });
     await host.wait((m) => m.t === "host" && m.view.phase === "lobby" && "line" in m.view && m.view.line.length === 2, from);
   });

@@ -20,6 +20,7 @@ Upload as `quiz.json`, or a `.zip` containing `quiz.json` + an `images/` folder.
         { "text": "Cắm cọc trên sông Bạch Đằng" },
         { "text": "Trả gươm cho rùa vàng" }
       ],
+      "keep": "final",
       "explain": { "text": "Năm 1282, vì còn nhỏ tuổi không được dự bàn việc nước ở Bình Than…", "image": null }
     },
     {
@@ -63,6 +64,7 @@ Upload as `quiz.json`, or a `.zip` containing `quiz.json` + an `images/` folder.
 - `theme` (optional): `color` one of `ink sea emerald moss bronze brick wine plum`, `ground` one of `silk blocks class hill track`; both optional. Missing or unknown: the colour is picked from the quiz id and the ground is silk (`packages/core/src/theme.ts`). The look itself: DESIGN.md.
 - Common per question: `id` (optional, letters, digits, `-`, `_`, ≤ 40; written by the editor so the library can follow a question; a bad or repeated one is dropped, AIs needn't write it), `type`, `prompt` (1–300 chars), `image` (path inside the zip, optional), `timeSec`, `points` ("standard" | "double" | "triple" | "quadruple" | "none"), `explain` {text ≤ 1500, image}.
 - `choice`: 2–6 choices, exactly 1 correct. `multi`: 2–6 choices, ≥1 correct. Choice `text` ≤ 120 chars or `image`.
+- `keep` (optional, any question with an answer; only the duels use it, and they ask `choice` only): `"quarter"`, `"semi"`, `"final"` or `"tie"`: the question waits for that round, or for a deciding question (modes.md, cup). The Vietnamese names of the rounds are read too; another value is dropped without an error (`quiz/keep.ts`).
 - `text`: `accept` 1–10 strings ≤ 80 chars; `ignoreDiacritics` optional.
 - `info`: `body` ≤ 600, no scoring, no timer (host advances).
 - `order`: `items` 3–6 strings (≤ 120 chars) **in the correct order**. The projector shows them shuffled under letters A–F (shuffle fixed per room, never already solved); the phone shows the letters as pads, the player taps them in order (tap the last one again to undo) and confirms. Full points only if fully correct; with the room setting `partial`: points × longest run of correctly placed positions / n.

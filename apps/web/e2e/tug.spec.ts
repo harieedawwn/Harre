@@ -133,7 +133,7 @@ test("tug: questions in the order of the quiz, and how everybody did only at the
   // a new view in the middle (pause) must not tell either
   await host.getByRole("button", { name: vi["tug.pause"] }).click();
   await expect(host.getByRole("button", { name: vi["tug.resume"] })).toBeVisible();
-  const before = seen.map((x) => JSON.parse(x)).filter((m) => m.view);
+  const before = seen.filter((x) => x !== "q").map((x) => JSON.parse(x)).filter((m) => m.view);
   expect(before.some((m) => m.view.paused !== null)).toBe(true);
   for (const m of before) { expect(m.view.tally).toBeUndefined(); expect(m.view.players.every((p: { score: number }) => p.score === 0)).toBe(true); }
   await host.getByRole("button", { name: vi["tug.stop"] }).click();

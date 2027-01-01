@@ -105,13 +105,13 @@ export function Tree({ v, now, fresh }: { v: CupHostView; now: Now; fresh: boole
   });
   const w = m.winner, two = sides(m), name = (k: 0 | 1) => two[k].name;
   // the line on top has one row between the round and its mirror image
-  const letters = (measure(name(0)) + measure(name(1))) * 1.24 / 100, line = box ? Math.max(20, Math.min(46, (box.W - (box.W < box.H ? 60 : 860) - (m.by === "time" && over ? 560 : 160)) / letters)) : 46;
+  const letters = (measure(name(0)) + measure(name(1))) * 1.24 / 100, line = box ? Math.max(20, Math.min(46, (box.W - (box.W < box.H ? 60 : 860) - ((m.by === "time" || m.by === "tie") && over ? 560 : 160)) / letters)) : 46;
   return (
     <div ref={root} className={s.tree} data-testid="bracket" data-phase={v.phase} data-close={(close && !!lens) || undefined} data-late={(v.cfg.champion && at.r >= R - 2 && R > 2) || undefined}>
       <header className={s.treeHead}>
         <h1>{roundOf(v)}{order.length > 1 && <small>{t("cup.match", { i: v.cur + 1, n: order.length })}</small>}</h1>
         {w !== null && over ? (
-          <p data-line data-testid="won" style={{ fontSize: line }}>{m.by === "absent" ? <><b>{name(w)}</b><small>{t("cup.byAbsent")}</small></> : <><b className={w ? s.lost : undefined}>{name(0)}</b><b className={s.sum}>{points(two[0].score)} : {points(two[1].score)}</b><b className={w ? undefined : s.lost}>{name(1)}</b>{m.by === "time" && <small>{t("cup.byTime")}</small>}</>}</p>
+          <p data-line data-testid="won" style={{ fontSize: line }}>{m.by === "absent" ? <><b>{name(w)}</b><small>{t("cup.byAbsent")}</small></> : <><b className={w ? s.lost : undefined}>{name(0)}</b><b className={s.sum}>{points(two[0].score)} : {points(two[1].score)}</b><b className={w ? undefined : s.lost}>{name(1)}</b>{(m.by === "time" || m.by === "tie") && <small>{t(m.by === "tie" ? "cup.byTie" : "cup.byTime")}</small>}</>}</p>
         ) : (
           <p data-line data-testid="next-pair" style={{ fontSize: line }}><b>{name(0)}</b><small>{t("cup.meets")}</small><b>{name(1)}</b></p>
         )}

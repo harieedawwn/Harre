@@ -7,7 +7,7 @@ import { parseQuiz, type Question } from "../../quiz/schema.js";
 import { seededRng } from "../../teams.js";
 import { modes, switchRoom } from "../index.js";
 import type { RoomEvent, Soft, Step } from "../types.js";
-import { advance, newRun } from "./deck.js";
+import { advance, askOf, keyOf, newRun } from "./deck.js";
 import { tugLate } from "../../protocol.js";
 import { TUG_STEP, tugPull, type TugState } from "./reducer.js";
 
@@ -106,14 +106,48 @@ describe("tug: questions", () => {
     }
     expect(seen.size).toBe(10);
   });
-  it("after the last question a new order comes: all of them, not the order before, never one twice in a row", () => {
-    const g = new G([0, 1], Array.from({ length: 6 }, (_, i) => pick(4, { prompt: `câu ${i}` }))).play();
-    const all = Array.from({ length: 60 }, (_, k) => { const p = g.ask(0).prompt; g.calm().go(0, k % 3 > 0); return p; });
-    const rounds = Array.from({ length: 10 }, (_, i) => all.slice(i * 6, i * 6 + 6));
-    for (const r of rounds) expect(new Set(r).size).toBe(6);
-    rounds.forEach((r, i) => { if (i) expect(r).not.toEqual(rounds[i - 1]); });
-    all.forEach((x, i) => { if (i) expect(x).not.toBe(all[i - 1]); });
-    expect(new Set(rounds.map(String)).size).toBeGreaterThan(8);
+  /** which questions a player gets, `ok(n, q)` = how they answer */
+  const walk = (size: number, n: number, ok: (k: number, q: number) => boolean, seed = "s") => {
+    const quiz = quizOf(Array.from({ length: size }, () => pick(4))), r = newRun(quiz, seed, 0), seen: number[] = [];
+    for (let k = 0; k < n; k++) { const q = r.deck[r.i]!; seen.push(q); advance(r, ok(k, q), seed, k); expect([...r.deck].sort((a, b) => a - b)).toEqual(quiz.questions.map((_, i) => i)); }
+    return seen;
+  };
+  const gaps = (seen: number[], from: (k: number) => boolean) => seen.flatMap((q, k) => { const next = seen.indexOf(q, k + 1); return from(k) && next > 0 ? [next - k - 1] : []; });
+  it("a wrong one comes back after 6 to 10 others, whatever goes wrong in between", () => {
+    for (const seed of ["a", "b", "c", "d"]) for (const ok of [(k: number) => k % 3 > 0, () => false, (k: number) => (k * 7) % 5 > 2]) {
+      const g = gaps(walk(20, 300, ok, seed), (k) => !ok(k));
+      expect(Math.min(...g)).toBeGreaterThanOrEqual(6);
+      expect(Math.max(...g)).toBeLessThanOrEqual(10);
+      expect(new Set(g).size).toBeGreaterThan(1);
+    }
+  });
+  it("a right one goes to the end: everything else first or nearly so, no round like the one before", () => {
+    const seen = walk(12, 120, () => true), rounds = Array.from({ length: 10 }, (_, i) => seen.slice(i * 12, i * 12 + 12).join());
+    expect(new Set(seen.slice(0, 12)).size).toBe(12);
+    expect(Math.min(...gaps(seen, () => true))).toBeGreaterThanOrEqual(8);
+    expect(new Set(rounds).size).toBe(10);
+  });
+  it("short quizzes: never twice in a row, a wrong one waits for at least half of the others; a single question comes again and again", () => {
+    for (let size = 2; size <= 8; size++) {
+      const ok = (k: number) => (k * 5) % 7 > 3, seen = walk(size, 200, ok), g = gaps(seen, (k) => !ok(k));
+      seen.forEach((q, k) => { if (k) expect(q).not.toBe(seen[k - 1]); });
+      expect(Math.min(...g)).toBeGreaterThanOrEqual(size === 2 ? 1 : Math.min(6, Math.ceil((size - 1) / 2)) - 1);
+      expect(new Set(seen).size).toBe(size);
+    }
+    expect(walk(1, 3, () => false)).toEqual([0, 0, 0]);
+  });
+  it("a run of the version before (half way through its deck) goes on with what it has not had", () => {
+    const quiz = quizOf(Array.from({ length: 5 }, () => pick(4))), r = { ...newRun(quiz, "s", 0), deck: [3, 1, 4, 0, 2], i: 2 }, next: number[] = [];
+    for (let k = 0; k < 3; k++) { next.push(r.deck[r.i]!); advance(r, true, "s", k); }
+    expect(next).toEqual([4, 0, 2]);
+  });
+  it("letters stay where they are when an answer speaks about the others", () => {
+    const quiz = quizOf([{ type: "choice", prompt: "?", choices: [{ text: "x" }, { text: "y" }, { text: "Cả A và B", correct: true }] }]);
+    for (let n = 0; n < 20; n++) {
+      const r = { ...newRun(quiz, "s", 0), n };
+      expect(askOf(quiz, r, "s").choices.map((c) => c.text)).toEqual(["x", "y", "Cả A và B"]);
+      expect(keyOf(quiz.questions[0]!, "s", n)).toEqual({ ids: ["c"] });
+    }
   });
   it("without shuffling everybody goes through the quiz in its order, again and again", () => {
     const quiz = quizOf(Array.from({ length: 4 }, () => pick(4))), r = newRun(quiz, "s", 0, false), seen: number[] = [];

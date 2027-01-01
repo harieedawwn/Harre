@@ -1,15 +1,18 @@
 /** The duels of docs/spec/modes.md "cup", played through the real reducer (wrapped by the hall like in a room). */
 import { describe, expect, it } from "vitest";
+import { DEFAULT_CUP_CONFIG } from "../../protocol.js";
 import type { CupConfig, CupHostView, CupMatch, CupSide, CupPlayerView, HostCmd } from "../../protocol.js";
 import { CupHostView as HostShape, CupPlayerView as PlayerShape } from "../../protocol.js";
-import { parseQuiz } from "../../quiz/schema.js";
+import { parseQuiz, type ChoiceQuestion, type Quiz } from "../../quiz/schema.js";
 import { modes, switchRoom } from "../index.js";
 import type { Out, RoomEvent } from "../types.js";
+import type { Level } from "./pick.js";
+import { duelNeeds, enough, forecast, keepFor, type CupItem } from "./plan.js";
 import type { CupState } from "./reducer.js";
 import { duelAt, duelOrder, firstDuels, plant } from "./tree.js";
-import { ABSENT_MS, ADVANCE_LATE_MS, ADVANCE_MS, BRACKET_MS, DRAW_MS, ENTER_MS, readMs, readable, RESULT_MS, ringMs, speedPoints, TIE_MS, TURN_MS } from "./timing.js";
+import { ABSENT_MS, ADVANCE_LATE_MS, ADVANCE_MS, BRACKET_MS, DRAW_MS, ENTER_MS, readMs, readable, RESULT_MS, ringMs, speedPoints, TIE_MISS_MS, TIE_MS, TIE_RESULT_MS, tieWinner, TURN_MS } from "./timing.js";
 
-const choice = { type: "choice", prompt: "Câu hỏi", choices: [{ text: "a", correct: true }, { text: "b" }, { text: "c" }] };
+const choice = { type: "choice", prompt: "Câu hỏi", choices: [{ text: "phải", correct: true }, { text: "trái" }, { text: "giữa" }] };
 const quizOf = (n: number, extra: object[] = []) => {
   const r = parseQuiz({ harre: 1, title: "T", questions: [...Array.from({ length: n }, () => choice), ...extra] });
   if (!r.ok) throw new Error("quiz");
@@ -57,7 +60,12 @@ class G {
   }
   say(id: string, ok: boolean, ms = 500) {
     this.now = this.v.ask!.standAt + ms;
-    return this.ev({ e: "answer", playerId: id, qid: this.v.question!.qid, value: ok ? "a" : "b", elapsed: ms });
+    return this.ev({ e: "answer", playerId: id, qid: this.v.question!.qid, value: this.letter(ok), elapsed: ms });
+  }
+  /** where the right (or a wrong) answer stands now */
+  letter(ok: boolean) {
+    const own = this.s.quiz.questions.filter((q) => q.type === "choice")[this.s.question!] as ChoiceQuestion, at = own.choices.findIndex((c) => c.correct === ok);
+    return "abcdef"[this.s.letters!.indexOf("abcdef"[at]!)]!;
   }
   /** one question: what each side says (null = nothing), then its result */
   ask(a: Say, b: Say, ms = [500, 1000]) {
@@ -295,7 +303,7 @@ describe("a duel", () => {
   it("up to +3 for right, −1 for wrong or late, below zero", () => {
     const g = started(2);
     g.ask(false, null);
-    expect(g.v.result).toEqual({ correct: "a", picks: ["b", null], right: [false, false], gain: [-1, -1] });
+    expect(g.v.result).toEqual({ correct: g.letter(true), picks: [g.letter(false), null], right: [false, false], gain: [-1, -1], tie: null, crowd: null });
     expect([g.match.a.score, g.match.b.score]).toEqual([-1, -1]);
     expect([g.me("p1").right, g.me("p1").pair![0].score]).toEqual([false, -1]);
     g.ask(true, true, [3000, 100]);
@@ -317,10 +325,11 @@ describe("a duel", () => {
     expect(last + 10_000).toBeGreaterThan(end);
     expect(g.now).toBeGreaterThan(end);
   });
-  it("unused questions first, then again from the start", () => {
+  it("unused questions first, then the one that was longest ago", () => {
     const g = started(2, { clock: 180 }, 2, 5), seen: number[] = [];
     for (let i = 0; i < 7; i++) { g.to("open"); seen.push(g.s.question!); g.ask(true, false); g.tick(); }
-    expect(seen).toEqual([0, 1, 2, 3, 4, 0, 1]);
+    expect([...seen.slice(0, 5)].sort()).toEqual([0, 1, 2, 3, 4]);
+    expect(seen.slice(5)).toEqual(seen.slice(0, 2));
     expect(g.v.question!.qid).toBe("d8"); // a phone never takes it for the old one
   });
   it("one after the other: a full clock each, different questions, only one is asked", () => {
@@ -345,7 +354,7 @@ describe("a duel", () => {
     expect(g.match).toMatchObject({ winner: 1, by: "score" });
   });
   for (const turns of [false, true])
-    it(`equal at the end${turns ? " (one after the other)" : ""}: the first difference of up to three more questions decides, then the time`, () => {
+    it(`equal at the end${turns ? " (one after the other)" : ""}: right against wrong decides in up to three more questions, then the lower total time`, () => {
       const even = () => {
         const g = started(2, { clock: 15, turns });
         while (g.s.phase !== "tie") {
@@ -357,13 +366,17 @@ describe("a duel", () => {
         return g;
       };
       let g = even();
-      g.ask(true, true, [900, 500]);
+      const before = [g.match.a.score, g.match.b.score];
+      g.ask(false, false);
       expect(g.v.duel!.ties).toBe(1);
+      expect(g.alarm).toBe(g.now + TIE_MISS_MS);
       g.ask(false, true);
+      expect([g.alarm, g.v.result!.gain]).toEqual([g.now + TIE_RESULT_MS, [0, 0]]);
       g.tick();
-      expect(g.match).toMatchObject({ winner: 1, by: "score" });
+      expect(g.match).toMatchObject({ winner: 1, by: "tie" });
+      expect([g.match.a.score, g.match.b.score]).toEqual(before);
       g = even();
-      for (let i = 0; i < 3; i++) { expect(g.s.phase).not.toBe("advance"); g.ask(true, true, [900, 500]); if (i < 2) g.tick(); }
+      for (let i = 0; i < 3; i++) { expect(g.s.phase).not.toBe("advance"); g.ask(true, true, [900, 860]); expect(g.v.result!.tie!.win).toBeNull(); if (i < 2) g.tick(); }
       g.tick();
       expect(g.match).toMatchObject({ winner: 1, by: "time" });
     });
@@ -451,10 +464,11 @@ describe("when something goes wrong", () => {
     expect(g.match).toMatchObject({ winner: 1, by: "absent" });
   });
   it("skip: no points, the next question, not counted among the deciding ones", () => {
-    const g = started(2).to("open");
+    const g = started(2).to("open"), first = g.s.question!;
     g.say("p1", true);
     g.host({ t: "skip" });
-    expect([g.s.phase, g.match.a.score, g.s.question, g.v.sent]).toEqual(["open", 0, 1, [false, false]]);
+    expect([g.s.phase, g.match.a.score, g.s.question === first, g.v.sent]).toEqual(["open", 0, false, [false, false]]);
+    expect(g.s.shown[first]!.n).toBe(1); // the class has seen it
     g.now = g.v.duel!.endsAt!;
     g.host({ t: "skip" });
     expect(g.s.phase).toBe("tie");
@@ -514,7 +528,7 @@ describe("when something goes wrong", () => {
     g.now += 1000;
     g.ev({ e: "hostGone", clean: false });
     g.now += 5000;
-    g.ev({ e: "answer", playerId: "p2", qid: g.v.question!.qid, value: "b", elapsed: 900 });
+    g.ev({ e: "answer", playerId: "p2", qid: g.v.question!.qid, value: g.letter(false), elapsed: 900 });
     expect([g.s.phase, g.v.sent]).toEqual(["open", [true, true]]);
     expect(g.me("p2").right).toBeNull();
     g.ev({ e: "hostBack" });
@@ -550,8 +564,8 @@ describe("when something goes wrong", () => {
 });
 
 describe("who watches", () => {
-  it("backs one of the two until the first answers appear; a right guess is one point", () => {
-    const g = started(4, {}, 6);
+  it("backs one of the two until the first answers appear; a right guess is three points", () => {
+    const g = started(4, { all: false }, 6);
     const back = (i: number, side: 0 | 1) => g.ev({ e: "back", playerId: `p${i}`, side });
     expect(g.me("p5")).toMatchObject({ canBack: true, backing: null, side: null, pair: [{ name: "P1", score: 0 }, { name: "P2", score: 0 }] });
     back(5, 0);
@@ -566,12 +580,12 @@ describe("who watches", () => {
     back(5, 1);
     expect(g.me("p5").backing).toBe(0);
     g.duel(0);
-    expect(g.v.supporters).toEqual([{ id: "p5", name: "P5", points: 1 }, { id: "p6", name: "P6", points: 1 }]);
+    expect(g.v.supporters).toEqual([{ id: "p5", name: "P5", points: 3 }, { id: "p6", name: "P6", points: 3 }]);
     g.tick();
-    expect([g.me("p5").backing, g.me("p5").canBack, g.me("p5").fanPoints]).toEqual([null, true, 1]);
+    expect([g.me("p5").backing, g.me("p5").canBack, g.me("p5").fanPoints]).toEqual([null, true, 3]);
   });
-  it("a phone that watches gets no new picture for the steps of a question, and frames stay under 1 KB", () => {
-    const g = started(2, {}, 3);
+  it("when the class does not answer, a phone that watches gets no new picture for the steps of a question; frames stay under 1 KB", () => {
+    const g = started(2, { all: false }, 3);
     g.ask(true, false);
     g.to("open");
     const seen = JSON.stringify(g.me("p3"));
@@ -607,5 +621,260 @@ describe("who watches", () => {
     for (let i = 0; i < 60; i++) { g.now = g.alarm!; timed({ e: "tick" }); }
     expect(worst).toBeLessThan(50);
     console.log(`cup, 200 people: slowest event ${worst.toFixed(1)} ms`);
+  });
+});
+
+// ---------- which question comes ----------
+type Marks = (Level | undefined)[];
+/** a quiz whose i-th question is kept for marks[i] */
+const marked = (marks: Marks, x: (i: number) => object = () => ({})) => {
+  const r = parseQuiz({ harre: 1, title: "T", questions: marks.map((keep, i) => ({ ...choice, prompt: `Câu ${i}`, ...(keep ? { keep } : {}), ...x(i) })) });
+  if (!r.ok) throw new Error("quiz");
+  return r.quiz;
+};
+const times = <T,>(n: number, x: T): T[] => Array.from({ length: n }, () => x);
+class M extends G {
+  constructor(quiz: Quiz, people: number, cfg: Partial<CupConfig> = {}, code = "123456") {
+    super(0);
+    this.s = cup.init({ code, quiz, settings: { auto: true, clock: 15, answer: 3, pace: "fast", ...cfg }, now: 0 });
+    for (let i = 1; i <= people; i++) this.join(i);
+    this.draw(people).host({ t: "start" });
+  }
+  /** every duel to the champion: what each one asked, and for which round it was */
+  all(win: (d: number) => 0 | 1 = () => 0) {
+    const out: { stage: number; asked: number[]; own: number[] }[] = [];
+    for (let d = 0; this.s.phase !== "podium"; d++) {
+      this.duel(win(d));
+      out.push({ stage: this.s.duel!.share.stage, asked: [...this.s.duel!.share.used], own: this.s.duel!.share.own });
+      this.tick();
+    }
+    return out;
+  }
+}
+const STAGES = { quarter: 1, semi: 2, final: 3 } as const;
+
+describe("questions kept for later", () => {
+  const MARKS: Marks = [...times(12, undefined), ...times(6, "quarter" as const), ...times(6, "semi" as const), ...times(5, "final" as const), ...times(3, "tie" as const)];
+  // in four parts, so that each stays well under the time limit of a test on a slow machine
+  it.each([2, 3, 4, 5])("2 to 32 people, every fourth from %i: none before its round, nothing twice in a duel, those of a round in different duels; the final begins with its own, never seen", (from) => {
+    for (let n = from; n <= 32; n += 4) {
+      const third = n % 2 === 0, duels = new M(marked(MARKS), n, { third }, `1234${n}`).all((d) => (d % 3 === 1 ? 1 : 0)), seen = new Set<number>();
+      expect(duels.at(-1)!.stage).toBe(3);
+      for (const { stage, asked } of duels) {
+        for (const q of asked) { const m = MARKS[q]; expect(m === undefined || (m !== "tie" && STAGES[m!] <= stage)).toBe(true); }
+        expect(new Set(asked).size).toBe(asked.length);
+      }
+      const final = duels.at(-1)!.asked;
+      duels.slice(0, -1).forEach((d) => d.asked.forEach((q) => seen.add(q)));
+      const own = final.slice(0, 5);
+      expect(own.every((q) => MARKS[q] === "final" && !seen.has(q))).toBe(true);
+      for (const s of [1, 2]) {
+        const parts = duels.filter((d) => d.stage === s).map((d) => d.own), flat = parts.flat(), size = parts.map((p) => p.length);
+        if (parts.length > 1) expect([new Set(flat).size, Math.max(...size) - Math.min(...size) <= 1]).toEqual([flat.length, true]);
+      }
+      // what one semi-final asked comes in no other one: there are enough from earlier rounds
+      const semis = duels.filter((d) => d.stage === 2).flatMap((d) => d.asked);
+      expect(new Set(semis).size).toBe(semis.length);
+    }
+  });
+  it("without marks, or with the switch off, or in a tournament of one round: every question for everybody, the least shown first", () => {
+    expect(new M(marked(times(8, undefined)), 4).v.cfg.keep).toBe(false);
+    for (const [marks, cfg] of [[times(8, undefined), {}], [MARKS.slice(6, 30), { keep: false }], [MARKS, { champion: false }]] as const) {
+      const g = new M(marked(marks as Marks), 8, cfg), n = marks.length, asked = g.all().flatMap((d) => d.asked);
+      for (let i = 0; i < asked.length; i++) {
+        const before = (q: number) => asked.slice(0, i).filter((x) => x === q).length, least = Math.min(...times(n, 0).map((_, q) => before(q)));
+        // one that was shown in this very duel waits, even when it would be due
+        if (asked.length > n) expect(before(asked[i]!) - least).toBeLessThanOrEqual(1);
+      }
+      expect(new Set(asked.slice(0, n)).size).toBe(Math.min(n, asked.length));
+    }
+  });
+  it("a deciding question: the ones kept for it first, then the round's own, the final's never in a semi-final", () => {
+    const g = new M(marked([...times(8, undefined), "tie", "final", "final"]), 4);
+    g.to("open");
+    while (g.s.phase !== "tie") { if (g.s.phase === "open") g.ask(true, true, [500, 520]); else g.tick(); }
+    g.to("open");
+    expect(g.s.question).toBe(8);
+    g.ask(false, false);
+    g.to("open");
+    expect(g.s.question).not.toBe(8);
+    expect(g.s.question).toBeLessThan(8);
+  });
+  it("the lobby can change the levels for this room; the quiz stays as it is; too little for the first round cannot start", () => {
+    const g = new G(8).draw(8), list = () => g.v.list;
+    expect(list().map((x) => [x.level, x.mark])).toEqual(times(6, [null, null]));
+    expect(JSON.stringify(list())).not.toMatch(/correct|phải/);
+    g.host({ t: "cupKeep", levels: ["final", null] }); // not this quiz
+    expect(list()[0]!.level).toBeNull();
+    g.host({ t: "cupKeep", levels: ["final", "semi", null, null, null, null] });
+    g.host({ t: "cupSettings", settings: { keep: true } });
+    expect(list().map((x) => x.level)).toEqual(["final", "semi", null, null, null, null]);
+    expect(g.s.quiz.questions.some((q) => q.keep)).toBe(false);
+    g.host({ t: "start" });
+    expect(g.s.phase).toBe("lobby");
+    g.host({ t: "cupKeep", levels: ["final", null, null, null, null, null] });
+    g.host({ t: "start" });
+    expect([g.s.phase, g.v.list]).toEqual(["bracket", []]);
+    g.host({ t: "cupKeep", levels: times(6, null) }); // too late
+    expect(g.s.levels[0]).toBe("final");
+  });
+  it("the forecast is what really happens; the help keeps the hardest and leaves enough for the start", () => {
+    const list = Array.from({ length: 40 }, (_, i): CupItem => ({ k: `${i}`, prompt: "x".repeat(60), picture: false, ring: 500, points: i === 7 ? "quadruple" : i === 9 ? "double" : "standard", secs: i < 20 ? 30 : 10 }));
+    const cfg = { ...DEFAULT_CUP_CONFIG, keep: true }, need = duelNeeds(list, cfg);
+    // 60 s ÷ (3.25 reading + 0.4 + 0.5 + half of 5 + 1.4)
+    expect(need).toBe(8);
+    expect(duelNeeds(list, { ...cfg, turns: true })).toBe(16);
+    const levels = keepFor(list, 8, cfg), n = (l: Level) => levels.filter((x) => x === l).length;
+    expect([n("final"), n("semi"), n("tie"), n("quarter"), n(null)]).toEqual([8, 16, 2, 0, 14]);
+    expect([levels[7], levels[9]]).toEqual(["final", "final"]);
+    expect(levels.slice(20).filter((x) => x === "final")).toEqual([]);
+    expect(forecast(list, levels, 8, cfg)).toMatchObject({ need: 8, final: 8, asked: 56, finalAgain: 0 });
+    expect(forecast(list, levels, 2, cfg)).toMatchObject({ asked: 8, again: 0 });
+    expect(forecast(list, times(40, null), 8, { ...cfg, keep: false }).again).toBe(16);
+    for (const [size, people] of [[5, 32], [6, 2], [12, 8], [100, 32]] as const) {
+      const l = list.concat(list, list).slice(0, size), k = keepFor(l, people, cfg);
+      expect([size, people, enough(k, people, cfg)]).toEqual([size, people, true]);
+    }
+  });
+});
+
+describe("letters", () => {
+  it("move every time a question is shown, on the projector and under the pads alike; the right answer stands everywhere equally often", () => {
+    const at = [0, 0, 0], orders = new Set<string>();
+    for (let k = 0; k < 40; k++) {
+      const g = new M(marked(times(5, undefined)), 2, { clock: 60 }, `${k}`);
+      for (let n = 0; n < 8; n++) {
+        g.to("open");
+        const shown = g.v.question!.choices;
+        expect(shown.map((c) => c.id)).toEqual(["a", "b", "c"]);
+        orders.add(shown.map((c) => c.text).join(""));
+        const right = shown.find((c) => c.text === "phải")!.id;
+        at["abc".indexOf(right)]!++;
+        g.ask(true, false);
+        expect(g.v.result).toMatchObject({ correct: right, picks: [right, shown.find((c) => c.text === "trái")!.id], right: [true, false] });
+        g.tick();
+      }
+    }
+    expect(orders.size).toBe(6);
+    for (const n of at) expect(Math.abs(n / 320 - 1 / 3)).toBeLessThan(0.1);
+  });
+  it("stay when an answer speaks about the others", () => {
+    const g = new M(marked(times(5, undefined), () => ({ choices: [{ text: "x" }, { text: "y" }, { text: "Cả A và B", correct: true }] })), 2);
+    for (let n = 0; n < 4; n++) { g.to("open"); expect(g.v.question!.choices.map((c) => c.text)).toEqual(["x", "y", "Cả A và B"]); g.ask(true, false); g.tick(); }
+  });
+});
+
+describe("a deciding question", () => {
+  it("0.10 s decides, 0.09 s does not, in the hundredths that are shown; right beats wrong; both wrong: another one", () => {
+    expect([tieWinner([5120, 5210]), tieWinner([5120, 5220]), tieWinner([5220, 5120]), tieWinner([5124, 5216])]).toEqual([null, 0, 1, 0]);
+    expect([tieWinner([9000, null]), tieWinner([null, 9000]), tieWinner([null, null])]).toEqual([0, 1, null]);
+  });
+  const tied = () => { const g = started(3, { clock: 15 }, 3); g.to("open"); while (g.s.phase !== "tie") { if (g.s.phase === "open") g.ask(true, true, [500, 800]); else g.tick(); } return g; };
+  it("both right: the faster one, by the times of the phones, goes on; both times stand in the result, no grades", () => {
+    const g = tied(), score = g.match.a.score;
+    g.ask(true, true, [1480, 900]);
+    expect(g.v.result).toMatchObject({ gain: [0, 0], tie: { ms: [1480, 900], win: 1 } });
+    expect(g.me(g.match.a.id).ms).toBe(1480);
+    g.tick();
+    expect(g.match).toMatchObject({ winner: 1, by: "tie", a: { score }, b: { score } });
+  });
+  it("one right, one wrong but quicker: the right one; a wrong time is shown all the same", () => {
+    const g = tied();
+    g.ask(false, true, [300, 2400]);
+    expect(g.v.result!.tie).toEqual({ ms: [300, 2400], win: 1 });
+  });
+  it("a slow line costs nobody anything: the phone's own time counts", () => {
+    const g = tied().to("open"), { a, b } = g.match, qid = g.v.question!.qid, stand = g.v.ask!.standAt;
+    g.ev({ e: "rtt", playerId: b.id, rtt: 800 });
+    g.now = stand + 1200;
+    g.ev({ e: "answer", playerId: a.id, qid, value: g.letter(true), elapsed: 1190 });
+    g.now = stand + 1700;
+    g.ev({ e: "answer", playerId: b.id, qid, value: g.letter(true), elapsed: 1000 });
+    expect(g.v.result!.tie).toEqual({ ms: [1190, 1000], win: 1 });
+  });
+});
+
+describe("the class answers too", () => {
+  const say = (g: G, i: number, ok: boolean) => g.ev({ e: "answer", playerId: `p${i}`, qid: g.v.question!.qid, value: g.letter(ok), elapsed: 300 });
+  it("who watches gets the pads; nobody waits for them or hears of them before the result", () => {
+    const g = started(2, {}, 6).to("open");
+    expect(g.me("p3")).toMatchObject({ phase: "duel", question: { n: 3 }, side: null, openAt: g.v.ask!.standAt });
+    g.now = g.v.ask!.standAt + 400;
+    const host = JSON.stringify(g.v), rival = JSON.stringify(g.me("p1")), other = JSON.stringify(g.me("p4"));
+    say(g, 3, true);
+    expect(g.out).toEqual([{ to: "self", msg: { t: "locked", qid: g.v.question!.qid } }]);
+    say(g, 5, false);
+    say(g, 3, false); // once
+    expect([JSON.stringify(g.v), JSON.stringify(g.me("p1")), JSON.stringify(g.me("p4"))]).toEqual([host, rival, other]);
+    expect(g.me("p3")).toMatchObject({ answered: true, myAnswer: g.letter(true), right: null });
+    g.say("p1", true, 500);
+    expect(g.s.phase).toBe("open");
+    g.say("p2", false, 900);
+    expect(g.v.result).toMatchObject({ crowd: { n: 2, right: 1 } });
+    expect([g.me("p3").right, g.me("p5").right, g.me("p6").right]).toEqual([true, false, null]);
+    expect([g.me("p3").fanPoints, g.me("p5").fanPoints]).toEqual([1, 0]);
+    g.tick();
+    expect(g.me("p3").answered).toBe(false);
+  });
+  it("supporters: 3 for a right backing, 1 for a right answer; the fighters' points know nothing of it", () => {
+    const g = started(2, { clock: 15 }, 5);
+    g.ev({ e: "back", playerId: "p3", side: 0 });
+    let right = 0;
+    g.to("open");
+    while (g.s.phase !== "advance") {
+      if (g.s.phase !== "open") { g.tick(); continue; }
+      g.now = g.v.ask!.standAt + 100;
+      say(g, 4, true); right++;
+      g.ask(true, false);
+    }
+    expect(g.v.supporters).toEqual([{ id: "p4", name: "P4", points: right }, { id: "p3", name: "P3", points: 3 }].sort((a, b) => b.points - a.points));
+    expect(g.match.a.score).toBe(3 * right);
+  });
+  it("one after the other: the one who waits is no spectator; switched off, nobody who watches may answer", () => {
+    const g = started(2, { turns: true }, 3).to("open");
+    expect([g.me("p2").question, g.me("p3").question]).toEqual([null, { qid: g.v.question!.qid, n: 3 }]);
+    const h = started(2, { all: false }, 3).to("open");
+    expect(h.me("p3").question).toBeNull();
+    h.now = h.v.ask!.standAt + 100;
+    say(h, 3, true);
+    expect(h.out).toContainEqual({ to: "self", msg: { t: "rejected", qid: h.v.question!.qid, reason: "lateJoin" } });
+  });
+  it("200 people answering: every event with its frames stays under 50 ms, a phone frame under 1 KB", () => {
+    const g = new G(200).draw(32);
+    g.host({ t: "start" });
+    g.to("open");
+    let worst = 0;
+    for (let i = 3; i <= 200; i++) {
+      g.now = g.v.ask!.standAt + 200 + i;
+      const at = performance.now(), r = cup.reduce(g.s, { e: "answer", playerId: `p${i}`, qid: g.v.question!.qid, value: "a", elapsed: 200 }, g.now);
+      JSON.stringify({ ...r.state, quiz: undefined });
+      worst = Math.max(worst, performance.now() - at);
+      g.s = r.state as CupState;
+    }
+    g.tick();
+    expect(g.v.result!.crowd!.n).toBe(198);
+    expect(worst).toBeLessThan(50);
+    for (const p of g.s.players) expect(JSON.stringify(g.me(p.id)).length).toBeLessThan(1000);
+  });
+});
+
+describe("a room of the version that went through the quiz in a circle", () => {
+  it.each(["lobby", "open", "result", "advance"])("saved in %s: goes on where it was", (phase) => {
+    const g = started(4, {}, 5);
+    g.ev({ e: "wake", online: ["p1", "p2", "p3", "p4", "p5"], soft: [], restarted: false });
+    if (phase === "lobby") g.host({ t: "cupStop" }); else { g.to("open"); if (phase !== "open") g.ask(true, false); if (phase === "advance") g.to("advance"); }
+    const { levels: _, shown: __, letters: ___, duel, cfg: { keep: ____, all: _____, ...cfg }, result, ...rest } = structuredClone(g.s);
+    const { share: ______, ...d } = duel ?? ({} as NonNullable<typeof duel>);
+    const { tie: _______, crowd: ________, ...res } = result ?? ({} as NonNullable<typeof result>);
+    const old: any = { ...rest, quiz: g.s.quiz, cfg, duel: duel && d, result: result && res, next: 2 };
+    const woken = cup.reduce(old, { e: "wake", online: ["p1", "p2", "p3", "p4"], soft: [], restarted: false }, g.now);
+    g.s = woken.state;
+    expect(HostShape.safeParse(g.v).error).toBeUndefined();
+    expect([g.s.phase, g.v.cfg.all, g.v.cfg.keep]).toEqual([phase, true, false]);
+    if (phase === "lobby") return;
+    expect(g.v.question?.choices.map((c) => c.text) ?? ["phải", "trái", "giữa"]).toEqual(["phải", "trái", "giữa"]); // as the class sees it
+    g.to("bracket");
+    g.to("open");
+    expect(g.s.question).toBeGreaterThan(1); // not one of the first two again
   });
 });

@@ -1,5 +1,6 @@
 /** Kéo co: which question a player gets next, and what their phone may see of it. Pure, seeded per player. */
 import type { TugAsk, TugKey } from "../../protocol.js";
+import { movable } from "../../quiz/movable.js";
 import { orderCorrect, orderShown } from "../../quiz/order.js";
 import { CHOICE_IDS, type Question, type Quiz } from "../../quiz/schema.js";
 import type { AnswerValue } from "../../scoring.js";
@@ -8,10 +9,12 @@ import { hash32 } from "../picker/logic.js";
 
 /** One player's way through the questions. Small: it also lives in the socket attachment. */
 export interface Run {
-  /** question indexes of this round, in this player's order */
+  /** question indexes, the next ones first: a queue (`i` stays 0). Without shuffling the order of the quiz, and `i` walks through it */
   deck: number[];
-  /** place in `deck` */
+  /** place in `deck` of the current one */
   i: number;
+  /** answered wrong, on their way back: these keep their place in the queue, the others flow around them */
+  back?: number[];
   /** questions answered so far = number of the current one */
   n: number;
   right: number;
@@ -32,7 +35,10 @@ export function playable(quiz: Quiz): number[] {
   return scored.length ? scored : all;
 }
 
-function shuffled(list: readonly number[], rnd: () => number): number[] {
+/** a wrong one comes back after so many other questions */
+const AGAIN = [6, 10] as const;
+
+export function shuffled(list: readonly number[], rnd: () => number): number[] {
   const a = [...list];
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(rnd() * (i + 1));
@@ -40,7 +46,7 @@ function shuffled(list: readonly number[], rnd: () => number): number[] {
   }
   return a;
 }
-/** @param random every player and every round in an order of its own; off = the order of the quiz for everybody, again and again */
+/** @param random every player in an order of their own, wrong ones come back soon; off = the order of the quiz for everybody, again and again */
 export function newRun(quiz: Quiz, seed: string, now: number, random = true): Run {
   const all = playable(quiz);
   return { deck: random ? shuffled(all, seededRng(hash32(`${seed}:0`))) : all, i: 0, n: 0, right: 0, miss: 0, pull: 0, at: now, was: null };
@@ -53,18 +59,39 @@ export function advance(r: Run, ok: boolean, seed: string, now: number, random =
   r.at = now;
   r.miss = ok ? 0 : (r.miss ?? 0) + 1;
   if (ok) r.right++;
-  if (r.i < r.deck.length) return;
+  if (!random) {
+    if (r.i >= r.deck.length) r.i = 0;
+    return;
+  }
+  requeue(r, q, ok, seededRng(hash32(`${seed}:${r.n}`)));
+}
+/** Wrong: back after 6 to 10 others (a short quiz: after at least half of the others). Right: among the last of the queue, behind everything new, not always the very last, so no round is the one before. */
+function requeue(r: Run, q: number, ok: boolean, rnd: () => number) {
+  const ahead = [...r.deck.slice(r.i), ...r.deck.slice(0, r.i - 1)], others = ahead.length, size = others + 1;
   r.i = 0;
-  if (!random || r.deck.length < 2) return;
-  // a new order each time: not the one just played, and never the same question twice in a row
-  const old = r.deck, rnd = seededRng(hash32(`${seed}:${r.n}`));
-  do r.deck = shuffled(old, rnd); while (r.deck[0] === q || (old.length > 2 && r.deck.every((x, i) => x === old[i])));
+  if (!others) return;
+  const back = new Set((r.back ?? []).filter((x) => x !== q));
+  const queue: (number | undefined)[] = Array.from({ length: size }, (_, i) => (back.has(ahead[i]!) ? ahead[i] : undefined));
+  const flow = ahead.filter((x) => !back.has(x));
+  if (ok) flow.splice(flow.length - Math.floor(rnd() * (Math.min(r.right - 1, flow.length >> 2) + 1)), 0, q);
+  else {
+    const hi = Math.min(AGAIN[1], others), lo = others >= AGAIN[0] ? AGAIN[0] : Math.ceil(others / 2);
+    const free = Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).filter((i) => queue[i] === undefined); // the last place always is
+    queue[free[Math.floor(rnd() * free.length)] ?? hi] = q;
+    back.add(q);
+  }
+  let k = 0;
+  r.deck = queue.map((x) => x ?? flow[k++]!);
+  if (r.deck[0] === q) [r.deck[0], r.deck[1]] = [r.deck[1]!, q]; // two left, both coming back: still never twice in a row
+  r.back = [...back];
 }
 
 /** How this player sees the choices of their n-th question: place on the phone → the question's own letter. */
 function letters(q: Question, seed: string, n: number): string[] {
   const size = q.type === "choice" || q.type === "multi" ? q.choices.length : q.type === "order" ? q.items.length : 0;
-  const a = shuffled(Array.from({ length: size }, (_, i) => i), seededRng(hash32(`${seed}:${n}:c`))).map((i) => CHOICE_IDS[i]! as string);
+  const ids = Array.from({ length: size }, (_, i) => i);
+  if (q.type !== "order" && !movable(q)) return ids.map((i) => CHOICE_IDS[i]!);
+  const a = shuffled(ids, seededRng(hash32(`${seed}:${n}:c`))).map((i) => CHOICE_IDS[i]! as string);
   // an order question must not come already solved
   if (q.type === "order" && orderCorrect(q).every((id, i) => a[i] === id)) a.push(a.shift()!);
   return a;

@@ -15,6 +15,7 @@ test("draft, undo, drop import, live preview, AI guide", async ({ browser }) => 
   await form.getByRole("textbox", { name: vi["editor.choice"].replace("{n}", "2") }).fill("Đáp án hai");
   await expect(page.locator("[data-prompt]")).toContainText("Câu đầu tiên");
   await expect(page.locator("[data-tile]").nth(1)).toContainText("Đáp án hai");
+  await form.getByTestId("q-keep").selectOption("final");
   await page.getByRole("button", { name: vi["editor.addQuestion"] }).click();
   await form.getByLabel(vi["editor.prompt"]).fill("Câu thứ hai");
   await expect(page.getByTestId("status")).toHaveText(vi["editor.draftSaved"]);
@@ -30,6 +31,7 @@ test("draft, undo, drop import, live preview, AI guide", async ({ browser }) => 
   await page.getByRole("button", { name: vi["editor.undo"] }).click();
   await expect(items).toHaveCount(2);
   await expect(items.nth(0)).toContainText("Câu đầu tiên");
+  await expect(form.getByTestId("q-keep")).toHaveValue("final");
 
   await page.getByRole("button", { name: vi["editor.aiGuide"] }).click();
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: vi["editor.aiGuideFile"] }).click()]);

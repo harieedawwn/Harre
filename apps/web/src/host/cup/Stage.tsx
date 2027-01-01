@@ -2,8 +2,8 @@
  * The stage of the duels: one 3D scene from the first bracket to the champion (host/live/duel.ts, flat pictures without 3D), and over it
  * everything that is read, in 2D. Each step appears at its server time; nothing is loaded or measured once a question stands.
  */
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ANSWERS_MS, duelOrder, quickMs, speedPoints, type CupHostView } from "@harre/core";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { ANSWERS_MS, duelOrder, hundredths, quickMs, speedPoints, TIES, type CupHostView } from "@harre/core";
 import { t } from "../../text/t";
 import { Avatar } from "../../ui/Avatar";
 import { Stage, Tile } from "../../ui/base";
@@ -123,19 +123,19 @@ function Hud({ v, now, flat, alone }: { v: CupHostView; now: Now; flat: boolean;
       <header className={s.head}>
         <span>{roundOf(v)}{n > 1 && <small>{t("cup.match", { i: v.cur + 1, n })}</small>}</span>
         {d?.endsAt != null && <Clock v={v} now={now} />}
-        <span />
+        <span className={s.crowd} data-testid="crowd">{v.result?.crowd && t("cup.crowd", { n: Math.round((100 * v.result.crowd.right) / v.result.crowd.n) })}</span>
       </header>
       {sides(m).map((x, i) => {
-        const r = v.result?.right[i], asleep = d?.turn != null && d.turn !== i;
+        const r = v.result?.right[i], tie = v.result?.tie, asleep = d?.turn != null && d.turn !== i;
         return (
-          <section key={x.id} className={s.fighter} data-side={i} data-asleep={asleep || undefined} data-right={r ?? undefined}>
+          <section key={x.id} className={s.fighter} data-side={i} data-asleep={asleep || undefined} data-right={r ?? undefined} data-lost={tie?.win === 1 - i || undefined}>
             <div className={s.fig} data-fig={i}>{flat && <Avatar id={x.id} mood={r ? "laugh" : "smile"} className={s.figure} />}</div>
             <div className={s.plate}>
               <Name text={x.name} />
-              <div className={s.score}><b key={x.score} data-testid={`score-${i}`}>{points(x.score)}</b>
-              {!!d?.fans[i as 0 | 1].length && <i className={s.fans} data-testid={`fans-${i}`}>{t("cup.fans", { n: d.fans[i as 0 | 1].length })}</i>}
+              <div className={s.score}>{tie ? <b key="time" className={s.time} data-win={tie.win === i || undefined} data-testid={`time-${i}`}>{tie.ms[i] == null ? "–" : t("cup.tieTime", { n: secs(tie.ms[i]) })}</b> : <b key={x.score} data-testid={`score-${i}`}>{points(x.score)}</b>}
+              {!tie && !!d?.fans[i as 0 | 1].length && <i className={s.fans} data-testid={`fans-${i}`}>{t("cup.fans", { n: d.fans[i as 0 | 1].length })}</i>}
               {locks[i] && <i className={s.lock}><Icon n="check" size={30} />{t("cup.locked")}</i>}
-              {r != null && <i className={s.gain} data-good={r || undefined}>{v.result!.picks[i] === null ? t("cup.late") : ""}{v.result!.gain[i] !== 0 && <b>{v.result!.gain[i]! > 0 ? `+${v.result!.gain[i]}` : `−${-v.result!.gain[i]!}`}</b>}</i>}</div>
+              {r != null && <i className={s.gain} data-good={r || undefined}>{v.result!.picks[i] === null ? t("cup.late") : tie && !r ? t("cup.wrong") : ""}{v.result!.gain[i] !== 0 && <b>{v.result!.gain[i]! > 0 ? `+${v.result!.gain[i]}` : `−${-v.result!.gain[i]!}`}</b>}</i>}</div>
             </div>
           </section>
         );
@@ -151,9 +151,19 @@ const Name = memo(function Name({ text }: { text: string }) {
   return <div ref={el} className={s.name}><span data-fit>{text}</span></div>;
 });
 
+/** as it is read aloud: 5,12 */
+const secs = (ms: number) => (hundredths(ms) / 100).toFixed(2).replace(".", ",");
+/** what a deciding question has decided, in one line */
+function verdict(v: CupHostView): string {
+  const { tie, right } = v.result!, m = sides(current(v)!), { ms, win } = tie!;
+  if (win === null) return t(v.duel!.ties >= TIES ? "cup.tieTotal" : right[0] ? "cup.tieClose" : "cup.tieWrong");
+  const name = shortNames([...m]).get(m[win].id) ?? m[win].name;
+  return right[0] && right[1] ? t("cup.tieFaster", { name, n: secs(10 * Math.abs(hundredths(ms[0]!) - hundredths(ms[1]!))) }) : t("cup.tieRight", { name });
+}
+
 function Clock({ v, now }: { v: CupHostView; now: Now }) {
   const left = useSeconds(v, now, v.duel!.endsAt), tie = v.duel!.ties;
-  if (tie) return <span className={s.clock} data-tie>{t("cup.tieN", { n: tie })}</span>;
+  if (tie) return <span className={s.clock} data-tie data-testid="tie">{v.result?.tie ? verdict(v) : t("cup.tieN", { n: tie })}</span>;
   return <span className={s.clock} data-zero={!left || undefined} data-testid="duel-clock">{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</span>;
 }
 
@@ -206,9 +216,25 @@ function Ring({ v, now, on }: { v: CupHostView; now: Now; on: boolean }) {
   const delay = useMemo(() => a.ringAt - c, [a.ringAt, v.pausedAt]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div key={`${a.ringAt}.${v.pausedAt}`} className={s.ring} data-on={on || undefined} data-low={left <= 3 || undefined} data-testid="ring" style={{ "--dur": `${a.closesAt - a.ringAt}ms`, "--delay": `${delay}ms`, "--run": v.pausedAt === null ? "running" : "paused" } as CSSProperties}>
-      <i><u /></i><i><u /></i><b>{left}</b><small key={worth} data-testid="worth">+{worth}</small>
+      <i><u /></i><i><u /></i>{v.duel?.ties ? <Fine v={v} now={now} /> : <><b>{left}</b><small key={worth} data-testid="worth">+{worth}</small></>}
     </div>
   );
+}
+
+/** the hundredths of a deciding question: one text node, written once a frame */
+function Fine({ v, now }: { v: CupHostView; now: Now }) {
+  const el = useRef<HTMLElement>(null), a = v.ask!;
+  useLayoutEffect(() => {
+    let id = 0;
+    const draw = () => {
+      const c = clockOf(v, now), left = Math.max(0, Math.min(a.closesAt - a.ringAt, a.closesAt - c));
+      if (el.current) el.current.textContent = secs(left);
+      if (v.pausedAt === null && left > 0) id = requestAnimationFrame(draw);
+    };
+    draw();
+    return () => cancelAnimationFrame(id);
+  }, [a.closesAt, a.ringAt, v.pausedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <b ref={el} data-fine data-testid="fine" />;
 }
 
 function Enter({ v, side, flat }: { v: CupHostView; side: 0 | 1; flat: boolean }) {

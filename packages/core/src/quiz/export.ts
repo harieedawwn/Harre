@@ -12,6 +12,7 @@ export function questionToInput(q: Question): Record<string, unknown> {
     timeSec: q.type === "info" ? undefined : Math.round(q.timeMs / 1000),
     points: q.type === "info" ? undefined : q.points,
     explain: q.explain ? strip({ text: q.explain.text, image: q.explain.image }) : undefined,
+    keep: q.keep,
   });
   if (q.type === "choice" || q.type === "multi")
     base.choices = q.choices.map((c) => strip({ text: c.text || undefined, image: c.image, correct: c.correct || undefined }));

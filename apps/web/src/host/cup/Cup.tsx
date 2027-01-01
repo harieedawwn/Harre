@@ -1,6 +1,6 @@
 /** Duels on the projector (docs/spec/modes.md "cup"): the lobby where the fighters are drawn, then one stage from the first bracket to the champion. */
 import { useEffect, useRef, useState } from "react";
-import type { CupHostView } from "@harre/core";
+import { enough, type CupHostView } from "@harre/core";
 import { t } from "../../text/t";
 import { Invite } from "../Screens";
 import { Ctl, Sec } from "../shell/Shell";
@@ -15,13 +15,13 @@ export default function Cup(p: ModeScreenProps & { v: CupHostView; busy?: boolea
   const { v, cmd, now } = p, drawn = useRef(false);
   if (v.phase === "lobby") drawn.current = true; // this page has seen the line: the tree grows out of it
   if (v.phase === "lobby") {
-    const one = v.line.length === 1, low = v.fit < 5;
+    const one = v.line.length === 1, low = v.fit < 5, first = v.line.length > 1 && !low && !enough(v.list.map((q: CupHostView["list"][number]) => q.level), v.line.length, v.cfg);
     return (
       <>
-        <CupLobby v={v} cmd={cmd} />
-        <Ctl primary={{ label: t("cup.start"), onClick: () => cmd({ t: "start" }), disabled: one || low || !v.line.length }}>
+        <CupLobby v={v} cmd={cmd} quizId={p.quizId} />
+        <Ctl primary={{ label: t("cup.start"), onClick: () => cmd({ t: "start" }), disabled: one || low || first || !v.line.length }}>
           <Invite code={v.code} />
-          {(one || low) && <span className={s.why} role="status">{one ? t("cup.missing", { n: 1 }) : t("cup.fitLow", { n: v.fit })}</span>}
+          {(one || low || first) && <span className={s.why} role="status">{first ? t("cup.firstLow") : one ? t("cup.missing", { n: 1 }) : t("cup.fitLow", { n: v.fit })}</span>}
         </Ctl>
       </>
     );

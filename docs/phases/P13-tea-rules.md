@@ -45,3 +45,10 @@ Push the contract alone: types of state, host view and the four phone views (`kh
 - Assumed: a helper comes only for somebody who is offline, not for somebody who does nothing; questions are choice, multi and order; in the decider nobody of the class orders; a wrong answer of the class costs nothing; whoever is not served at the gong keeps the full bar; a team may have fewer than three (helpers fill it).
 - Hibernation right after an action would lose up to 4 s; it cannot happen in a match, because the projector asks every 4 s.
 - Opened sheets: 1.
+
+### Báo cáo
+- **Đã làm**: cả giải Tiệm trà sữa chơi được từ chia đội đến vô địch, màn hình còn đơn giản. Cả lớp trả lời câu hỏi để gọi món. Chỉ trang `/thu` mở được.
+- **Đã kiểm tra**: `scripts/check.sh` đạt; thử bằng trình duyệt đạt (3 điện thoại tự tay bán một ly; giải 4 đội; `/thu` với bạn ảo); 42 điện thoại chơi trọn một trận: 0 lỗi, 90 lượt gọi máy chủ (giới hạn 120).
+- **Chưa thử được / đã giả định**: chưa thử trên điện thoại thật, chưa nghe nhạc; người giúp chỉ vào thay bạn mất mạng; cả giải 7 trận tốn khoảng 360 lượt là tính ra, không phải đo.
+- **Cậu cần làm**: không có việc bắt buộc.
+- **Tiếp theo**: P14 đang chạy ở phiên khác; xong P14 thì tới P15 · sân khấu trên TV · Opus 5.6 · high.

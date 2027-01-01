@@ -10,6 +10,7 @@
     "dev": "npx wrangler dev",
     "size": "npm run size -w @harre/web",
     "e2e": "npm run e2e -w @harre/web",
+    "smoke": "npm run smoke -w @harre/web",
     "deploy:dry": "npx wrangler deploy --dry-run --outdir /tmp/harre-dry"
   },
   "devDependencies": {

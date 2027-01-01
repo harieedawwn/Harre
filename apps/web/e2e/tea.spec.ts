@@ -193,7 +193,8 @@ test("four teams: draw, names, matches, tree, champion, what next", async ({ bro
     await host.getByRole("button", { name: vi["tea.opening"], exact: true }).click({ timeout: 4000 }).catch(async (e) => { if (see.v.phase !== "open") throw e; });
     for (let more = true; more; ) {
       await expect(host.getByTestId("tea-street")).toHaveAttribute("data-phase", "open", { timeout: 10_000 });
-      await host.waitForTimeout(k ? 2500 : 16_000);
+      if (k) await host.waitForTimeout(2500);
+      else await expect.poll(() => see.v.shops[0].sold + see.v.shops[1].sold, { timeout: 40_000 }).toBeGreaterThan(0);
       if (k === 2) {
         // a reload in the middle: the same shops, the same counts, no opening again
         await host.reload();

@@ -12,6 +12,47 @@ export async function createRoom(body: unknown = {}): Promise<{ code: string; ho
   return r.json() as Promise<{ code: string; hostKey: string }>;
 }
 
+/**
+ * The clock of the room runs ahead: the next deadline comes nearer by `ms`, never past it. Nothing happens in a step
+ * without a clock, in a pause, or when `only` says no to what the room shows at this moment.
+ */
+export async function warp(room: { code: string; hostKey: string }, ms: number, only: (view: any) => boolean = () => true): Promise<void> {
+  await (moves ??= canWarp());
+  await ahead(room, ms, only);
+}
+let moves: Promise<void> | null = null;
+function ahead(room: { code: string; hostKey: string }, ms: number, only: (view: any) => boolean): Promise<boolean> {
+  return new Promise((ok, no) => {
+    const ws = new WebSocket(`${BASE.replace("http", "ws")}/ws/${room.code}?role=host&key=${room.hostKey}`);
+    let sent = false;
+    const done = (moved: boolean) => { ws.close(1000); ok(moved); };
+    ws.onerror = () => no(new Error("warp: no line to the room"));
+    ws.onmessage = (e) => {
+      const m = JSON.parse(String(e.data));
+      if (m.t !== "host") return;
+      if (sent) return done(true);
+      if (!only(m.view)) return done(false);
+      sent = true;
+      ws.send(JSON.stringify({ t: "warp", ms }));
+      setTimeout(() => done(false), 250);
+    };
+  });
+}
+/** a server somebody started by hand has no E2E=1 and would only make the tests slow or red */
+async function canWarp() {
+  const room = await createRoom({ quiz: { harre: 1, title: "T", questions: [{ type: "choice", prompt: "?", choices: ["a", "b"], answer: "a" }] }, settings: { introMs: 60_000 } });
+  const bot = new Bot(room.code, "An", "silent", 0);
+  await bot.connect();
+  const ws = new WebSocket(`${BASE.replace("http", "ws")}/ws/${room.code}?role=host&key=${room.hostKey}`);
+  await new Promise((r) => ws.addEventListener("open", r));
+  ws.send(JSON.stringify({ t: "start" }));
+  await expect.poll(() => bot.view?.phase).not.toBe("lobby");
+  const moved = await ahead(room, 1000, () => true);
+  ws.close(1000);
+  bot.close();
+  if (!moved) throw new Error(`the server at ${BASE} runs without E2E=1: stop it, Playwright starts its own`);
+}
+
 /** A host page that already owns `room`: home offers the way back, a reload afterwards stays in the room. */
 export async function hostPage(browser: Browser, room: { code: string; hostKey: string }, prefs: object = {}, viewport = { width: 1280, height: 720 }): Promise<Page> {
   const ctx = await browser.newContext({ viewport });

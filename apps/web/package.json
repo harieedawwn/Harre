@@ -8,7 +8,8 @@
     "build": "tsc -p tsconfig.json && vite build",
     "typecheck": "tsc -p tsconfig.json",
     "size": "node scripts/size.mjs",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "smoke": "playwright test --grep @smoke"
   },
   "dependencies": {
     "@harre/core": "*",

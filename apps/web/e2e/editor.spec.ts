@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { vi, watch } from "./m1.helpers";
 
-test("draft, undo, drop import, live preview, AI guide", async ({ browser }) => {
+test("draft, undo, drop import, live preview, AI guide", { tag: "@smoke" }, async ({ browser }) => {
   const errors: string[] = [];
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ["clipboard-read", "clipboard-write"] });
   const page = await ctx.newPage();

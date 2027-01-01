@@ -240,6 +240,7 @@ export class RoomDO extends DurableObject<Env> {
       return;
     }
     if (att.role === "host") {
+      if (msg.t === "warp" && this.env.E2E !== "1") return; // the clock can be moved in tests only
       if (msg.t === "switch") await this.switchGame(msg, ws);
       else if (HOST_CMDS.has(msg.t)) this.run({ e: "host", cmd: msg as HostCmd }, ws);
       return;

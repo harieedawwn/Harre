@@ -1,7 +1,7 @@
 /** Five games in one room through `switch`, with every 3D scene on: one WebGL context at a time, and the heap and the GPU's
  * geometries and textures at the lobby stay where they were. Every mode is opened once before the count starts: the first time loads its code, and that stays. */
 import { test, expect, type Page } from "@playwright/test";
-import { Bot, SAMPLE, createRoom, hostPage, rejoin, vi, watch } from "./m1.helpers";
+import { BASE, Bot, SAMPLE, createRoom, hostPage, rejoin, vi, watch } from "./m1.helpers";
 
 type Win = Window & { live?: { kind: string; stage: { counters(): { geometries: number; textures: number } } }; gls: WeakRef<WebGL2RenderingContext>[] };
 const WARM = ["tug", "race", "team"] as const;
@@ -54,7 +54,7 @@ test("five games in a row: memory and GPU resources stay flat", async ({ browser
     return { heap: await heap(host), geometries: g[0], textures: g[1] };
   };
   const cmd = async (o: object) => {
-    const ws = new WebSocket(`ws://127.0.0.1:8787/ws/${room.code}?role=host&key=${room.hostKey}`);
+    const ws = new WebSocket(`${BASE.replace("http", "ws")}/ws/${room.code}?role=host&key=${room.hostKey}`);
     await new Promise((r) => ws.addEventListener("open", r));
     ws.send(JSON.stringify(o));
     await host.waitForTimeout(300);

@@ -1,6 +1,6 @@
 /** Where the modes meet: a phone or a projector that missed something between two games, and one whole lesson in one room. */
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { atEnd, Bot, createRoom, hostPage, table, vi, watch } from "./m1.helpers";
+import { BASE, atEnd, Bot, createRoom, hostPage, table, vi, warp, watch } from "./m1.helpers";
 import { ASKS, context, open } from "./states";
 
 const btn = (p: Page, key: keyof typeof vi) => p.getByRole("button", { name: vi[key], exact: true });
@@ -81,7 +81,7 @@ test("another quiz that is gone: the room stays and says so, and playing again s
   await host.getByRole("button", { name: /Bộ đã mất/ }).first().click();
   await host.getByRole("button", { name: vi["mode.classic.name"] }).click(); // the disc is in, the mode is pressed by hand
   await expect(host.getByText(vi["roster.failed"])).toBeVisible({ timeout: 4000 });
-  expect((await fetch(`http://127.0.0.1:8787/api/rooms/${room.code}`)).status).toBe(200);
+  expect((await fetch(`${BASE}/api/rooms/${room.code}`)).status).toBe(200);
   await btn(host, "editor.back").click();
   await atEnd(host, "end.again");
   await expect(btn(host, "lobby.hostStart")).toBeEnabled();
@@ -99,7 +99,7 @@ class Kid {
   constructor(private code: string, public name: string, private i: number) {}
   join() {
     return new Promise<void>((ok) => {
-      this.ws = new WebSocket(`ws://127.0.0.1:8787/ws/${this.code}?role=play`);
+      this.ws = new WebSocket(`${BASE.replace("http", "ws")}/ws/${this.code}?role=play`);
       this.ws.onopen = () => this.send({ t: "join", name: this.name });
       this.ws.onmessage = (e) => {
         const m = JSON.parse(String(e.data));
@@ -193,7 +193,8 @@ test("one lesson in one room: hall, tug, duels, a quiz with a streak, hide-and-s
   await expect(btn(host, "cup.stop")).toBeVisible();
   for (let i = 0; i < 400 && !(await btn(host, "end.otherMode").isVisible()); i++) {
     for (const k of ["cup.go", "cup.skipEnter", "q.hostNext"] as const) if (await btn(host, k).isVisible()) await btn(host, k).click({ timeout: 1000 }).catch(() => {});
-    await host.waitForTimeout(300);
+    await warp(room, 60_000, (v) => v.mode === "cup" && !["open", "lobby"].includes(v.phase));
+    await host.waitForTimeout(150);
   }
   await btn(host, "end.otherMode").click();
 
@@ -219,14 +220,14 @@ test("one lesson in one room: hall, tug, duels, a quiz with a streak, hide-and-s
   await expect.poll(() => all[0]!.view.phase).toBe("hiding");
   await host.reload();
   await btn(host, "picker.hostStart").click();
-  await expect.poll(() => all[0]!.view.phase, { timeout: 60_000 }).toBe("caught");
+  await expect.poll(async () => { await warp(room, 60_000, (v) => v.phase === "seeking"); return all[0]!.view.phase; }, { timeout: 60_000 }).toBe("caught");
   expect(all[0]!.view.me.name).toBe("Bạn 1");
   await expect(phone.getByText("Lan").first()).toBeVisible();
 
   await btn(host, "room.leave").click();
   await host.getByRole("alertdialog").getByRole("button", { name: vi["end.close"] }).click();
   for (const p of [phone, laptop]) await expect(p.getByText(vi["room.over"])).toBeVisible();
-  expect((await fetch(`http://127.0.0.1:8787/api/rooms/${room.code}`)).status).toBe(404);
+  expect((await fetch(`${BASE}/api/rooms/${room.code}`)).status).toBe(404);
   expect([...errors, ...all.flatMap((k) => k.bad)]).toEqual([]);
 });
 
@@ -260,6 +261,6 @@ for (const mode of ["tug", "cup"] as const)
     await btn(back, "room.leave").click();
     await back.getByRole("alertdialog").getByRole("button", { name: vi["end.close"] }).click();
     await expect.poll(() => all[0]!.view.shut).toBe(true);
-    expect((await fetch(`http://127.0.0.1:8787/api/rooms/${room.code}`)).status).toBe(404);
+    expect((await fetch(`${BASE}/api/rooms/${room.code}`)).status).toBe(404);
     expect([...errors, ...all.flatMap((k) => k.bad)]).toEqual([]);
   });

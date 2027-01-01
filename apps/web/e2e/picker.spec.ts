@@ -1,6 +1,6 @@
 import { test, expect, type Page, type BrowserContext } from "@playwright/test";
 import vi from "../src/text/vi.json" with { type: "json" };
-import { startTool } from "./m1.helpers";
+import { BASE, startTool } from "./m1.helpers";
 import { assertNoOverflowOrClip } from "../../../tools/qa-fixture";
 
 const SHOTS = process.env.SHOTS ? "../../qa" : "";
@@ -22,7 +22,7 @@ async function phone(ctx: BrowserContext, who: string, code: string, name: strin
 }
 /** headless players over a raw socket: join, then hide somewhere when hiding opens */
 function bot(code: string, name: string, i: number): WebSocket {
-  const ws = new WebSocket(`ws://127.0.0.1:8787/ws/${code}?role=play`);
+  const ws = new WebSocket(`${BASE.replace("http", "ws")}/ws/${code}?role=play`);
   let hid = false;
   ws.onopen = () => ws.send(JSON.stringify({ t: "join", name }));
   ws.onmessage = (ev) => {

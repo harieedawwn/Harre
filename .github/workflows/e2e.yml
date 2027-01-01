@@ -1,0 +1,57 @@
+name: Browser tests at night
+# The whole e2e folder in 3 shards, once a night when main has changed, or by hand (Actions tab → Run workflow).
+# Never blocks a deploy. What fell twice is in the summary of the run; read it with tools/ci-fail.sh e2e
+on:
+  schedule:
+    - cron: "17 18 * * *" # 01:17 in Vietnam
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: e2e
+  cancel-in-progress: true
+jobs:
+  changed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      run: ${{ steps.look.outputs.run }}
+    steps:
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/e2e.yml/runs?branch=main&status=completed&per_page=20" --jq '[.workflow_runs[] | select(.conclusion == "success" or .conclusion == "failure")][0].head_sha // ""')
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$last" = "$GITHUB_SHA" ]; then echo run=no; else echo run=yes; fi >> "$GITHUB_OUTPUT"
+  e2e:
+    needs: changed
+    if: needs.changed.outputs.run == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 19 # 3 shards: under an hour of GitHub time a night
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund --loglevel=error
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Tests
+        working-directory: apps/web
+        # one project after the other: what measures times or draws in 3D runs with nothing beside it. INT lets Playwright write its report
+        run: |
+          code=0
+          for p in "chromium 4m" "alone 10m"; do
+            set -- $p
+            PLAYWRIGHT_JSON_OUTPUT_NAME="$GITHUB_WORKSPACE/$1.json" timeout --signal=INT --kill-after=20 "$2" node ../../node_modules/@playwright/test/cli.js test --project="$1" --shard=${{ matrix.shard }}/3 --retries=1 --reporter=list,json || code=1
+          done
+          exit $code
+      - name: Summary
+        if: always()
+        run: for p in chromium alone; do node scripts/e2e-summary.mjs "$p.json" "$p ${{ matrix.shard }}/3"; done | tee -a "$GITHUB_STEP_SUMMARY"

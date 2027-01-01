@@ -1,6 +1,6 @@
 /** A cheap phone: the CPU slowed 4 and 6 times. Every tap in the hall, the wardrobe and while answering paints within 100 ms, and nothing blocks for 200 ms. */
 import { expect, test } from "@playwright/test";
-import { createRoom, vi } from "./m1.helpers";
+import { BASE, createRoom, vi } from "./m1.helpers";
 
 const C = [{ text: "a", correct: true }, { text: "b", correct: true }, { text: "c" }, { text: "d" }];
 const quiz = { harre: 1, title: "Máy chậm", questions: [
@@ -13,7 +13,7 @@ const quiz = { harre: 1, title: "Máy chậm", questions: [
 for (const slow of [4, 6])
   test(`taps on a phone ${slow}× slower`, async ({ browser }) => {
     const room = await createRoom({ quiz, settings: { introMs: 600, closedMs: 300 } });
-    const ws = new WebSocket(`ws://127.0.0.1:8787/ws/${room.code}?role=host&key=${room.hostKey}`);
+    const ws = new WebSocket(`${BASE.replace("http", "ws")}/ws/${room.code}?role=host&key=${room.hostKey}`);
     let v: { phase: string; qi: number; players: unknown[] } | null = null;
     ws.onmessage = (e) => { const m = JSON.parse(String(e.data)); if (m.t === "host") v = m.view; if (m.t === "more") setTimeout(() => ws.send('{"t":"flush"}'), m.ms); };
     const at = (phase: string, qi: number) => expect.poll(() => v && `${v.phase} ${v.qi}`, { timeout: 15_000 }).toBe(`${phase} ${qi}`);

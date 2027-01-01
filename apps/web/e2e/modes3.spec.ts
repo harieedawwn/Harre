@@ -1,5 +1,5 @@
 import { test, expect, type Browser, type Page } from "@playwright/test";
-import { Bot, SAMPLE, clickNextUntil, createRoom, hostPage, joinViaForm, vi, watch, table as prints } from "./m1.helpers";
+import { BASE, Bot, SAMPLE, clickNextUntil, createRoom, hostPage, joinViaForm, vi, watch, table as prints } from "./m1.helpers";
 import { assertNoOverflowOrClip } from "../../../tools/qa-fixture";
 
 const v = vi as Record<string, string>;
@@ -38,7 +38,7 @@ function phone(ui: Page, seen: Set<string>) {
 const start = (host: Page) => host.getByRole("button", { name: v["lobby.hostStart"]! }).click();
 /** A second projector on the socket: it knows the words of the answers, which change places each time, and keeps every frame. */
 async function eye(room: { code: string; hostKey: string }, see: (v: any) => void = () => {}) {
-  const ws = new WebSocket(`ws://127.0.0.1:8787/ws/${room.code}?role=host&key=${room.hostKey}`), e = { v: null as any, raw: [] as string[], ws,
+  const ws = new WebSocket(`${BASE.replace("http", "ws")}/ws/${room.code}?role=host&key=${room.hostKey}`), e = { v: null as any, raw: [] as string[], ws,
     /** the place (0 = A) of an answer that starts so */
     at: (text: string) => e.v.question.choices.findIndex((c: { text: string }) => c.text.startsWith(text)) as number,
     send: (m: object) => ws.send(JSON.stringify(m)) };
@@ -46,6 +46,11 @@ async function eye(room: { code: string; hostKey: string }, see: (v: any) => voi
   await expect.poll(() => !!e.v).toBe(true);
   return e;
 }
+/** a duel without the waiting: up to the moment the pads wake, and over every step that only shows something */
+const hurry = (e: { v: any; send: (m: object) => void }) => {
+  const ms = e.v.phase === "open" ? e.v.ask.standAt - Date.now() : 60_000;
+  if (ms > 200) e.send({ t: "warp", ms: Math.ceil(ms) });
+};
 const podium = (host: Page) => async () => prints(host).isVisible();
 
 test("cup: two are drawn, one duel to the champion; a watcher backs and cheers; every step is on time", async ({ browser }) => {
@@ -115,7 +120,7 @@ test("cup: two are drawn, one duel to the champion; a watcher backs and cheers; 
   expect(await host.getByTestId("duel-clock").textContent()).toBe(clock);
   await host.getByRole("button", { name: v["cup.resume"]!, exact: true }).click();
   const tap = async (i: number, text: string) => { if (!spy.v.question) return; const l = phones[i]!.locator(`[data-pad][data-i="${spy.at(text)}"]:enabled`); if (await l.isVisible().catch(() => false)) await l.click({ timeout: 800 }).catch(() => {}); };
-  await expect.poll(async () => { await tap(0, "Sai"); await tap(1, "Đúng"); return host.getByTestId("champion").isVisible(); }, { timeout: 60_000, intervals: [100] }).toBe(true);
+  await expect.poll(async () => { hurry(spy); await tap(0, "Sai"); await tap(1, "Đúng"); return host.getByTestId("champion").isVisible(); }, { timeout: 60_000, intervals: [100] }).toBe(true);
   // the champion lands in the middle of the tree first
   await expect(host.locator('[data-spot="top"]')).toHaveCount(0);
   await expect(host.getByTestId("champion")).toHaveText("Bình");
@@ -174,7 +179,7 @@ for (const n of [5, 8])
     const names = (await head.locator("b").allTextContents());
     await press("cup.go");
     await press("cup.skipEnter");
-    await expect.poll(async () => { answer(); return host.getByTestId("won").isVisible(); }, { timeout: 40_000, intervals: [150] }).toBe(true);
+    await expect.poll(async () => { hurry(spy); answer(); return host.getByTestId("won").isVisible(); }, { timeout: 40_000, intervals: [150] }).toBe(true);
     await expect(host.getByTestId("won")).toContainText(names[0]!);
     expect(await moves()).toBeGreaterThan(drawn);
     // a reload in the middle of it: the same tree, at once, and nothing moves again
@@ -256,7 +261,9 @@ test("cup: four people to the champion with kept questions; two ties, the class 
       await expect(host.getByTestId("time-0")).toHaveAttribute("data-win", "true", { timeout: 15_000 });
       expect(spy.v.result.tie.win).toBe(0);
     }
-    await expect(left).toBeVisible({ timeout: 40_000 });
+    // the first duel is about its times and keeps them
+    if (d) await expect.poll(() => { if (spy.v.phase !== "open") hurry(spy); return left.isVisible(); }, { timeout: 40_000, intervals: [100] }).toBe(true);
+    else await expect(left).toBeVisible({ timeout: 40_000 });
     await press("q.hostNext");
   }
   await expect(host.getByTestId("champion")).toBeVisible();
@@ -318,7 +325,7 @@ test("a finished classic game goes on with the next one without rejoining", asyn
   await start(host);
   await clickNextUntil(host, podium(host), 45_000, phone(ui, seen));
   // host command straight on the socket: the "other mode" button is part of the new shell (P13)
-  const ws = new WebSocket(`ws://127.0.0.1:8787/ws/${room.code}?role=host&key=${room.hostKey}`);
+  const ws = new WebSocket(`${BASE.replace("http", "ws")}/ws/${room.code}?role=host&key=${room.hostKey}`);
   await new Promise((r) => ws.addEventListener("open", r));
   ws.send(JSON.stringify({ t: "switch", mode: "classic" }));
   await expect(host.getByText(fill("lobby.hostPlayerCount", { count: 4 }), { exact: true })).toBeVisible();

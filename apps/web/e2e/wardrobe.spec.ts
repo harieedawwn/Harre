@@ -1,6 +1,6 @@
 import { gzipSync } from "node:zlib";
 import { test, expect, type Browser } from "@playwright/test";
-import { createRoom, hostPage, joinViaForm, vi, watch } from "./m1.helpers";
+import { BASE, createRoom, hostPage, joinViaForm, vi, watch } from "./m1.helpers";
 
 test("wardrobe: dress on the phone, the projector follows, the next room starts dressed", async ({ browser }) => {
   const errors: string[] = [];
@@ -82,7 +82,7 @@ test("wardrobe in 3D: a finger turns the figure, it comes back by itself, clothe
   await expect(turn).toHaveAttribute("data-code", /^.....8..$/);
   await expect(turn).toHaveAttribute("data-on", "true");
   expect(got.bytes, "3D on the phone, all of it").toBeLessThan(900 * 1024);
-  const ws = new WebSocket(`ws://127.0.0.1:8787/ws/${room.code}?role=host&key=${room.hostKey}`);
+  const ws = new WebSocket(`${BASE.replace("http", "ws")}/ws/${room.code}?role=host&key=${room.hostKey}`);
   ws.onopen = () => ws.send('{"t":"start"}');
   await expect(p.locator("canvas")).toHaveCount(0, { timeout: 15_000 });
   ws.close();

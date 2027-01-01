@@ -1,6 +1,6 @@
 /** Đường đua over real sockets: eight run (one of them a real phone page), four watch; pause, reloads, a phone that dies, the table, the next heat. */
 import { expect, test, type Page } from "@playwright/test";
-import { BASE, createRoom, hostPage, vi, watch } from "./m1.helpers";
+import { BASE, createRoom, hostPage, vi, warp, watch } from "./m1.helpers";
 import { assertNoOverflowOrClip } from "../../../tools/qa-fixture";
 import { context, HOST, open, people } from "./states";
 
@@ -116,8 +116,8 @@ test("race: a short one with eight runners and four watchers, to the table and i
   await expect(a.getByTestId("ask")).toBeVisible();
 
   // home, the table, the ranking
-  await expect(host.getByTestId("prints")).toHaveAttribute("data-still", "true", { timeout: 90_000 });
-  expect(bots[0]!.strides).toBeGreaterThan(20);
+  await expect.poll(() => bots[0]!.strides, { timeout: 30_000 }).toBeGreaterThan(20);
+  await expect.poll(async () => { await warp(room, 2500, (v) => v.phase === "open"); return host.getByTestId("prints").getAttribute("data-still", { timeout: 100 }).catch(() => null); }, { timeout: 90_000, intervals: [1000] }).toBe("true");
   await expect(a.getByTestId("race-end")).toContainText(/Hạng \d/);
   await expect(w.getByTestId("race-end")).toContainText(vi["watch.title"]); // who was first is on the TV
   const menu = () => host.getByRole("button", { name: vi["prints.menu"] }).click();

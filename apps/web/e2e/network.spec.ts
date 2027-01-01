@@ -1,6 +1,6 @@
 /** Phones and the host on a bad line, with a room socket the test can cut or freeze. */
 import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
-import { Bot, createRoom, hostPage, vi } from "./m1.helpers";
+import { BASE, Bot, createRoom, hostPage, vi } from "./m1.helpers";
 
 /** `frozen` = the line is dead but no close arrives, as after a laptop's sleep or a change of network */
 async function line(page: Page) {
@@ -19,7 +19,7 @@ async function line(page: Page) {
 const quiz = (n: number) => ({ harre: 1, title: "Mạng yếu", questions: Array.from({ length: n }, (_, i) => ({ type: "choice", prompt: `Câu ${i + 1}`, timeSec: 60, choices: [{ text: "Đúng", correct: true }, { text: "Sai" }] })) });
 /** the host over a raw socket */
 async function rawHost(room: { code: string; hostKey: string }) {
-  const ws = new WebSocket(`ws://127.0.0.1:8787/ws/${room.code}?role=host&key=${room.hostKey}`);
+  const ws = new WebSocket(`${BASE.replace("http", "ws")}/ws/${room.code}?role=host&key=${room.hostKey}`);
   const h = { view: null as any, send: (m: object) => ws.send(JSON.stringify(m)), close: () => ws.close(), until: (f: (v: any) => boolean) => expect.poll(() => !!h.view && f(h.view)).toBe(true) };
   ws.onmessage = (e) => { const m = JSON.parse(String(e.data)); if (m.t === "host") h.view = m.view; if (m.t === "more") setTimeout(() => h.send({ t: "flush" }), m.ms); };
   await h.until(() => true);
@@ -139,7 +139,7 @@ test("a tap on a screen that stands still finds a dead line", async ({ page }) =
   host.close();
 });
 
-test("a phone whose line dies without a word at the board shows the next question with the projector", async ({ page }) => {
+test("a phone whose line dies without a word at the board shows the next question with the projector", { tag: "@smoke" }, async ({ page }) => {
   const room = await createRoom({ quiz: quiz(2), settings: { introMs: 1, closedMs: 1 } });
   const host = await rawHost(room);
   const l = await line(page);

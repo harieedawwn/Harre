@@ -15,7 +15,9 @@ You finish one phase of this repo, push it, and report. The manager decided what
 - Run commands through `tools/q.sh <command>`: full output lands in a log, you see the errors.
 - **Checks are on a budget: 10 minutes of browser tests in a whole phase, waiting included.** P19, a small phase, took 70 minutes, most of it browser tests that play matches in real time.
   - Rules, clocks, points, pauses: core tests (seconds). The browser only for what nothing else can show, at most one new browser test a phase, under a minute, never "a whole match in every mode".
-  - While you work: `npx playwright test <file> -g "<name>"`, only tests of what you changed. Never the whole folder; the nightly run does that (P20).
+  - While you work: in `apps/web`, `npx playwright test <file> -g "<name>"`, only tests of what you changed. Before the end `npm run smoke` once (7 tests, every main mode). Never the whole folder.
+  - Never wait for a clock in a browser test: `warp(room, ms)` in `e2e/m1.helpers.ts` brings the next deadline nearer, never past it. It needs the server Playwright starts itself (`E2E=1`).
+  - The whole folder runs at night on GitHub (`.github/workflows/e2e.yml`, or Run workflow). Before you start: `tools/ci-fail.sh e2e` shows what fell twice; fix it if it is yours, else one line in INBOX.
   - `check.sh` green → commit and push (with `[deploy]`), **then** the browser tests. They run while the work is already safe.
   - Fell beside other browsers, passes alone: one line in INBOX, go on. Falls twice alone and the product is right: the test is wrong; mend it within 5 minutes or mark it `fixme` with a line in INBOX.
   - Budget used up: stop testing, write in the Log what was not run, finish.

@@ -58,6 +58,20 @@ export function withHost<S extends Room>(mode: Mode<any>): Mode<S> { // eslint-d
     return wrap(s, { ...step, out: [{ to: "views" }], persist: true });
   }
 
+  /** tests only: a pause that ends before it began, so every clock moves as after a real one, only backwards. Nothing to move in a step without a clock. */
+  function warp(state: S, ms: number, now: number): Step<S> {
+    const pause = (s: S, on: boolean, at: number) => mode.reduce(s, { e: "host", cmd: { t: "pause", on } }, at) as Step<S & { pausedAt?: number | null }>;
+    const stopped = (s: S & { pausedAt?: number | null }) => (s.pausedAt ?? null) !== null;
+    // an event that changes nothing tells the real deadline, without the cosmetic ones
+    const idle = mode.reduce(state, { e: "rtt", playerId: "", rtt: 0 }, now), end = idle.hardAlarmAt !== undefined ? idle.hardAlarmAt : idle.alarmAt;
+    if (state.away || state.shut || stopped(state) || end === null || end <= now) return own(state, [], false);
+    const held = pause(state, true, now);
+    if (!stopped(held.state)) return own(state, [], false);
+    const step = pause(held.state, false, now - Math.min(ms, end - now));
+    step.state.lastActivity = now;
+    return wrap(step.state, step);
+  }
+
   function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
     if (ev.e === "hostGone") {
       if (state.shut) return own(state, [], false);
@@ -82,6 +96,7 @@ export function withHost<S extends Room>(mode: Mode<any>): Mode<S> { // eslint-d
     }
     if (ev.e === "host" && ev.cmd.t === "end") return state.shut ? own(state, [], false) : shut(state, now);
     if (state.shut && ev.e === "host") return own(state, [], false);
+    if (ev.e === "host" && ev.cmd.t === "warp") return warp(state, ev.cmd.ms, now);
     if (ev.e === "tick" && state.away && now >= state.away.endAt) return shut(state, now);
     if (ev.e === "tick" && frozen(state)) return own(state, [], false);
     const step = mode.reduce(state, ev, frozen(state) ? state.away!.at : now) as Step<S>;

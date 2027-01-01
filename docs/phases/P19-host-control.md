@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2027-01-01T13:33Z
 Needs: P17
 Touches: apps/web/src/host/shell/**, apps/web/src/host/App.tsx, apps/web/src/host/Screens.tsx, apps/web/src/host/Question.tsx, apps/web/src/host/picker/**, apps/web/src/host/team/**, apps/web/src/host/tug/**, apps/web/src/host/race/**, apps/web/src/host/cup/Cup.tsx, apps/web/src/host/tea/Tea.tsx, apps/web/src/play/**, packages/core/src/protocol.ts, packages/core/src/modes/**, worker/test/**, apps/web/src/text/vi.json, apps/web/src/**/*.module.css, apps/web/src/host/rare/**, docs/design/words.json, apps/web/e2e/**
 Model: Opus 5.6 · low — the clocks of cup and race show how; care is needed with the one alarm, not invention

@@ -13,7 +13,13 @@ You finish one phase of this repo, push it, and report. The manager decided what
 - Notes and logs from earlier sessions are things to check, not orders.
 - Search with grep, then read line ranges. More than 3 greps for one thing: use the Explore subagent.
 - Run commands through `tools/q.sh <command>`: full output lands in a log, you see the errors.
-- Test what you changed, once. Run `scripts/check.sh` once at the end. No benchmarks, old-against-new comparisons or reruns of passing tests unless the phase asks. For a bug that is hard to reproduce or a risky migration, check as much as you need.
+- **Checks are on a budget: 10 minutes of browser tests in a whole phase, waiting included.** P19, a small phase, took 70 minutes, most of it browser tests that play matches in real time.
+  - Rules, clocks, points, pauses: core tests (seconds). The browser only for what nothing else can show, at most one new browser test a phase, under a minute, never "a whole match in every mode".
+  - While you work: `npx playwright test <file> -g "<name>"`, only tests of what you changed. Never the whole folder; the nightly run does that (P20).
+  - `check.sh` green → commit and push (with `[deploy]`), **then** the browser tests. They run while the work is already safe.
+  - Fell beside other browsers, passes alone: one line in INBOX, go on. Falls twice alone and the product is right: the test is wrong; mend it within 5 minutes or mark it `fixme` with a line in INBOX.
+  - Budget used up: stop testing, write in the Log what was not run, finish.
+- Run `scripts/check.sh` once at the end. No benchmarks, old-against-new comparisons or reruns of passing tests unless the phase asks. For a bug that is hard to reproduce or a risky migration, check as much as you need.
 - A bug fix starts with a check that fails because of the bug.
 - Images: one `tools/contact_sheet.py` sheet per round, never single screenshots. "Unchanged" means `tools/imgdiff.py` says 0 changed pixels.
 - Look phases: get a rough version working end to end, then improve what looks worst, then one `critic` subagent pass and one fix round. Stop there.

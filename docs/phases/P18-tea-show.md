@@ -1,5 +1,5 @@
 Status: TODO
-Needs: P17, P19
+Needs: P20
 Touches: apps/web/src/host/tea/**, apps/web/src/host/live/tea.ts, apps/web/src/host/cup/Tree.tsx, apps/web/src/host/cup/cup.module.css, apps/web/src/play/station/**, apps/web/src/three/**, apps/web/src/lab/**, tools/3d/**, apps/web/public/3d/**, apps/web/e2e/tea.spec.ts
 Model: Opus 5.6 · medium — looks and a small piece of directing, all from parts that exist
 Chain: no
@@ -23,7 +23,7 @@ No subagents; one look by yourself and one round of fixes; at most 6 sheets. Pus
 ## Done when
 - [ ] script over recorded matches: when the POV comes and goes, by the rules above; nothing of a question in it; both counts readable
 - [ ] 16:9 and 4:3; draw calls and time per picture before / after; `slow.mjs --only tea`
-- [ ] `tea.spec.ts` with auto-play of all three stations to the closing; tea.md, DESIGN.md true; `scripts/check.sh`
+- [ ] one browser test: auto-play sells a cup at one station (the clock moved on with `warp`, P20); tea.md, DESIGN.md true; `scripts/check.sh`
 
 ## Not now
 - POV in other modes, a landscape POV

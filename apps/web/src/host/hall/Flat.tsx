@@ -43,7 +43,7 @@ export function FlatHall({ state, names, onPick }: { state: { players: readonly 
   useEffect(() => {
     const timers = new Set<number>();
     const off = hallBus.on((m) => {
-      if (!p.flock.all.has(m.id)) return;
+      if (m.t === "turn" || !p.flock.all.has(m.id)) return;
       if (m.t === "go") {
         if (!p.go(m.id, m.x, m.z)) return;
         setDoes(({ [m.id]: _, ...rest }) => rest);

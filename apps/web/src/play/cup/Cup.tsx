@@ -1,7 +1,7 @@
 /** The phone in a duel: a fighter has pads and a ring, everybody else backs one of the two, answers too (`cfg.all`) and cheers. No question text anywhere. */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { CupPlayerView } from "@harre/core";
-import { EMOTES, Pace, type Emote } from "@harre/core/modes/hall/pace.js";
+import { EMOTES, Pace, TURN, type Emote } from "@harre/core/modes/hall/pace.js";
 import { t } from "../../text/t";
 import { Avatar } from "../../ui/Avatar";
 import { Pad } from "../../ui/base";
@@ -140,8 +140,9 @@ function Watch({ view, now, rej, send }: { view: CupPlayerView; now: () => numbe
   );
 }
 
-export function Cheer({ send }: { send: Send }) {
-  const pace = useMemo(() => new Pace<{ t: "emote"; id: Emote }>(), []);
+/** `turn` = the word on the button that turns the own figure round (tea) */
+export function Cheer({ send, turn }: { send: Send; turn?: string }) {
+  const pace = useMemo(() => new Pace<{ t: "emote"; id: Emote | typeof TURN }>(), []);
   const timer = useRef(0);
   useEffect(() => () => clearTimeout(timer.current), []);
   const flush = () => {
@@ -150,9 +151,11 @@ export function Cheer({ send }: { send: Send }) {
     out.forEach(send);
     if (again !== null) timer.current = window.setTimeout(flush, again + 5);
   };
+  const say = (id: Emote | typeof TURN) => { pace.put({ t: "emote", id }); flush(); };
   return (
     <div className={s.emotes} aria-label={t("cup.cheer")} role="group">
-      {EMOTES.map((id, i) => <button key={id} type="button" data-emote={id} aria-label={t(`hall.emote.${id}`)} onClick={() => { pace.put({ t: "emote", id }); flush(); }}><i style={{ backgroundPosition: `${(i / (EMOTES.length - 1)) * 100}% 0` }} /></button>)}
+      {turn && <button type="button" data-turn className={s.turn} onClick={() => say(TURN)}>{turn}</button>}
+      {EMOTES.map((id, i) => <button key={id} type="button" data-emote={id} aria-label={t(`hall.emote.${id}`)} onClick={() => say(id)}><i style={{ backgroundPosition: `${(i / (EMOTES.length - 1)) * 100}% 0` }} /></button>)}
     </div>
   );
 }

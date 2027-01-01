@@ -24,11 +24,11 @@ export function Guest({ view, send, rej }: { view: TeaPlayerView; send: Send; re
   const g = view.guest!, stop = view.pausedAt !== null || !!view.away, on = view.phase === "open" && !stop;
   // the drink is put together on the screen: its pictures are here before the first tap
   useEffect(() => { for (const n of ["cups", "stages", "things"]) new Image().src = `/3d/tea/${n}.webp`; }, []);
-  const [bar, setBar] = useState(g.bar), [free, setFree] = useState(g.free);
+  const [bar, setBar] = useState(g.bar), [free, setFree] = useState({ free: g.free, turn: g.turn });
   useEffect(() => {
     setBar(g.bar);
-    setFree(g.free);
-    const hear = (m: ReturnType<typeof teaBus.since>[number]) => { if (m.t === "free") setFree(m.free); };
+    setFree({ free: g.free, turn: g.turn });
+    const hear = (m: ReturnType<typeof teaBus.since>[number]) => { if (m.t === "free") setFree({ free: m.free, turn: !!m.turn }); };
     teaBus.since().forEach(hear);
     return teaBus.on(hear);
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -56,7 +56,7 @@ export function Guest({ view, send, rej }: { view: TeaPlayerView; send: Send; re
           <p className={ps.big}>{stop ? t("tea.paused") : t(g.order.sat === null ? "tea.queue" : "tea.stand")}</p>
           <p className={ps.sub}>{signOf(view.pair?.[g.order.shop] ?? null)}</p>
         </div>
-        {g.order.sat !== null && !stop && <Cheer send={send} />}
+        {g.order.sat !== null && !stop && <Cheer send={send} turn={t("tea.turn")} />}
       </>
     );
   if (view.phase !== "open")
@@ -71,7 +71,7 @@ export function Guest({ view, send, rej }: { view: TeaPlayerView; send: Send; re
   return (
     <>
       <div className={s.fill} role="img" aria-label={t("tea.bar", { n: bar })} data-testid="tea-bar" data-n={bar}>{Array.from({ length: TEA_BAR }, (_, i) => <i key={i} data-on={i < bar || undefined} />)}</div>
-      {full ? <Choose view={view} free={free} off={stop} send={send} rej={rej} /> : stop ? <div className={ps.mid}><p className={ps.big}>{t("tea.paused")}</p></div> : null}
+      {full ? <Choose view={view} free={free.free} turn={free.turn} off={stop} send={send} rej={rej} /> : stop ? <div className={ps.mid}><p className={ps.big}>{t("tea.paused")}</p></div> : null}
       {/* stays mounted while the clock stands still, so that nothing picked is lost */}
       <div className={s.hold} hidden={full || stop}>
         {flow.x && !full && <Ask key={flow.x.ask.n} ask={flow.x.ask} pack={view.pack} off={stop} sent={!!flow.x.sent} result={flow.x.result} onSend={flow.answer} onNext={flow.next} />}
@@ -80,8 +80,8 @@ export function Guest({ view, send, rej }: { view: TeaPlayerView; send: Send; re
   );
 }
 
-/** shop, tea, topping, cover. Nobody keeps a place: the first to tap a free one has it */
-function Choose({ view, free, off, send, rej }: { view: TeaPlayerView; free: readonly [number, number]; off: boolean; send: Send; rej: { qid: string; reason: string } | null }) {
+/** shop, tea, topping, cover. The drink can be put together while one waits. A fresh place is kept for a moment for who has had none yet, then the first tap has it */
+function Choose({ view, free, turn, off, send, rej }: { view: TeaPlayerView; free: readonly [number, number]; /** a place is kept for this phone for a moment */ turn: boolean; off: boolean; send: Send; rej: { qid: string; reason: string } | null }) {
   const [shop, setShop] = useState<0 | 1 | null>(null);
   const [d, setD] = useState<{ tea?: number; top?: number; cov?: number }>({});
   const [sent, setSent] = useState(false);
@@ -92,7 +92,8 @@ function Choose({ view, free, off, send, rej }: { view: TeaPlayerView; free: rea
   );
   const ready = shop !== null && free[shop] > 0 && d.tea !== undefined && d.top !== undefined && d.cov !== undefined;
   return (
-    <div className={s.menu} data-testid="tea-menu">
+    <div className={s.menu} data-testid="tea-menu" data-turn={turn || undefined}>
+      <p className={s.yours} role="status">{turn ? t("tea.yours") : ""}</p>
       <div className={s.shops} role="group" aria-label={t("tea.shop")}>
         {([0, 1] as const).map((i) => <button key={i} type="button" data-shop={i} aria-pressed={shop === i} disabled={!free[i]} onClick={() => setShop(i)}><b>{signOf(view.pair?.[i] ?? null)}</b><small>{free[i] ? t("tea.places", { n: free[i] }) : t("tea.full")}</small></button>)}
       </div>

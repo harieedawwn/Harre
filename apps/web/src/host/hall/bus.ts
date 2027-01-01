@@ -4,7 +4,7 @@
  */
 import type { Emote, HallPlace } from "@harre/core";
 
-export type HallMsg = { t: "go"; id: string; x: number; z: number } | { t: "emote"; id: string; emote: Emote };
+export type HallMsg = { t: "go"; id: string; x: number; z: number } | { t: "emote"; id: string; emote: Emote } | /** tea: round to the class, or back to the counter */ { t: "turn"; id: string };
 export interface Stand { x: number; z: number; h: number }
 
 /** the picture as the teacher zooms and moves it (page pixels); set by whichever version of the hall runs */
@@ -29,6 +29,8 @@ export const hallBus = {
     return () => void ears.delete(f);
   },
   push(m: HallMsg) {
+    if (m.t === "emote" && (m.emote as string) === "turn") m = { t: "turn", id: m.id };
+    if (m.t === "turn") return ears.forEach((f) => f(m));
     if (m.t === "go") this.asked.set(m.id, { x: m.x, z: m.z });
     else this.asked.set(m.id, { ...this.asked.get(m.id), emote: isDance(m.emote) ? m.emote : undefined });
     ears.forEach((f) => f(m));

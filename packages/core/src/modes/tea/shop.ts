@@ -53,7 +53,7 @@ export interface Shop {
 
 /** how quick and how good somebody is: the helpers here, the teams in the simulation */
 export interface Skill { think: readonly [number, number]; right: number; /** × the time the hands need */ hand: number }
-export const HELPER: Skill = { think: [3200, 5200], right: 0.8, hand: 1.6 };
+export const HELPER: Skill = { think: [2800, 4400], right: 0.82, hand: 1.3 };
 /** the hands of somebody practised: hose, one cup, one bag */
 const HOSE_MS = 800, CUP_MS = 3400, GIVE_MS = 850, REACH_MS = 400;
 /** a helper waits this long before it takes over from somebody whose phone is gone */
@@ -88,7 +88,7 @@ export const isLate = (m: Rules, t: number) => !m.decider && t >= m.len - TEA_LA
 
 // ---------- pupils who order ----------
 /** An order nobody has started: no cup for it, and its tea is not being poured right now (the room does not know yet which cup that will be). */
-const untouched = (s: Shop, g: TeaGuest) => g.who === null && g.made === null && g.tea !== s.brew;
+export const untouched = (s: Shop, g: TeaGuest) => g.who === null && g.made === null && g.tea !== s.brew;
 export const freePlaces = (s: Shop, m: Rules, t: number): number => (m.decider || isLate(m, t) ? 0 : s.queue.filter((g) => untouched(s, g)).length);
 /**
  * A pupil's order takes the place of one of the computer's that nobody has started: one for the same drink if there is one, else the one that came in last
@@ -207,10 +207,10 @@ export function gate(s: Shop, st: TeaStation, ok: boolean, t: number) {
 
 // ---------- the helpers ----------
 /** something has changed: whoever had nothing to do looks again */
-function nudge(s: Shop, t: number) {
+export function nudge(s: Shop, t: number) {
   for (const h of s.hands) if (h && h.at === null) h.at = t + REACH_MS;
 }
-/** who helps now: a new helper begins after `wait`, one who is no longer needed drops everything */
+/** helpers for a whole match (the simulation); in a room watch.ts says who has one */
 export function setHelp(s: Shop, help: readonly boolean[], t: number, wait: number): boolean {
   let did = false;
   help.forEach((on, i) => {
@@ -265,7 +265,9 @@ function step(s: Shop, m: Rules, i: number, t: number, skill: Skill) {
       return then(300);
     }
     const waits = at(s, "belt").length + at(s, "mach").length;
-    const goal = tray < TRAY ? guests(s).find((g) => g.made === null && tanksOf(g).every((k) => s.tanks[k]! >= 1)) : undefined;
+    const can = tray < TRAY ? guests(s).filter((g) => g.made === null && tanksOf(g).every((k) => s.tanks[k]! >= 1)) : [];
+    // a cup somebody has begun is finished first
+    const goal = can.find((g) => g.tea === s.brew) ?? can[0];
     if (tray && (!goal || tray >= 2 || !waits)) return then(300 + think(), { k: "ask" });
     if (!goal) return then(null);
     s.brew = goal.tea;

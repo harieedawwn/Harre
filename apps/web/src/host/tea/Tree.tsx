@@ -6,7 +6,7 @@ import { t } from "../../text/t";
 import { Avatar } from "../../ui/Avatar";
 import { Stage } from "../../ui/base";
 import { keyOf, plan, type Measure, type Spot } from "../cup/layout";
-import { play } from "../cup/tree-motion";
+import { play, restAt } from "../cup/tree-motion";
 import cup from "../cup/cup.module.css";
 import { clockOf, matchOf, placeOf, TREE_CFG, type Now } from "./state";
 import s from "./tea.module.css";
@@ -19,7 +19,9 @@ type State = "empty" | "wait" | "next" | "won" | "out" | "champion";
 export function TeaTree({ v, now, fresh }: { v: TeaHostView; now: Now; fresh: boolean }) {
   return <div className={s.cover} data-testid="tea-tree"><Stage fluid bg={false}><Inner v={v} now={now} fresh={fresh} /></Stage></div>;
 }
-function Inner({ v, now, fresh }: { v: TeaHostView; now: Now; fresh: boolean }) {
+function Inner({ v: live, now, fresh }: { v: TeaHostView; now: Now; fresh: boolean }) {
+  // every pupil who comes or goes sends the whole room again: the same tree stays the same object, or what runs on it would be cut off
+  const same = JSON.stringify(live.rounds), rounds = useMemo(() => live.rounds, [same]), v = { ...live, rounds }; // eslint-disable-line react-hooks/exhaustive-deps
   const root = useRef<HTMLDivElement>(null), world = useRef<HTMLDivElement>(null), [box, setBox] = useState<{ W: number; H: number; min: number } | null>(null), [fonts, setFonts] = useState(0);
   useLayoutEffect(() => {
     const el = world.current!, look = () => { const W = el.offsetWidth, H = el.offsetHeight, min = W < H ? 17 : 24; setBox((b) => (b && b.W === W && b.H === H ? b : { W, H, min })); }, ro = new ResizeObserver(look);
@@ -29,19 +31,21 @@ function Inner({ v, now, fresh }: { v: TeaHostView; now: Now; fresh: boolean }) 
   }, []);
   // the match before this one has just been decided: its winner goes on before the next two are named
   const [step, setStep] = useState<"advance" | "next">(() => (fresh && v.last !== null && clockOf(v, now) - v.at < 1500 ? "advance" : "next"));
-  useLayoutEffect(() => { if (step !== "advance") return; const id = setTimeout(() => setStep("next"), 4300); return () => clearTimeout(id); }, [step]);
-  const cur = step === "advance" ? v.last! : v.cur, at = placeOf(v, cur)!, m = matchOf(v, cur)!, R = v.rounds.length, order = duelOrder({ rounds: v.rounds, third: null }, TREE_CFG);
+  const cur = step === "advance" ? v.last! : v.cur, at = placeOf(v, cur)!, m = matchOf(v, cur)!, R = v.rounds.length, late = at.r >= R - 2, order = duelOrder({ rounds: v.rounds, third: null }, TREE_CFG);
+  useLayoutEffect(() => { if (step !== "advance") return; const id = setTimeout(() => setStep("next"), restAt(late) + 250); return () => clearTimeout(id); }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
   const names = useMemo(() => new Map(v.rounds.flatMap((r) => r.matches).flatMap((x) => [x.a, x.b]).flatMap((x) => (x ? [[x.id, signOf(x.name)] as const] : []))), [v.rounds]);
   const final = v.rounds[R - 1]!.matches[0]!, champion = final.winner === null ? null : final.winner ? final.b : final.a;
   const p = useMemo(() => box && plan({ rounds: v.rounds, third: null, champion, at, names, ...box }, measure), [box, fonts, v.rounds, at.r, names]); // eslint-disable-line react-hooks/exhaustive-deps
-  const before = useRef<typeof p>(null), shown = useRef("");
+  const before = useRef<typeof p>(null), shown = useRef({ key: "", since: 0 });
   useLayoutEffect(() => {
     if (!p) return;
     const old = before.current, key = `${v.at}${step}`;
     before.current = p;
-    if (!fresh || shown.current === key || v.pausedAt !== null || (step === "next" && !old && v.last !== null)) return;
-    shown.current = key;
-    return play(step === "advance" ? "advance" : v.cur ? "next" : "draw", { root: root.current!, world: world.current!, plan: p, old, at, rounds: R, winner: m.winner, late: at.r >= R - 2 });
+    // a new size in the first moments (the stage finds its own) begins again, later it only stands
+    const again = shown.current.key === key && performance.now() - shown.current.since > 250;
+    if (shown.current.key !== key) shown.current = { key, since: performance.now() };
+    if (!fresh || again || v.pausedAt !== null || (step === "next" && !old && v.last !== null)) return;
+    return play(step === "advance" ? "advance" : v.cur ? "next" : "draw", { root: root.current!, world: world.current!, plan: p, old, at, rounds: R, winner: m.winner, late });
   }, [p, step]); // eslint-disable-line react-hooks/exhaustive-deps
   const ids = (id: string) => v.teams[Number(id)]?.ids ?? [];
   const spot = (x: Spot, st: State, just: boolean) => (

@@ -17,7 +17,9 @@ import { hour, LIGHT, paint, solid } from "../../three/tea/look";
 import { ING_COLORS, TEA_COLORS } from "../../three/tea/shape";
 import { planLeg, sampleLeg, type Leg } from "../../three/walk";
 import { hallBus } from "../hall/bus";
+import { gong } from "../music/keep";
 import { near, reach } from "../tea/reach";
+import { Spin } from "../tea/spin";
 import { BAG, BAGS, BELT, CUP, FLOOR, FRONT, GATE_X, HALF, HEAD, house, letters, LINE_Z, MACH, MID, neon, PUMP_AT, pumpHandle, PUMP_S, SEAT, SEAT_Z, ShopLight, SIGN, STATION, tankAt, TANK_S, TILE_S, TOP, TOWER, TRAY, WORK_Z, type House } from "../tea/shop3d";
 import { ramp } from "./hall";
 import type { Ctx, Scene } from "./scenes";
@@ -49,7 +51,10 @@ export const OPEN = { walk: 0, sign: 2500, lamp: 4250, go: 4300, shutter: 5500, 
 export const SHUT = { sign: 120, lamps: 420, shrug: 300, leave: 1050 };
 /** the counts have run up (Tea.tsx): then the sign of the winner lights */
 export const WON_MS = 2300;
-const LANE = 0.83, SPEED = 2.5;
+/** they come along the first lane behind those who stand, and go along the second one: nobody walks through anybody, and always on the own side */
+const LANE = 2.08, AWAY = 2.68, SPEED = 2.5;
+/** s somebody looks at the class before they turn back by themselves */
+const LOOK_S = 5;
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x)), ease = (x: number) => { const k = clamp(x); return k * k * (3 - 2 * k); };
 const glow = (col: THREE.Color) => new THREE.ShaderMaterial({
@@ -60,7 +65,7 @@ const glow = (col: THREE.Color) => new THREE.ShaderMaterial({
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), M4 = new THREE.Matrix4(), Q0 = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), COL = new THREE.Color();
 
 /** somebody at the counter, or on the way to or from it */
-interface Actor { av: Avatar; /** what they wear when they come */ look: string; guest: TeaGuest | null; seat: number; side: 0 | 1; leg: Leg | null; /** seconds (own clock) at which the walk begins */ from: number; state: "free" | "come" | "stand" | "paid" | "go"; bag: Thing | null; no: number; shrug: number }
+interface Actor { av: Avatar; /** what they wear when they come */ look: string; guest: TeaGuest | null; seat: number; side: 0 | 1; leg: Leg | null; /** seconds (own clock) at which the walk begins */ from: number; state: "free" | "come" | "stand" | "paid" | "go"; bag: Thing | null; no: number; shrug: number; spin: Spin | null; /** the face is to the class until then (own clock); 0 = to the counter */ until: number; /** what to do once they have turned round */ then: Emote | null; /** the computer's people: the next look at a friend, and whether they look at one now */ glance: number; looks: boolean }
 /** a cup or a bag on its way through the shop */
 interface Thing { o: THREE.Group; cup: Cup; bag: THREE.Mesh; id: number; packed: boolean; a: THREE.Vector3; b: THREE.Vector3; t: number; secs: number; up: number; used: boolean; where: string }
 interface Job { /** seconds of their own clock until which the hands do it */ till: number; kind: "" | "pump" | "carry" | "pull" | "load" | "give"; thing: Thing | null }
@@ -213,6 +218,8 @@ export class Tea implements Scene<TeaState> {
   private t = 0;
   private key = "";
   private want = "";
+  /** x at which somebody is out of the picture */
+  private edge = MID + HALF + 0.7;
   private wide: Shot = { at: new THREE.Vector3(), az: 0, el: EL, d: 20, fov: FOV };
   private pushed = false;
   private discs = new ContactShadows(40);
@@ -264,9 +271,9 @@ export class Tea implements Scene<TeaState> {
     const spare = all[0] ?? "00000000";
     for (const shop of this.shops) {
       for (let k = 0; k < 3; k++) { const av = this.c.f.spawn(s.teams[shop.side]?.seats[k]?.code ?? spare, "", { id: `w${shop.side}${k}` }); av.onGround = (x, z) => (z < FRONT && Math.abs(Math.abs(x) - MID) < HALF + 0.4 ? FLOOR : 0); this.c.stage.scene.add(av.root); shop.team.push(av); await pace.breathe(); }
-      for (let k = 0; k < 5; k++) { const av = this.c.f.spawn(spare, "", { id: `g${shop.side}${k}` }); av.root.visible = false; this.c.stage.scene.add(av.root); shop.actors.push({ av, look: spare, guest: null, seat: 0, side: shop.side, leg: null, from: 0, state: "free", bag: null, no: 0, shrug: 0 }); await pace.breathe(); }
+      for (let k = 0; k < 5; k++) { const av = this.c.f.spawn(spare, "", { id: `g${shop.side}${k}` }); av.root.visible = false; this.c.stage.scene.add(av.root); shop.actors.push({ av, look: spare, guest: null, seat: 0, side: shop.side, leg: null, from: 0, state: "free", bag: null, no: 0, shrug: 0, spin: null, until: 0, then: null, glance: 0, looks: false }); await pace.breathe(); }
     }
-    this.off = hallBus.on((m) => { if (m.t === "emote") this.emote(m.id, m.emote); });
+    this.off = hallBus.on((m) => { if (m.t === "emote") this.emote(m.id, m.emote); else if (m.t === "turn") this.turn(m.id); });
   }
   private codesOf = (s: TeaState) => (s.shops ?? []).flatMap((x) => [...x.seats, ...x.queue].flatMap((g) => (g ? [g.avatar] : [])));
 
@@ -274,6 +281,7 @@ export class Tea implements Scene<TeaState> {
   layout() {
     const b = this.c.el.getBoundingClientRect(), a = b.width / (b.height || 1), h = Math.max(TALL, WIDE / a), more = h - TALL, mid = -1.3 - more * 0.36 + h / 2;
     this.wide = { at: this.c.vec(0, mid, 0), az: 0, el: EL, d: h / 2 / Math.tan((FOV * Math.PI) / 360), fov: FOV };
+    this.edge = Math.max(MID + HALF + 0.7, (h * a) / 2 + 0.45);
     this.pinned = "";
     if (this.s) this.shot(true);
   }
@@ -353,9 +361,12 @@ export class Tea implements Scene<TeaState> {
     } else if (s.phase === "open") for (const shop of this.shops) shop.team.forEach((_, k) => this.stand(shop, k, !late));
     else if (s.phase === "count" || s.phase === "closing") for (const shop of this.shops) { if (late) shop.team.forEach((_, k) => this.stand(shop, k)); if (s.phase === "count" || (late && since > 2500)) for (const a of shop.actors) this.leave(a, true); }
     if (s.phase === "tree" && old?.phase === "count") for (const shop of this.shops) for (const a of shop.actors) this.leave(a, true);
-    this.did = new Set();
+    // the gong is heard before the room says so: what it has set off goes on
+    if (s.phase !== "closing") this.did = new Set();
     this.shot(late || s.phase === "enter");
   }
+  /** ms the music is behind the clock of the room: the closing waits for the gong, not the other way round */
+  private behind = 0;
   private did = new Set<string>();
   private once(k: string) { if (this.did.has(k)) return false; this.did.add(k); return true; }
   private stand(shop: Shop, k: number, soft = false) {
@@ -409,7 +420,7 @@ export class Tea implements Scene<TeaState> {
         if (a.leg) { if (!a.av.root.visible) { this.leave(a, true); continue; } a.leg = null; a.av.drive({ x: a.av.x, z: a.av.z, h: a.av.h, v: 0, w: 0, dist: 0 }); }
         if (a.bag) { a.av.root.updateWorldMatrix(true, false); near(a.av, 0.02, 0.5, 0.27, V2); shop.send(a.bag, V2.sub(shop.root.position), 0.5, 0.2); }
       }
-      this.leave(a, false, false, out - t);
+      this.leave(a, false, out - t);
     }
     now.seats.forEach((g, k) => { if (g && !shop.actors.some((a) => a.guest?.id === g.id)) this.come(shop, g, k, snap); });
     void s;
@@ -420,15 +431,17 @@ export class Tea implements Scene<TeaState> {
     const a = shop.actors.find((x) => x.state === "free") ?? shop.actors.filter((x) => x.state === "go").sort((x, y) => x.from - y.from)[0];
     if (!a) return;
     if (a.state !== "free") this.leave(a, true);
-    a.look = g.avatar; a.guest = g; a.seat = k; a.no = a.shrug = 0; a.av.setExpr("neutral"); a.av.rest(0);
-    const x = shop.x + SEAT[k]! * shop.m, h = 0.14 * shop.m * (1 - k), closed = this.s!.phase === "enter" && this.opening() < OPEN.guests, wait = closed ? (OPEN.guests - this.opening()) / 1000 + k * 0.04 : 0;
+    a.look = g.avatar; a.guest = g; a.seat = k; a.no = a.shrug = a.until = 0; a.spin = a.then = null; a.looks = false; a.glance = this.t + 4 + Math.random() * 12; a.av.lookAt(null); a.av.setExpr("neutral"); a.av.rest(0);
+    const x = shop.x + SEAT[k]! * shop.m, h = this.facing(a), closed = this.s!.phase === "enter" && this.opening() < OPEN.guests, wait = closed ? (OPEN.guests - this.opening()) / 1000 + k * 0.04 : 0;
     const gone = this.s!.phase === "closing" || this.s!.phase === "count";
     if (gone) return void this.leave(a, true);
     if (snap && !closed && !(this.s!.phase === "enter" && !this.c.still && this.opening() < OPEN.guests + 400)) { this.clothe(a); a.state = "stand"; a.leg = null; a.av.place(x, SEAT_Z, h); a.av.root.visible = true; return; }
-    const from = shop.x - shop.m * (HALF + 0.62), path = curve([[from, LANE], [x - shop.m * 0.55, LANE], [x - shop.m * 0.06, LANE + 0.16], [x, SEAT_Z]]);
+    const from = -shop.m * this.edge, path = curve([[from, LANE], [x - shop.m * 0.5, LANE], [x - shop.m * 0.06, LANE - 0.18], [x, SEAT_Z]]);
     a.state = "come"; a.av.root.visible = false; a.av.place(from, LANE, (shop.m * Math.PI) / 2);
     a.leg = planLeg(path, (shop.m * Math.PI) / 2, SPEED); a.from = this.t + this.room(a, a.leg, wait);
   }
+  /** to the counter, a little towards its middle */
+  private facing = (a: Actor) => Math.PI - 0.14 * (a.side ? -1 : 1) * (1 - a.seat);
   private clothe(a: Actor) { if (a.av.code !== a.look) { a.av.wear(a.look); a.av.rest(0); } }
   /** seconds to wait until this way runs into nobody */
   private room(me: Actor, leg: Leg, least: number): number {
@@ -450,17 +463,30 @@ export class Tea implements Scene<TeaState> {
     for (const gap of [0.61, 0.48]) for (let w = 0; w < WAIT; w++) if (mine.every(([x, z], i) => all.every((at) => { const q = at(w + i); return !q || Math.hypot(x - q[0], z - q[1]) >= gap; }))) return least + w * STEP;
     return least + 0.6;
   }
-  /** away up the street between the shops (or to the nearer side after closing time) */
-  private leave(a: Actor, now: boolean, side = false, wait = 0) {
+  /** away to the own side, out of the picture */
+  private leave(a: Actor, now: boolean, wait = 0) {
     const shop = this.shops[a.side]!;
-    if (now) { if (a.bag) shop.free(a.bag); a.bag = null; a.guest = null; a.leg = null; a.state = "free"; a.av.root.visible = false; a.av.place(shop.x - shop.m * 6, LANE); return; }
-    const x = a.av.x, d = side ? -shop.m : shop.m, out = side ? shop.x - shop.m * (HALF + 0.7) : -shop.m * 0.315;
-    const path = side ? curve([[x, a.av.z], [x + d * 0.35, LANE + 0.05], [out, LANE]]) : curve([[x, a.av.z], [x + d * 0.34, LANE + 0.08], [out - d * 0.5, LANE], [out, LANE - 0.5], [out, -4.4]]);
-    a.leg = planLeg(path, a.av.h, SPEED * (side ? 1.05 : 0.95)); a.state = "paid"; a.from = this.t; a.from = this.t + this.room(a, a.leg, wait);
+    if (now) { if (a.bag) shop.free(a.bag); a.bag = null; a.guest = null; a.leg = null; a.state = "free"; a.spin = a.then = null; a.until = 0; a.av.lookAt(null); a.av.root.visible = false; a.av.place(shop.x - shop.m * 6, LANE); return; }
+    const x = a.av.x, d = -shop.m, out = d * this.edge;
+    a.spin = a.then = null; a.until = 0; a.av.lookAt(null); a.av.rest();
+    const path = curve([[x, a.av.z], [x + d * 0.3, a.av.z + 0.62], [x + d * 0.85, AWAY], [out, AWAY]]);
+    a.leg = planLeg(path, a.av.h, SPEED); a.state = "paid"; a.from = this.t; a.from = this.t + this.room(a, a.leg, wait);
+  }
+  private standing = (id: string) => (this.c.still ? [] : this.shops.flatMap((x) => x.actors).filter((a) => a.guest?.who === id && a.state === "stand" && !a.leg));
+  private turn(id: string) { for (const a of this.standing(id)) if (!a.spin) this.round(a, !a.until); }
+  /** round to the class, or back to the counter: always the same way round, so the two steps of the one lead back to where the other began */
+  private round(a: Actor, out: boolean) {
+    a.av.rest(0.15); a.av.lookAt(null);
+    a.until = out ? this.t + Spin.secs + LOOK_S : 0;
+    a.spin = new Spin(a.av, out ? this.facing(a) + Math.PI : this.facing(a), out ? null : { x: this.shops[a.side]!.x + SEAT[a.seat]! * this.shops[a.side]!.m, z: SEAT_Z });
   }
   /** their pupil does something on the phone */
   private emote(id: string, e: Emote) {
-    for (const shop of this.shops) for (const a of shop.actors) if (a.guest?.who === id && a.state === "stand" && !this.c.still) {
+    for (const a of this.standing(id)) {
+      // their faces are to the counter: first round to the class
+      if (!a.until || a.spin) { a.then = e; if (!a.until) this.round(a, true); continue; }
+      a.until = this.t + LOOK_S;
+      a.av.lookAt(null);
       if (e === "wave") a.av.play("Wave"), a.av.setExpr("smile", 2);
       else if (e === "clap") a.av.play("Clap"), a.av.setExpr("smile", 2);
       else if (e === "jump") a.av.play("Hop"), a.av.setExpr("laugh", 1.4);
@@ -473,10 +499,11 @@ export class Tea implements Scene<TeaState> {
   update(dt: number) {
     const s = this.s;
     if (!s || !this.shops.length) return;
+    if (s.phase === "enter") this.behind = 0; else if (s.phase === "open" && s.clock() < s.closesAt - 500) this.behind = gong.lag * 1000;
     if (s.paused) dt = 0;
     dt = Math.min(dt, 0.1);
     this.t += dt;
-    const { still } = this.c, c = s.clock(), since = c - s.at, o = this.opening(), match = s.phase === "open" || s.phase === "enter", closing = s.phase === "closing" ? since : s.phase === "count" ? 1e9 : -1;
+    const { still } = this.c, c = s.clock(), since = c - s.at, o = this.opening(), match = s.phase === "open" || s.phase === "enter", gone = c - s.closesAt - this.behind, closing = s.phase === "count" ? 1e9 : s.phase === "closing" ? Math.max(0, gone) : s.phase === "open" && gone >= 0 ? gone : -1;
     if (this.key === s.key) this.acts(s, o, closing, since);
     this.shot(false);
     // the hour: morning to evening over the match
@@ -523,9 +550,9 @@ export class Tea implements Scene<TeaState> {
       if (o >= OPEN.shutter && o < OPEN.shutter + 500 && this.once("shutter")) this.c.say("tea.shutter");
       if (o >= OPEN.shutter && this.once("in")) for (const shop of this.shops) shop.team.forEach((av, k) => { av.lookAt(null); this.stand(shop, k); if (!still) { av.setExpr("laugh", 1.8); if (k === 2) av.play("Wave"); } });
     }
-    if (closing >= 0 && s.phase === "closing") {
+    if (closing >= 0 && s.phase !== "count") {
       if (closing > SHUT.shrug && this.once("shrug")) for (const shop of this.shops) for (const a of shop.actors) { if (a.state === "stand") (a.shrug = this.t), a.av.setExpr("sad", 2.5); else if (a.state === "come") this.leave(a, true); }
-      if (closing > SHUT.leave && this.once("leave")) for (const shop of this.shops) for (const a of [...shop.actors].sort((x, y) => x.seat - y.seat)) if (a.state === "stand") { if (still) this.leave(a, true); else this.leave(a, false, a.seat < 2); }
+      if (closing > SHUT.leave && this.once("leave")) for (const shop of this.shops) for (const a of [...shop.actors].sort((x, y) => x.seat - y.seat)) if (a.state === "stand") { this.leave(a, still); }
     }
     if (s.phase === "count" && since > WON_MS && s.winner !== null && this.once("won")) for (const shop of this.shops) {
       const won = shop.side === s.winner;
@@ -574,11 +601,17 @@ export class Tea implements Scene<TeaState> {
     if (a.state === "paid" && t >= a.from) { if (still) return this.leave(a, true); a.state = "go"; }
     if (a.leg && t >= a.from) {
       const u = t - a.from, p = sampleLeg(a.leg, u); if (!av.root.visible) this.clothe(a); av.root.visible = true;
-      if (u >= a.leg.dur) { if (a.state === "go") return this.leave(a, true); a.leg = null; a.state = "stand"; av.drive({ x: p.x, z: p.z, h: p.h, v: 0, w: 0, dist: p.s }); av.face3(0.14 * shop.m * (1 - a.seat)); }
+      if (u >= a.leg.dur) { if (a.state === "go") return this.leave(a, true); a.leg = null; a.state = "stand"; av.drive({ x: p.x, z: p.z, h: p.h, v: 0, w: 0, dist: p.s }); av.face3(this.facing(a)); }
       else av.drive({ x: p.x, z: p.z, h: p.h, v: p.v, w: 0, dist: p.s });
     }
     if (!av.root.visible) return;
+    const turning = a.spin;
+    turning?.step(still ? Spin.secs : dt);
     av.update(still ? 0 : dt);
+    turning?.pose();
+    if (turning?.over) { a.spin = null; const e = a.then; a.then = null; if (e && a.until && a.guest?.who) this.emote(a.guest.who, e); }
+    else if (!turning && a.until && t > a.until && a.state === "stand") this.round(a, false);
+    if (a.state === "stand" && !a.leg && !a.until && !a.spin && a.guest && !a.guest.who && t > a.glance && !still) this.glance(shop, a);
     this.discs.put(av.x, 0, av.z, 0.8);
     if (a.no > 0) { a.no = Math.max(0, a.no - dt / 1.1); av.bone("head").rotateY(Math.sin(a.no * 21) * 0.42 * Math.min(1, a.no * 3)); }
     if (a.shrug && !a.leg) { const k = ease((t - a.shrug) / 0.22) * ease((0.95 - (t - a.shrug)) / 0.25); reach(av, "l", near(av, 0.34, 0.66, 0.1, V), k); reach(av, "r", near(av, -0.34, 0.66, 0.1, V2), k); av.cock = k > 0.1 ? 0.22 : 0; }
@@ -590,6 +623,13 @@ export class Tea implements Scene<TeaState> {
       reach(av, "l", near(av, 0.1, 0, 0, V2).setY(top.y + 0.1).add(new THREE.Vector3(Math.sin(av.h) * 0.25, 0, Math.cos(av.h) * 0.25)), k);
       reach(av, "r", near(av, -0.07, 0, 0, V2).setY(top.y + 0.1).add(new THREE.Vector3(Math.sin(av.h) * 0.25, 0, Math.cos(av.h) * 0.25)), k);
     }
+  }
+
+  /** the computer's people only look at a friend now and then */
+  private glance(shop: Shop, a: Actor) {
+    const near = shop.actors.filter((x) => x !== a && x.state === "stand" && Math.abs(x.seat - a.seat) === 1), f = near[Math.floor(Math.random() * near.length)];
+    if (f && a.glance > 0 && !a.looks) { a.looks = true; a.av.lookAt({ x: f.av.x, y: 1.05, z: f.av.z }); a.glance = this.t + 1.4 + Math.random(); }
+    else { a.looks = false; a.av.lookAt(null); a.glance = this.t + 7 + Math.random() * 12; }
   }
 
   // ---------- smoke ----------
@@ -620,7 +660,7 @@ export class Tea implements Scene<TeaState> {
   }
   people = () => this.shops.flatMap((s) => [...s.team, ...s.actors.map((a) => a.av)]);
   /** for the check script: who stands or walks where */
-  probe = () => this.shops.map((s) => ({ actors: s.actors.filter((a) => a.state !== "free" && a.av.root.visible).map((a) => ({ id: a.guest?.id, state: a.state, x: a.av.x, z: a.av.z, seat: a.seat })), team: s.team.map((a) => [a.x, a.root.position.y, a.z]), things: s.things.filter((t) => t.used).length }));
+  probe = () => this.shops.map((s) => ({ actors: s.actors.filter((a) => a.state !== "free" && a.av.root.visible).map((a) => ({ id: a.guest?.id, state: a.state, x: a.av.x, z: a.av.z, h: a.av.h, out: !!a.until, spin: !!a.spin, on: a.spin?.on ?? null, up: new THREE.Vector3(0, 1, 0).applyQuaternion(a.av.bone("chest").getWorldQuaternion(new THREE.Quaternion())).y, feet: ["foot.l", "foot.r"].map((n) => { const p = a.av.bone(n).getWorldPosition(new THREE.Vector3()); return [p.x, p.y, p.z]; }), seat: a.seat, side: s.side })), team: s.team.map((a) => [a.x, a.root.position.y, a.z]), things: s.things.filter((t) => t.used).length }));
   dispose() {
     this.dead = true; this.off?.();
     for (const a of this.people()) a.dispose();

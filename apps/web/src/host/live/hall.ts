@@ -175,7 +175,7 @@ export class Hall implements Scene<HallState> {
   // ---------- what pupils send ----------
   private hear = (m: HallMsg) => {
     const o = this.ones.get(m.id);
-    if (!o) return;
+    if (!o || m.t === "turn") return;
     if (m.t === "go") {
       if (!this.plan.go(m.id, m.x, m.z)) return;
       this.stand(o);

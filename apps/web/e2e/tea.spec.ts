@@ -1,6 +1,6 @@
 /** The bubble tea shop: three real phones sell a cup by hand, and a tournament of four teams from the draw to "Chơi gì tiếp?". */
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { BASE, createRoom, hostPage, noHScroll, vi, watch } from "./m1.helpers";
+import { BASE, createRoom, hostPage, noHScroll, rejoin, vi, watch } from "./m1.helpers";
 import { teaStep } from "../src/host/lab/tea";
 
 const QUIZ = { harre: 1, title: "Trà sữa", questions: Array.from({ length: 9 }, (_, k) => ({ type: "choice", prompt: `Câu số ${k + 1}`, choices: [{ text: "Đúng", correct: true }, { text: "Sai 1" }, { text: "Sai 2" }, { text: "Sai 3" }] })) };
@@ -161,6 +161,7 @@ test("three phones sell a cup by hand; a wrong name, a lost line, a pause", asyn
   await guest.getByRole("button", { name: vi["tea.order"] }).click();
   await expect(guest.getByTestId("tea-order")).toBeVisible();
   await expect(host.locator("[data-testid=tea-shop-1] [data-who]")).toContainText("Khách", { timeout: 50_000 }); // as soon as it is their turn at the counter
+  await guest.locator("button[data-turn]").click();
   // a note that is done runs off to the side, inside a room that clips it
   for (const p of [kho, pha]) await expect(p.getByTestId("orders").locator("[data-gone]")).toHaveCount(0);
   for (const p of [kho, pha, giao, guest]) expect(await noHScroll(p)).toEqual({ ok: true, why: "" });
@@ -199,6 +200,14 @@ test("four teams: draw, names, matches, tree, champion, what next", async ({ bro
   test.setTimeout(240_000);
   const errors: string[] = [], room = await createRoom({ mode: "tea", quiz: QUIZ }), host = await hostPage(browser, room), see = await eye(room);
   watch(host, "host", errors);
+  // the pitch of the music: whoever sets another speed than 1 is caught, over every reload
+  await host.addInitScript(() => {
+    const d = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "playbackRate")!;
+    Object.defineProperty(HTMLMediaElement.prototype, "playbackRate", { ...d, set(v: number) { if (v !== 1) console.error(`playbackRate ${v}`); d.set!.call(this, v); } });
+  });
+  await host.reload();
+  await expect(host.getByTestId("tea-count").or(host.getByTestId("open-room")).first()).toBeVisible();
+  if (await host.getByTestId("open-room").isVisible()) await rejoin(host);
   const bots = await Promise.all(Array.from({ length: 14 }, (_, i) => new Pupil(room.code, `Bạn ${i + 1}`).open()));
   await expect(host.getByText(vi["tea.needTeams"])).toBeVisible();
   await expect(host.getByRole("button", { name: vi["tea.start"] })).toBeDisabled();
@@ -254,7 +263,143 @@ test("four teams: draw, names, matches, tree, champion, what next", async ({ bro
   await shot(host, "5-champion");
   await host.getByRole("button", { name: vi["end.otherMode"] }).click();
   await expect(host.getByRole("heading", { name: vi["hall.next"] })).toBeVisible();
-  await expect(host.getByRole("button", { name: vi["mode.tea.name"] })).toHaveCount(1);
+  // the five everybody knows first, this one on page 2, and the page is remembered
+  const pages = host.getByTestId("mode-pages"), tea = host.getByRole("button", { name: vi["mode.tea.name"] });
+  await expect(pages.locator("li")).toHaveCount(5);
+  await expect(tea).toHaveCount(0);
+  await host.keyboard.press("ArrowRight");
+  await expect(tea).toHaveCount(1);
+  await host.keyboard.press("ArrowLeft");
+  await expect(pages.locator("li")).toHaveCount(5);
+  // while the screens change, the browser lays a picture of both over the page
+  await host.waitForTimeout(900);
+  const box = (await pages.locator("ul").boundingBox())!;
+  await host.mouse.move(box.x + box.width * 0.7, box.y + 40); await host.mouse.down(); await host.mouse.move(box.x + box.width * 0.4, box.y + 46, { steps: 4 }); await host.mouse.up();
+  await expect(tea).toHaveCount(1);
+  expect(await host.evaluate(() => localStorage.getItem("harre.modes.page"))).toBe("1");
   expect(errors).toEqual([]);
+  bots.forEach((b) => b.close()); see.close();
+});
+
+/** what the tree shows from the moment it comes, frame by frame: how far the line through the loser is drawn, how far the winner is from its new place */
+const filmTree = (p: Page) => p.evaluate(() => new Promise<{ t: number; struck: number; away: number }[]>((ok) => {
+  const all: { t: number; struck: number; away: number }[] = [];
+  let t0 = 0;
+  const look = () => {
+    const tree = document.querySelector<HTMLElement>("[data-testid=tea-tree] [data-phase]"), just = tree?.querySelector<HTMLElement>("[data-just][data-state=out]"), goal = tree?.querySelector<HTMLElement>("[data-goal]");
+    if (tree?.dataset.phase === "advance") t0 ||= performance.now();
+    if (t0) {
+      const line = just?.querySelector("svg"), path = just?.querySelector("path"), card = goal?.querySelector<HTMLElement>("[data-card]"), m = card && new DOMMatrix(getComputedStyle(card).transform);
+      all.push({ t: Math.round(performance.now() - t0), struck: line && path && getComputedStyle(line).opacity !== "0" ? 1 - Math.min(1, Math.abs(parseFloat(getComputedStyle(path).strokeDashoffset))) : 0, away: m ? Math.hypot(m.e, m.f) : 0 });
+      if (performance.now() - t0 > 5500) return ok(all);
+    }
+    requestAnimationFrame(look);
+  };
+  look();
+}));
+
+test("the loser is struck out on the tree, then the winner moves on, whatever the class does meanwhile", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const room = await createRoom({ mode: "tea", quiz: QUIZ }), host = await hostPage(browser, room), see = await eye(room);
+  const bots = await Promise.all(Array.from({ length: 12 }, (_, i) => new Pupil(room.code, `Bạn ${i + 1}`).open()));
+  await expect.poll(() => see.v.players.length).toBe(12);
+  await host.getByTestId("tea-draw").click();
+  await expect(host.getByTestId("tea-count")).toHaveText("4");
+  await host.getByRole("button", { name: vi["tea.start"] }).click();
+  await expect.poll(() => see.v.phase === "setup" && see.v.teams.every((x: any) => x.name && x.seats.every(Boolean)), { timeout: 25_000 }).toBe(true);
+  see.send({ t: "next" });
+  await expect.poll(() => see.v.phase).toBe("tree");
+  see.send({ t: "next" });
+  await expect.poll(() => see.v.phase).toBe("enter");
+  see.send({ t: "next" });
+  await expect.poll(() => see.v.phase).toBe("open");
+  await expect.poll(() => see.v.shops[0].sold !== see.v.shops[1].sold, { timeout: 40_000 }).toBe(true);
+  see.send({ t: "endQuestion" });
+  await expect.poll(() => see.v.phase).toBe("count");
+  const film = filmTree(host);
+  see.send({ t: "next" });
+  await expect.poll(() => see.v.phase).toBe("tree");
+  // pupils come and go: the projector gets a new picture of the room each time
+  for (let i = 0; i < 4; i++) { bots[i]!.close(); await host.waitForTimeout(350); }
+  const f = await film, full = f.find((x) => x.struck > 0.98), moved = f.find((x) => full && x.t > full.t && f.find((y) => y.t >= full.t)!.away - x.away > 2), there = f.find((x) => moved && x.t > moved.t && x.away === 0);
+  console.log(JSON.stringify({ full, moved, there, frames: f.length }));
+  expect(f.find((x) => x.struck > 0.1 && x.struck < 0.9), "the line is drawn, not simply there").toBeTruthy();
+  expect(moved, "the winner sets out").toBeTruthy();
+  expect(moved!.t - full!.t, "nothing moves in between").toBeGreaterThan(1300);
+  expect(there, "the winner arrives").toBeTruthy();
+  bots.forEach((b) => b.close()); see.close();
+});
+
+test("customers face the counter, turn round on their feet, and leave on their own side", async ({ browser }) => {
+  test.setTimeout(150_000);
+  // a small picture: the test machine draws it on the processor
+  const room = await createRoom({ mode: "tea", quiz: QUIZ }), host = await hostPage(browser, room, {}, { width: 960, height: 540 }), see = await eye(room);
+  await host.goto("/host?gl");
+  const back = host.getByTestId("open-room").getByRole("button", { name: vi["room.back"] });
+  await expect(host.getByTestId("tea-count").or(back).first()).toBeVisible();
+  if (await back.isVisible()) await back.click();
+  const bots = await Promise.all(Array.from({ length: 12 }, (_, i) => new Pupil(room.code, `Bạn ${i + 1}`).open()));
+  await expect.poll(() => see.v.players.length).toBe(12);
+  see.send({ t: "teaTeams", teams: [bots.slice(0, 3).map((b) => b.id), bots.slice(3, 6).map((b) => b.id)] });
+  await expect.poll(() => see.v.teams?.length).toBe(2);
+  see.send({ t: "start" });
+  await expect.poll(() => see.v.phase === "setup" && see.v.teams.every((x: any) => x.name && x.seats.every(Boolean)), { timeout: 25_000 }).toBe(true);
+  see.send({ t: "next" });
+  await expect.poll(() => see.v.phase).toBe("tree");
+  await expect.poll(() => host.evaluate(() => (window as any).live?.kind), { timeout: 30_000 }).toBe("tea");
+  see.send({ t: "next" });
+  await expect.poll(() => see.v.phase).toBe("enter");
+  see.send({ t: "next" });
+  await expect.poll(() => see.v.phase, { timeout: 15_000 }).toBe("open");
+  await host.evaluate(() => {
+    const w = window as any, t0 = performance.now();
+    w.film = [];
+    const look = () => { w.film.push({ t: performance.now() - t0, edge: w.live.scene.edge, a: w.live.scene.probe().flatMap((s: any) => s.actors) }); w.filming = requestAnimationFrame(look); };
+    look();
+  });
+  const at = () => [0, 1].flatMap((i) => see.v.shops[i].seats.filter((g: any) => g?.who).map((g: any) => g.who));
+  const standing = (who: string) => host.evaluate((id) => (window as any).live.scene.standing(id).length > 0, who);
+  // the picture stands still in the middle of the turn, long enough to be looked at
+  const hold = (half: boolean) => host.waitForFunction((half) => { const { scene, stage } = (window as any).live, a = scene.shops.flatMap((x: any) => x.actors); if (half ? !a.some((x: any) => x.spin?.t > 0.25 && x.spin.t < 0.5) : !a.some((x: any) => x.until && !x.spin)) return false; stage.run(false); return true; }, half, { timeout: 60_000, polling: "raf" });
+  const go = () => host.evaluate(() => (window as any).live.stage.run(true));
+  const mid = hold(true);
+  // whoever of the class stands there presses the button
+  let busy = false;
+  const ask = setInterval(async () => {
+    if (busy) return;
+    busy = true;
+    for (const id of at()) if (await standing(id).catch(() => false)) bots.find((b) => b.id === id)!.ws.send(JSON.stringify({ t: "emote", id: "turn" }));
+    busy = false;
+  }, 900);
+  await mid;
+  clearInterval(ask);
+  await shot(host, "c2-turn");
+  await go();
+  await hold(false);
+  await shot(host, "c3-class");
+  await go();
+  await host.waitForFunction(() => (window as any).live.scene.probe().flatMap((s: any) => s.actors).some((a: any) => a.state === "go" && Math.abs(a.x) > 3.4), null, { timeout: 40_000, polling: 50 });
+  await shot(host, "c4-leave");
+  await host.waitForTimeout(8000);
+  type A = { id: number; state: string; x: number; z: number; h: number; out: boolean; spin: boolean; on: 0 | 1 | null; up: number; side: number; feet: number[][] };
+  const film = (await host.evaluate(() => { cancelAnimationFrame((window as any).filming); return (window as any).film; })) as { t: number; edge: number; a: A[] }[];
+  const by = new Map<string, (A & { t: number; edge: number })[]>();
+  for (const f of film) for (const a of f.a) { const k = `${a.side}:${a.id}`; by.set(k, [...(by.get(k) ?? []), { ...a, t: f.t, edge: f.edge }]); }
+  const slips: number[] = [], spun: number[] = [], gone: number[] = [], low: number[] = [];
+  for (const l of by.values()) {
+    for (const a of l) if (a.state === "stand" && !a.out && !a.spin && l.some((b) => b.t < a.t - 800 && b.state === "stand")) expect(Math.cos(a.h), `${a.id} faces the counter`).toBeLessThan(-0.9);
+    for (let i = 1; i < l.length; i++) { const k = l[i]!.on; if (k !== null && l[i - 1]!.on === k) slips.push(Math.hypot(l[i]!.feet[k]![0]! - l[i - 1]!.feet[k]![0]!, l[i]!.feet[k]![2]! - l[i - 1]!.feet[k]![2]!)); }
+    const first = l.find((a) => a.spin), still = first && l.find((a) => a.t > first.t && !a.spin);
+    if (first && still) spun.push(still.t - first.t);
+    const out = l.filter((a) => a.state === "go"), d = l[0]!.side ? 1 : -1;
+    for (const a of l) { expect(a.x * d, "never on the other side").toBeGreaterThan(0); low.push(a.z); }
+    if (out.length > 5 && l.at(-1)!.t < film.at(-1)!.t - 500) gone.push(out.at(-1)!.x * d - out.at(-1)!.edge);
+  }
+  console.log(JSON.stringify({ frames: film.length, people: by.size, slip: Math.max(...slips), spun, gone, up: Math.min(...film.flatMap((f) => f.a.filter((a) => a.spin).map((a) => a.up))), walk: Math.min(...film.flatMap((f) => f.a.filter((a) => a.state !== "stand").map((a) => a.up))), z: [Math.min(...low), Math.max(...low)] }));
+  expect(Math.max(...slips), "one foot stands while the other steps").toBeLessThan(0.05);
+  expect(Math.min(...film.flatMap((f) => f.a.filter((a) => a.spin).map((a) => a.up))), "upright while turning").toBeGreaterThan(0.93);
+  expect(gone.length).toBeGreaterThan(0);
+  for (const g of gone) expect(g, "out of the picture").toBeGreaterThan(-0.3);
+  expect(Math.min(...low), "nobody walks into the depth").toBeGreaterThan(1.2);
   bots.forEach((b) => b.close()); see.close();
 });

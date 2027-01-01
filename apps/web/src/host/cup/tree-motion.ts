@@ -16,6 +16,8 @@ const STRIKE = 0.5, GO = 0.98;
 const hush = (late: boolean) => STRIKE + (0.4 + HUSH_MS / 1000) * paceOf(late) - GO;
 /** ms after a duel at which the winner lands in the next place (sound: `beatsOf`) */
 export const landAt = (late: boolean) => (kOf(level()) ? ((1.9 + hush(late)) / paceOf(late)) * 1000 : 200);
+/** ms after a duel at which the whole tree is in view again and nothing moves any more */
+export const restAt = (late: boolean) => (kOf(level()) ? ((3.5 + hush(late)) / paceOf(late)) * 1000 : 2500);
 
 /** where the portraits of the line stood when the lobby went away */
 let line: { at: number; rects: Map<string, DOMRect> } | null = null;

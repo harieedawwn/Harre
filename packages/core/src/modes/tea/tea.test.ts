@@ -7,7 +7,7 @@ import { newRun, playable, advance, rest } from "../tug/deck.js";
 import type { Out, RoomEvent } from "../types.js";
 import { cleanShop } from "./names.js";
 import type { TeaState } from "./reducer.js";
-import { BAGS, CUP_MIN_MS, JAM_MS, PACK_MS, priceOf, safeName, TANK_FULL, tanksOf, TEA_CLOSING_MS, TEA_DECIDER_MS, TEA_ENTER_MS, TEA_GRACE_MS, TEA_LAST_MS, TEA_LEN_MS, TEA_SETUP_MS, TEA_SKIP_MS, TEA_STATIONS, tipOf, WALK_MS, type Drink, type TeaStation } from "./rules.js";
+import { BAGS, CUP_MIN_MS, JAM_MS, PACK_MS, priceOf, safeName, TANK_FULL, tanksOf, TEA_CLOSING_MS, TEA_DECIDER_MS, TEA_ENTER_MS, TEA_GRACE_MS, TEA_KEEP_MS, TEA_LAST_MS, TEA_LEN_MS, TEA_SETUP_MS, TEA_SKIP_MS, TEA_STATIONS, tipOf, WALK_MS, type Drink, type TeaStation } from "./rules.js";
 import { HELP_AFTER_MS } from "./shop.js";
 
 const choice = { type: "choice", prompt: "Câu hỏi", choices: [{ text: "phải", correct: true }, { text: "trái" }, { text: "giữa" }] };
@@ -23,6 +23,8 @@ class G {
   s: TeaState;
   now = 1_000_000;
   out: Out[] = [];
+  /** when the projector asks for the next step */
+  soon: number | null = null;
   n: Record<string, number> = {};
   constructor(players: number, teams = Math.min(8, Math.floor(players / 3)), settings: object = {}, quiz = quizOf(12)) {
     this.s = tea.init({ code: "123456", quiz, settings, now: 0 });
@@ -33,6 +35,7 @@ class G {
     const r = tea.reduce(this.s, e, this.now);
     this.s = r.state;
     this.out = r.out;
+    this.soon = r.alarmAt;
     HostShape.parse(this.v);
     for (const p of this.s.players.slice(0, 8)) PlayerShape.parse(this.me(p.id));
     for (const o of r.out) if ("msg" in o) ServerMsg.parse(o.msg);
@@ -89,6 +92,8 @@ class G {
     this.ask(giao);
     expect(this.do(giao, { a: "give", cup: c.id, guest: g.id })).toBe(null);
   }
+  /** the three of both shops are at work, whatever this test lets them do: nobody steps in for somebody idle */
+  busy() { for (const w of this.s.match!.watch.flat()) w.since = 1e9; return this; }
   close() { this.now = this.s.match!.closesAt + TEA_GRACE_MS; this.ev({ e: "tick" }); expect(this.s.phase).toBe("closing"); this.tick(); expect(this.s.phase).toBe("count"); }
   /** a whole match, this side sells one drink */
   win(side: 0 | 1) { this.open(); this.serve(side); this.close(); this.host({ t: "next" }); }
@@ -322,7 +327,7 @@ describe("tea: the class", () => {
     expect(g.me("p10").guest!.order).not.toBe(null);
   });
   it("last 24 s: no new customers, no orders, counts covered; not served at the gong = the bar is full again", () => {
-    const g = new G(8, 2).open();
+    const g = new G(8, 2).open().busy();
     full(g, "p7");
     full(g, "p8");
     g.at(TEA_LEN_MS - TEA_LAST_MS - 1);
@@ -338,6 +343,34 @@ describe("tea: the class", () => {
     expect([g.shop().queue.length, g.shop().sold, g.v.shops![0].money]).toEqual([2, 1, null]);
     g.close();
     expect(g.me("p7").guest).toMatchObject({ bar: 3, order: null, drink: null });
+  });
+  it("a fresh place is kept 4 s for who has had no drink yet, whoever waited longest first, and their phone says so", () => {
+    const g = new G(10, 2).open().busy(), d = { tea: 0, top: 0, cov: 0 };
+    g.s.drink.p7 = { n: 1, shop: "", ...d };
+    g.at(10_000);
+    for (const id of ["p7", "p8", "p9"]) full(g, id); // places are old by now: for everybody
+    for (const id of ["p7", "p8", "p9"]) expect(g.me(id).guest).toMatchObject({ free: [3, 3], turn: false });
+    // the computer's orders are begun, all but one place that has just come
+    for (const shop of g.s.match!.shops) for (const x of shop.queue) x.made = 999;
+    g.now += 1500;
+    g.ev({ e: "tick" });
+    expect(g.me("p8").guest).toMatchObject({ free: [0, 0], turn: false });
+    g.now += 100;
+    g.s.match!.shops[1].queue[2] = { ...g.s.match!.shops[1].queue[2]!, id: 500, made: null };
+    g.ev({ e: "tick" });
+    expect(g.said("free")).toMatchObject([{ free: [0, 1], turn: true }]); // one only, and at once
+    expect(["p7", "p8", "p9"].map((id) => [g.me(id).guest!.free[1], g.me(id).guest!.turn])).toEqual([[0, false], [1, true], [0, false]]);
+    g.ev({ e: "teaOrder", playerId: "p7", shop: 1, drink: d });
+    expect(g.said("rejected")).toMatchObject([{ reason: "cap" }]);
+    const from = g.now;
+    for (let k = 0; k < 50 && !g.me("p7").guest!.free[1]; k++) g.tick(g.soon!);
+    expect(g.now - from).toBe(TEA_KEEP_MS);
+    for (const id of ["p7", "p8", "p9"]) expect(g.me(id).guest).toMatchObject({ free: [0, 1], turn: false });
+    // nobody without a drink waits: nothing is kept
+    for (const id of ["p8", "p9"]) g.s.drink[id] = { n: 1, shop: "", ...d };
+    g.s.match!.shops[0].queue[0] = { ...g.s.match!.shops[0].queue[0]!, id: 501, made: null };
+    g.ev({ e: "tick" });
+    expect(g.me("p7").guest).toMatchObject({ free: [1, 1], turn: false });
   });
   it("late join and lock: who comes in the middle is a customer at once", () => {
     const g = new G(6).open();
@@ -427,7 +460,7 @@ describe("tea: winning", () => {
 
 describe("tea: people come and go", () => {
   it("a slow helper works for who is missing, and stops when they are back", () => {
-    const g = new G(6).open(), i = Number(g.who(0, "kho").slice(1));
+    const g = new G(6).open().busy(), i = Number(g.who(0, "kho").slice(1));
     g.at(2000);
     g.leave(i);
     expect(g.shop().help).toEqual([true, false, false]);
@@ -436,11 +469,68 @@ describe("tea: people come and go", () => {
     for (let t = 3000; t <= 80_000; t += 1000) g.at(t);
     expect(sum()).toBeGreaterThan(44 + 8);
     expect(g.shop(1).tanks.every((x) => x === 4)).toBe(true);
+    // back: the helper goes on until they do something, and the line has held for 2 s
     g.again(i);
-    const now = sum();
+    g.at(85_000);
+    expect(g.shop().help).toEqual([true, false, false]);
+    g.leave(i);
+    g.again(i);
+    const plug = g.shop().plug === 3 ? 4 : 3;
+    g.s.match!.shops[0].hands[0]!.at = g.t + 60_000;
+    g.now += 500;
+    expect(g.do(`p${i}`, { a: "plug", tank: plug })).toBe(null);
+    expect(g.shop().help[0]).toBe(true);
+    expect(g.soon).toBe(g.s.match!.openAt + 87_000);
+    g.tick(g.soon!);
     expect(g.shop().help).toEqual([false, false, false]);
-    for (let t = 81_000; t <= 95_000; t += 1000) g.at(t);
+    expect(g.shop().plug).toBe(plug); // what they did meanwhile is not lost
+    const now = sum();
+    g.busy();
+    for (let t = 88_000; t <= 100_000; t += 1000) g.at(t);
     expect(sum()).toBe(now);
+  });
+  it("idle for 15 s with something to do: a helper, until the player acts; off and on for less than 3 s: none", () => {
+    const g = new G(6).open(), pha = g.who(0, "pha"), i = Number(pha.slice(1));
+    g.at(2000);
+    g.leave(i);
+    g.at(4000);
+    g.again(i);
+    expect(g.shop().help).toEqual([false, false, false]);
+    for (let k = 0; k < 20 && g.t < 15_000; k++) g.tick(g.soon!);
+    expect(g.t).toBe(15_000);
+    // Giao has had nothing to do: no cup was there
+    expect(g.shop().help).toEqual([true, true, false]);
+    g.s.match!.shops[0].hands.forEach((h) => h && (h.at = 60_000));
+    const d = drinkOf(g.shop().seats[0]!);
+    g.now += 300;
+    g.do(pha, { a: "pour", tea: d.tea });
+    expect(g.shop().help).toEqual([true, false, false]);
+    expect(g.shop().brew).toBe(d.tea);
+  });
+  it("beside a helper a wrong answer shuts nothing", () => {
+    const g = new G(6).open(), kho = g.who(0, "kho");
+    g.do(kho, { a: "plug", tank: 2 });
+    g.at(2000);
+    g.ask(kho, false);
+    expect(g.shop().jam[0]).toBe(2000 + JAM_MS.kho);
+    for (let k = 0; k < 50 && !g.shop().help[0]; k++) g.tick(g.soon!);
+    expect(g.t).toBeLessThanOrEqual(12_000);
+    g.s.match!.shops[0].hands[0]!.at = 60_000;
+    const jam = g.shop().jam[0];
+    g.now += 3000;
+    g.ask(kho, false);
+    expect(g.said("judged")).toMatchObject([{ ok: false }]);
+    expect([g.shop().jam[0], g.shop().help[0]]).toEqual([jam, true]);
+  });
+  it("a customer who leaves stays in the line and is served like anybody", () => {
+    const g = new G(8, 2).open().busy();
+    for (let i = 0; i < 3; i++) { g.now += 2500; g.ask("p7"); }
+    g.ev({ e: "teaOrder", playerId: "p7", shop: 0, drink: { tea: 1, top: 1, cov: 1 } });
+    g.leave(7);
+    expect(g.shop().queue.some((x) => x.who === "p7")).toBe(true);
+    for (let i = 0; i < 9 && g.me("p7").guest!.order; i++) g.serve(0);
+    g.again(7);
+    expect(g.me("p7").guest).toMatchObject({ bar: 0, drink: { n: 1 } });
   });
   it("six phones away: both shops go on; the projector asks for each step, the alarm stays at the gong", () => {
     const g = new G(7, 2).open();
@@ -499,7 +589,7 @@ describe("tea: people come and go", () => {
     expect(g.s.players.find((p) => p.id === "n1")?.name).toBe("Mới");
   });
   it("asleep in the middle: the state is all there is, and a restart waits for who is really there", () => {
-    const g = new G(6).open();
+    const g = new G(6).open().busy();
     g.at(5000);
     g.serve(0);
     g.s = JSON.parse(JSON.stringify(g.s)) as TeaState;
@@ -510,7 +600,7 @@ describe("tea: people come and go", () => {
     expect(g.shop().sold).toBe(1);
   });
   it("what nobody has saved yet is saved at the projector's next look", () => {
-    const g = new G(6).open(), kho = g.who(0, "kho");
+    const g = new G(6).open().busy(), kho = g.who(0, "kho");
     g.at(30_000);
     expect(tea.reduce(g.s, { e: "tick" }, g.now).persist).toBe(false);
     g.do(kho, { a: "plug", tank: 3 });

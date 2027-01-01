@@ -11,17 +11,18 @@ Name in the app: **Tiệm trà sữa số một**. Two shops with three players 
 - Everybody sees the orders; the challenge of Kho is one hose for eleven tanks, not secrecy. Tanks start half full.
 - Bags hide the cup (remember it) or are clear; setting. Wrong customer: shakes the head, the bag comes back.
 - A cup nobody ordered is thrown away with what was in it.
-- Somebody missing or offline: a slow helper works the station (bots of `docs/design/tea/game.js`, slower) until they are back. The match never stops for one phone.
+- Somebody missing: a helper works the station, slower than a pupil (`modes/tea/watch.ts`, `shop.ts HELPER`). It comes after 3 s without a line and after 15 s without an action (6 s, then 3 s, for who sits idle again and again; a wrong answer is no action), and goes when the player acts again and has been back for 2 s; who was idle needs more right answers each time, at most 5. What was in their hands stays; beside a helper a wrong answer shuts nothing. The match never stops for one phone.
+  - Simulated (120 matches, one such player, share of what a whole team sells): gone for good, on and off, idle, wrong on purpose: 73–103 %, the least for Pha (`tea.sim.test.ts` holds 70 %).
 
 ## Menu
 4 teas (truyền thống, matcha, khoai môn, socola) × 4 toppings (trân châu, pudding, thạch, dâu tươi) × 3 covers (phô mai with a wedge, kem with a cookie, kem tươi as a swirl). Every drink has exactly one of each. Each has its own outline and colour: it must be known from the last row.
 Prices like a real shop in Vietnam, all in 5.000đ: truyền thống 25.000, matcha / khoai môn / socola 30.000; trân châu and thạch 5.000, pudding and dâu tươi 10.000; phô mai and cookie 10.000, kem tươi 5.000. Tip 0 / 5.000 / 10.000 by waiting time.
 
 ## Customers
-- Three stand side by side at each counter; served ones walk off, the next walks in. Three more orders are known already (the notes on the string).
+- Three stand side by side at each counter; they face the counter, backs to the class. Served ones leave on their own side, out of the picture, along a second lane; the next come in from there along the first: nobody walks through anybody, nobody into the depth. Three more orders are known already (the notes on the string).
 - Bots keep the line full; both shops get the same row of bot orders, so luck decides nothing. A real order takes the place of a bot order nobody has started: one for the same drink if there is one, else the one that came last.
-- The class answers questions on the phone; three right ones fill the bar, then one picks a shop and the three parts. A shop with no free place says "Hết chỗ". Nobody keeps a place: the bar stays full, the first to tap a free place has it.
-- The pupil's own avatar stands there, and may emote while it waits at the counter. When served: the drink on the phone (straw in, hold to drink), and the bar starts again.
+- The class answers questions on the phone; three right ones fill the bar, then one picks a shop and the three parts. A shop with no free place says "Hết chỗ"; the bar stays full. For 4 s (`TEA_KEEP_MS`) a fresh place is only for pupils with a full bar and no drink yet in this tournament, longest waiting first; their phone says "Đến lượt bạn". Then the first to tap has it. Simulated with 42 pupils, 7 matches, two on bad lines: everybody who filled the bar in time had a drink (`tea.class.test.ts`).
+- The pupil's own avatar stands there, and may emote while it waits at the counter. "Quay lại" turns it round to the class or back: head, shoulders, then two steps on the spot, 0.6 s (`host/tea/spin.ts`); an emote turns it first; after 5 s without anything it turns back by itself. The computer's people only look at a friend now and then. A customer whose phone is gone stays in the line as an ordinary guest. When served: the drink on the phone (straw in, hold to drink), and the bar starts again.
 - Last 24 s: no new orders, both counts on the TV are hidden.
 - On the TV a pupil stands under the shortest end of their name that only they have in this class, so it can be big.
 
@@ -31,7 +32,7 @@ Most cups sold. Equal: more tips. Equal again: one decider of 30 s. Money is sho
 ## Flow
 draw teams (3 each, 2–8 teams) → each team takes its stations and names its shop, 30 s, all at once; host may skip: unnamed shops get a name from a safe list → tree → host starts a match → dark stage, the two teams walk in, their sign lights up → 2:02 → gong, signs turn to "Đóng cửa", people leave, 2 s of quiet → counts → tree. The host starts every match by hand. Byes as in `cup`.
 The day runs from 8:00 to 22:00 on a clock with hands that shakes in the last 16 s; the light goes from morning to neon.
-Music: `public/music/tea.mp3`, 125 s, **gong at 122.2 s = closing**, rest fades out. Nothing is cut; the sound follows the clock of the match (`host/music/bed.ts`), so the gong falls within 50 ms of the closing.
+Music: `public/music/tea.mp3`, 125 s, **gong at 122.2 s = closing**, rest fades out. Nothing is cut; the speed is always 1 (`host/music/bed.ts`, rule in `keep.ts`): it starts at the right place and jumps only when more than 0.3 s off, never twice in 10 s. What is left of the difference the picture takes: shutters and people wait for the gong that is heard. After a match the tree strikes out the loser, 1.5 s later the winner moves up, as in `cup`.
 
 ## Questions
 Types a phone can answer with one tap (as `tug`, without text and pinpoint). Each player has an own run from `tug/deck.ts`. Quiet rule against rote: answered right in under about 1.2 s twice = known by heart, comes much later. They pop up at once (≤ 100 ms), no decoration. Nothing that tells the right answer is on the wire before the answer.

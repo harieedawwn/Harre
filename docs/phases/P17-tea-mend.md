@@ -1,4 +1,4 @@
-Status: CLAIMED 2027-01-01T12:17Z
+Status: DONE
 Needs: none
 Touches: apps/web/src/host/music/**, apps/web/src/host/tea/**, apps/web/src/host/live/tea.ts, apps/web/src/play/tea/**, packages/core/src/modes/tea/**, packages/core/src/modes/cup/cup.test.ts, apps/web/src/host/modes.ts, apps/web/src/host/home/**, apps/web/e2e/**
 Model: Opus 5.6 · low — small mends whose causes are mostly known; a few of them need a look at how people move
@@ -21,10 +21,15 @@ Quota is short: no subagents, no critic, at most 3 sheets, only the e2e files na
 8. **Page 2 of the modes.** Classic, team, tug, race, cup are page 1; tea and everything later page 2 (`page: 2` in `host/modes.ts`), on home and in "Chơi gì tiếp?". No titles: arrows, two dots, swipe, keys ← →. The page one was on is remembered.
 
 ## Done when
-- [ ] tests for 2, 5, 6, 7; one sheet with customers standing, turning, leaving; `tea.spec.ts` and `tug.spec.ts` green
-- [ ] tea.md true; `scripts/check.sh`
+- [x] tests for 2, 5, 6, 7; one sheet with customers standing, turning, leaving; `tea.spec.ts` and `tug.spec.ts` green
+- [x] tea.md true; `scripts/check.sh`
 
 ## Not now
 - street, POV, poses (P18)
 
 ## Log
+- Part 5, cause proven in a real run (`tea.spec.ts` films the tree): not the 1.5 s of the suspect. Every pupil who comes or goes sends the whole room again, the plan of the tree was worked out anew and the running animation cut off; the step was also timed at 4.3 s, shorter than the animation from the semi-finals on.
+- Part 2: the picture waits for the gong by what the music is behind; the rule for jumps is `host/music/keep.ts`.
+- Part 7: a wrong answer does not count as an action; the helper became a little quicker so that 70 % holds. Part 6 fails with the kept time at 0 (3 pupils dry), passes with 4 s.
+- Outside Touches: `ui/tokens.css` (`--c3` deeper), `shell.module.css` ("Chơi lại" cut), `play/cup/Cup.tsx` and css (button in the row of emotes), `hall/pace.ts`, `protocol.ts`, `hall/bus.ts`, `hall/Flat.tsx`, `live/hall.ts`, `RoomDO.ts` (the gesture), `cup/tree-motion.ts` (`restAt`).
+- Sheets opened: 1 of 3. Left in INBOX: small white text on amber. `wrangler dev` dies now and then when `dist` is rebuilt under it (SQLite locked): stop it before a build.

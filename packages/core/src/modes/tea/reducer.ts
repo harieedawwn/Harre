@@ -18,8 +18,9 @@ import { isActivity, joinPlayer, kickPlayer, roster, type BasePlayer } from "../
 import { advance, askOf, keyOf, newRun, playable, rest, toOwn, type Run } from "../tug/deck.js";
 import { cloneState, type InitParams, type Mode, type Out, type RoomEvent, type Soft, type Step } from "../types.js";
 import { cleanShop } from "./names.js";
-import { SAFE_NAMES, TEA_BAR, TEA_CLOSING_MS, TEA_DECIDER_MS, TEA_ENTER_MS, TEA_GRACE_MS, TEA_LAST_MS, TEA_LEN_MS, TEA_SETUP_MS, TEA_SKIP_MS, TEA_STATIONS, TEA_TEAM, TEA_TEAMS_MAX, TEA_TOO_FAST_MS, type Drink, type TeaStation } from "./rules.js";
-import { advanceShop, doIt, freePlaces, gate, guests, HELP_AFTER_MS, isLate, newShop, nextStep, orderRow, placeOrder, setHelp, shut, stationOf, type Rules, type Shop } from "./shop.js";
+import { SAFE_NAMES, TEA_BAR, TEA_CLOSING_MS, TEA_DECIDER_MS, TEA_ENTER_MS, TEA_GRACE_MS, TEA_KEEP_MS, TEA_LAST_MS, TEA_LEN_MS, TEA_SETUP_MS, TEA_SKIP_MS, TEA_STATIONS, TEA_TEAM, TEA_TEAMS_MAX, TEA_TOO_FAST_MS, type Drink, type TeaStation } from "./rules.js";
+import { advanceShop, doIt, freePlaces, gate, guests, HELP_AFTER_MS, isLate, newShop, nextStep, orderRow, placeOrder, shut, stationOf, untouched, type Rules, type Shop } from "./shop.js";
+import { acted, look, newWatch, nextLook, type Watch } from "./watch.js";
 
 const DEFAULT_RTT = 200;
 const SAVE_MS = 2000;
@@ -53,6 +54,10 @@ interface Match extends Rules {
   closesAt: number;
   pair: [number, number];
   shops: [Shop, Shop];
+  /** the three of each shop: is the line there, is anything done (watch.ts) */
+  watch: [Watch[], Watch[]];
+  /** match time since which a place is free, by `side:guest` */
+  since: Record<string, number>;
   /** the last seconds have begun */
   late: boolean;
   /** known from `closing` on */
@@ -81,10 +86,13 @@ export interface TeaState {
   match: Match | null;
   runs: Record<string, Run>;
   bar: Record<string, number>;
+  /** when somebody's bar became full: who has waited longest is called first */
+  full: Record<string, number>;
   drink: Record<string, { n: number; shop: string } & Drink>;
   /** last action dealt with, per player of this match */
   did: Record<string, number>;
-  free: { told: string; at: number };
+  /** what each waiting phone has been told of free places, when, at which match time the places were counted, and whether somebody still has to hear */
+  free: { told: Record<string, string>; at: number; t: number; owed: boolean };
   champion: number | null;
   /** when something was last changed that only the next save brings to storage */
   touched: number;
@@ -152,7 +160,7 @@ function start(s: S, now: number, out: Out[]) {
   if (s.phase !== "lobby" || !fits(s) || teams.filter((x) => x.ids.some((id) => online(s, id))).length < 2) return;
   s.teams = teams.map((x) => ({ ids: x.ids, seats: [null, null, null], name: null, fixed: false }));
   s.qi++;
-  Object.assign(s, { rounds: [], cur: 0, last: null, match: null, champion: null, bar: {}, drink: {} });
+  Object.assign(s, { rounds: [], cur: 0, last: null, match: null, champion: null, bar: {}, full: {}, drink: {} });
   if (!s.cfg.names) s.teams.forEach((x, i) => (x.name = safe(s, `name${i}`)));
   enter(s, "setup", now, TEA_SETUP_MS, out);
 }
@@ -179,17 +187,25 @@ function toEnter(s: S, now: number, out: Out[], decider = false) {
   const m = node(s)!, pair: [number, number] = [Number(m.a!.id), Number(m.b!.id)];
   const seed = `${s.code}:${s.qi}:${s.cur}:${decider ? "d" : "m"}`, len = decider ? TEA_DECIDER_MS : TEA_LEN_MS, ms = decider ? AGAIN_MS : TEA_ENTER_MS;
   const rules: Rules = { seed, row: orderRow(seed), len, decider };
-  s.match = { ...rules, openAt: now + ms, closesAt: now + ms + len, pair, shops: [newShop(rules, 0), newShop(rules, 1)], late: false, winner: null, by: null };
+  s.match = { ...rules, openAt: now + ms, closesAt: now + ms + len, pair, shops: [newShop(rules, 0), newShop(rules, 1)], watch: watches(s, pair), since: {}, late: false, winner: null, by: null };
   s.did = {};
-  s.free = { told: "", at: 0 };
+  s.free = { told: {}, at: 0, t: 0, owed: false };
   for (const p of s.players) runOf(s, p.id, now);
   help(s, 0, 1500);
   enter(s, "enter", now, ms, out);
 }
-/** whoever is missing has a helper; returns the sides where that changed */
+const watches = (s: S, pair: readonly [number, number]): [Watch[], Watch[]] => pair.map((i) => s.teams[i]!.seats.map((id) => newWatch(online(s, id)))) as [Watch[], Watch[]];
+/** whoever is missing or does nothing has a helper; returns the sides where that changed */
 function help(s: S, t: number, wait = HELP_AFTER_MS): Slot[] {
   const m = staged(s);
-  return !m ? [] : ([0, 1] as const).filter((side) => setHelp(m.shops[side], s.teams[m.pair[side]]!.seats.map((id) => !online(s, id)), t, wait));
+  return !m ? [] : ([0, 1] as const).filter((side) => s.teams[m.pair[side]]!.seats.map((id, i) => look(m.shops[side], i, m.watch[side][i]!, online(s, id), t, wait)).some(Boolean));
+}
+/** a room saved by the version before */
+function mend(s: S) {
+  s.full ??= {};
+  if (typeof s.free.told === "string") s.free = { told: {}, at: 0, t: 0, owed: false };
+  const m = s.match;
+  if (m) (m.since ??= {}), (m.watch ??= watches(s, m.pair));
 }
 /** cups, then tips, then one decider, whose own ties go to the last cup sold sooner and at last to chance */
 function judgeMatch(s: S, m: Match) {
@@ -264,7 +280,7 @@ function pause(s: S, on: boolean, now: number): boolean {
   return true;
 }
 function toLobby(s: S, now: number, out: Out[]) {
-  Object.assign(s, { rounds: [], cur: 0, last: null, match: null, champion: null, pausedAt: null, bar: {}, drink: {}, did: {} });
+  Object.assign(s, { rounds: [], cur: 0, last: null, match: null, champion: null, pausedAt: null, bar: {}, full: {}, drink: {}, did: {} });
   setTeams(s, s.teams.map((x) => x.ids));
   enter(s, "lobby", now, null, out);
 }
@@ -328,7 +344,7 @@ function hostCmd(s: S, cmd: HostCmd, now: number, out: Out[]): boolean {
       }
       // the order stays, without a name: it is part of what both shops have to do
       for (const shop of s.match?.shops ?? []) for (const g of guests(shop)) if (g.who === id) (g.who = null), (g.name = null);
-      for (const of of [s.runs, s.bar, s.drink, s.did]) delete (of as Record<string, unknown>)[id];
+      for (const of of [s.runs, s.bar, s.full, s.drink, s.did]) delete (of as Record<string, unknown>)[id];
       return true;
     }
     default:
@@ -351,22 +367,43 @@ function answer(s: S, ev: Extract<RoomEvent, { e: "answer" }>, now: number, out:
   const bar = s.bar[ev.playerId] ?? 0;
   if (here) {
     const why = shut(m.shops[here.side], here.st, t);
-    if (why) return no(why);
+    if (why) return why === "stale" && acted(...at(m, here), t, false), no(why);
   } else if (bar >= TEA_BAR || orderOf(s, ev.playerId)) return no("closed");
   const seed = seedOf(s, ev.playerId), n = r.n, q = s.quiz.questions[r.deck[r.i]!]!;
   const j = judge(q, toOwn(q, seed, n, ev.value), 0, {});
   if (!j) return no("invalid");
   advance(r, j.correct, seed, now);
   rest(r, ev.elapsed < BY_HEART_MS);
-  if (!here && j.correct) s.bar[ev.playerId] = bar + 1;
+  if (!here && j.correct && (s.bar[ev.playerId] = bar + 1) === TEA_BAR) s.full[ev.playerId] = now;
   out.push({ to: "self", msg: { t: "judged", n, ok: j.correct, ...(j.correct ? {} : { key: keyOf(q, seed, n) }), right: r.right, next: askOf(s.quiz, r, seed), ...(here ? {} : { bar: s.bar[ev.playerId] ?? 0 }) } });
   if (here) {
-    gate(m.shops[here.side], here.st, j.correct, t);
+    // beside a helper a wrong answer shuts nothing: nobody can spoil the work of two
+    if (j.correct || !at(m, here)[1].begun) gate(m.shops[here.side], here.st, j.correct, t);
+    acted(...at(m, here), t, j.correct, !j.correct);
     told.sides.add(here.side);
-  } else if (s.bar[ev.playerId] === TEA_BAR) out.push({ to: "self", msg: { t: "free", free: places(m, t) } });
+  } else if (s.bar[ev.playerId] === TEA_BAR) {
+    const x = offer(s, m, t)(ev.playerId);
+    s.free.told[ev.playerId] = JSON.stringify(x);
+    out.push({ to: "self", msg: { t: "free", ...x } });
+  }
   return "soft";
 }
+/** the helper at this station, if there is one, and how its player is doing */
+const at = (m: Match, here: { side: Slot; st: TeaStation }): [Shop["hands"][number], Watch] => { const i = TEA_STATIONS.indexOf(here.st); return [m.shops[here.side].hands[i]!, m.watch[here.side][i]!]; };
 const places = (m: Match, t: number): [number, number] => [freePlaces(m.shops[0], m, t), freePlaces(m.shops[1], m, t)];
+/** full bar, no order, not at work in this match, and the line is there */
+const waits = (s: S, p: Player) => p.connected && (s.bar[p.id] ?? 0) >= TEA_BAR && !place(s, p.id) && !orderOf(s, p.id);
+/** places that have been free for less than TEA_KEEP_MS, per shop */
+const fresh = (m: Match, t: number) => m.shops.map((shop, side) => (freePlaces(shop, m, t) ? shop.queue.filter((g) => untouched(shop, g) && t < (m.since[`${side}:${g.id}`] ?? t) + TEA_KEEP_MS).length : 0)) as [number, number];
+/** Who may take how many places now. A fresh one is kept for somebody without a drink so far, whoever has waited longest first; as many are called as there are places kept. */
+function offer(s: S, m: Match, t: number): (id: string) => { free: [number, number]; turn: boolean } {
+  const all = places(m, t), young = fresh(m, t), dry = s.players.filter((p) => waits(s, p) && !s.drink[p.id]).sort((a, b) => (s.full[a.id] ?? 0) - (s.full[b.id] ?? 0));
+  const called = new Set(dry.slice(0, young[0] + young[1]).map((p) => p.id));
+  // fewer called than places kept: the rest is for everybody, where there is most of it
+  const rest: [number, number] = [all[0] - young[0], all[1] - young[1]];
+  for (let n = young[0] + young[1] - called.size; n > 0; n--) { const k = all[0] - rest[0] >= all[1] - rest[1] ? 0 : 1; rest[k]++; }
+  return (id) => (called.has(id) ? { free: all, turn: true } : { free: rest, turn: false });
+}
 
 function hand(s: S, ev: Extract<RoomEvent, { e: "tea" }>, now: number, told: Told): Step<S>["persist"] {
   const m = s.match, here = place(s, ev.playerId);
@@ -377,6 +414,7 @@ function hand(s: S, ev: Extract<RoomEvent, { e: "tea" }>, now: number, told: Tol
   if (ev.n <= (s.did[ev.playerId] ?? 0)) return false; // sent twice: the answer is the shop as it is
   s.did[ev.playerId] = ev.n;
   const why = stationOf(ev.do) !== here.st ? "station" : doIt(m.shops[here.side], m, ev.do, now - m.openAt);
+  if (!why) acted(...at(m, here), now - m.openAt, ev.do.a === "give");
   if (why) refuse(why);
   if (!why || why === "wrong") told.sides.add(here.side);
   return "soft";
@@ -386,7 +424,7 @@ function wish(s: S, ev: Extract<RoomEvent, { e: "teaOrder" }>, now: number, out:
   const no = (reason: "closed" | "cap") => (out.push({ to: "self", msg: { t: "rejected", qid: "order", reason } }), false);
   if (!p) return false;
   if (!m || !running(s) || place(s, p.id) || (s.bar[p.id] ?? 0) < TEA_BAR || orderOf(s, p.id)) return no("closed");
-  if (!placeOrder(m.shops[ev.shop], m, now - m.openAt, p, ev.drink)) return no("cap");
+  if (!offer(s, m, now - m.openAt)(p.id).free[ev.shop] || !placeOrder(m.shops[ev.shop], m, now - m.openAt, p, ev.drink)) return no("cap");
   told.sides.add(ev.shop);
   out.push({ to: "self", msg: { t: "view", view: playerView(s, p.id)! } });
   return "soft";
@@ -427,19 +465,27 @@ const deadline = (s: S): number | null => (s.pausedAt !== null ? null : s.phase 
 function alarmAt(s: S): number | null {
   const m = s.match, end = deadline(s);
   if (s.phase !== "open" || !m || end === null) return end;
-  const t = Math.min(nextStep(m.shops[0]), nextStep(m.shops[1]), m.late || m.decider ? Infinity : m.len - TEA_LAST_MS);
-  return Math.min(end, m.openAt + t, s.free.told === "" ? s.free.at + FREE_MS : Infinity);
+  const t = Math.min(nextStep(m.shops[0]), nextStep(m.shops[1]), m.late || m.decider ? Infinity : m.len - TEA_LAST_MS, ...m.watch.flatMap((l, side) => l.map((w, i) => nextLook(m.shops[side]!, i, w))), keptTill(s, m));
+  return Math.min(end, m.openAt + t, s.free.owed ? s.free.at + FREE_MS : Infinity);
+}
+
+/** match time at which a place that is kept for somebody is for everybody */
+function keptTill(s: S, m: Match): number {
+  const t = s.free.t, till = Object.values(m.since).map((x) => x + TEA_KEEP_MS).filter((x) => x > t);
+  return till.length && s.players.some((p) => waits(s, p) && !s.drink[p.id]) ? Math.min(...till) : Infinity;
 }
 
 function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
   const s: S = cloneState(state), out: Out[] = [], told: Told = { sides: new Set(), no: null, only: null };
   let persist: Step<S>["persist"] = false;
+  mend(s);
   const waiting = before(s);
   // what the helpers did before this event happened before it; never while the object wakes up, because nobody hears what that step says
   if (s.phase === "open" && s.match && ev.e !== "wake") {
     const m = s.match, t = clock(s, now) - m.openAt;
     for (const side of [0, 1] as const) if (advanceShop(m.shops[side], m, t)) told.sides.add(side), (s.touched = now);
     if (!m.late && isLate(m, t)) (m.late = true), told.sides.add(0).add(1);
+    for (const side of help(s, t)) told.sides.add(side);
   }
   const helps = () => { if (s.match) for (const side of help(s, Math.max(0, clock(s, now) - s.match.openAt))) told.sides.add(side); };
   switch (ev.e) {
@@ -505,6 +551,8 @@ function reduce(state: S, ev: RoomEvent, now: number): Step<S> {
       break;
     }
   }
+  // what has just been done may let a helper go, or leave nothing to do
+  if (s.phase === "open" && ev.e !== "wake") helps();
   if (persist === "soft" && ev.e !== "tick") s.touched = now;
   if (s.phase !== state.phase || s.cur !== state.cur) persist = true;
   if (isActivity(ev)) s.lastActivity = now;
@@ -534,11 +582,25 @@ function tell(s: S, now: number, out: Out[], told: Told, was: ReturnType<typeof 
       if (loud || (told.only === id && !all)) out.push({ to: { player: id }, msg: { t: "shop", side, shop: shopView(s, m, side, false), did: s.did[id] ?? 0, ...(told.no?.id === id ? { no: told.no.why } : {}) } });
   }
   if (s.phase !== "open") return;
-  const free = places(m, clock(s, now) - m.openAt), key = free.join();
-  if (key === s.free.told) return;
-  if (now - s.free.at < FREE_MS) return void (s.free.told = ""); // held back: `alarmAt` asks for it
-  s.free = { told: key, at: now };
-  if (!all) for (const p of s.players) if ((s.bar[p.id] ?? 0) >= TEA_BAR && !is.has(p.id) && p.connected && !place(s, p.id)) out.push({ to: { player: p.id }, msg: { t: "free", free } });
+  const t = Math.max(0, clock(s, now) - m.openAt), since: Match["since"] = {};
+  // a place is as old as the order of the computer's that stands there; what somebody works on for a moment does not make it new again
+  m.shops.forEach((shop, side) => shop.queue.forEach((g) => { const k = `${side}:${g.id}`; if (m.since[k] !== undefined) since[k] = m.since[k]!; else if (untouched(shop, g)) since[k] = t; }));
+  m.since = since;
+  s.free.t = t;
+  const mine = offer(s, m, t), early = now - s.free.at < FREE_MS;
+  s.free.owed = false;
+  let said = false;
+  for (const p of s.players) {
+    if (!waits(s, p)) { delete s.free.told[p.id]; continue; }
+    const x = mine(p.id), key = JSON.stringify(x), had = s.free.told[p.id];
+    if (key === had) continue;
+    // whose turn it is hears at once, the others at most once a second (`alarmAt` asks for what is held back)
+    if (early && !all && !x.turn) { s.free.owed = true; continue; }
+    s.free.told[p.id] = key;
+    said ||= !x.turn;
+    if (!all) out.push({ to: { player: p.id }, msg: { t: "free", ...x } });
+  }
+  if (said) s.free.at = now;
 }
 
 // ---------- views ----------
@@ -624,7 +686,7 @@ function playerView(s: S, id: string): TeaPlayerView | null {
       ? null
       : {
           bar: s.bar[id] ?? 0,
-          free: m && s.phase === "open" ? (s.free.told ? (s.free.told.split(",").map(Number) as [number, number]) : places(m, Math.max(0, s.free.at - m.openAt))) : [0, 0],
+          ...(m && s.phase === "open" && m.since ? offer(s, m, s.free.t)(id) : { free: [0, 0] as [number, number], turn: false }),
           order: mine ? { shop: mine.side, tea: mine.g.tea, top: mine.g.top, cov: mine.g.cov, sat: mine.g.sat } : null,
           drink: s.drink[id] ?? null,
         },
@@ -653,7 +715,7 @@ function init(p: InitParams): S {
   return {
     mode: "tea", code: p.code, quiz: seedQuiz(p.quiz, p.code), qi: 0, cfg: cfg.success ? cfg.data : DEFAULT_TEA_CONFIG,
     phase: "lobby", at: p.now, until: null, pausedAt: null, locked: false, roster: false, players: [], banned: [], teams: [],
-    rounds: [], cur: 0, last: null, match: null, runs: {}, bar: {}, drink: {}, did: {}, free: { told: "", at: 0 }, champion: null, touched: 0, lastActivity: p.now,
+    rounds: [], cur: 0, last: null, match: null, runs: {}, bar: {}, drink: {}, did: {}, full: {}, free: { told: {}, at: 0, t: 0, owed: false }, champion: null, touched: 0, lastActivity: p.now,
   };
 }
 

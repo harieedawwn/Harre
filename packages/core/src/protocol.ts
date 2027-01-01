@@ -5,7 +5,7 @@
  */
 import { KEEPS } from "./quiz/keep.js";
 import { z } from "zod";
-import { EMOTES, HALL_STEPS } from "./modes/hall/pace.js";
+import { EMOTES, HALL_STEPS, TURN } from "./modes/hall/pace.js";
 import { TANKS, TEA_STATIONS, TEA_TEAM, TEA_TEAMS_MAX } from "./modes/tea/rules.js";
 import { THEME_COLORS, THEME_GROUNDS } from "./theme.js";
 
@@ -880,8 +880,10 @@ export const TeaPlayerView = z.object({
     .object({
       /** right answers, 0 … TEA_BAR */
       bar: z.number(),
-      /** places per shop for somebody with a full bar */
+      /** places per shop this phone may take now, with a full bar */
       free: Pair(z.number()),
+      /** places are kept for this phone for a moment: it has had no drink yet */
+      turn: z.boolean().default(false),
       /** the order that is open; `sat` as in TeaGuest: null = not at the counter yet */
       order: z.object({ shop: Slot, ...DrinkShape, sat: z.number().nullable() }).nullable(),
       /** the last drink this phone got; `n` counts them, so that a phone knows whether it was drunk */
@@ -1077,7 +1079,7 @@ export const ClientMsg = z.discriminatedUnion("t", [
   z.object({ t: z.literal("teaOrder"), shop: Slot, ...DrinkShape }),
   /** hall: walk there. Forwarded to the projector, never saved */
   z.object({ t: z.literal("go"), x: HallByte, z: HallByte }),
-  z.object({ t: z.literal("emote"), id: z.enum(EMOTES) }),
+  z.object({ t: z.literal("emote"), id: z.enum([...EMOTES, TURN]) }),
   /** hall, seated: raise or lower the hand */
   z.object({ t: z.literal("hand"), up: z.boolean() }),
   ...HostCmd.options,
@@ -1109,15 +1111,15 @@ export const ServerMsg = z.discriminatedUnion("t", [
   z.object({ t: z.literal("more"), ms: z.number() }),
   /** to the host: someone in the hall was sent somewhere or does something */
   z.object({ t: z.literal("go"), id: z.string(), x: HallByte, z: HallByte }),
-  z.object({ t: z.literal("emote"), id: z.string(), emote: z.enum(EMOTES) }),
+  z.object({ t: z.literal("emote"), id: z.string(), emote: z.enum([...EMOTES, TURN]) }),
   /** to a host that just connected: where everybody is */
   z.object({ t: z.literal("places"), at: z.record(z.string(), HallPlace) }),
   /** tug and race: the result of an answer, and the next question with it so that nobody waits */
   z.object({ t: z.literal("judged"), ...TugResult.shape, right: z.number(), next: TugAsk, /** tea, the class: the bar now */ bar: z.number().optional() }),
   /** tea: one shop as it is now, to the projector and its three players. `did` = last action of this phone that is in it, `no` = why that one was refused */
   z.object({ t: z.literal("shop"), side: Slot, shop: TeaShop, did: z.number().optional(), no: TeaNo.optional() }),
-  /** tea, to the class: free places per shop, at most one a second */
-  z.object({ t: z.literal("free"), free: Pair(z.number()) }),
+  /** tea, to the class: places per shop this phone may take, at most one a second; `turn` = kept for it, at once */
+  z.object({ t: z.literal("free"), free: Pair(z.number()), turn: z.boolean().optional() }),
   /** tug: where the rope is and the right answers of both teams; the projector ≤ 5 a second, phones ≤ 1 */
   z.object({ t: z.literal("rope"), pos: z.number(), right: z.tuple([z.number(), z.number()]) }),
   /** race, to everybody: somebody has answered and runs like this from now on */

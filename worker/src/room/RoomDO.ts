@@ -9,6 +9,7 @@
  */
 import {
   DANCES,
+  type Emote,
   EMOTE_GAP_MS,
   GO_GAP_MS,
   HOST_CMDS,
@@ -368,11 +369,13 @@ export class RoomDO extends DurableObject<Env> {
   private relay(ws: WebSocket, att: Attachment, msg: Extract<ClientMsg, { t: "go" | "emote" }>) {
     const id = att.playerId!;
     if (this.s.phase !== "lobby" && !(RELAYS.has(this.s.mode) && this.s.phase !== "ended" && msg.t === "emote")) return;
+    // turning round is for the counter of the tea shop
+    if (msg.t === "emote" && msg.id === "turn" && (this.s.mode !== "tea" || this.s.phase === "lobby")) return;
     // who sits can only clap
     if (this.s.hall?.seated && !(msg.t === "emote" && msg.id === "clap")) return;
     if (!this.onTime(ws, msg.t, msg.t === "go" ? GO_GAP_MS : EMOTE_GAP_MS)) return;
     if (msg.t === "go") ws.serializeAttachment({ ...att, at: { x: msg.x, z: msg.z } } satisfies Attachment);
-    else if (this.s.phase === "lobby" && !this.s.hall?.seated) ws.serializeAttachment({ ...att, at: { ...att.at, emote: DANCES.includes(msg.id) ? msg.id : undefined } } satisfies Attachment);
+    else if (this.s.phase === "lobby" && !this.s.hall?.seated) ws.serializeAttachment({ ...att, at: { ...att.at, emote: DANCES.includes(msg.id as Emote) ? (msg.id as Emote) : undefined } } satisfies Attachment);
     const json = JSON.stringify(msg.t === "go" ? { t: "go", id, x: msg.x, z: msg.z } : { t: "emote", id, emote: msg.id });
     for (const w of this.ctx.getWebSockets("host")) this.raw(w, json);
   }

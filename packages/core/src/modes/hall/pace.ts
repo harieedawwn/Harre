@@ -11,6 +11,8 @@ export const HALL_REFILL_MS = 1200;
 /** the first eight are dances and go on until the next tap */
 export const EMOTES = ["twist", "chicken", "egypt", "cabbage", "salsa", "monkey", "hippo", "bear", "wave", "clap", "jump", "laugh"] as const;
 export type Emote = (typeof EMOTES)[number];
+/** at the counter of the tea shop: turn round, to the class or back. Travels like an emote, and the hall does not know it */
+export const TURN = "turn";
 export const DANCES: readonly Emote[] = EMOTES.slice(0, 8);
 
 /** What a phone may send and when. Of the taps that came too early only the last one counts. */

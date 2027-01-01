@@ -60,6 +60,8 @@ export const CUP_MIN_MS = 1500;
 export const WALK_MS = 900;
 /** an answer sooner than this after its question is a double tap */
 export const TEA_TOO_FAST_MS = 350;
+/** a free place is kept this long for pupils who have had no drink in this tournament */
+export const TEA_KEEP_MS = 4000;
 /** right answers that fill the bar of who only watches */
 export const TEA_BAR = 3;
 

@@ -7,10 +7,13 @@
  * `roster`, `uneven`, `watch`: part of the class comes from the hall into a game, in teams of different size; the others watch.
  * `tug [seconds]`: 42 phones answering question after question, one answer every 3 s; the rope worked out here, a lost line, a
  * latecomer, a pause, a host page that reloads, and what three minutes cost (`tug 180` plays them all, without it 45 s).
+ * `tea [seconds]`: two shops of three, 36 pupils who answer, order and wait; cups sold counted here, a pause, lost lines, somebody's station
+ * taken over by a helper, who hears of what, and what one match costs (`tea 122` plays it to the gong, without it 45 s).
  * `hall [seconds]`: 42 phones tapping wildly in the hall, and what ten minutes of that cost.
  * Every frame is read for answers, names behind shadows and authors that must not be on the wire yet. Exit code 1 on any problem.
  */
 import { EMOTES, Pace } from "../packages/core/src/modes/hall/pace.ts";
+import { teaStep } from "../apps/web/src/host/lab/tea.ts";
 const BASE = process.env.BASE_URL ?? "http://127.0.0.1:8787", N = 42;
 const QUIZZES = ["classic", "team"], OWN = ["tug", "cup"], TOOLS = ["picker", "poll", "wall", "split"], PLACES = ["hall"];
 const only = process.argv.slice(2).filter((a) => !/^\d+$/.test(a)), SECS = process.argv.slice(2).filter((a) => /^\d+$/.test(a)).map(Number)[0], HALL_S = SECS ?? 20;
@@ -549,7 +552,123 @@ async function tug() {
   return `${secs} s: ${sent} answers, ${flushes} flushes, ${ropes} rope frames for the projector, p95 ${lag[Math.floor(lag.length * 0.95)].toFixed(0)} ms; three minutes = ${Math.round(sent * k)} answers, ${billed} billed requests`;
 }
 
-const jobs = [["tug", tug], ["cup", duels], ...QUIZZES.map((m) => [m, quizMode]), ...TOOLS.map((m) => [m, toolMode]), ["switch", switching], ["hall", hall],
+async function tea() {
+  const secs = SECS ?? 45, think = () => 1500 + Math.random() * 2500, right = "Đúng";
+  const quiz = { harre: 1, title: "Trà sữa", questions: [...Array.from({ length: 11 }, (_, k) => ({ type: "choice", prompt: `Câu ${k}`, explain: "BÍMẬT", choices: Array.from({ length: 2 + (k % 4) }, (_, i) => ({ text: i ? `Sai ${i}` : right, correct: !i })) })),
+    { type: "multi", prompt: "Nhiều", explain: "BÍMẬT", choices: [{ text: "Đúng 1", correct: true }, { text: "Đúng 2", correct: true }, { text: "Sai" }] }, { type: "text", prompt: "Gõ", accept: ["BÍMẬT"] }] };
+  const r = await fetch(`${BASE}/api/rooms`, { method: "POST", body: JSON.stringify({ quiz, mode: "tea" }) });
+  const host = new Host(await r.json());
+  await host.open();
+  host.plain = true;
+  const n = { sent: 0, flush: 0, nudge: 0, connects: 1, shops: 0, no: {}, rejected: {}, drinks: 0, orders: 0, emotes: 0 }, sold = [0, 0], lag = [];
+  let live = false, heard = Date.now();
+  host.ws.addEventListener("message", (e) => {
+    const m = JSON.parse(e.data);
+    heard = Date.now();
+    if (m.t === "more") { clearTimeout(host.timer); host.timer = setTimeout(() => { host.send({ t: "flush" }); if (live) n.flush++; }, m.ms); }
+    if (m.t === "shop") { n.shops++; host.shops ??= []; host.shops[m.side] = m.shop; }
+    if (m.t === "host" && m.view.shops) host.shops = m.view.shops;
+  });
+  // the projector asks after 4 s without a word (host/App.tsx)
+  const nudge = setInterval(() => { if (live && Date.now() - heard > 4000) { heard = Date.now(); host.send({ t: "flush" }); n.nudge++; } }, 500);
+  const ps = Array.from({ length: N }, (_, i) => ({ i, name: `Bạn ${i + 1}`, token: "", hands: 0, doing: "", seen: 0 }));
+  const say = (p, m) => { if (p.ws.readyState !== 1) return; p.ws.send(JSON.stringify(m)); if (live) n.sent++; };
+  const soon = (p, key, ms, f) => { if (p.doing === key) return; clearTimeout(p.timer); p.doing = key; p.timer = setTimeout(() => { p.doing = ""; f(); }, ms); };
+  const act = (p) => {
+    const v = p.view;
+    if (!v || v.phase === "lobby" || p.hands > v.did) return;
+    const s = teaStep(v, Date.now() - v.openAt, think, EMOTES);
+    if (!s) { clearTimeout(p.timer); p.doing = ""; return; }
+    soon(p, s.key, s.ms, () => {
+      if (s.k === "do") { p.at = performance.now(); p.last = s.do; say(p, { t: "tea", n: (p.hands = v.did + 1), do: s.do }); }
+      else if (s.k === "send") { say(p, s.msg); if (live) (n.orders += s.msg.t === "teaOrder"), (n.emotes += s.msg.t === "emote"); }
+      else {
+        const a = v.run.ask, id = (x) => a.choices.find((c) => c.text === x)?.id, ok = Math.random() < 0.75;
+        p.asked = { n: a.n, ok };
+        say(p, { t: "answer", qid: String(a.n), value: a.type === "multi" ? (ok ? [id("Đúng 1"), id("Đúng 2")] : [id("Sai")]) : id(ok ? right : "Sai 1"), elapsed: Math.round(s.ms) });
+      }
+      if (s.key === "emote") act(p);
+    });
+  };
+  const open = (p) => new Promise((done) => {
+    n.connects++;
+    const ws = (p.ws = new WebSocket(`${BASE.replace("http", "ws")}/ws/${host.room.code}?role=play`));
+    ws.onopen = () => ws.send(JSON.stringify({ t: "join", name: p.name, ...(p.token ? { token: p.token } : {}) }));
+    ws.onmessage = (e) => {
+      const raw = String(e.data), m = JSON.parse(raw), early = m.t === "judged" ? JSON.stringify(m.next) : m.view?.run?.was ? JSON.stringify(m.view.run.ask ?? {}) : raw;
+      if (/BÍMẬT|"correct"|"accept"|"key"/.test(early)) bad("tea", `an answer before its question: ${early.slice(0, 160)}`);
+      if (/"winner"|"rounds"|"shops"/.test(raw)) bad("tea", `a phone hears who wins: ${raw.slice(0, 160)}`);
+      if (m.view) { p.view = m.view; p.hands = 0; if (m.view.guest?.drink && m.view.guest.drink.n !== p.seen) { p.seen = m.view.guest.drink.n; n.drinks++; } }
+      if (m.t === "welcome") { p.token = m.token; p.id = m.playerId; done(p); }
+      if (m.t === "judged") {
+        if (p.asked?.n !== m.n || p.asked.ok !== m.ok) bad("tea", `${p.name}: judged ${m.ok}`);
+        if (m.ok === !!m.key) bad("tea", "the right answer belongs to a wrong one, and only there");
+        p.view.run.ask = m.next;
+        if (p.view.guest) p.view.guest.bar = m.bar;
+      }
+      if (m.t === "shop") {
+        if (p.view.side !== m.side) bad("tea", `${p.name} hears of another shop`);
+        if (m.did > p.view.did && p.at) { lag.push(performance.now() - p.at); if (!m.no && p.last.a === "give") sold[m.side]++; if (m.no) { n.no[m.no] = (n.no[m.no] ?? 0) + 1; if (m.no === "station" || m.no === "wrong") bad("tea", `${p.name}: ${m.no}`); } }
+        Object.assign(p.view, { shop: m.shop, did: m.did });
+        if (m.no === "closed") p.hands = 0;
+      }
+      if (m.t === "free") p.view.guest.free = m.free;
+      if (m.t === "rejected") { const k = `${m.qid === "order" ? "order " : ""}${m.reason}`; n.rejected[k] = (n.rejected[k] ?? 0) + 1; if (m.reason === "invalid") bad("tea", "an answer nobody understands"); p.doing = ""; clearTimeout(p.timer); setTimeout(() => act(p), 700); return; }
+      if (["view", "welcome", "judged", "shop", "free"].includes(m.t)) act(p);
+    };
+  });
+  await Promise.all(ps.map(async (p, i) => { await sleep(i * 8); await open(p); }));
+  await host.until((v) => v.players.length === N, "everyone in the lobby");
+  host.send({ t: "teaTeams", teams: [ps.slice(0, 3), ps.slice(3, 6)].map((l) => l.map((p) => p.id)) });
+  await host.until((v) => v.teams.length === 2, "two teams");
+  host.send({ t: "start" });
+  await host.until((v) => v.phase === "setup" && v.teams.every((x) => x.seats.every(Boolean) && x.name), "stations and names", 25000);
+  host.send({ t: "next" });
+  await host.until((v) => v.phase === "tree", "the tree");
+  live = true;
+  host.send({ t: "next" });
+  await host.until((v) => v.phase === "open", "the match");
+  const t0 = Date.now(), player = (st) => ps.find((p) => p.view.side === 0 && p.view.team.station === st);
+  await sleep(6000);
+  // the clock stands still, and with it the shops
+  host.send({ t: "pause", on: true });
+  await host.until((v) => v.pausedAt !== null, "the pause");
+  await sleep(300);
+  const still = JSON.stringify(host.shops);
+  await sleep(1500);
+  eq("tea", "the shops in a pause", JSON.stringify(host.shops), still);
+  host.send({ t: "pause", on: false });
+  await host.until((v) => v.pausedAt === null, "going on");
+  // somebody of the class and somebody at a station lose their line; the second stays away until a helper has come
+  const guest = ps[20], kho = player("kho"), bar = guest.view.guest.bar, ordered = !!guest.view.guest.order;
+  guest.ws.close(); await sleep(200); await open(guest);
+  if (guest.view.guest.bar < bar && !ordered) bad("tea", "the bar forgotten after a lost line");
+  kho.ws.close(); clearTimeout(kho.timer);
+  for (let k = 0; k < 300 && !host.shops[0].help[0]; k++) await sleep(20);
+  if (!host.shops[0].help[0]) bad("tea", "nobody helps the missing one");
+  await sleep(4000);
+  kho.doing = ""; await open(kho);
+  for (let k = 0; k < 300 && host.shops[0].help[0]; k++) await sleep(20);
+  if (host.shops[0].help[0] || kho.view.side !== 0) bad("tea", "the station did not come back");
+  await sleep(Math.max(0, secs * 1000 - (Date.now() - t0)));
+  const lasted = (Date.now() - t0) / 1000;
+  if (host.view.phase === "open") { if (secs >= 122) await host.until((v) => v.phase !== "open", "the gong", 6000); else host.send({ t: "endQuestion" }); }
+  await host.until((v) => v.phase === "closing", "closing");
+  live = false;
+  const v = await host.until((x) => x.phase === "count", "the counts");
+  eq("tea", "cups sold", v.shops.map((x) => x.sold), sold);
+  eq("tea", "winner", v.winner, sold[0] === sold[1] ? v.winner : sold[0] > sold[1] ? 0 : 1);
+  for (const p of ps.slice(0, 6)) eq("tea", `${p.name}'s own count`, p.view.shop.sold, sold[p.view.side]);
+  clearInterval(nudge);
+  host.ws.close(); ps.forEach((p) => { clearTimeout(p.timer); p.ws.close(); });
+  // alarms: setup, enter, open, closing; 3 clock syncs each
+  const k = 122.2 / lasted, messages = n.sent + n.flush + n.nudge, billed = Math.ceil((messages * k + 3 * (N + 1)) / 20) + n.connects + 4;
+  lag.sort((a, b) => a - b);
+  if (billed > 120) bad("tea", `one match costs ${billed} requests`);
+  return `${lasted.toFixed(0)} s: ${sold.join(" : ")} cups, ${n.orders} orders, ${n.drinks} drinks; ${n.sent} messages (${n.emotes} emotes), ${n.flush} flushes, ${n.nudge} nudges, ${n.shops} shop frames, refused ${JSON.stringify(n.no)} ${JSON.stringify(n.rejected)}, p95 ${lag[Math.floor(lag.length * 0.95)]?.toFixed(0)} ms; a whole match = ${Math.round(messages * k)} messages, ${billed} billed requests (${n.connects} connects)`;
+}
+
+const jobs = [["tug", tug], ["tea", tea], ["cup", duels], ...QUIZZES.map((m) => [m, quizMode]), ...TOOLS.map((m) => [m, toolMode]), ["switch", switching], ["hall", hall],
   // from the hall into a game with a roster and uneven teams
   ["roster", () => quizMode("team", [15, 9, 4])], ["uneven", () => quizMode("team", [21, 8])], ["watch", () => quizMode("classic", [30])]].filter(([m]) => !only.length || only.includes(m));
 const t0 = Date.now();

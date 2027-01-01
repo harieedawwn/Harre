@@ -1,5 +1,5 @@
 /** The music under a whole match (tug: `rope`, race: `race`, a duel of the cup: `duel`): fetched in the lobby, soft at both ends. A match longer than the track hears it again from the beginning. */
-import type { AnyHostView } from "@harre/core";
+import { TEA_LEN_MS, type AnyHostView } from "@harre/core";
 import { BEDS } from "../../sound/music/plan";
 import { soundPrefs } from "../../sound/prefs";
 import { viewMode } from "../modes";
@@ -10,7 +10,7 @@ import { musicPrefs } from "./prefs";
 const IN = 1.2, OUT = 1.2, TURN = 2;
 type Bed = (typeof BEDS)[keyof typeof BEDS];
 /** modes with a match of their own clock: `open` … `closesAt` */
-const MODES: Record<string, Bed> = { tug: BEDS.tug, race: BEDS.race, cup: BEDS.cup };
+const MODES: Record<string, Bed> = { tug: BEDS.tug, race: BEDS.race, cup: BEDS.cup, tea: BEDS.tea };
 
 let el: HTMLAudioElement | null = null, fade: GainNode, even: GainNode;
 /** the whole file at hand: the server sends no parts of a file, and without them the browser cannot go to a second of it */
@@ -68,7 +68,7 @@ export function bed(view: AnyHostView | null, now: () => number, live: boolean, 
   clearTimeout(stopping);
   on = true;
   // a reload or a pause comes back at the place the match has reached
-  const from = v.minutes ? v.closesAt - v.minutes * 60_000 : v.openAt; // a pause moves the end, not `openAt`
+  const from = b === BEDS.tea ? v.closesAt - TEA_LEN_MS : v.minutes ? v.closesAt - v.minutes * 60_000 : v.openAt; // a pause moves the end, not `openAt`
   const at = zero !== null ? (b.secs - (((zero - now()) / 1000) % b.secs)) % b.secs : Math.max(0, (now() - from) / 1000) % b.secs;
   if (at > 2 && Math.abs(el.currentTime - at) > 1) el.currentTime = at; else if (at <= 2) el.currentTime = 0;
   ramp(1, IN);

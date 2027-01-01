@@ -3,10 +3,11 @@
  * dance, raise a hand and cheer in every mode. What is right they know from the quizzes, and which question stands from the projector's view:
  * they listen in with the key of the room this browser opened itself. Only for the test page.
  */
-import { orderCorrect, parseQuiz, randomAvatar, type Question, type Quiz } from "@harre/core";
+import { orderCorrect, parseQuiz, randomAvatar, type Question, type Quiz, type TeaPlayerView, type TeaShop } from "@harre/core";
 import sample from "@harre/core/quiz/samples/sample-vi.json";
 import { DANCES, EMOTES } from "@harre/core/modes/hall/pace.js";
 import { TEST_QUIZ } from "./quiz";
+import { teaStep } from "./tea";
 
 export type Level = "mixed" | "strong" | "weak" | "spoil";
 export interface Where { code: string; hostKey: string; quizId?: string }
@@ -56,16 +57,23 @@ class Bot {
   private readonly tempo = span(0.7, 1.35);
   private readonly avatar = randomAvatar(rnd);
   private gone = false;
+  /** tea: number of the last thing done by hand, 0 = the room knows all of it */
+  private hands = 0;
   constructor(readonly i: number, private c: Class) { this.open(); }
   private open() {
     if (this.gone) return;
     const ws = (this.ws = new WebSocket(`${location.origin.replace("http", "ws")}/ws/${this.c.at.code}?role=play`));
     ws.onopen = () => this.send({ t: "join", name: NAMES[this.i]!, avatar: this.avatar, ...(this.token ? { token: this.token } : {}) });
     ws.onmessage = (e) => {
-      const m = JSON.parse(String(e.data)) as { t: string; token?: string; view?: View; next?: Q & { n: number }; code?: string };
+      const m = JSON.parse(String(e.data)) as { t: string; token?: string; view?: View; next?: Q & { n: number }; code?: string; shop?: TeaShop; did?: number; no?: string; free?: [number, number]; bar?: number };
       if (m.t === "welcome") this.token = m.token!;
       if (m.t === "error" || m.t === "kicked") return this.leave();
-      if (m.t === "judged" && this.view?.run) this.view.run.ask = m.next!;
+      const tea = this.view?.mode === "tea" ? (this.view as unknown as TeaPlayerView) : null;
+      if (tea && m.view) this.hands = 0;
+      if (m.t === "judged" && this.view?.run) { this.view.run.ask = m.next!; if (tea?.guest && m.bar !== undefined) tea.guest.bar = m.bar; }
+      else if (m.t === "shop" && tea) { tea.shop = m.shop!; tea.did = m.did!; if (m.no === "closed") this.hands = 0; }
+      else if (m.t === "free" && tea?.guest) tea.guest.free = m.free!;
+      else if (m.t === "rejected" && tea) { this.stop(); window.setTimeout(() => this.view?.mode === "tea" && this.act(), 700); return; }
       else if (m.view) this.view = m.view;
       else return;
       this.act();
@@ -97,6 +105,18 @@ class Bot {
       if (v.phase !== "open" || (v.paused ?? null) !== null || (v.pausedAt ?? null) !== null) return this.stop();
       const ms = Math.max(0, (v.openAt ?? 0) - now) + span(2200, 5200) * this.tempo;
       return this.soon(`ask${a.n}`, ms, () => { this.send({ t: "answer", qid: String(a.n), value: valueOf(find(a), a.type, a.choices, this.knows()), elapsed: Math.round(ms) }); });
+    }
+    if (mode === "tea" && v.phase !== "lobby") {
+      const x = v as unknown as TeaPlayerView;
+      if (this.hands > x.did) return; // the room has not answered yet
+      const s = teaStep(x, now - x.openAt, () => span(1500, 3800) * this.tempo, EMOTES);
+      if (!s) return this.stop();
+      return this.soon(s.key, s.ms, () => {
+        if (s.k === "do") this.send({ t: "tea", n: (this.hands = x.did + 1), do: s.do });
+        else if (s.k === "send") this.send(s.msg);
+        else { const a = x.run.ask!; this.send({ t: "answer", qid: String(a.n), value: valueOf(find(a), a.type, a.choices, this.knows()), elapsed: Math.round(Math.max(400, s.ms)) }); }
+        if (s.key === "emote") this.act();
+      });
     }
     if (v.phase === "open" && v.question && !v.answered && (mode === "cup" ? v.side !== null : v.eligible !== false)) {
       const h = this.c.asked;

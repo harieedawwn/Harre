@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "../../text/t";
 import { useHare } from "../../hare/useHare";
-import { MODES, type ModeId } from "../modes";
+import { CHOICE, type ModeId } from "../modes";
 import { go, link } from "../shell/nav";
 import { Ctl, Sec } from "../shell/Shell";
 import { Cover, ModePic } from "./Cover";
@@ -61,7 +61,7 @@ export function JoinField() {
 
 const Tools = ({ busy, onTool }: { busy: boolean; onTool: (id: ModeId) => void }) => (
     <ul className={s.tools}>
-      {MODES.filter((m) => m.group === "tool").map((m) => (
+      {CHOICE.filter((m) => m.group === "tool").map((m) => (
         <li key={m.id}><button type="button" disabled={busy} aria-label={t(`mode.${m.id}.name`)} onClick={() => onTool(m.id)}><ModePic id={m.id} /><span className="x">{t(`mode.${m.id}.name`)}</span><small>{t(`mode.${m.id}.desc`)}</small></button></li>
       ))}
     </ul>
@@ -103,7 +103,7 @@ export function Home({ busy, err, onQuiz, onTool, top }: { /** a line above ever
 
 /** Mode chooser of a new room. A poster opens the lobby at once; the bar's button takes the marked one. */
 export function Chooser({ quiz, busy, err, onBack, onMode }: { quiz: LibraryItem; busy: boolean; err: string | null; onBack: () => void; onMode: (id: ModeId) => void }) {
-  const list = MODES.filter((m) => m.group === "quiz");
+  const list = CHOICE.filter((m) => m.group === "quiz");
   const [on, setOn] = useState<ModeId>(list.some((m) => m.id === quiz.mode) ? quiz.mode! : "classic");
   const mark = useRef<HTMLButtonElement>(null);
   useEffect(() => mark.current?.focus({ preventScroll: true }), []);
@@ -147,7 +147,7 @@ export function NextUp({ quiz, busy, onBack, onChange, onMode }: { quiz: Library
         <button type="button" className={s.btn} disabled={busy} onClick={onChange}>{t("next.change")}</button>
       </section>
       <ul className={`${s.posters} ${s.console}`}>
-        {MODES.filter((m) => m.group === "quiz").map((m) => (
+        {CHOICE.filter((m) => m.group === "quiz").map((m) => (
           <li key={m.id}><button type="button" disabled={busy} onClick={() => onMode(m.id)}><ModePic id={m.id} /><b className="x">{t(`mode.${m.id}.name`)}</b></button></li>
         ))}
       </ul>

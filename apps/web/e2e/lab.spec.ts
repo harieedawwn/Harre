@@ -19,7 +19,7 @@ async function room(page: Page, mode: string) {
   return { until, cmd };
 }
 const NAMES: Record<string, RegExp> = {};
-test.beforeAll(async () => { const vi = (await import("../src/text/vi.json", { with: { type: "json" } })).default as Record<string, string>; for (const m of ["classic", "team", "tug", "race", "cup", "hall", "picker", "poll", "wall", "split"]) NAMES[m] = new RegExp(`^${vi[`mode.${m}.name`]}$`); });
+test.beforeAll(async () => { const vi = (await import("../src/text/vi.json", { with: { type: "json" } })).default as Record<string, string>; for (const m of ["classic", "team", "tug", "race", "cup", "tea", "hall", "picker", "poll", "wall", "split"]) NAMES[m] = new RegExp(`^${vi[`mode.${m}.name`]}$`); });
 
 test("every mode with bots, from the button to the end", async ({ page }) => {
   test.setTimeout(600_000);
@@ -121,3 +121,30 @@ test("every mode with bots, from the button to the end", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 const cmd0 = (page: Page, c: object) => page.evaluate((x) => (window as V).eye.send(JSON.stringify(x)), c);
+
+test("the tea shop with bots: names, both matches' stations, orders, drinks", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 860 });
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("websocket", (ws) => ws.on("framereceived", (f) => { const x = String(f.payload); if (/"t":"rejected"/.test(x) && !/"reason":"(closed|stale|early|cap|dup)"/.test(x)) errors.push(x.slice(0, 120)); }));
+  await page.goto("/thu.html?noGl");
+  for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Bớt bạn ảo" }).click();
+  await page.getByRole("button", { name: NAMES.tea! }).click();
+  const { until, cmd } = await room(page, "tea"), ids = (await until(() => true, "")).players.map((p: V) => p.id) as string[];
+  await cmd({ t: "teaTeams", teams: [ids.slice(0, 3), ids.slice(3, 6)] });
+  await until((v) => v.teams.length === 2, "two teams");
+  await cmd({ t: "start" });
+  const named = await until((v) => v.phase === "setup" && v.teams.every((x: V) => x.name && x.seats.every(Boolean)), "stations and names", 28_000);
+  expect(named.teams.every((x: V) => !x.name.startsWith("#"))).toBe(true);
+  await cmd({ t: "next" });
+  await until((v) => v.phase === "tree", "the tree");
+  await cmd({ t: "next" });
+  await until((v) => v.phase === "open", "the match");
+  // somebody of the class stands at a counter: the projector page shows who
+  await expect(page.frameLocator("iframe").first().locator("[data-who]").first()).toBeVisible({ timeout: 60_000 });
+  await page.waitForTimeout(20_000);
+  await cmd({ t: "endQuestion" });
+  const v = await until((x) => x.phase === "count", "the counts");
+  expect(v.shops[0].sold + v.shops[1].sold).toBeGreaterThan(2);
+  expect(errors).toEqual([]);
+});

@@ -32,8 +32,8 @@ function step(x: Now | null, a: Act): Now | null {
   }
 }
 
-/** @param taking the room takes answers now */
-export function useFlow(view: object, run: OwnRun | undefined, taking: boolean, pack: string | null, send: (m: object) => void) {
+/** @param taking the room takes answers now @param stays "stale" may also mean that there was nothing to open with the answer (tea): the question is still the one */
+export function useFlow(view: object, run: OwnRun | undefined, taking: boolean, pack: string | null, send: (m: object) => void, stays = false) {
   const [x, act] = useReducer(step, null, () => step(null, { a: "view", run }));
   const cur = useRef(x);
   cur.current = x;
@@ -47,7 +47,7 @@ export function useFlow(view: object, run: OwnRun | undefined, taking: boolean, 
     if (m.t === "judged") {
       act({ a: "judged", r: { n: m.n, ok: m.ok, ...(m.key ? { key: m.key } : {}) }, next: m.next, right: m.right });
       if (soundPrefs().on) void import("../../sound/engine").then(({ sfx }) => sfx.play(m.ok ? "ph.good" : "ph.ok"));
-    } else if (m.t === "rejected" && m.reason !== "stale") act({ a: "again", n: m.qid });
+    } else if (m.t === "rejected" && (stays || m.reason !== "stale")) act({ a: "again", n: m.qid });
   }), []);
   const next = x?.next ?? x?.ask;
   useEffect(() => { if (next) ready(pack, [next.prompt, ...next.choices.map((c) => c.text)], [next.media, ...next.choices.map((c) => c.image), ...(next.ahead ?? [])]); }, [next, pack]);

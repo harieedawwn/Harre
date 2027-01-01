@@ -42,6 +42,8 @@ export const BEDS = {
   race: { id: "race", gain: -1.5, secs: 173 },
   /** one minute that builds up to a last beat; its end is the end of the duel's clock, so a shorter clock hears the last part and a longer one hears it again */
   cup: { id: "duel", gain: -1.5, secs: 60 },
+  /** the gong at 122.2 s is the end of a match (core/modes/tea/rules.ts) */
+  tea: { id: "tea", gain: -0.8, secs: 125 },
 } as const;
 
 const FAMILIES: readonly Family[] = ["A", "B", "C", "D", "E"];

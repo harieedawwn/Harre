@@ -3,6 +3,7 @@ import { missingPlayers, missingTeams, type AnyHostView, type HostView, type Rac
 import { Conn } from "../net/socket";
 import { ropeBus, type RopeMsg } from "./tug/bus";
 import { hallBus, type HallMsg } from "./hall/bus";
+import { teaBus, type TeaMsg } from "../net/shops";
 import { strideBus, type Stride } from "../net/strides";
 import { draw } from "./race/draw";
 import { t, type TextKey } from "../text/t";
@@ -146,11 +147,13 @@ export function App() {
           fresh.current = false;
           if (again) conn.current?.send(p.c);
           strideBus.view();
+          teaBus.view();
           show(m.view as AnyHostView);
           setSlow(Number(m.slow ?? 0));
           setProg(null);
         } else if (m.t === "error") lost.current?.(); // the quiz of the next game is gone
         else if (m.t === "go" || m.t === "emote") hallBus.push(m as unknown as HallMsg);
+        else if (m.t === "shop") teaBus.push(m as unknown as TeaMsg);
         else if (m.t === "rope") ropeBus.push(m as unknown as RopeMsg);
         else if (m.t === "stride") strideBus.push(m as unknown as Stride);
         else if (m.t === "places") hallBus.places(m.at as Parameters<typeof hallBus.places>[0]);

@@ -8,7 +8,7 @@ import { dealInto, evenSizes, missingPlayers, rebalance, resizeTeam, seededRng, 
 import { t } from "../../text/t";
 import { Avatar } from "../../ui/Avatar";
 import { library } from "../home/library";
-import { MODES, type ModeId } from "../modes";
+import { CHOICE, type ModeId } from "../modes";
 import { TeamGrid } from "../team/TeamGrid";
 import { sideName } from "../tug/state";
 import s from "./roster.module.css";
@@ -89,7 +89,7 @@ export default function Sheet({ people, teams: given, quizId, onGame, close }: {
         </section>
         <section className={s.game}>
           <fieldset><legend>{t("roster.mode")}</legend>
-            {MODES.filter((m) => m.group === "quiz").map((m) => (
+            {CHOICE.filter((m) => m.group === "quiz").map((m) => (
               <label key={m.id}><input type="radio" name="roster-mode" checked={mode === m.id} onChange={() => choose(m.id)} /><span>{t(`mode.${m.id}.name`)}</span></label>
             ))}
           </fieldset>

@@ -19,7 +19,7 @@ Prices like a real shop in Vietnam, all in 5.000đ: truyền thống 25.000, mat
 
 ## Customers
 - Three stand side by side at each counter; served ones walk off, the next walks in. Three more orders are known already (the notes on the string).
-- Bots keep the line full; both shops get the same row of bot orders, so luck decides nothing. A real order takes the place of the next bot order nobody has started.
+- Bots keep the line full; both shops get the same row of bot orders, so luck decides nothing. A real order takes the place of a bot order nobody has started: one for the same drink if there is one, else the one that came last.
 - The class answers questions on the phone; three right ones fill the bar, then one picks a shop and the three parts. A shop with no free place says "Hết chỗ". Nobody keeps a place: the bar stays full, the first to tap a free place has it.
 - The pupil's own avatar stands there, and may emote while it waits at the counter. When served: the drink on the phone (straw in, hold to drink), and the bar starts again.
 - Last 24 s: no new orders, both counts on the TV are hidden.

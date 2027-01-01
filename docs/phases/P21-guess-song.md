@@ -1,4 +1,4 @@
-Status: TODO
+Status: CLAIMED 2027-01-01T20:20Z
 Needs: P20
 Touches: packages/core/src/quiz/**, packages/core/src/modes/classic/**, packages/core/src/modes/host.ts, packages/core/src/protocol.ts, packages/core/src/media.ts, worker/src/**, worker/test/**, apps/web/src/editor/**, apps/web/src/host/**, apps/web/src/play/**, apps/web/src/text/vi.json, apps/web/texts.ts, docs/spec/**, apps/web/e2e/editor.spec.ts, apps/web/e2e/m2-types.spec.ts
 Model: Opus 5.6 · medium — a new kind of media through all layers and a tool for cutting that must feel exact
